@@ -17,6 +17,8 @@ interface GameState {
   toast: { id: number; text: string } | null;
   /** Bumped to force the ball back to the tee. */
   resetId: number;
+  /** Cup "suck" multiplier for the current player (1 = normal). Power-ups can raise it. */
+  cupPull: number;
 
   setPhase: (p: Phase) => void;
   setPower: (p: number) => void;
@@ -38,6 +40,7 @@ export const useGame = create<GameState>((set) => ({
   overview: false,
   toast: null,
   resetId: 0,
+  cupPull: 1,
 
   setPhase: (phase) => set({ phase }),
   setPower: (power) => set({ power }),

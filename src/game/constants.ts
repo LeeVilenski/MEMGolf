@@ -20,6 +20,15 @@ export const REST_TIME = 0.25;
 export const CUP_RADIUS = 0.175;
 export const CUP_DEPTH = 0.3;
 
+/**
+ * Cup "suck": near the hole the ball is slowed and nudged towards the centre,
+ * so slightly-too-firm putts can still drop. Scaled by the player's cup-pull
+ * multiplier (1 = normal; power-ups like a Magnet can raise it).
+ */
+export const CUP_PULL_RADIUS = CUP_RADIUS * 2.2;
+export const CUP_PULL_DRAG = 14; // per second, at the centre
+export const CUP_PULL_ACCEL = 2.5; // units/s², at the centre
+
 /** Below this height the ball has fallen off the course. */
 export const OUT_OF_BOUNDS_Y = -0.6;
 

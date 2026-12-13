@@ -15,6 +15,10 @@ import {
   REST_SPEED,
   REST_TIME,
   ROLLING_RESISTANCE,
+  CUP_DEPTH,
+  CUP_PULL_ACCEL,
+  CUP_PULL_DRAG,
+  CUP_PULL_RADIUS,
   PHYSICS_STEP,
 } from "./constants";
 import type { Vec3 } from "./holes/types";
@@ -82,6 +86,21 @@ export default function Ball() {
       const newH = Math.max(0, hSpeed - ROLLING_RESISTANCE * delta);
       const k = newH / hSpeed;
       b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+    }
+
+    // Cup suck: slow the ball and nudge it in as it rolls over/near the hole.
+    {
+      const cdx = hole.cup[0] - pos.x;
+      const cdz = hole.cup[2] - pos.z;
+      const dist = Math.hypot(cdx, cdz);
+      const onGreen = pos.y < hole.cup[1] + BALL_RADIUS + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
+      if (dist < CUP_PULL_RADIUS && onGreen && g.cupPull > 0) {
+        const w = (1 - dist / CUP_PULL_RADIUS) * g.cupPull;
+        const vv = b.linvel();
+        const k = Math.exp(-CUP_PULL_DRAG * w * delta);
+        const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * w * delta) / dist : 0;
+        b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
+      }
     }
 
     // Out of bounds: fell off the course.
