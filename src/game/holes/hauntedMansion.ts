@@ -70,7 +70,7 @@ function GraveyardSlalom(): HoleDef {
 
 // 4 — Climb the chapel ramp; the narrow stair rail is a high-risk ace line.
 function ChapelSteps(): HoleDef {
-  const safe = ramp([-4.2, 0, 1.5], [-4.2, 1.1, -4], 3.2);
+  const safe = ramp([-3.2, 0, 1.5], [-3.2, 1.1, -4], 3.2);
   const ace = plank([0, 0, 2.5], [0, 1.1, -4.4], 0.72);
   return hole(4, "Chapel Steps", 3, [0, 0, 8.5], [0, 1.1, -7], [
     felt(-2.2, 1, 2.2, 10, "#596b58"), felt(-6, -9, 2.2, -3.8, "#596b58", 1.1),
@@ -109,15 +109,18 @@ function TheGrandBallroom(): HoleDef {
 
 // 7 — A crypt tunnel carries the ball from the entrance to the far side.
 function TheFamilyCrypt(): HoleDef {
+  const entrancePlank = plank([-4, 0, 7], [-0.8, 0, 5.6], 0.85);
+  const exitPlank = plank([0.8, 0, -5.6], [4, 0, -7], 0.85);
   return hole(7, "The Family Crypt", 3, [-4, 0, 7], [4, 0, -7], [
     felt(-6, -9, -2, 9, "#52665b"), felt(2, -9, 6, 9, "#52665b"),
     felt(-2, -9, 2, -5, "#52665b"), felt(-2, 5, 2, 9, "#52665b"),
     ...wall([-6, 9], [-6, -9]), ...wall([-6, 9], [-2, 9]),
-    ...wall([-2, 9], [-2, 5]), ...wall([-2, -5], [-2, -9]),
+    ...wall([-2, 9], [-2, 5], { cut: [entrancePlank] }), ...wall([-2, -5], [-2, -9]),
     ...wall([-2, -9], [6, -9]), ...wall([6, -9], [6, 9]),
     ...wall([6, 9], [2, 9]), ...wall([2, 9], [2, 5]),
     ...wall([2, -5], [2, -9]), ...wall([-2, 5], [2, 5]),
     ...wall([-2, -5], [2, -5]),
+    entrancePlank, exitPlank,
     { kind: "tunnel", entrance: [-0.8, 0, 5.6], entranceDir: [0, -1], exit: [0.8, 0, -5.6], exitDir: [0, -1], speedFactor: 0.82 },
     stone(-4.9, 6, 1.2), stone(4.8, -6, 1.2), ghost(0, 7.2, 0.8),
   ], "Find the crypt entrance: it spits you out beside the cup");
@@ -125,7 +128,7 @@ function TheFamilyCrypt(): HoleDef {
 
 // 8 — A long bridge over the moat, with a safe winding route around the edge.
 function TheMoatBridge(): HoleDef {
-  const bridge = plank([-0.8, 0, 6], [0.8, 0, -6], 0.9);
+  const bridge = plank([-3.5, 0, 7], [3.5, 0, -7], 0.9);
   return hole(8, "The Moat Bridge", 3, [-4, 0, 8], [4, 0, -8], [
     felt(-6, 3, -2, 10, "#53664f"), felt(2, -10, 6, -3, "#53664f"),
     felt(-2, -10, 2, -6, "#53664f"), felt(-2, 6, 2, 10, "#53664f"),
@@ -243,7 +246,7 @@ function Catacombs(): HoleDef {
     ...wall([-2, 9], [-2, 2]), ...wall([-2, 2], [6, 2]),
     ...wall([6, 2], [6, -9]), ...wall([6, -9], [-6, -9]),
     ...wall([-6, -2], [2, -2]),
-    { kind: "tunnel", entrance: [-3.4, 0, -1.1], entranceDir: [1, 0], exit: [3.4, 0, -1.1], exitDir: [1, 0], speedFactor: 0.75 },
+    { kind: "tunnel", entrance: [-3.4, 0, -3.2], entranceDir: [1, 0], exit: [3.4, 0, -3.2], exitDir: [1, 0], speedFactor: 0.75 },
     ...[-4.5, 0, 4.5].map((x) => ({ kind: "post" as const, at: [x, 0, 5] as Vec3, radius: 0.38, height: 1.8, style: "post" as const })),
     stone(-4.8, 7), stone(4.8, -7), ghost(0, -4, 0.8),
   ], "A hidden catacomb passage crosses the central wall");
