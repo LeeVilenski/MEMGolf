@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, useTexture } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
 import Ball from "./Ball";
@@ -51,6 +51,17 @@ function SunLight() {
   );
 }
 
+function HauntedBackdrop() {
+  const texture = useTexture("/haunted-mansion-bg.svg");
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return (
+    <mesh position={[0, 25, -82]} renderOrder={-2}>
+      <planeGeometry args={[190, 107]} />
+      <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+    </mesh>
+  );
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
   const haunted = hole.course === "haunted-mansion";
@@ -76,7 +87,7 @@ export default function Game() {
         <color attach="background" args={[haunted ? "#29283d" : "#bfe6ff"]} />
         <fog attach="fog" args={[haunted ? "#39364f" : "#cfe9f7", 45, haunted ? 135 : 220]} />
         <SkyDome top={haunted ? "#17172c" : "#2f86dd"} horizon={haunted ? "#77718e" : "#bfe6ff"} />
-        {!haunted && <Clouds />}
+        {!haunted && <Clouds />}\n        {haunted && <Suspense fallback={null}><HauntedBackdrop /></Suspense> }
         {haunted && (
           <mesh position={[24, 25, -70]}>
             <sphereGeometry args={[6, 20, 20]} />
