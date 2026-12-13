@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
+import { HAUNTED_MANSION } from "./holes/hauntedMansion";
 
 export type Phase = "ready" | "aiming" | "swinging" | "rolling" | "sunk";
 
@@ -37,6 +38,7 @@ interface GameState {
   nextHole: () => void;
   goToHole: (index: number) => void;
   restartCourse: () => void;
+  selectCourse: (course: HoleDef[]) => void;
 }
 
 let toastCounter = 0;
@@ -92,6 +94,8 @@ export const useGame = create<GameState>((set) => ({
     })),
   restartCourse: () =>
     set((s) => ({ ...freshHole(s.course, 0, s.resetId), scores: s.course.map(() => null), showScorecard: false })),
+  selectCourse: (course) =>
+    set((s) => ({ ...freshHole(course, 0, s.resetId), course, scores: course.map(() => null), showScorecard: false })),
 }));
 
 export function scoreName(strokes: number, par: number): string {
