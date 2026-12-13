@@ -1002,6 +1002,61 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   return out;
 }
 
+/** Raised cemetery banks meet the underside of the mini-golf slab. */
+function HauntedEarthworks({ hole }: { hole: HoleDef }) {
+  const box = useMemo(() => holeBox(hole), [hole]);
+  const geometry = useMemo(() => {
+    const insetY = -FLOOR_THICKNESS;
+    const outerY = DESERT_Y + 0.015;
+    const spread = 6.5;
+    const edges = [
+      [[box.x1, box.z1], [box.x2, box.z1], [box.x1 - spread, box.z1 - spread], [box.x2 + spread, box.z1 - spread]],
+      [[box.x2, box.z1], [box.x2, box.z2], [box.x2 + spread, box.z1 - spread], [box.x2 + spread, box.z2 + spread]],
+      [[box.x2, box.z2], [box.x1, box.z2], [box.x2 + spread, box.z2 + spread], [box.x1 - spread, box.z2 + spread]],
+      [[box.x1, box.z2], [box.x1, box.z1], [box.x1 - spread, box.z2 + spread], [box.x1 - spread, box.z1 - spread]],
+    ] as const;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    for (const [a, b, outerA, outerB] of edges) {
+      const base = positions.length / 3;
+      positions.push(a[0], insetY, a[1], b[0], insetY, b[1], outerA[0], outerY, outerA[1], outerB[0], outerY, outerB[1]);
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }, [box.x1, box.x2, box.z1, box.z2]);
+  const earth = useMemo(() => new THREE.MeshToonMaterial({ color: '#343b35', side: THREE.DoubleSide }), []);
+  const rockMaterial = useMemo(() => toon('#514b55'), []);
+  const rocks = useMemo(() => {
+    const out: { x: number; z: number; s: number; r: number }[] = [];
+    const edges: [number, number, number, number][] = [
+      [box.x1 - 4.5, box.z1 - 5.2, box.x2 + 4.5, box.z1 - 5.2],
+      [box.x2 + 5.2, box.z1 - 4.5, box.x2 + 5.2, box.z2 + 4.5],
+      [box.x1 - 4.5, box.z2 + 5.2, box.x2 + 4.5, box.z2 + 5.2],
+      [box.x1 - 5.2, box.z1 - 4.5, box.x1 - 5.2, box.z2 + 4.5],
+    ];
+    edges.forEach(([x1, z1, x2, z2], edge) => {
+      for (let i = 0; i < 9; i++) {
+        const t = (i + 0.35) / 9;
+        out.push({ x: x1 + (x2 - x1) * t, z: z1 + (z2 - z1) * t, s: 0.55 + ((i * 7 + edge * 3) % 5) * 0.12, r: (i * 1.7 + edge) % 6 });
+      }
+    });
+    return out;
+  }, [box.x1, box.x2, box.z1, box.z2]);
+  return (
+    <group>
+      <mesh geometry={geometry} material={earth} receiveShadow castShadow />
+      {rocks.map((rock, i) => (
+        <mesh key={i} position={[rock.x, DESERT_Y + 0.18, rock.z]} rotation={[0, rock.r, 0]} scale={[rock.s * 1.4, rock.s * 0.75, rock.s]} material={rockMaterial} castShadow receiveShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 export default function Course({ hole }: { hole: HoleDef }) {
   const haunted = hole.course === "haunted-mansion";
   const rects = useMemo(() => footprint(hole), [hole]);
@@ -1016,6 +1071,8 @@ export default function Course({ hole }: { hole: HoleDef }) {
           <planeGeometry args={[400, 400]} />
         </mesh>
       </RigidBody>
+
+      {haunted && <HauntedEarthworks hole={hole} />}
 
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
