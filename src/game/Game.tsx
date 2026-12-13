@@ -87,13 +87,8 @@ export default function Game() {
         <color attach="background" args={[haunted ? "#29283d" : "#bfe6ff"]} />
         <fog attach="fog" args={[haunted ? "#39364f" : "#cfe9f7", 45, haunted ? 135 : 220]} />
         <SkyDome top={haunted ? "#17172c" : "#2f86dd"} horizon={haunted ? "#77718e" : "#bfe6ff"} />
-        {!haunted && <Clouds />}\n        {haunted && <Suspense fallback={null}><HauntedBackdrop /></Suspense> }
-        {haunted && (
-          <mesh position={[24, 25, -70]}>
-            <sphereGeometry args={[6, 20, 20]} />
-            <meshBasicMaterial color="#e9e4c9" />
-          </mesh>
-        )}
+        {!haunted && <Clouds />}
+        {haunted && <Suspense fallback={null}><HauntedBackdrop /></Suspense>}
         <hemisphereLight args={haunted ? ["#c6c4e6", "#353044", 0.85] : ["#ffffff", "#d9a96a", 1.0]} />
         <SunLight />
 
