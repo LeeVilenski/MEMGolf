@@ -23,6 +23,11 @@ import {
 } from "./constants";
 import type { Vec3 } from "./holes/types";
 
+function scaleSpin(body: RapierRigidBody, k: number) {
+  const w = body.angvel();
+  body.setAngvel({ x: w.x * k, y: w.y, z: w.z * k }, true);
+}
+
 function placeAt(body: RapierRigidBody, p: Vec3) {
   body.setTranslation({ x: p[0], y: p[1] + BALL_RADIUS + 0.02, z: p[2] }, true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -86,6 +91,7 @@ export default function Ball() {
       const newH = Math.max(0, hSpeed - ROLLING_RESISTANCE * delta);
       const k = newH / hSpeed;
       b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+      scaleSpin(b, k);
     }
 
     // Cup suck: slow the ball and nudge it in as it rolls over/near the hole.
@@ -100,6 +106,8 @@ export default function Ball() {
         const k = Math.exp(-CUP_PULL_DRAG * w * delta);
         const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * w * delta) / dist : 0;
         b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
+        // Bleed off spin too, or the leftover spin grips the felt and speeds the ball back up.
+        scaleSpin(b, k);
       }
     }
 
