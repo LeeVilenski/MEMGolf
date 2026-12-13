@@ -9,14 +9,14 @@ export const MAX_SHOT_SPEED = 26;
 /**
  * Pull → speed curve: speed = MAX_SHOT_SPEED * power^POWER_CURVE.
  * >1 gives fine control over short putts while full pull still hits hard.
- * (10% pull ≈ 0.4 u/s tap-in, 50% ≈ 7.5, 100% = 26.)
+ * Roll-out on flat felt: 10% ≈ 0.3 units, 25% ≈ 3, 50% ≈ 13, 100% = wall to wall.
  */
-export const POWER_CURVE = 1.8;
+export const POWER_CURVE = 1.5;
 
 /** Exponential slow-down (like air + felt drag). */
-export const BALL_LINEAR_DAMPING = 0.35;
+export const BALL_LINEAR_DAMPING = 0.4;
 /** Constant rolling resistance in units/s². Makes the ball stop cleanly. */
-export const ROLLING_RESISTANCE = 1.6;
+export const ROLLING_RESISTANCE = 0.8;
 
 /** Below this speed for REST_TIME seconds, the ball is considered stopped. */
 export const REST_SPEED = 0.12;

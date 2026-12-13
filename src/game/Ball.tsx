@@ -54,6 +54,8 @@ export default function Ball() {
       const speed = Math.pow(power, POWER_CURVE) * MAX_SHOT_SPEED;
       b.wakeUp();
       b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
+      // Launch it already rolling (no skid), so soft putts don't lose a third of their pace.
+      b.setAngvel({ x: (dz * speed) / BALL_RADIUS, y: 0, z: (-dx * speed) / BALL_RADIUS }, true);
       g.addStroke();
       g.setPhase("rolling");
       restTimer.current = 0;
