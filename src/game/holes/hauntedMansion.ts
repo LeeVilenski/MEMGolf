@@ -24,10 +24,10 @@ const border = (x1: number, z1: number, x2: number, z2: number) =>
   walls([[x1, z1], [x2, z1], [x2, z2], [x1, z2]], { closed: true });
 const hole = (
   number: number, name: string, par: number, tee: Vec3, cup: Vec3,
-  pieces: Piece[], shortcutHint: string, teeAim?: Vec3,
+  pieces: Piece[], _shortcutHint?: string, teeAim?: Vec3,
 ): HoleDef => ({
   id: `hm-${String(number).padStart(2, "0")}`, course, number, name, par, tee, cup,
-  pieces, shortcutHint, teeAim, noScenery: true,
+  pieces, teeAim, noScenery: true,
 });
 
 // 1 — A welcoming straight putt, with a simple moving gate to teach timing.
@@ -107,22 +107,16 @@ function TheGrandBallroom(): HoleDef {
   ], "Bank around the ballroom's outer edge while the chandelier sweeps");
 }
 
-// 7 — A crypt tunnel carries the ball from the entrance to the far side.
+// 7 — A single, fully connected crypt lane. No tunnel or misleading side route.
 function TheFamilyCrypt(): HoleDef {
-  const entrancePlank = plank([-4, 0, 7], [-0.8, 0, 5.6], 0.85);
-  const exitPlank = plank([0.8, 0, -5.6], [4, 0, -7], 0.85);
   return hole(7, "The Family Crypt", 3, [-4, 0, 7], [4, 0, -7], [
-    felt(-6, -9, -2, 9, "#52665b"), felt(2, -9, 6, 9, "#52665b"),
-    felt(-2, -9, 2, -5, "#52665b"), felt(-2, 5, 2, 9, "#52665b"),
-    ...wall([-6, 9], [-6, -9]), ...wall([-6, 9], [-2, 9]),
-    ...wall([-2, 9], [-2, 5], { cut: [entrancePlank] }), ...wall([-2, -5], [-2, -9]),
-    ...wall([-2, -9], [6, -9]), ...wall([6, -9], [6, 9]),
-    ...wall([6, 9], [2, 9]), ...wall([2, 9], [2, 5]),
-    ...wall([2, -5], [2, -9], { cut: [exitPlank] }),
-    entrancePlank, exitPlank,
-    { kind: "tunnel", entrance: [-0.8, 0, 5.6], entranceDir: [0.916, -0.401], exit: [0.8, 0, -5.6], exitDir: [0.916, -0.401], speedFactor: 0.82 },
-    stone(-4.9, 6, 1.2), stone(4.8, -6, 1.2), ghost(0, 7.2, 0.8),
-  ], "Find the crypt entrance: it spits you out beside the cup");
+    felt(-6, -9, 6, 9, "#52665b"), ...border(-6, -9, 6, 9),
+    ...[[-1.6, 3], [1.6, 0], [-1.6, -3]].map(([x, z]) => ({
+      kind: "post" as const, at: [x, 0, z] as Vec3, radius: 0.42, height: 0.75, style: "rock" as const,
+    })),
+    stone(-4.8, 6, 1.2), stone(4.8, -6, 1.2), ghost(0, 7.2, 0.8),
+    coffin(4.7, 5.8, -0.25),
+  ], "");
 }
 
 // 8 — A long bridge over the moat, with a safe winding route around the edge.
