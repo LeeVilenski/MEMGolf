@@ -7,7 +7,7 @@
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "space-station";
+export type Theme = "wild-west" | "pub" | "space-station" | "haunted-mansion";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -119,7 +119,7 @@ export interface SpinnerPiece {
 export interface DecorPiece {
   kind: "decor";
   at: Vec3;
-  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune" | "cliff" | "pitfloor" | "lantern" | "timber";
+  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune" | "cliff" | "pitfloor" | "lantern" | "timber" | "tombstone" | "ghost" | "dead-tree" | "coffin";
   scale?: number;
   rotation?: number;
   text?: string;
