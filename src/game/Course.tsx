@@ -202,7 +202,7 @@ function Strip({ piece }: { piece: StripPiece }) {
         </mesh>
         {piece.style === "plank" &&
           Array.from({ length: Math.floor(length / 0.6) }, (_, i) => (
-            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(haunted ? "#393447" : PALETTE.woodDark)}>
+            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(PALETTE.woodDark)}>
               <boxGeometry args={[piece.width, 0.002, 0.04]} />
             </mesh>
           ))}
