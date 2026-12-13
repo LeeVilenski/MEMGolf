@@ -219,7 +219,7 @@ function Strip({ piece }: { piece: StripPiece }) {
   );
 }
 
-function Wall({ piece }: { piece: WallPiece }) {
+function Wall({ piece, haunted = false }: { piece: WallPiece; haunted?: boolean }) {
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
   const y1 = piece.y ?? 0;
@@ -233,7 +233,8 @@ function Wall({ piece }: { piece: WallPiece }) {
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
-  const mat = useSandstone();
+  const sandstone = useSandstone();
+  const mat = haunted ? toon("#777486") : sandstone;
   return (
     <RigidBody
       type="fixed"
@@ -512,6 +513,75 @@ function Decor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
+  if (piece.item === "tombstone") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 0.72, 0]} material={toon("#777783")} castShadow receiveShadow>
+          <RoundedBox args={[0.9, 1.45, 0.22]} radius={0.16} smoothness={3} />
+        </mesh>
+        <mesh position={[0, 0.73, 0.116]} material={toon("#aaa6a0")}>
+          <boxGeometry args={[0.045, 0.72, 0.012]} />
+        </mesh>
+        <mesh position={[0, 0.73, 0.124]} material={toon("#aaa6a0")}>
+          <boxGeometry args={[0.34, 0.045, 0.012]} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]} material={toon("#4d4b55")}>
+          <boxGeometry args={[1.12, 0.18, 0.42]} />
+        </mesh>
+      </group>
+    );
+  }
+  if (piece.item === "ghost") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 1.15, 0]} material={new THREE.MeshToonMaterial({ color: "#dce8f2", transparent: true, opacity: 0.72 })} castShadow>
+          <sphereGeometry args={[0.62, 12, 10]} />
+        </mesh>
+        <mesh position={[0, 0.72, 0]} material={new THREE.MeshToonMaterial({ color: "#dce8f2", transparent: true, opacity: 0.72 })}>
+          <coneGeometry args={[0.62, 1.0, 12]} />
+        </mesh>
+        {[-0.2, 0.2].map((x) => (
+          <mesh key={x} position={[x, 1.2, 0.54]} material={toon("#343347")}>
+            <sphereGeometry args={[0.075, 8, 8]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "dead-tree") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 1.3, 0]} rotation={[0, 0, -0.08]} material={toon("#493c3d")} castShadow>
+          <cylinderGeometry args={[0.16, 0.28, 2.6, 7]} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <group key={side} position={[side * 0.12, 1.65 + side * 0.2, 0]} rotation={[0, 0, side * -0.75]}>
+            <mesh material={toon("#493c3d")} castShadow>
+              <cylinderGeometry args={[0.075, 0.12, 1.35, 6]} />
+            </mesh>
+            <mesh position={[0, 0.68, 0]} rotation={[0, 0, side * 0.5]} material={toon("#493c3d")}>
+              <cylinderGeometry args={[0.045, 0.07, 0.8, 6]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "coffin") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 0.22, 0]} material={toon("#593a39")} castShadow receiveShadow>
+          <RoundedBox args={[0.9, 0.38, 2.0]} radius={0.12} smoothness={2} />
+        </mesh>
+        <mesh position={[0, 0.43, 0]} material={toon("#81534a")} castShadow>
+          <boxGeometry args={[0.82, 0.08, 1.82]} />
+        </mesh>
+        <mesh position={[0, 0.49, 0]} material={toon("#c1a45e")}>
+          <boxGeometry args={[0.08, 0.035, 0.38]} />
+        </mesh>
+      </group>
+    );
+  }
   return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
 }
 
@@ -703,13 +773,14 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
   const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
+  const haunted = hole.course === "haunted-mansion";
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   return (
     <group>
       {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
       <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
         <CuboidCollider args={[200, 0.5, 200]} />
-        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
+        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(haunted ? "#29283d" : PALETTE.desert)} receiveShadow>
           <planeGeometry args={[400, 400]} />
         </mesh>
       </RigidBody>
@@ -721,7 +792,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":
-            return <Wall key={i} piece={p} />;
+            return <Wall key={i} piece={p} haunted={haunted} />;
           case "post":
             return <Post key={i} piece={p} />;
           case "spinner":
