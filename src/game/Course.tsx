@@ -1,0 +1,322 @@
+"use client";
+
+import { useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import {
+  CuboidCollider,
+  CylinderCollider,
+  RigidBody,
+  type RapierRigidBody,
+} from "@react-three/rapier";
+import type {
+  DecorPiece,
+  FloorPiece,
+  HoleDef,
+  PostPiece,
+  SpinnerPiece,
+  StripPiece,
+  WallPiece,
+} from "./holes/types";
+import { PALETTE, toon } from "./materials";
+import { CUP_RADIUS, DESERT_Y } from "./constants";
+
+const FLOOR_THICKNESS = 0.5;
+const FELT = { friction: 0.8, restitution: 0.05 };
+const BUMPER = { friction: 0.1, restitution: 0.78 };
+
+/** Box material: felt (or plank) on top, wood on the sides. */
+function topSideMaterials(top: string, side: string) {
+  const t = toon(top);
+  const s = toon(side);
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z
+  return [s, s, t, s, s, s];
+}
+
+function Floor({ piece }: { piece: FloorPiece }) {
+  const [cx, cy, cz] = piece.center;
+  const [w, d] = piece.size;
+  const mats = useMemo(() => topSideMaterials(piece.color ?? PALETTE.felt, PALETTE.woodDark), [piece.color]);
+  return (
+    <RigidBody type="fixed" colliders={false} position={[cx, cy - FLOOR_THICKNESS / 2, cz]} {...FELT}>
+      <CuboidCollider args={[w / 2, FLOOR_THICKNESS / 2, d / 2]} />
+      <mesh material={mats} receiveShadow castShadow>
+        <boxGeometry args={[w, FLOOR_THICKNESS, d]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+function Strip({ piece }: { piece: StripPiece }) {
+  const { position, quaternion, length } = useMemo(() => {
+    const from = new THREE.Vector3(...piece.from);
+    const to = new THREE.Vector3(...piece.to);
+    const dir = to.clone().sub(from);
+    const length = dir.length();
+    dir.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    const thickness = 0.2;
+    const position = from.clone().add(to).multiplyScalar(0.5).addScaledVector(up, -thickness / 2);
+    return { position, quaternion: q, length };
+  }, [piece.from, piece.to]);
+
+  const top = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
+  const mats = useMemo(() => topSideMaterials(top, PALETTE.woodDark), [top]);
+
+  // Wooden supports down to the desert floor, purely visual.
+  const supports = useMemo(() => {
+    if (piece.style !== "plank") return [];
+    const out: THREE.Vector3[] = [];
+    const n = Math.max(2, Math.floor(length / 2.2));
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      out.push(new THREE.Vector3(...piece.from).lerp(new THREE.Vector3(...piece.to), t));
+    }
+    return out;
+  }, [piece.style, piece.from, piece.to, length]);
+
+  return (
+    <>
+      <RigidBody type="fixed" colliders={false} position={position} quaternion={quaternion} {...FELT}>
+        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} />
+        <mesh material={mats} receiveShadow castShadow>
+          <boxGeometry args={[piece.width, 0.2, length]} />
+        </mesh>
+        {piece.style === "plank" &&
+          Array.from({ length: Math.floor(length / 0.6) }, (_, i) => (
+            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(PALETTE.woodDark)}>
+              <boxGeometry args={[piece.width, 0.002, 0.04]} />
+            </mesh>
+          ))}
+      </RigidBody>
+      {supports.map((p, i) => {
+        const h = p.y - 0.2 - DESERT_Y;
+        return (
+          <mesh key={i} position={[p.x, DESERT_Y + h / 2, p.z]} material={toon(PALETTE.woodDark)} castShadow>
+            <boxGeometry args={[0.18, h, 0.18]} />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
+function Wall({ piece }: { piece: WallPiece }) {
+  const height = piece.height ?? 0.45;
+  const thickness = piece.thickness ?? 0.25;
+  const y = piece.y ?? 0;
+  const [x1, z1] = piece.from;
+  const [x2, z2] = piece.to;
+  const len = Math.hypot(x2 - x1, z2 - z1) + thickness; // overlap the corners
+  const angle = Math.atan2(x2 - x1, z2 - z1);
+  const mats = useMemo(() => topSideMaterials(PALETTE.woodDark, PALETTE.wood), []);
+  return (
+    <RigidBody
+      type="fixed"
+      colliders={false}
+      position={[(x1 + x2) / 2, y + height / 2, (z1 + z2) / 2]}
+      rotation={[0, angle, 0]}
+      {...BUMPER}
+    >
+      <CuboidCollider args={[thickness / 2, height / 2, len / 2]} />
+      <mesh material={mats} castShadow receiveShadow>
+        <boxGeometry args={[thickness, height, len]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+function CactusMesh({ radius, height }: { radius: number; height: number }) {
+  const m = toon(PALETTE.cactus);
+  return (
+    <group>
+      <mesh position={[0, height / 2, 0]} material={m} castShadow>
+        <cylinderGeometry args={[radius, radius, height, 8]} />
+      </mesh>
+      <mesh position={[0, height, 0]} material={m} castShadow>
+        <sphereGeometry args={[radius, 8, 6]} />
+      </mesh>
+      <mesh position={[radius * 1.6, height * 0.62, 0]} material={m} castShadow>
+        <cylinderGeometry args={[radius * 0.55, radius * 0.55, height * 0.38, 8]} />
+      </mesh>
+      <mesh position={[radius * 1.05, height * 0.45, 0]} rotation={[0, 0, Math.PI / 2]} material={m}>
+        <cylinderGeometry args={[radius * 0.5, radius * 0.5, radius * 1.2, 8]} />
+      </mesh>
+      <mesh position={[-radius * 1.5, height * 0.48, 0]} material={m} castShadow>
+        <cylinderGeometry args={[radius * 0.5, radius * 0.5, height * 0.3, 8]} />
+      </mesh>
+      <mesh position={[-radius * 1.0, height * 0.35, 0]} rotation={[0, 0, Math.PI / 2]} material={m}>
+        <cylinderGeometry args={[radius * 0.45, radius * 0.45, radius * 1.1, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Post({ piece }: { piece: PostPiece }) {
+  const [x, y, z] = piece.at;
+  const { radius, height } = piece;
+  return (
+    <RigidBody type="fixed" colliders={false} position={[x, y, z]} {...BUMPER}>
+      <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} />
+      {piece.style === "cactus" ? (
+        <CactusMesh radius={radius} height={height} />
+      ) : (
+        <group>
+          <mesh position={[0, height / 2, 0]} material={toon(PALETTE.barrel)} castShadow>
+            <cylinderGeometry args={[radius, radius * 1.05, height, 12]} />
+          </mesh>
+          {[0.2, 0.8].map((f) => (
+            <mesh key={f} position={[0, height * f, 0]} material={toon(PALETTE.rail)}>
+              <cylinderGeometry args={[radius * 1.06, radius * 1.06, 0.05, 12]} />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </RigidBody>
+  );
+}
+
+function Spinner({ piece }: { piece: SpinnerPiece }) {
+  const body = useRef<RapierRigidBody>(null);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const e = useMemo(() => new THREE.Euler(), []);
+  const armLen = piece.radius;
+  const armH = 0.32;
+
+  useFrame(({ clock }) => {
+    if (!body.current) return;
+    e.set(0, clock.elapsedTime * piece.speed, 0);
+    q.setFromEuler(e);
+    body.current.setNextKinematicRotation(q);
+  });
+
+  return (
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.at} {...BUMPER}>
+      <CylinderCollider args={[0.4, 0.22]} position={[0, 0.4, 0]} />
+      <mesh position={[0, 0.4, 0]} material={toon(PALETTE.woodDark)} castShadow>
+        <cylinderGeometry args={[0.22, 0.26, 0.8, 10]} />
+      </mesh>
+      {Array.from({ length: piece.arms }, (_, i) => {
+        const a = (i / piece.arms) * Math.PI * 2;
+        return (
+          <group key={i} rotation={[0, a, 0]}>
+            <CuboidCollider args={[0.09, armH / 2, armLen / 2]} position={[0, armH / 2 + 0.04, armLen / 2]} />
+            <mesh position={[0, armH / 2 + 0.04, armLen / 2]} material={toon(PALETTE.wood)} castShadow>
+              <boxGeometry args={[0.18, armH, armLen]} />
+            </mesh>
+          </group>
+        );
+      })}
+      {/* Wagon-wheel rim, decorative, above the ball so it doesn't block. */}
+      <mesh position={[0, 0.78, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(PALETTE.woodDark)}>
+        <torusGeometry args={[armLen * 0.55, 0.05, 6, 24]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+function Decor({ piece }: { piece: DecorPiece }) {
+  const s = piece.scale ?? 1;
+  const rot = piece.rotation ?? 0;
+  if (piece.item === "mesa") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 1, 0]} material={toon(PALETTE.mesa)} castShadow>
+          <cylinderGeometry args={[1.6, 2.2, 2, 7]} />
+        </mesh>
+        <mesh position={[0, 2.05, 0]} material={toon("#d9824f")}>
+          <cylinderGeometry args={[1.6, 1.6, 0.1, 7]} />
+        </mesh>
+      </group>
+    );
+  }
+  if (piece.item === "cactus") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <CactusMesh radius={0.3} height={1.8} />
+      </group>
+    );
+  }
+  // Signpost with an arrow pointing down the shortcut.
+  return (
+    <group position={piece.at} rotation={[0, rot, 0]}>
+      <mesh position={[0, 1.2, 0]} material={toon(PALETTE.woodDark)} castShadow>
+        <boxGeometry args={[0.14, 2.4, 0.14]} />
+      </mesh>
+      <mesh position={[0.35, 2.05, 0.08]} material={toon(PALETTE.plank)} castShadow>
+        <boxGeometry args={[1.1, 0.42, 0.08]} />
+      </mesh>
+      <mesh position={[0.35, 2.05, 0.13]} rotation={[0, 0, -Math.PI / 2]} material={toon(PALETTE.flag)}>
+        <coneGeometry args={[0.14, 0.5, 3]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Cup({ at }: { at: [number, number, number] }) {
+  const flag = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (flag.current) flag.current.rotation.y = Math.sin(clock.elapsedTime * 2.4) * 0.25;
+  });
+  return (
+    <group position={at}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={toon(PALETTE.cup)}>
+        <circleGeometry args={[CUP_RADIUS, 24]} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} material={toon("#ffffff")}>
+        <ringGeometry args={[CUP_RADIUS, CUP_RADIUS + 0.04, 24]} />
+      </mesh>
+      <mesh position={[0, 1.1, 0]} material={toon("#fff8ec")}>
+        <cylinderGeometry args={[0.03, 0.03, 2.2, 6]} />
+      </mesh>
+      <group ref={flag} position={[0, 1.95, 0]}>
+        <mesh position={[0.32, 0, 0]} material={toon(PALETTE.flag)} castShadow>
+          <boxGeometry args={[0.62, 0.4, 0.03]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function TeeMat({ at }: { at: [number, number, number] }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[at[0], at[1] + 0.003, at[2]]} material={toon(PALETTE.feltDark)}>
+      <planeGeometry args={[1.2, 1.2]} />
+    </mesh>
+  );
+}
+
+export default function Course({ hole }: { hole: HoleDef }) {
+  return (
+    <group>
+      {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
+      <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
+        <CuboidCollider args={[200, 0.5, 200]} />
+        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
+          <planeGeometry args={[400, 400]} />
+        </mesh>
+      </RigidBody>
+
+      {hole.pieces.map((p, i) => {
+        switch (p.kind) {
+          case "floor":
+            return <Floor key={i} piece={p} />;
+          case "strip":
+            return <Strip key={i} piece={p} />;
+          case "wall":
+            return <Wall key={i} piece={p} />;
+          case "post":
+            return <Post key={i} piece={p} />;
+          case "spinner":
+            return <Spinner key={i} piece={p} />;
+          case "decor":
+            return <Decor key={i} piece={p} />;
+        }
+      })}
+
+      <TeeMat at={hole.tee} />
+      <Cup at={hole.cup} />
+    </group>
+  );
+}

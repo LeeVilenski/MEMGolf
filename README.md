@@ -1,0 +1,48 @@
+# MEMGolf
+
+Arcade 3D minigolf for mobile, inspired by *3D Ultra Minigolf Adventures*: themed courses, risky hole-in-one shortcuts, and power-ups for messing with your mates.
+
+**Stack:** Next.js (App Router) · react-three-fiber + drei · Rapier physics · Zustand · Vercel (Neon later for saves/leaderboards)
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and turn it landscape.
+
+## Controls
+
+- **Touch the ball and pull back** to aim. Further = harder. Let go to putt. Add a second finger to cancel.
+- **One finger anywhere else** orbits the camera. **Two fingers** zoom.
+- **Overview** flies up for a top-down look at the hole.
+
+## Plan
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Putting physics, touch controls, camera, one test hole (Wild West 1) | ✅ |
+| 2 | Course framework, hole sequence + scorecard, the first 18 holes (Wild West), pass-and-play for 2–4 players | |
+| 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | |
+| 4 | Solo mode: CPU opponents that use power-ups, medals | |
+| 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
+| 6 | The Pub and Space Station courses (18 holes each) | |
+| 7 | Sound, music, menus, polish | |
+
+### Design notes
+
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
+- **Shortcuts:** every hole has a risky route that can give a hole-in-one. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
+- **Lightning:** zaps every ball within range of yours, flinging them away from your ball at speed — could send them out of bounds, further away, or (oops) closer to the hole.
+- **Players:** up to 4 for now.
+- **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
+
+## Adding a hole
+
+Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest01.ts`. Pieces: `floor`, `strip` (ramps / planks), `wall`, `post`, `spinner`, `decor`.
+
+Tuning for the putting feel lives in `src/game/constants.ts`.
+
+Placeholder art is built from simple shapes; the plan is to bring in the free (CC0) Kenney Minigolf Kit models where they help.
