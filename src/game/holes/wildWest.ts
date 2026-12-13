@@ -141,48 +141,37 @@ function rattlesnakePass(): HoleDef {
 
 // ---------------------------------------------------------------- 5
 function minecartExpress(): HoleDef {
-  // Two ride-on carts at course height: putt into the cart, ride, get tipped
-  // out onto the next ledge. Miss the cart and it's a long way down.
+  // A ride-on cart at course height: drop the ball in, ride across the pit,
+  // and get tipped out onto the green. Miss the cart and it's a long way down.
   return {
     id: "ww-05",
     course,
     number: 5,
     name: "Minecart Express",
-    par: 4,
-    tee: [-3, 0, 5],
-    cup: [-2.5, 0, -12],
+    par: 3,
+    tee: [-3, 0, 4.5],
+    cup: [3.6, 0, -4],
     teeAim: [-3, 0, 0],
     setting: "mine",
-    shortcutHint: "Drop it in the cart — it'll tip you onto the next ledge",
+    shortcutHint: "Drop it in the cart — it'll tip you out onto the green",
     pieces: [
-      // Ledge 1 (tee)
-      floor(-5, 0.52, -1.2, 7),
-      ...wall([-5, 7], [-1.2, 7]),
-      ...wall([-5, 0.69], [-5, 7]),
-      ...wall([-1.2, 0.69], [-1.2, 7]),
-      ...wall([-5, 0.69], [-3.85, 0.69]),
-      ...wall([-2.15, 0.69], [-1.2, 0.69]),
-      rideCart([-3, 0, 0], [3, 0, 0], [0, -1], 2.4, 1.4),
+      // Tee ledge
+      floor(-4.5, 0.52, -1.5, 6),
+      ...wall([-4.5, 6], [-1.5, 6]),
+      ...wall([-4.5, 0.69], [-4.5, 6]),
+      ...wall([-1.5, 0.69], [-1.5, 6]),
+      ...wall([-4.5, 0.69], [-3.85, 0.69]),
+      ...wall([-2.15, 0.69], [-1.5, 0.69]),
+      rideCart([-3, 0, 0], [2, 0, 0], [0, -1], 2.2, 1.6),
 
-      // Ledge 2
-      floor(1.2, -7, 7.5, -0.52),
-      ...wall([1.2, -0.69], [2.15, -0.69]),
-      ...wall([3.85, -0.69], [7.5, -0.69]),
-      ...wall([1.2, -0.69], [1.2, -6.83]),
-      ...wall([7.5, -0.69], [7.5, -6.83]),
-      ...wall([1.2, -6.83], [4.65, -6.83]),
-      ...wall([6.35, -6.83], [7.5, -6.83]),
-      barrel(3.2, -4.2),
-      rideCart([5.5, 0, -7.52], [-1, 0, -7.52], [0, -1], 2.6, 1.4),
-
-      // Ledge 3 (green)
-      floor(-4.5, -14, 1.5, -8.04),
-      ...wall([-4.5, -14], [1.5, -14]),
-      ...wall([-4.5, -14], [-4.5, -8.21]),
-      ...wall([1.5, -14], [1.5, -8.21]),
-      ...wall([-4.5, -8.21], [-1.85, -8.21]),
-      ...wall([-0.15, -8.21], [1.5, -8.21]),
-      barrel(-0.4, -11.6),
+      // Green ledge
+      floor(0, -6.5, 5.5, -0.52),
+      ...wall([0, -0.69], [1.15, -0.69]),
+      ...wall([2.85, -0.69], [5.5, -0.69]),
+      ...wall([0, -0.69], [0, -6.5]),
+      ...wall([5.5, -0.69], [5.5, -6.5]),
+      ...wall([0, -6.5], [5.5, -6.5]),
+      barrel(1.6, -4.6),
     ],
   };
 }
@@ -651,8 +640,8 @@ function dustBowl(): HoleDef {
 
 // ---------------------------------------------------------------- 18
 function showdown(): HoleDef {
-  const kick1 = ramp([0, 0, 7.2], [0, 0.4, 6], 1.2);
-  const kick2 = ramp([0, 0, -1.8], [0, 0.4, -3], 1.2);
+  const kick1 = ramp([0, 0, 6.7], [0, 0.5, 5.5], 1.2);
+  const kick2 = ramp([0, 0, -1.8], [0, 0.5, -3], 1.2);
   return {
     id: "ww-18",
     course,
@@ -660,25 +649,25 @@ function showdown(): HoleDef {
     name: "Showdown",
     par: 4,
     tee: [0, 0, 10.5],
-    cup: [1, 0, -10],
+    cup: [1, 0, -9.8],
     shortcutHint: "Two leaps of faith over the canyon",
     pieces: [
-      floor(-4, 6, 4, 12),
-      floor(-8, -7, -4, 12),
+      floor(-4, 5.5, 4, 12),
+      floor(-8, -6.5, -4, 12),
       floor(-2, -3, 2, 2),
-      floor(-8, -12, 4, -7),
+      floor(-8, -12, 4, -6.5),
       kick1,
       kick2,
       ...wall([-8, 12], [4, 12]),
-      ...wall([4, 12], [4, 6]),
-      ...wall([4, 6], [0.85, 6]),
-      ...wall([-0.85, 6], [-4, 6]),
+      ...wall([4, 12], [4, 5.5]),
+      ...wall([4, 5.5], [0.85, 5.5]),
+      ...wall([-0.85, 5.5], [-4, 5.5]),
       ...wall([-8, 12], [-8, -12]),
-      ...wall([-4, 6], [-4, -7]),
+      ...wall([-4, 5.5], [-4, -6.5]),
       ...wall([-8, -12], [4, -12]),
-      ...wall([4, -12], [4, -7]),
-      ...wall([-4, -7], [-2.2, -7]),
-      ...wall([2.2, -7], [4, -7]),
+      ...wall([4, -12], [4, -6.5]),
+      ...wall([-4, -6.5], [-2.2, -6.5]),
+      ...wall([2.2, -6.5], [4, -6.5]),
       ...wall([-2, 2], [-2, -3]),
       ...wall([2, 2], [2, -3]),
       ...wall([-2, -3], [-0.85, -3]),

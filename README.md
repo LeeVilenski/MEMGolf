@@ -41,7 +41,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Wild West (par 56)
+## Wild West (par 55)
 
 | # | Hole | Par | Shortcut |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | 2 | Barrel Run | 2 | Thread the gap between the front barrels |
 | 3 | Up the Mesa | 3 | Narrow plank climbing to the raised green |
 | 4 | Rattlesnake Pass | 3 | Two planks across the S-bend on one line |
-| 5 | Minecart Express | 4 | Open-pit mine: putt into ride-on minecarts that carry you to the next ledge and tip you out |
+| 5 | Minecart Express | 3 | Open-pit mine: putt into a ride-on minecart that carries you across and tips you onto the green |
 | 6 | Bank Job | 3 | Narrow slot in the vault wall |
 | 7 | Canyon Leap | 3 | Kicker jump over the canyon |
 | 8 | Tumbleweed Alley | 3 | Long diagonal through rolling tumbleweeds |

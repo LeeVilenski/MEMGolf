@@ -34,7 +34,7 @@ import { useGame } from "./store";
 
 const FLOOR_THICKNESS = 0.5;
 const FELT = { friction: 0.8, restitution: 0.05 };
-const BUMPER = { friction: 0.1, restitution: 0.78 };
+const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 /** Box material: felt (or plank) on top, wood on the sides. */
 function topSideMaterials(top: string, side: string) {

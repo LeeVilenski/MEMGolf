@@ -100,6 +100,19 @@ export default function Ball() {
     const b = body.current;
     if (!b) return;
     const g = useGame.getState();
+
+    // A ball that stopped on the lip can still topple in afterwards: that counts
+    // as holed with the strokes already taken (no extra putt from inside the cup).
+    if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
+      const p = b.translation();
+      if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) < CUP_RADIUS && p.y < hole.cup[1] - BALL_RADIUS * 0.6) {
+        gameRefs.aim = null;
+        g.setPower(0);
+        g.setPhase("sunk");
+        g.showToast(scoreName(g.strokes, hole.par));
+      }
+      return;
+    }
     if (g.phase !== "rolling") return;
     rollTime.current += delta;
 
@@ -224,7 +237,7 @@ export default function Ball() {
         angularDamping={0.4}
         canSleep={false}
       >
-        <BallCollider args={[BALL_RADIUS]} friction={0.7} restitution={0.45} density={2} />
+        <BallCollider args={[BALL_RADIUS]} friction={0.7} restitution={0.3} density={2} />
         <group ref={visual}>
           <mesh material={toon(PALETTE.ball)} castShadow>
             <sphereGeometry args={[BALL_RADIUS, 20, 14]} />

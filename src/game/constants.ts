@@ -1,7 +1,7 @@
 // Tuning knobs for the putting feel. Keep them all here so they're easy to tweak.
 
 export const BALL_RADIUS = 0.09;
-export const GRAVITY = -22;
+export const GRAVITY = -32;
 export const PHYSICS_STEP = 1 / 120;
 
 /** Ball speed (units/s) at 100% power. */

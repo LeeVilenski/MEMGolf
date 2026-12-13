@@ -145,6 +145,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
   // Let the aim controls hand shots to the golfer, who swings and *then* hits.
   useEffect(() => {
     gameRefs.swing = (x, z, power) => {
+      if (useGame.getState().phase !== "aiming") return;
       const a = anim.current;
       a.shot = { x, z, power };
       a.fired = false;

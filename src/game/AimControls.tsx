@@ -88,7 +88,7 @@ export function AimControls() {
       g.setPower(0);
       if (controlsRef.current) controlsRef.current.enabled = true;
       const hit = gameRefs.swing ?? gameRefs.shoot;
-      if (fire && aim && aim.power > 0.04 && hit) {
+      if (fire && aim && aim.power > 0.04 && hit && g.phase === "aiming") {
         hit(aim.x, aim.z, aim.power);
       } else if (g.phase === "aiming") {
         g.setPhase("ready");
