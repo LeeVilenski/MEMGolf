@@ -183,7 +183,7 @@ export default function Hud() {
           Card
         </button>
         <button className="btn" onClick={() => selectCourse(hole.course === "wild-west" ? HAUNTED_MANSION : WILD_WEST)} aria-label="Switch course">
-          {hole.course === "wild-west" ? "Haunted Mansion" : "Wild West"}
+          Course
         </button>
       </div>
 
