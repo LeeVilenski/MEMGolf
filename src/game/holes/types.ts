@@ -15,6 +15,8 @@ export interface FloorPiece {
   center: Vec3;
   size: Vec2; // [width (x), depth (z)]
   color?: string;
+  /** Top surface look. Default chequered felt. */
+  surface?: "felt" | "water" | "boards";
 }
 
 /**
@@ -48,6 +50,37 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
+  style?: "minecart" | "tumbleweed";
+}
+
+/**
+ * A hollow minecart whose rim is level with the course. Putt the ball into it
+ * and it carries the ball along the track, then tips it out onto the next
+ * section at the far end.
+ */
+export interface RideCartPiece {
+  kind: "ridecart";
+  /** Pick-up end: cart top-centre (y = rim height = course height). */
+  from: Vec3;
+  /** Drop-off end. */
+  to: Vec3;
+  /** World direction (x, z) the cart tips the ball out at `to`. */
+  dumpDir: Vec2;
+  travel: number; // seconds one way
+  wait?: number; // seconds parked at each end
+}
+
+/** Flowing water: carries the ball along `dir` while it's in the water. */
+export interface CurrentPiece {
+  kind: "current";
+  from: Vec2; // rectangle corners (x, z)
+  to: Vec2;
+  /** Water surface height. */
+  y: number;
+  dir: Vec2;
+  speed: number; // flow speed the ball is dragged towards
+  /** How strongly the water grips the ball (per second). Default 1.4. */
+  drag?: number;
 }
 
 /**
@@ -70,7 +103,7 @@ export interface PostPiece {
   at: Vec3;
   radius: number;
   height: number;
-  style?: "cactus" | "barrel" | "post";
+  style?: "cactus" | "barrel" | "post" | "bumper" | "rock";
 }
 
 /** Rotating turnstile / wagon wheel that sweeps the floor. */
@@ -86,12 +119,14 @@ export interface SpinnerPiece {
 export interface DecorPiece {
   kind: "decor";
   at: Vec3;
-  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune";
+  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune" | "cliff" | "pitfloor" | "lantern" | "timber";
   scale?: number;
   rotation?: number;
   text?: string;
-  /** For water: width/depth of the pool or river. */
+  /** For water / cliffs / pit floor: width/depth. */
   size?: Vec2;
+  /** For cliffs: height. */
+  height?: number;
 }
 
 export type Piece =
@@ -101,6 +136,8 @@ export type Piece =
   | PostPiece
   | SpinnerPiece
   | MoverPiece
+  | RideCartPiece
+  | CurrentPiece
   | TunnelPiece
   | DecorPiece;
 
@@ -119,6 +156,8 @@ export interface HoleDef {
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */
   noScenery?: boolean;
+  /** Surroundings: open desert (default) or an open-pit mine. */
+  setting?: "desert" | "mine";
   /** Short description of the risky hole-in-one shortcut, shown on the hole card. */
   shortcutHint?: string;
 }

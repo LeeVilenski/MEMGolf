@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import { useGame, scoreName } from "./store";
-import { gameRefs } from "./refs";
+import { ballInAnyCart, gameRefs } from "./refs";
 import { PALETTE, toon } from "./materials";
 import {
   BALL_LINEAR_DAMPING,
@@ -22,7 +22,25 @@ import {
   CUP_PULL_RADIUS,
   PHYSICS_STEP,
 } from "./constants";
-import type { Vec3 } from "./holes/types";
+import type { Piece, Vec3 } from "./holes/types";
+
+/** Is (x, z) on top of a plank (e.g. a log across a river)? */
+function onBridge(pieces: Piece[], x: number, z: number) {
+  for (const p of pieces) {
+    if (p.kind !== "strip" || p.style !== "plank") continue;
+    const ax = p.from[0];
+    const az = p.from[2];
+    const dx = p.to[0] - ax;
+    const dz = p.to[2] - az;
+    const l2 = dx * dx + dz * dz;
+    const t = ((x - ax) * dx + (z - az) * dz) / l2;
+    if (t < 0 || t > 1) continue;
+    const px = ax + dx * t - x;
+    const pz = az + dz * t - z;
+    if (px * px + pz * pz < (p.width / 2) * (p.width / 2)) return true;
+  }
+  return false;
+}
 
 function scaleSpin(body: RapierRigidBody, k: number) {
   const w = body.angvel();
@@ -40,6 +58,7 @@ export default function Ball() {
   const visual = useRef<THREE.Group>(null);
   const restTimer = useRef(0);
   const rollTime = useRef(0);
+  const stuckInWater = useRef(0);
 
   const hole = useGame((s) => s.hole);
   const resetId = useGame((s) => s.resetId);
@@ -90,11 +109,41 @@ export default function Ball() {
 
     // Rolling resistance: constant deceleration on the horizontal velocity.
     const hSpeed = Math.hypot(v.x, v.z);
-    if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5) {
+    const riding = ballInAnyCart();
+    if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5 && !riding) {
       const newH = Math.max(0, hSpeed - ROLLING_RESISTANCE * delta);
       const k = newH / hSpeed;
       b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
       scaleSpin(b, k);
+    }
+
+    // Flowing water: drag the ball towards the current's speed and direction.
+    for (const piece of hole.pieces) {
+      if (piece.kind !== "current") continue;
+      const [x1, z1] = piece.from;
+      const [x2, z2] = piece.to;
+      if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
+      if (pos.y > piece.y + BALL_RADIUS + 0.03) continue; // airborne / above the water
+      if (onBridge(hole.pieces, pos.x, pos.z)) continue; // on the log
+      const vv = b.linvel();
+      const k = Math.min(1, (piece.drag ?? 1.4) * delta);
+      const nx = vv.x + (piece.dir[0] * piece.speed - vv.x) * k;
+      const nz = vv.z + (piece.dir[1] * piece.speed - vv.z) * k;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      b.setAngvel({ x: nz / BALL_RADIUS, y: 0, z: -nx / BALL_RADIUS }, true);
+      restTimer.current = 0;
+      rollTime.current = 0.1; // never "at rest" while drifting
+      // Pinned against a rock or the log by the current? Count it as washed away.
+      if (Math.hypot(vv.x, vv.z) < 0.35) stuckInWater.current += delta;
+      else stuckInWater.current = 0;
+      if (stuckInWater.current > 1.2) {
+        stuckInWater.current = 0;
+        g.addStroke();
+        g.showToast("Washed away  +1");
+        placeAt(b, g.lastRest);
+        g.setPhase("ready");
+        return;
+      }
     }
 
     // Mine shafts: roll into the entrance, pop out of the exit.
@@ -150,8 +199,8 @@ export default function Ball() {
       return;
     }
 
-    // Come to rest.
-    if (speed < REST_SPEED && rollTime.current > 0.2) {
+    // Come to rest (not while riding in a minecart).
+    if (speed < REST_SPEED && rollTime.current > 0.2 && !riding) {
       restTimer.current += delta;
       if (restTimer.current > REST_TIME) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);

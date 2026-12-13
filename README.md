@@ -41,7 +41,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Wild West (par 54)
+## Wild West (par 56)
 
 | # | Hole | Par | Shortcut |
 |---|---|---|---|
@@ -49,26 +49,26 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | 2 | Barrel Run | 2 | Thread the gap between the front barrels |
 | 3 | Up the Mesa | 3 | Narrow plank climbing to the raised green |
 | 4 | Rattlesnake Pass | 3 | Two planks across the S-bend on one line |
-| 5 | Runaway Minecart | 2 | Time it between two minecarts |
+| 5 | Minecart Express | 4 | Open-pit mine: putt into ride-on minecarts that carry you to the next ledge and tip you out |
 | 6 | Bank Job | 3 | Narrow slot in the vault wall |
 | 7 | Canyon Leap | 3 | Kicker jump over the canyon |
-| 8 | Tumbleweed Alley | 3 | Straight through three wagon wheels |
+| 8 | Tumbleweed Alley | 3 | Long diagonal through rolling tumbleweeds |
 | 9 | High Noon | 4 | Long plank climb to the mesa green |
 | 10 | The Mine Shaft | 3 | Plank spur into a mine shaft that pops out by the cup |
 | 11 | Prickly Pear | 3 | One clear diagonal through the cactus garden |
 | 12 | Boot Hill | 2 | Pace it over the hill |
-| 13 | Railroad Crossing | 3 | Time it through three carts |
+| 13 | The Rapids | 3 | Log across a river whose current sweeps you to a waterfall |
 | 14 | Horseshoe | 3 | Plank across the horseshoe gap |
-| 15 | Stampede | 3 | Gap through three wheels |
+| 15 | Saloon Brawl | 3 | Pinball bumpers on the saloon floor |
 | 16 | Ghost Town | 4 | Mine shaft under the town |
-| 17 | Gold Pan | 3 | Through the wheel and down the funnel |
+| 17 | Dust Bowl | 3 | Half-pipe bowl that sends over-hit putts back |
 | 18 | Showdown | 4 | Two kicker jumps over the canyon |
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
 
 ## Adding a hole
 
-Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest01.ts`. Pieces: `floor`, `strip` (ramps / planks), `wall` (can slope up ramps), `post`, `spinner`, `mover` (minecarts), `tunnel` (mine shafts), `decor`. `src/game/holes/build.ts` has helpers — e.g. `wall(a, b, { cut: [plank] })` cuts a gap wherever a plank passes through. Desert scenery and the Par sign are placed automatically.
+Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest01.ts`. Pieces: `floor`, `strip` (ramps / planks), `wall` (can slope up ramps), `post`, `spinner`, `mover` (minecarts / tumbleweeds), `ridecart` (ride-on minecarts), `current` (flowing water), `tunnel` (mine shafts), `decor`. Posts can be `cactus`, `barrel`, `bumper` or `rock`; floors can be felt, `water` or `boards`; `setting: "mine"` swaps the desert for an open-pit mine. `src/game/holes/build.ts` has helpers — e.g. `wall(a, b, { cut: [plank] })` cuts a gap wherever a plank passes through. Desert scenery and the Par sign are placed automatically.
 
 Tuning for the putting feel lives in `src/game/constants.ts`.
 

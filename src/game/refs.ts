@@ -14,10 +14,18 @@ export const gameRefs: {
   aim: { x: number; z: number; power: number } | null;
   /** Ball position in page pixels (used by tests / tutorials). */
   ballScreen: (() => { x: number; y: number } | null) | null;
+  /** Ride-on minecarts report whether they're holding the ball (it isn't "at rest" then). */
+  cartHolding: Map<number, boolean>;
 } = {
+  cartHolding: new Map(),
   ballScreen: null,
   ball: null,
   shoot: null,
   swing: null,
   aim: null,
 };
+
+export function ballInAnyCart() {
+  for (const v of gameRefs.cartHolding.values()) if (v) return true;
+  return false;
+}

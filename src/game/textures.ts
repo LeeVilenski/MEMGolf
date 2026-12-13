@@ -90,3 +90,35 @@ export function repeated(tex: THREE.Texture, rx: number, ry: number) {
   t.needsUpdate = true;
   return t;
 }
+
+/** Saloon floorboards. */
+export function boardsTexture() {
+  return canvasTexture("boards", 128, 128, (ctx) => {
+    const tones = ["#a8682f", "#9a5d28", "#b47436", "#8f5524"];
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = tones[i];
+      ctx.fillRect(0, i * 32, 128, 32);
+      ctx.fillStyle = "#5b3417";
+      ctx.fillRect(0, i * 32 + 30, 128, 2);
+      ctx.fillRect(((i * 53) % 100) + 10, i * 32, 2, 30);
+    }
+  });
+}
+
+/** Rippling water with foam streaks (scrolled to show the current). */
+export function waterTexture() {
+  return canvasTexture("water", 128, 128, (ctx) => {
+    ctx.fillStyle = "#3a9bd8";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 7; i++) {
+      const y = 9 + i * 18;
+      const x = (i * 37) % 90;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 12, y - 4, x + 30, y);
+      ctx.stroke();
+    }
+  });
+}

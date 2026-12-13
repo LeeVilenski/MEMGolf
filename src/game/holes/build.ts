@@ -1,6 +1,8 @@
 // Little helpers that make hole layouts readable.
 import type {
+  CurrentPiece,
   DecorPiece,
+  RideCartPiece,
   FloorPiece,
   MoverPiece,
   PostPiece,
@@ -160,4 +162,24 @@ export function extend(s: StripPiece, by = 0.25): StripPiece {
     from: [s.from[0] - d[0] * k, s.from[1] - d[1] * k, s.from[2] - d[2] * k],
     to: [s.to[0] + d[0] * k, s.to[1] + d[1] * k, s.to[2] + d[2] * k],
   };
+}
+
+export function tumbleweed(from: Vec3, to: Vec3, period: number, phase = 0, size = 0.9): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "tumbleweed", size: [size, size, size] };
+}
+
+export function rideCart(from: Vec3, to: Vec3, dumpDir: Vec2, travel = 2.4, wait = 1.4): RideCartPiece {
+  return { kind: "ridecart", from, to, dumpDir, travel, wait };
+}
+
+export function current(x1: number, z1: number, x2: number, z2: number, y: number, dir: Vec2, speed: number): CurrentPiece {
+  return { kind: "current", from: [x1, z1], to: [x2, z2], y, dir, speed };
+}
+
+export function bumper(x: number, z: number, y = 0, radius = 0.45): PostPiece {
+  return { kind: "post", at: [x, y, z], radius, height: 0.5, style: "bumper" };
+}
+
+export function rock(x: number, z: number, y = 0, radius = 0.4): PostPiece {
+  return { kind: "post", at: [x, y, z], radius, height: 0.5, style: "rock" };
 }

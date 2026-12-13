@@ -3,6 +3,11 @@
 import type { HoleDef, Piece, Vec3 } from "./types";
 import {
   atX,
+  bumper,
+  current,
+  rideCart,
+  rock,
+  tumbleweed,
   atZ,
   barrel,
   cactus,
@@ -57,7 +62,7 @@ function upTheMesa(): HoleDef {
   const tee: Vec3 = [1, 0, 9.5];
   const cup: Vec3 = [1, 1, -7];
   const main = ramp([-4, 0, 2], [-4, 1, -3], 3);
-  const narrow = plank([1, 0, 2], [1, 1, -3], 0.8);
+  const narrow = plank([1, 0, 2], [1, 1, -3], 0.5);
   return {
     id: "ww-03",
     course,
@@ -101,8 +106,8 @@ function upTheMesa(): HoleDef {
 function rattlesnakePass(): HoleDef {
   const tee: Vec3 = [0, 0, 8.5];
   const cup: Vec3 = [8, 0, -8];
-  const p1 = extend(plank(atX(tee, cup, 2), atZ(tee, cup, 2), 0.9));
-  const p2 = extend(plank(atZ(tee, cup, -2), atX(tee, cup, 6), 0.9));
+  const p1 = extend(plank(atX(tee, cup, 2), atZ(tee, cup, 2), 0.45));
+  const p2 = extend(plank(atZ(tee, cup, -2), atX(tee, cup, 6), 0.45));
   return {
     id: "ww-04",
     course,
@@ -135,29 +140,49 @@ function rattlesnakePass(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 5
-function runawayMinecart(): HoleDef {
+function minecartExpress(): HoleDef {
+  // Two ride-on carts at course height: putt into the cart, ride, get tipped
+  // out onto the next ledge. Miss the cart and it's a long way down.
   return {
     id: "ww-05",
     course,
     number: 5,
-    name: "Runaway Minecart",
-    par: 2,
-    tee: [0, 0, 7.5],
-    cup: [0, 0, -7],
-    shortcutHint: "Time your putt between the carts",
+    name: "Minecart Express",
+    par: 4,
+    tee: [-3, 0, 5],
+    cup: [-2.5, 0, -12],
+    teeAim: [-3, 0, 0],
+    setting: "mine",
+    shortcutHint: "Drop it in the cart — it'll tip you onto the next ledge",
     pieces: [
-      floor(-2.5, -9, 2.5, 9),
-      ...walls(
-        [
-          [-2.5, -9],
-          [2.5, -9],
-          [2.5, 9],
-          [-2.5, 9],
-        ],
-        { closed: true },
-      ),
-      minecart([-1.75, 0, 1], [1.75, 0, 1], 3.2),
-      minecart([1.75, 0, -3], [-1.75, 0, -3], 2.5, 0.3),
+      // Ledge 1 (tee)
+      floor(-5, 0.52, -1.2, 7),
+      ...wall([-5, 7], [-1.2, 7]),
+      ...wall([-5, 0.69], [-5, 7]),
+      ...wall([-1.2, 0.69], [-1.2, 7]),
+      ...wall([-5, 0.69], [-3.85, 0.69]),
+      ...wall([-2.15, 0.69], [-1.2, 0.69]),
+      rideCart([-3, 0, 0], [3, 0, 0], [0, -1], 2.4, 1.4),
+
+      // Ledge 2
+      floor(1.2, -7, 7.5, -0.52),
+      ...wall([1.2, -0.69], [2.15, -0.69]),
+      ...wall([3.85, -0.69], [7.5, -0.69]),
+      ...wall([1.2, -0.69], [1.2, -6.83]),
+      ...wall([7.5, -0.69], [7.5, -6.83]),
+      ...wall([1.2, -6.83], [4.65, -6.83]),
+      ...wall([6.35, -6.83], [7.5, -6.83]),
+      barrel(3.2, -4.2),
+      rideCart([5.5, 0, -7.52], [-1, 0, -7.52], [0, -1], 2.6, 1.4),
+
+      // Ledge 3 (green)
+      floor(-4.5, -14, 1.5, -8.04),
+      ...wall([-4.5, -14], [1.5, -14]),
+      ...wall([-4.5, -14], [-4.5, -8.21]),
+      ...wall([1.5, -14], [1.5, -8.21]),
+      ...wall([-4.5, -8.21], [-1.85, -8.21]),
+      ...wall([-0.15, -8.21], [1.5, -8.21]),
+      barrel(-0.4, -11.6),
     ],
   };
 }
@@ -232,23 +257,28 @@ function tumbleweedAlley(): HoleDef {
     number: 8,
     name: "Tumbleweed Alley",
     par: 3,
-    tee: [0, 0, 9.5],
-    cup: [0, 0, -9.5],
-    shortcutHint: "Straight down the middle — if the wheels let you",
+    tee: [-3.5, 0, 7.5],
+    cup: [3, 0, -7],
+    shortcutHint: "Dodge the tumbleweeds on the long diagonal",
     pieces: [
-      floor(-2.2, -11, 2.2, 11),
+      floor(-5, -9, 5, 9),
       ...walls(
         [
-          [-2.2, -11],
-          [2.2, -11],
-          [2.2, 11],
-          [-2.2, 11],
+          [-5, -9],
+          [5, -9],
+          [5, 9],
+          [-5, 9],
         ],
         { closed: true },
       ),
-      spinner(-0.9, 4.5, 1.1, 1.3),
-      spinner(0.9, -0.5, 1.1, -1.5),
-      spinner(-0.9, -5.5, 1.1, 1.7),
+      tumbleweed([-4.2, 0, 3.4], [4.2, 0, 1.2], 4.2),
+      tumbleweed([4.2, 0, -1.2], [-4.2, 0, -3.2], 3.4, 0.4, 1.0),
+      tumbleweed([-4, 0, -6.2], [3.8, 0, -4.8], 5, 0.7, 0.8),
+      tumbleweed([1.5, 0, 7.6], [1.5, 0, 4.4], 2.6, 0.2, 0.7),
+      cactus(2.6, 5.2),
+      cactus(-2.4, -0.6, 0, 0.3, 1.1),
+      barrel(-3.8, -7.6),
+      barrel(4, 7.6),
     ],
   };
 }
@@ -258,7 +288,7 @@ function highNoon(): HoleDef {
   const tee: Vec3 = [-4, 0, 8.5];
   const cup: Vec3 = [4, 1.2, -9];
   const main = ramp([-4.5, 0, 0], [-4.5, 1.2, -5], 3);
-  const pk = plank(atZ(tee, cup, 0, 0), atZ(tee, cup, -5, 1.2), 0.9);
+  const pk = plank(atZ(tee, cup, 0, 0), atZ(tee, cup, -5, 1.2), 0.5);
   return {
     id: "ww-09",
     course,
@@ -303,7 +333,7 @@ function highNoon(): HoleDef {
 function mineShaftHole(): HoleDef {
   const tee: Vec3 = [-4, 0, 6.5];
   const entrance: Vec3 = [0.2, 0, 5.2];
-  const spur = plank(atX(tee, entrance, -2.3), entrance, 0.8);
+  const spur = plank(atX(tee, entrance, -2.3), entrance, 0.45);
   const inDir: [number, number] = [entrance[0] - tee[0], entrance[2] - tee[2]];
   const l = Math.hypot(inDir[0], inDir[1]);
   return {
@@ -426,30 +456,38 @@ function bootHill(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 13
-function railroadCrossing(): HoleDef {
+function theRapids(): HoleDef {
+  const tee: Vec3 = [2.5, 0, 7];
+  const cup: Vec3 = [-3, 0, -6.5];
+  const log = extend(plank(atZ(tee, cup, 1.5, 0.012), atZ(tee, cup, -1.5, 0.012), 0.4), 0.3);
   return {
     id: "ww-13",
     course,
     number: 13,
-    name: "Railroad Crossing",
+    name: "The Rapids",
     par: 3,
-    tee: [0, 0, 8.5],
-    cup: [0, 0, -8.5],
-    shortcutHint: "Three carts, one gap — time it perfectly",
+    tee,
+    cup,
+    shortcutHint: "Walk the log across — the river takes everything else",
     pieces: [
-      floor(-2.5, -10, 2.5, 10),
-      ...walls(
-        [
-          [-2.5, -10],
-          [2.5, -10],
-          [2.5, 10],
-          [-2.5, 10],
-        ],
-        { closed: true },
-      ),
-      minecart([-1.75, 0, 4], [1.75, 0, 4], 2.6),
-      minecart([1.75, 0, 0], [-1.75, 0, 0], 3.3, 0.4),
-      minecart([-1.75, 0, -4], [1.75, 0, -4], 2.9, 0.75),
+      floor(-6, 1.5, 6, 9),
+      { ...floor(-6, -1.5, 6, 1.5), surface: "water" },
+      floor(-6, -10, 6, -1.5),
+      current(-6, -1.5, 6, 1.5, 0, [1, 0], 2.5),
+      log,
+      ...wall([-6, 9], [6, 9]),
+      ...wall([-6, 9], [-6, -10]),
+      ...wall([-6, -10], [6, -10]),
+      ...wall([6, 9], [6, 1.5]),
+      ...wall([6, -1.5], [6, -10]),
+      // (the river's east end is open — over the waterfall)
+      rock(-3.6, 0.5),
+      rock(0.8, -0.6, 0, 0.35),
+      rock(3.8, 0.6, 0, 0.45),
+      cactus(-4.6, 5.5),
+      barrel(4.2, -7.5),
+      { kind: "decor", item: "water", at: [9, -1.19, 0], size: [5, 7] },
+      sign(7, 4.5, "WATERFALL", -0.6),
     ],
   };
 }
@@ -458,7 +496,7 @@ function railroadCrossing(): HoleDef {
 function horseshoe(): HoleDef {
   const tee: Vec3 = [-3.5, 0, 6.5];
   const cup: Vec3 = [3.5, 0, 6];
-  const pl = extend(plank(atX(tee, cup, -2), atX(tee, cup, 2), 0.7));
+  const pl = extend(plank(atX(tee, cup, -2), atX(tee, cup, 2), 0.4));
   return {
     id: "ww-14",
     course,
@@ -489,32 +527,39 @@ function horseshoe(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 15
-function stampede(): HoleDef {
+function saloonBrawl(): HoleDef {
   return {
     id: "ww-15",
     course,
     number: 15,
-    name: "Stampede",
+    name: "Saloon Brawl",
     par: 3,
-    tee: [0, 0, 8.5],
-    cup: [0, 0, -8],
-    shortcutHint: "Find the gap in the stampede",
+    tee: [0, 0, 6.5],
+    cup: [0, 0, -5.6],
+    shortcutHint: "Bounce it off the bumpers",
     pieces: [
-      floor(-3, -10, 3, 10),
+      { ...floor(-5, -8, 5, 8), surface: "boards" },
       ...walls(
         [
-          [-3, -10],
-          [3, -10],
-          [3, 10],
-          [-3, 10],
+          [-5, -8],
+          [5, -8],
+          [5, 8],
+          [-5, 8],
         ],
         { closed: true },
       ),
-      spinner(-1.4, 3, 1.25, 1.6),
-      spinner(1.4, 3, 1.25, -1.6),
-      spinner(0, -2.5, 1.6, 1.2),
-      barrel(-1.9, -5.5),
-      barrel(1.9, -5.5),
+      bumper(0, 1.8, 0, 0.5),
+      bumper(-2.6, 2.8),
+      bumper(2.6, 2.8),
+      bumper(-1.6, -0.6),
+      bumper(1.6, -0.6),
+      bumper(0, -2.4, 0, 0.4),
+      // Slingshot walls guarding the cup
+      ...wall([-2.4, -3.6], [-0.9, -4.7]),
+      ...wall([2.4, -3.6], [0.9, -4.7]),
+      barrel(-4.2, -7.2),
+      barrel(4.2, -7.2),
+      barrel(-4.2, 7.2),
     ],
   };
 }
@@ -524,7 +569,7 @@ function ghostTown(): HoleDef {
   const tee: Vec3 = [-4, 0, 8.5];
   const entrance: Vec3 = [-1, 0, -4.4];
   const rampC = ramp([4, 0, -2], [4, 0.6, -5], 4);
-  const spur = plank(atZ(tee, entrance, -1.7), entrance, 0.8);
+  const spur = plank(atZ(tee, entrance, -1.7), entrance, 0.45);
   const inDir: [number, number] = [entrance[0] - tee[0], entrance[2] - tee[2]];
   const l = Math.hypot(inDir[0], inDir[1]);
   return {
@@ -569,30 +614,37 @@ function ghostTown(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 17
-function goldPan(): HoleDef {
+function dustBowl(): HoleDef {
+  const down = ramp([0, 0.8, 6], [0, 0, 2], 5);
+  const up = ramp([0, 0, -4], [0, 0.8, -8], 5);
   return {
     id: "ww-17",
     course,
     number: 17,
-    name: "Gold Pan",
+    name: "Dust Bowl",
     par: 3,
-    tee: [0, 0, 8.5],
-    cup: [0, 0, -9.2],
-    shortcutHint: "Straight through the wagon wheel and down the pan",
+    tee: [0, 0.8, 9.5],
+    cup: [1.1, 0, -2],
+    shortcutHint: "Too hard and the bowl sends it back — use that",
     pieces: [
-      floor(-4, -6, 4, 10),
-      floor(-1, -11, 1, -6),
-      ...wall([-4, 10], [4, 10]),
-      ...wall([-4, 10], [-4, -2]),
-      ...wall([4, 10], [4, -2]),
-      ...wall([-4, -2], [-0.8, -6]),
-      ...wall([4, -2], [0.8, -6]),
-      ...wall([-0.8, -6], [-0.8, -11]),
-      ...wall([0.8, -6], [0.8, -11]),
-      ...wall([-0.8, -11], [0.8, -11]),
-      spinner(0, 0, 1.7, 1.3),
-      cactus(-2.6, 5),
-      cactus(2.7, 4.2, 0, 0.3, 1.1),
+      floor(-2.5, 6, 2.5, 11, 0.8),
+      down,
+      floor(-2.5, -4, 2.5, 2),
+      up,
+      floor(-2.5, -10, 2.5, -8, 0.8),
+      ...wall([-2.5, 11], [2.5, 11], { y: 0.8 }),
+      ...wall([-2.5, 6], [-2.5, 11], { y: 0.8 }),
+      ...wall([2.5, 6], [2.5, 11], { y: 0.8 }),
+      ...rampWalls(down),
+      ...wall([-2.5, 2], [-2.5, -4]),
+      ...wall([2.5, 2], [2.5, -4]),
+      ...rampWalls(up),
+      ...wall([-2.5, -8], [-2.5, -10], { y: 0.8 }),
+      ...wall([2.5, -8], [2.5, -10], { y: 0.8 }),
+      ...wall([-2.5, -10], [2.5, -10], { y: 0.8 }),
+      cactus(-1.2, 0.4, 0, 0.3, 1.1),
+      rock(0.2, -0.5, 0, 0.3),
+      barrel(-1.6, -3.1),
     ],
   };
 }
@@ -644,7 +696,7 @@ export const WILD_WEST: HoleDef[] = [
   barrelRun(),
   upTheMesa(),
   rattlesnakePass(),
-  runawayMinecart(),
+  minecartExpress(),
   bankJob(),
   canyonLeap(),
   tumbleweedAlley(),
@@ -652,10 +704,10 @@ export const WILD_WEST: HoleDef[] = [
   mineShaftHole(),
   pricklyPear(),
   bootHill(),
-  railroadCrossing(),
+  theRapids(),
   horseshoe(),
-  stampede(),
+  saloonBrawl(),
   ghostTown(),
-  goldPan(),
+  dustBowl(),
   showdown(),
 ];

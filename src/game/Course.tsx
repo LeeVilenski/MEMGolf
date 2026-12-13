@@ -4,15 +4,18 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
+  BallCollider,
   CuboidCollider,
   CylinderCollider,
   RigidBody,
   TrimeshCollider,
+  useBeforePhysicsStep,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import type {
   DecorPiece,
   FloorPiece,
+  CurrentPiece,
   HoleDef,
   MoverPiece,
   PostPiece,
@@ -23,8 +26,9 @@ import type {
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, checkerTexture, repeated, signTexture } from "./textures";
-import { CUP_DEPTH, CUP_RADIUS, DESERT_Y } from "./constants";
+import { bandTexture, boardsTexture, checkerTexture, repeated, signTexture, waterTexture } from "./textures";
+import RideCart from "./RideCart";
+import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useGame } from "./store";
 
@@ -105,12 +109,14 @@ function CupFloor({ piece, cup }: { piece: FloorPiece; cup: [number, number, num
   }, [w, d, hx, hz]);
 
   const mats = useMemo(() => {
-    const felt = new THREE.MeshToonMaterial({
-      map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1),
-      gradientMap: (side as THREE.MeshToonMaterial).gradientMap,
-    });
-    return [felt, side];
-  }, [piece.color, side]);
+    // Extrude UVs are in world units: 1 repeat per unit for felt, per 2 units for boards.
+    const map =
+      piece.surface === "boards"
+        ? repeated(boardsTexture(), 0.5, 0.5)
+        : repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1);
+    const top = new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
+    return [top, side];
+  }, [piece.color, piece.surface, side]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
@@ -143,16 +149,31 @@ function PlainFloor({ piece }: { piece: FloorPiece }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
   const side = useSandstone();
+  const surface = piece.surface ?? "felt";
   const mats = useMemo(() => {
-    // One chequer square = 0.5 units, like a real carpet course.
-    const top = new THREE.MeshToonMaterial({
-      map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), w / 1, d / 1),
-      gradientMap: (side as THREE.MeshToonMaterial).gradientMap,
-    });
+    const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
+    let top: THREE.Material;
+    if (surface === "boards") {
+      top = new THREE.MeshToonMaterial({ map: repeated(boardsTexture(), w / 2, d / 2), gradientMap });
+    } else if (surface === "water") {
+      top = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
+    } else {
+      // One chequer square = 0.5 units, like a real carpet course.
+      top = new THREE.MeshToonMaterial({
+        map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), w / 1, d / 1),
+        gradientMap,
+      });
+    }
     return [side, side, top, side, side, side];
-  }, [w, d, piece.color, side]);
+  }, [w, d, piece.color, side, surface]);
   return (
-    <RigidBody type="fixed" colliders={false} position={[cx, cy - FLOOR_THICKNESS / 2, cz]} {...FELT}>
+    <RigidBody
+      type="fixed"
+      colliders={false}
+      position={[cx, cy - FLOOR_THICKNESS / 2, cz]}
+      {...FELT}
+      friction={surface === "water" ? 0.3 : FELT.friction}
+    >
       <CuboidCollider args={[w / 2, FLOOR_THICKNESS / 2, d / 2]} />
       <mesh material={mats} receiveShadow castShadow>
         <boxGeometry args={[w, FLOOR_THICKNESS, d]} />
@@ -257,27 +278,78 @@ function Wall({ piece }: { piece: WallPiece }) {
   );
 }
 
-/** Minecart rolling back and forth on a little track. */
+/** Minecart (or tumbleweed) rolling back and forth. */
 function Mover({ piece }: { piece: MoverPiece }) {
   const body = useRef<RapierRigidBody>(null);
-  const [w, h, d] = piece.size ?? [1.1, 0.55, 0.8];
+  const weed = useRef<THREE.Group>(null);
+  const isWeed = piece.style === "tumbleweed";
+  const [w, h, d] = piece.size ?? (isWeed ? [0.9, 0.9, 0.9] : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
   const tmp = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ clock }) => {
+  const last = useRef(new THREE.Vector3().copy(from));
+  const rollAxis = useMemo(() => {
+    const dir = to.clone().sub(from).normalize();
+    return new THREE.Vector3(dir.z, 0, -dir.x); // up × dir
+  }, [from, to]);
+  const time = useRef(0);
+  useBeforePhysicsStep(() => {
     if (!body.current) return;
-    const t = ((clock.elapsedTime / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
+    time.current += PHYSICS_STEP;
+    const t = ((time.current / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
     const s = 0.5 - 0.5 * Math.cos(t * Math.PI * 2); // ease back and forth
     tmp.copy(from).lerp(to, s);
-    tmp.y += h / 2 + 0.06;
+    tmp.y += h / 2 + (isWeed ? 0.02 : 0.06);
     body.current.setNextKinematicTranslation(tmp);
+    if (weed.current) {
+      // Roll the tumbleweed by the distance travelled.
+      const moved = tmp.clone().sub(last.current);
+      const sign = Math.sign(moved.dot(to.clone().sub(from)));
+      weed.current.rotateOnWorldAxis(rollAxis, (sign * moved.length()) / (w / 2));
+      last.current.copy(tmp);
+    }
   });
   const track = useMemo(() => {
     const len = from.distanceTo(to) + w + 0.6;
     const mid = from.clone().add(to).multiplyScalar(0.5);
     return { len, mid };
   }, [from, to, w]);
+
+  if (isWeed) {
+    return (
+      <RigidBody
+        ref={body}
+        type="kinematicPosition"
+        colliders={false}
+        position={[piece.from[0], piece.from[1] + h / 2 + 0.02, piece.from[2]]}
+        {...BUMPER}
+      >
+        <BallCollider args={[w / 2]} />
+        <group ref={weed}>
+          <mesh material={toon("#b88a4e")} castShadow>
+            <icosahedronGeometry args={[w / 2, 1]} />
+          </mesh>
+          {Array.from({ length: 14 }, (_, i) => {
+            const a = i * 2.39996;
+            const y = 1 - (i / 13) * 2;
+            const r = Math.sqrt(1 - y * y);
+            return (
+              <mesh
+                key={i}
+                position={[Math.cos(a) * r * w * 0.45, y * w * 0.45, Math.sin(a) * r * w * 0.45]}
+                rotation={[a, i, a * 0.5]}
+                material={toon("#8d6533")}
+              >
+                <torusGeometry args={[w * 0.22, 0.025, 4, 10]} />
+              </mesh>
+            );
+          })}
+        </group>
+      </RigidBody>
+    );
+  }
+
   return (
     <>
       {/* Rails */}
@@ -394,11 +466,67 @@ function CactusMesh({ radius, height }: { radius: number; height: number }) {
 function Post({ piece }: { piece: PostPiece }) {
   const [x, y, z] = piece.at;
   const { radius, height } = piece;
+  const flash = useRef(0);
+  const cap = useRef<THREE.Mesh>(null);
+  const isBumper = piece.style === "bumper";
+
+  useFrame((_, dt) => {
+    if (!isBumper || !cap.current) return;
+    flash.current = Math.max(0, flash.current - dt * 4);
+    const s = 1 + flash.current * 0.25;
+    cap.current.scale.set(s, 1, s);
+  });
+
   return (
-    <RigidBody type="fixed" colliders={false} position={[x, y, z]} {...BUMPER}>
+    <RigidBody
+      type="fixed"
+      colliders={false}
+      position={[x, y, z]}
+      {...BUMPER}
+      restitution={isBumper ? 1 : BUMPER.restitution}
+      onCollisionEnter={
+        isBumper
+          ? ({ other }) => {
+              // Saloon bumper: kick the ball away hard.
+              const b = other.rigidBody;
+              if (!b || b !== gameRefs.ball) return;
+              const p = b.translation();
+              let nx = p.x - x;
+              let nz = p.z - z;
+              const l = Math.hypot(nx, nz) || 1;
+              nx /= l;
+              nz /= l;
+              const v = b.linvel();
+              const out = Math.max(0, v.x * nx + v.z * nz);
+              const kick = 3.2;
+              b.setLinvel({ x: v.x + nx * (kick - out * 0.2), y: v.y, z: v.z + nz * (kick - out * 0.2) }, true);
+              flash.current = 1;
+            }
+          : undefined
+      }
+    >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} />
       {piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
+      ) : isBumper ? (
+        <group>
+          <mesh position={[0, height * 0.35, 0]} material={toon("#7a1d1d")} castShadow>
+            <cylinderGeometry args={[radius * 0.92, radius, height * 0.7, 16]} />
+          </mesh>
+          <mesh ref={cap} position={[0, height * 0.72, 0]} material={toon("#e23b3b")} castShadow>
+            <cylinderGeometry args={[radius * 1.05, radius * 1.05, height * 0.2, 16]} />
+          </mesh>
+          <mesh position={[0, height * 0.84, 0]} material={toon("#f2c230")}>
+            <cylinderGeometry args={[radius * 0.55, radius * 0.7, height * 0.08, 16]} />
+          </mesh>
+          <mesh position={[0, height * 0.45, 0]} material={toon("#f2c230")}>
+            <torusGeometry args={[radius * 0.97, 0.03, 6, 20]} />
+          </mesh>
+        </group>
+      ) : piece.style === "rock" ? (
+        <mesh position={[0, height * 0.4, 0]} scale={[1, height / (radius * 2), 1]} material={toon("#8d7966")} castShadow>
+          <dodecahedronGeometry args={[radius * 1.05, 0]} />
+        </mesh>
       ) : (
         <group>
           <mesh position={[0, height / 2, 0]} material={toon(PALETTE.barrel)} castShadow>
@@ -415,6 +543,31 @@ function Post({ piece }: { piece: PostPiece }) {
   );
 }
 
+/** Scrolling foam on a stretch of flowing water (the push itself is in Ball). */
+function Current({ piece }: { piece: CurrentPiece }) {
+  const [x1, z1] = piece.from;
+  const [x2, z2] = piece.to;
+  const w = Math.abs(x2 - x1);
+  const d = Math.abs(z2 - z1);
+  const mat = useMemo(() => {
+    const map = repeated(waterTexture(), w / 2, d / 2);
+    return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false });
+  }, [w, d, piece.dir]);
+  useFrame((_, dt) => {
+    const m = mat.map;
+    if (m) {
+      // Plane U runs along +x, V along -z.
+      m.offset.x -= dt * piece.dir[0] * piece.speed * 0.25;
+      m.offset.y += dt * piece.dir[1] * piece.speed * 0.25;
+    }
+  });
+  return (
+    <mesh position={[(x1 + x2) / 2, piece.y + 0.006, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat}>
+      <planeGeometry args={[w, d]} />
+    </mesh>
+  );
+}
+
 function Spinner({ piece }: { piece: SpinnerPiece }) {
   const body = useRef<RapierRigidBody>(null);
   const q = useMemo(() => new THREE.Quaternion(), []);
@@ -422,9 +575,11 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   const armLen = piece.radius;
   const armH = 0.32;
 
-  useFrame(({ clock }) => {
+  const time = useRef(0);
+  useBeforePhysicsStep(() => {
     if (!body.current) return;
-    e.set(0, clock.elapsedTime * piece.speed, 0);
+    time.current += PHYSICS_STEP;
+    e.set(0, time.current * piece.speed, 0);
     q.setFromEuler(e);
     body.current.setNextKinematicRotation(q);
   });
@@ -494,6 +649,58 @@ function Decor({ piece }: { piece: DecorPiece }) {
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={toon(PALETTE.water)}>
           <planeGeometry args={[w, d]} />
+        </mesh>
+      </group>
+    );
+  }
+  if (piece.item === "cliff") {
+    const [w, d] = piece.size ?? [4, 3];
+    const h = piece.height ?? 6;
+    return (
+      <mesh position={[piece.at[0], piece.at[1] + h / 2, piece.at[2]]} rotation={[0, rot, 0]} material={sand} castShadow receiveShadow>
+        <boxGeometry args={[w, h, d]} />
+      </mesh>
+    );
+  }
+  if (piece.item === "pitfloor") {
+    const [w, d] = piece.size ?? [10, 10];
+    return (
+      <mesh position={[piece.at[0], piece.at[1] + 0.02, piece.at[2]]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#6b4a30")} receiveShadow>
+        <planeGeometry args={[w, d]} />
+      </mesh>
+    );
+  }
+  if (piece.item === "lantern") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        <mesh position={[0, 1.2, 0]} material={toon(PALETTE.woodDark)} castShadow>
+          <boxGeometry args={[0.12, 2.4, 0.12]} />
+        </mesh>
+        <mesh position={[0.25, 2.35, 0]} material={toon(PALETTE.woodDark)}>
+          <boxGeometry args={[0.5, 0.08, 0.08]} />
+        </mesh>
+        <mesh position={[0.45, 2.1, 0]}>
+          <boxGeometry args={[0.18, 0.26, 0.18]} />
+          <meshBasicMaterial color="#ffd36b" />
+        </mesh>
+        <pointLight position={[0.45, 2.05, 0]} color="#ffb84a" intensity={4} distance={5} decay={2} />
+      </group>
+    );
+  }
+  if (piece.item === "timber") {
+    // Mine support frame: two posts and a header beam.
+    const span = (piece.size ?? [4, 0])[0];
+    const h = piece.height ?? 2.4;
+    const beam = toon(PALETTE.woodDark);
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        {[-span / 2, span / 2].map((x) => (
+          <mesh key={x} position={[x, h / 2, 0]} material={beam} castShadow>
+            <boxGeometry args={[0.2, h, 0.2]} />
+          </mesh>
+        ))}
+        <mesh position={[0, h, 0]} material={beam} castShadow>
+          <boxGeometry args={[span + 0.4, 0.22, 0.24]} />
         </mesh>
       </group>
     );
@@ -665,6 +872,31 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   let seed = hole.number * 9973 + 17;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out: DecorPiece[] = [];
+  if (hole.setting === "mine") {
+    // Open-pit mine: dark pit floor, banded rock walls all round, timbers and lanterns.
+    const w = box.x2 - box.x1 + 10;
+    const d = box.z2 - box.z1 + 10;
+    out.push({ kind: "decor", item: "pitfloor", at: [cx, DESERT_Y, cz], size: [w + 30, d + 30] });
+    const ring = (x: number, z: number, rot: number, len: number) =>
+      out.push({ kind: "decor", item: "cliff", at: [x, DESERT_Y, z], size: [len, 3 + rnd() * 2], height: 4 + rnd() * 5, rotation: rot });
+    for (let x = box.x1 - 5; x < box.x2 + 5; x += 3.5) {
+      ring(x + 1.75, box.z1 - 6.5 - rnd(), 0, 3.8);
+      ring(x + 1.75, box.z2 + 9 + rnd() * 2, 0, 3.8);
+    }
+    for (let z = box.z1 - 5; z < box.z2 + 5; z += 3.5) {
+      ring(box.x1 - 6.5 - rnd(), z + 1.75, Math.PI / 2, 3.8);
+      ring(box.x2 + 6.5 + rnd(), z + 1.75, Math.PI / 2, 3.8);
+    }
+    let placed = 0;
+    for (let i = 0; i < 80 && placed < 8; i++) {
+      const x = box.x1 - 2 + rnd() * (w - 6);
+      const z = box.z1 - 2 + rnd() * (d - 6);
+      if (!clear(rects, x, z, 0.9)) continue;
+      out.push({ kind: "decor", item: placed % 2 ? "lantern" : "timber", at: [x, DESERT_Y, z], rotation: rnd() * 6, size: [2.4, 0], height: 2.2 });
+      placed++;
+    }
+    return out;
+  }
   // Mesas on the horizon.
   for (let i = 0; i < 6; i++) {
     const a = rnd() * Math.PI * 2;
@@ -730,6 +962,10 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Mover key={i} piece={p} />;
           case "tunnel":
             return <Tunnel key={i} piece={p} />;
+          case "ridecart":
+            return <RideCart key={i} piece={p} />;
+          case "current":
+            return <Current key={i} piece={p} />;
           case "decor":
             return <Decor key={i} piece={p} />;
         }
