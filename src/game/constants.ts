@@ -1,6 +1,6 @@
 // Tuning knobs for the putting feel. Keep them all here so they're easy to tweak.
 
-export const BALL_RADIUS = 0.18;
+export const BALL_RADIUS = 0.13;
 export const GRAVITY = -22;
 export const PHYSICS_STEP = 1 / 120;
 
@@ -16,10 +16,9 @@ export const ROLLING_RESISTANCE = 1.6;
 export const REST_SPEED = 0.12;
 export const REST_TIME = 0.25;
 
-/** The ball drops in if it's this close to the cup centre... */
-export const CUP_RADIUS = 0.3;
-/** ...and moving slower than this (faster = lips out / skips over). */
-export const CUP_CAPTURE_SPEED = 4;
+/** The cup is a real hole in the green: too fast and the ball hops the far lip. */
+export const CUP_RADIUS = 0.25;
+export const CUP_DEPTH = 0.4;
 
 /** Below this height the ball has fallen off the course. */
 export const OUT_OF_BOUNDS_Y = -0.6;

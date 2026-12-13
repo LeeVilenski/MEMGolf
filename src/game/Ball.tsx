@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
 import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import { useGame, scoreName } from "./store";
 import { gameRefs } from "./refs";
@@ -10,7 +9,6 @@ import { PALETTE, toon } from "./materials";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
-  CUP_CAPTURE_SPEED,
   CUP_RADIUS,
   MAX_SHOT_SPEED,
   OUT_OF_BOUNDS_Y,
@@ -30,10 +28,8 @@ function placeAt(body: RapierRigidBody, p: Vec3) {
 export default function Ball() {
   const body = useRef<RapierRigidBody>(null);
   const visual = useRef<THREE.Group>(null);
-  const sinker = useRef<THREE.Mesh>(null);
   const restTimer = useRef(0);
   const rollTime = useRef(0);
-  const sink = useRef<{ from: THREE.Vector3; t: number } | null>(null);
 
   const hole = useGame((s) => s.hole);
   const resetId = useGame((s) => s.resetId);
@@ -63,31 +59,15 @@ export default function Ball() {
   useEffect(() => {
     const b = body.current;
     if (!b) return;
-    sink.current = null;
-    b.setEnabled(true);
     placeAt(b, hole.tee);
-    if (visual.current) visual.current.visible = true;
-    if (sinker.current) sinker.current.visible = false;
   }, [resetId, hole]);
-
-  // Sinking animation (visual only).
-  useFrame((_, rawDelta) => {
-    const delta = Math.min(rawDelta, 1 / 20);
-    if (!sink.current || !sinker.current) return;
-    const s = sink.current;
-    s.t = Math.min(1, s.t + delta / 0.45);
-    const cup = new THREE.Vector3(hole.cup[0], hole.cup[1] + BALL_RADIUS, hole.cup[2]);
-    const p = s.from.clone().lerp(cup, Math.min(1, s.t * 2));
-    p.y -= Math.max(0, s.t - 0.4) * 1.0;
-    sinker.current.position.copy(p);
-  });
 
   // Ball rules run on the fixed physics step, so they behave the same on every
   // device regardless of frame rate (important for online play later).
   useBeforePhysicsStep(() => {
     const delta = PHYSICS_STEP;
     const b = body.current;
-    if (!b || sink.current) return;
+    if (!b) return;
     const g = useGame.getState();
     if (g.phase !== "rolling") return;
     rollTime.current += delta;
@@ -113,19 +93,10 @@ export default function Ball() {
       return;
     }
 
-    // Cup capture.
+    // In the cup: the ball has physically dropped below the green inside the hole.
     const dx = pos.x - hole.cup[0];
     const dz = pos.z - hole.cup[2];
-    const dy = pos.y - (hole.cup[1] + BALL_RADIUS);
-    if (Math.hypot(dx, dz) < CUP_RADIUS && Math.abs(dy) < 0.25 && speed < CUP_CAPTURE_SPEED) {
-      sink.current = { from: new THREE.Vector3(pos.x, pos.y, pos.z), t: 0 };
-      b.setLinvel({ x: 0, y: 0, z: 0 }, false);
-      b.setEnabled(false);
-      if (visual.current) visual.current.visible = false;
-      if (sinker.current) {
-        sinker.current.visible = true;
-        sinker.current.position.set(pos.x, pos.y, pos.z);
-      }
+    if (Math.hypot(dx, dz) < CUP_RADIUS && pos.y < hole.cup[1] - BALL_RADIUS * 0.6) {
       g.setPhase("sunk");
       g.showToast(scoreName(g.strokes, hole.par));
       return;
@@ -168,9 +139,6 @@ export default function Ball() {
         </group>
       </RigidBody>
 
-      <mesh ref={sinker} visible={false} material={toon(PALETTE.ball)}>
-        <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
-      </mesh>
     </>
   );
 }

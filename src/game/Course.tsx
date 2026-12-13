@@ -7,6 +7,7 @@ import {
   CuboidCollider,
   CylinderCollider,
   RigidBody,
+  TrimeshCollider,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import type {
@@ -21,7 +22,9 @@ import type {
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, checkerTexture, repeated, signTexture } from "./textures";
-import { CUP_RADIUS, DESERT_Y } from "./constants";
+import { CUP_DEPTH, CUP_RADIUS, DESERT_Y } from "./constants";
+import { gameRefs } from "./refs";
+import { useGame } from "./store";
 
 const FLOOR_THICKNESS = 0.5;
 const FELT = { friction: 0.8, restitution: 0.05 };
@@ -39,7 +42,102 @@ function useSandstone() {
   return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
 }
 
-function Floor({ piece }: { piece: FloorPiece }) {
+function containsCup(piece: FloorPiece, cup: [number, number, number]) {
+  const [cx, cy, cz] = piece.center;
+  const [w, d] = piece.size;
+  return (
+    Math.abs(cup[1] - cy) < 0.01 &&
+    Math.abs(cup[0] - cx) < w / 2 - CUP_RADIUS - 0.05 &&
+    Math.abs(cup[2] - cz) < d / 2 - CUP_RADIUS - 0.05
+  );
+}
+
+/** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
+const FIX_INTERNAL_EDGES = 144;
+
+function meshArrays(g: THREE.BufferGeometry) {
+  const geo = g.index ? g : g.setIndex([...Array(g.attributes.position.count).keys()]);
+  return {
+    vertices: Float32Array.from(geo.attributes.position.array as ArrayLike<number>),
+    indices: Uint32Array.from(geo.index!.array as ArrayLike<number>),
+  };
+}
+
+/**
+ * A green with a real hole cut into it. The surface is a triangle mesh with a
+ * circular opening, and the cup has physical walls and a floor, so the ball
+ * genuinely drops in — or rattles round and hops out if it's going too fast.
+ */
+function CupFloor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+  const [cx, cy, cz] = piece.center;
+  const [w, d] = piece.size;
+  const side = useSandstone();
+  // Hole centre relative to the floor centre (shape space: y = -z).
+  const hx = cup[0] - cx;
+  const hz = cup[2] - cz;
+
+  const { geom, top, wall } = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2, -d / 2);
+    shape.lineTo(w / 2, -d / 2);
+    shape.lineTo(w / 2, d / 2);
+    shape.lineTo(-w / 2, d / 2);
+    shape.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(hx, -hz, CUP_RADIUS, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+
+    // Visual slab with the hole punched through.
+    const geom = new THREE.ExtrudeGeometry(shape, { depth: FLOOR_THICKNESS, bevelEnabled: false, curveSegments: 48 });
+    geom.rotateX(-Math.PI / 2);
+    geom.translate(0, -FLOOR_THICKNESS, 0);
+
+    // Collision: the top surface (with the opening) and the cup's wall.
+    const flat = new THREE.ShapeGeometry(shape, 48);
+    flat.rotateX(-Math.PI / 2);
+    const top = meshArrays(flat);
+    const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
+    cyl.translate(hx, -CUP_DEPTH / 2, hz);
+    const wall = meshArrays(cyl);
+    return { geom, top, wall };
+  }, [w, d, hx, hz]);
+
+  const mats = useMemo(() => {
+    const felt = new THREE.MeshToonMaterial({
+      map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1),
+      gradientMap: (side as THREE.MeshToonMaterial).gradientMap,
+    });
+    return [felt, side];
+  }, [piece.color, side]);
+
+  const liner = useMemo(
+    () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
+    [side],
+  );
+
+  return (
+    <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT}>
+      <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
+      <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.25} friction={0.4} />
+      <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.05} />
+      <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {/* Cup liner + bottom */}
+      <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
+        <cylinderGeometry args={[CUP_RADIUS - 0.004, CUP_RADIUS - 0.004, CUP_DEPTH, 48, 1, true]} />
+      </mesh>
+      <mesh position={[hx, -CUP_DEPTH + 0.002, hz]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3a3a3a")} receiveShadow>
+        <circleGeometry args={[CUP_RADIUS, 48]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+  if (containsCup(piece, cup)) return <CupFloor piece={piece} cup={cup} />;
+  return <PlainFloor piece={piece} />;
+}
+
+function PlainFloor({ piece }: { piece: FloorPiece }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
   const side = useSandstone();
@@ -318,24 +416,36 @@ function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; ro
 
 function Cup({ at }: { at: [number, number, number] }) {
   const flag = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const pole = useRef<THREE.Group>(null);
+  const lift = useRef(0);
+  useFrame(({ clock }, dt) => {
     if (flag.current) flag.current.rotation.y = Math.sin(clock.elapsedTime * 2.4) * 0.25;
+    // Like attending the pin: the flag lifts out as the ball comes near.
+    const b = gameRefs.ball;
+    let want = 0;
+    if (b) {
+      const p = b.translation();
+      const near = Math.hypot(p.x - at[0], p.z - at[2]) < 2.2;
+      const phase = useGame.getState().phase;
+      if (near && (phase === "rolling" || phase === "sunk")) want = 1.6;
+    }
+    lift.current += (want - lift.current) * (1 - Math.exp(-dt * 8));
+    if (pole.current) pole.current.position.y = lift.current;
   });
   return (
     <group position={at}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={toon(PALETTE.cup)}>
-        <circleGeometry args={[CUP_RADIUS, 24]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={toon("#ffffff")}>
+        <ringGeometry args={[CUP_RADIUS, CUP_RADIUS + 0.035, 48]} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} material={toon("#ffffff")}>
-        <ringGeometry args={[CUP_RADIUS, CUP_RADIUS + 0.04, 24]} />
-      </mesh>
-      <mesh position={[0, 1.1, 0]} material={toon("#fff8ec")}>
-        <cylinderGeometry args={[0.03, 0.03, 2.2, 6]} />
-      </mesh>
-      <group ref={flag} position={[0, 1.95, 0]}>
-        <mesh position={[0.32, 0, 0]} material={toon(PALETTE.flag)} castShadow>
-          <boxGeometry args={[0.62, 0.4, 0.03]} />
+      <group ref={pole}>
+        <mesh position={[0, 1.1 - CUP_DEPTH / 2, 0]} material={toon("#fff8ec")}>
+          <cylinderGeometry args={[0.025, 0.025, 2.2 + CUP_DEPTH, 6]} />
         </mesh>
+        <group ref={flag} position={[0, 1.95, 0]}>
+          <mesh position={[0.32, 0, 0]} material={toon(PALETTE.flag)} castShadow>
+            <boxGeometry args={[0.62, 0.4, 0.03]} />
+          </mesh>
+        </group>
       </group>
     </group>
   );
@@ -363,7 +473,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
           case "floor":
-            return <Floor key={i} piece={p} />;
+            return <Floor key={i} piece={p} cup={hole.cup} />;
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":

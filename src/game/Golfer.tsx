@@ -275,7 +275,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
 
   // Putter geometry in the swing frame (origin at the shoulders' pivot).
   const groundY = -PIVOT.y;
-  const headPos: THREE.Vector3Tuple = [-0.13, groundY + 0.035, BALL_Z - PIVOT.z];
+  const headPos: THREE.Vector3Tuple = [-(BALL_RADIUS / SCALE + 0.035), groundY + 0.035, BALL_Z - PIVOT.z];
   const grip: THREE.Vector3Tuple = [0, -0.52, 0.2];
   const hands: THREE.Vector3Tuple = [0, -0.6, 0.21];
 
