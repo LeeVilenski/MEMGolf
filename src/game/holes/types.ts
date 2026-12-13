@@ -61,10 +61,12 @@ export interface SpinnerPiece {
 export interface DecorPiece {
   kind: "decor";
   at: Vec3;
-  item: "mesa" | "cactus" | "sign";
+  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune";
   scale?: number;
   rotation?: number;
   text?: string;
+  /** For water: width/depth of the pool or river. */
+  size?: Vec2;
 }
 
 export type Piece = FloorPiece | StripPiece | WallPiece | PostPiece | SpinnerPiece | DecorPiece;
@@ -80,6 +82,8 @@ export interface HoleDef {
   pieces: Piece[];
   /** Where the camera starts (relative offsets are fine). */
   camera?: { position: Vec3; target: Vec3 };
+  /** Where the wooden "Par N" sign stands (on the ground beside the tee). */
+  parSign?: { at: Vec3; rotation?: number };
   /** Short description of the risky hole-in-one shortcut, shown on the hole card. */
   shortcutHint?: string;
 }

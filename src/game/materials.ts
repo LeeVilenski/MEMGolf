@@ -24,14 +24,31 @@ export function toon(color: string) {
   return m;
 }
 
+const mapCache = new Map<string, THREE.MeshToonMaterial>();
+
+/** Toon material with a texture map (cached per texture). */
+export function toonMap(map: THREE.Texture, color = "#ffffff") {
+  const key = map.uuid + color;
+  let m = mapCache.get(key);
+  if (!m) {
+    m = new THREE.MeshToonMaterial({ color, map, gradientMap: toonGradient() });
+    mapCache.set(key, m);
+  }
+  return m;
+}
+
+export const SANDSTONE = ["#d98a4e", "#c8743c", "#e6a46a", "#bf6a33", "#dd9558"];
+
 export const PALETTE = {
-  felt: "#46b04f",
-  feltDark: "#3a9a43",
+  felt: "#5cb83c",
+  feltAlt: "#4fa833",
+  feltDark: "#3f8f2a",
   wood: "#a8652f",
   woodDark: "#7a4520",
   plank: "#c98b4c",
   rail: "#6b6b73",
-  desert: "#e7b77a",
+  desert: "#e2b77c",
+  water: "#3b9fd6",
   mesa: "#c4643a",
   cactus: "#3f8a3a",
   barrel: "#8c4f24",

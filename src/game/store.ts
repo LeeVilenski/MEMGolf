@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { wildWest01 } from "./holes/wildWest01";
 
-export type Phase = "ready" | "aiming" | "rolling" | "sunk";
+export type Phase = "ready" | "aiming" | "swinging" | "rolling" | "sunk";
 
 interface GameState {
   hole: HoleDef;

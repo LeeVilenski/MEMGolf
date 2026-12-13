@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useGame } from "./store";
+import { useGame, type Phase } from "./store";
 import { gameRefs } from "./refs";
 import type { HoleDef } from "./holes/types";
 
-type Orbit = { target: THREE.Vector3; update: () => void } | null;
+type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
 
 function holeBounds(hole: HoleDef) {
   const box = new THREE.Box3();
@@ -24,17 +24,27 @@ function holeBounds(hole: HoleDef) {
   return box;
 }
 
+// Behind-the-golfer framing, like the original: low, behind the ball, looking down the line.
+const BEHIND = 5.6;
+const HEIGHT = 2.5;
+const LOOK_AHEAD = 1.4;
+
 /**
- * Keeps the camera following the ball while preserving however the player has
- * orbited/zoomed it. "Overview" flies up for a top-down look at the hole.
+ * Camera director:
+ * - "intro": starts high over the hole, then swoops down behind the ball.
+ * - "frame": glides behind the ball, facing the cup, ready for the next shot.
+ * - "track": keeps the ball centred, preserving however the player orbited.
+ * Touching the screen to orbit cancels any automatic move.
  */
 export default function CameraRig() {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as Orbit;
   const hole = useGame((s) => s.hole);
   const resetId = useGame((s) => s.resetId);
+  const mode = useRef<"intro" | "frame" | "track">("intro");
+  const introTimer = useRef(0);
+  const prevPhase = useRef<Phase>("ready");
   const savedOffset = useRef<THREE.Vector3 | null>(null);
-  const returning = useRef(false);
 
   const overviewPose = useMemo(() => {
     const box = holeBounds(hole);
@@ -44,31 +54,56 @@ export default function CameraRig() {
     return { target: center, position: center.clone().add(new THREE.Vector3(0, h, h * 0.35)) };
   }, [hole]);
 
-  // Initial / restart framing.
+  // New hole / restart: start from the overview and swoop in.
   useEffect(() => {
     if (!controls) return;
-    const cam = hole.camera ?? { position: [0, 6, 6], target: hole.tee };
-    camera.position.set(...cam.position);
-    controls.target.set(...cam.target);
+    camera.position.copy(overviewPose.position);
+    controls.target.copy(overviewPose.target);
     controls.update();
+    mode.current = "intro";
+    introTimer.current = 0;
     savedOffset.current = null;
-    returning.current = false;
-  }, [controls, camera, hole, resetId]);
+  }, [controls, camera, overviewPose, resetId]);
+
+  // Player grabbed the camera: stop any automatic move.
+  useEffect(() => {
+    if (!controls) return;
+    const stop = () => {
+      if (mode.current !== "track") mode.current = "track";
+    };
+    controls.addEventListener("start", stop);
+    return () => controls.removeEventListener("start", stop);
+  }, [controls]);
 
   const ballPos = useMemo(() => new THREE.Vector3(), []);
   const delta = useMemo(() => new THREE.Vector3(), []);
+  const goalCam = useMemo(() => new THREE.Vector3(), []);
+  const goalTarget = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame((_, dt) => {
+  useFrame((_, dtRaw) => {
     if (!controls) return;
-    const overview = useGame.getState().overview;
-    const k = 1 - Math.exp(-dt * 4);
+    const dt = Math.min(dtRaw, 1 / 20);
+    const g = useGame.getState();
 
-    if (overview) {
+    // Phase changes drive the camera.
+    if (g.phase !== prevPhase.current) {
+      if (g.phase === "ready" && prevPhase.current !== "aiming") mode.current = "frame";
+      if (g.phase === "rolling") mode.current = "track";
+      prevPhase.current = g.phase;
+    }
+
+    if (g.overview) {
       if (!savedOffset.current) savedOffset.current = camera.position.clone().sub(controls.target);
+      const k = 1 - Math.exp(-dt * 4);
       controls.target.lerp(overviewPose.target, k);
       camera.position.lerp(overviewPose.position, k);
       controls.update();
       return;
+    }
+    if (savedOffset.current) {
+      // Back from the overview: re-frame behind the ball.
+      savedOffset.current = null;
+      mode.current = "frame";
     }
 
     const b = gameRefs.ball;
@@ -76,21 +111,37 @@ export default function CameraRig() {
     const t = b.translation();
     ballPos.set(t.x, Math.max(t.y, -0.2), t.z);
 
-    if (savedOffset.current) {
-      // Coming back down from the overview.
-      returning.current = true;
-      const goalCam = ballPos.clone().add(savedOffset.current);
-      controls.target.lerp(ballPos, k);
-      camera.position.lerp(goalCam, k);
-      if (camera.position.distanceTo(goalCam) < 0.05) savedOffset.current = null;
+    if (mode.current === "intro") {
+      introTimer.current += dt;
+      if (introTimer.current > 1.1) mode.current = "frame";
       controls.update();
       return;
     }
 
-    // Follow: slide target and camera together so the player's angle is kept.
-    delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 3));
-    controls.target.add(delta);
-    camera.position.add(delta);
+    if (mode.current === "frame") {
+      let dx = hole.cup[0] - ballPos.x;
+      let dz = hole.cup[2] - ballPos.z;
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l;
+      dz /= l;
+      goalTarget.set(ballPos.x + dx * LOOK_AHEAD, ballPos.y + 0.9, ballPos.z + dz * LOOK_AHEAD);
+      goalCam.set(ballPos.x - dx * BEHIND, ballPos.y + HEIGHT, ballPos.z - dz * BEHIND);
+      const k = 1 - Math.exp(-dt * 2.6);
+      controls.target.lerp(goalTarget, k);
+      camera.position.lerp(goalCam, k);
+      if (camera.position.distanceTo(goalCam) < 0.05 && controls.target.distanceTo(goalTarget) < 0.05) {
+        mode.current = "track";
+      }
+      controls.update();
+      return;
+    }
+
+    // Track: chase the ball smoothly, keeping the player's chosen angle.
+    if (g.phase === "rolling") {
+      delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
+      controls.target.add(delta);
+      camera.position.add(delta);
+    }
     controls.update();
   });
 

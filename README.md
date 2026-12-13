@@ -24,6 +24,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | Phase | What | Status |
 |---|---|---|
 | 1 | Putting physics, touch controls, camera, one test hole (Wild West 1) | ✅ |
+| 1b | Cartoon golfer (recolourable, swings with your power), behind-the-ball camera, chequered felt, sandstone walls, sky + clouds, strokes dial | ✅ |
 | 2 | Course framework, hole sequence + scorecard, the first 18 holes (Wild West), pass-and-play for 2–4 players | |
 | 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | |
 | 4 | Solo mode: CPU opponents that use power-ups, medals | |
@@ -45,4 +46,4 @@ Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWe
 
 Tuning for the putting feel lives in `src/game/constants.ts`.
 
-Placeholder art is built from simple shapes; the plan is to bring in the free (CC0) Kenney Minigolf Kit models where they help.
+The golfer (`src/game/Golfer.tsx`) is built from simple shapes so each player can have their own colours and hairstyle (`GolferLook`). Placeholder art is built from simple shapes; the plan is to bring in the free (CC0) Kenney Minigolf Kit models where they help.

@@ -18,7 +18,9 @@ import type {
   StripPiece,
   WallPiece,
 } from "./holes/types";
-import { PALETTE, toon } from "./materials";
+import { RoundedBox } from "@react-three/drei";
+import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
+import { bandTexture, checkerTexture, repeated, signTexture } from "./textures";
 import { CUP_RADIUS, DESERT_Y } from "./constants";
 
 const FLOOR_THICKNESS = 0.5;
@@ -33,10 +35,22 @@ function topSideMaterials(top: string, side: string) {
   return [s, s, t, s, s, s];
 }
 
+function useSandstone() {
+  return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
+}
+
 function Floor({ piece }: { piece: FloorPiece }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
-  const mats = useMemo(() => topSideMaterials(piece.color ?? PALETTE.felt, PALETTE.woodDark), [piece.color]);
+  const side = useSandstone();
+  const mats = useMemo(() => {
+    // One chequer square = 0.5 units, like a real carpet course.
+    const top = new THREE.MeshToonMaterial({
+      map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), w / 1, d / 1),
+      gradientMap: (side as THREE.MeshToonMaterial).gradientMap,
+    });
+    return [side, side, top, side, side, side];
+  }, [w, d, piece.color, side]);
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy - FLOOR_THICKNESS / 2, cz]} {...FELT}>
       <CuboidCollider args={[w / 2, FLOOR_THICKNESS / 2, d / 2]} />
@@ -104,13 +118,13 @@ function Strip({ piece }: { piece: StripPiece }) {
 
 function Wall({ piece }: { piece: WallPiece }) {
   const height = piece.height ?? 0.45;
-  const thickness = piece.thickness ?? 0.25;
+  const thickness = piece.thickness ?? 0.34;
   const y = piece.y ?? 0;
   const [x1, z1] = piece.from;
   const [x2, z2] = piece.to;
   const len = Math.hypot(x2 - x1, z2 - z1) + thickness; // overlap the corners
   const angle = Math.atan2(x2 - x1, z2 - z1);
-  const mats = useMemo(() => topSideMaterials(PALETTE.woodDark, PALETTE.wood), []);
+  const mat = useSandstone();
   return (
     <RigidBody
       type="fixed"
@@ -120,9 +134,16 @@ function Wall({ piece }: { piece: WallPiece }) {
       {...BUMPER}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} />
-      <mesh material={mats} castShadow receiveShadow>
-        <boxGeometry args={[thickness, height, len]} />
-      </mesh>
+      {/* Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb. */}
+      <RoundedBox
+        args={[thickness, height + 0.12, len]}
+        radius={Math.min(thickness, height) * 0.48}
+        smoothness={3}
+        position={[0, -0.06, 0]}
+        material={mat}
+        castShadow
+        receiveShadow
+      />
     </RigidBody>
   );
 }
@@ -219,16 +240,52 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
 function Decor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
+  const sand = useSandstone();
   if (piece.item === "mesa") {
     return (
       <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
-        <mesh position={[0, 1, 0]} material={toon(PALETTE.mesa)} castShadow>
-          <cylinderGeometry args={[1.6, 2.2, 2, 7]} />
+        <mesh position={[0, 1, 0]} material={sand} castShadow>
+          <cylinderGeometry args={[1.5, 2.2, 2, 9]} />
         </mesh>
-        <mesh position={[0, 2.05, 0]} material={toon("#d9824f")}>
-          <cylinderGeometry args={[1.6, 1.6, 0.1, 7]} />
+        <mesh position={[0, 2.2, 0.2]} rotation={[0, 0.5, 0]} material={sand} castShadow>
+          <cylinderGeometry args={[1.1, 1.4, 0.5, 8]} />
         </mesh>
       </group>
+    );
+  }
+  if (piece.item === "arch") {
+    // Natural rock arch that the course runs underneath.
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh material={sand} castShadow>
+          <torusGeometry args={[5, 0.6, 10, 28, Math.PI]} />
+        </mesh>
+        {[5, -5].map((x) => (
+          <mesh key={x} position={[x, 0.2, 0]} material={sand} castShadow>
+            <cylinderGeometry args={[0.75, 1.0, 0.6, 9]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "water") {
+    const [w, d] = piece.size ?? [6, 6];
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={toon("#f0d7a4")} receiveShadow>
+          <planeGeometry args={[w + 1.6, d + 1.6]} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={toon(PALETTE.water)}>
+          <planeGeometry args={[w, d]} />
+        </mesh>
+      </group>
+    );
+  }
+  if (piece.item === "dune") {
+    return (
+      <mesh position={piece.at} scale={[s, s * 0.22, s * 0.8]} rotation={[0, rot, 0]} material={toon("#d9a96a")}>
+        <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
     );
   }
   if (piece.item === "cactus") {
@@ -238,17 +295,22 @@ function Decor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
-  // Signpost with an arrow pointing down the shortcut.
+  return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
+}
+
+function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
+  const board = useMemo(() => {
+    const face = toonMap(signTexture(text));
+    const wood = toon(PALETTE.woodDark);
+    return [wood, wood, wood, wood, face, wood];
+  }, [text]);
   return (
-    <group position={piece.at} rotation={[0, rot, 0]}>
-      <mesh position={[0, 1.2, 0]} material={toon(PALETTE.woodDark)} castShadow>
-        <boxGeometry args={[0.14, 2.4, 0.14]} />
+    <group position={at} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 1.25, -0.06]} material={toon(PALETTE.woodDark)} castShadow>
+        <boxGeometry args={[0.16, 2.5, 0.16]} />
       </mesh>
-      <mesh position={[0.35, 2.05, 0.08]} material={toon(PALETTE.plank)} castShadow>
-        <boxGeometry args={[1.1, 0.42, 0.08]} />
-      </mesh>
-      <mesh position={[0.35, 2.05, 0.13]} rotation={[0, 0, -Math.PI / 2]} material={toon(PALETTE.flag)}>
-        <coneGeometry args={[0.14, 0.5, 3]} />
+      <mesh position={[0, 2.25, 0.04]} material={board} castShadow>
+        <boxGeometry args={[1.6, 0.8, 0.1]} />
       </mesh>
     </group>
   );
@@ -315,6 +377,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
         }
       })}
 
+      {hole.parSign && <Signpost at={hole.parSign.at} rotation={hole.parSign.rotation} text={`Par ${hole.par}`} />}
       <TeeMat at={hole.tee} />
       <Cup at={hole.cup} />
     </group>

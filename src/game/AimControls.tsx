@@ -87,8 +87,9 @@ export function AimControls() {
       const g = useGame.getState();
       g.setPower(0);
       if (controlsRef.current) controlsRef.current.enabled = true;
-      if (fire && aim && aim.power > 0.04 && gameRefs.shoot) {
-        gameRefs.shoot(aim.x, aim.z, aim.power);
+      const hit = gameRefs.swing ?? gameRefs.shoot;
+      if (fire && aim && aim.power > 0.04 && hit) {
+        hit(aim.x, aim.z, aim.power);
       } else if (g.phase === "aiming") {
         g.setPhase("ready");
       }
@@ -149,12 +150,17 @@ export function AimArrow() {
   const shaft = useRef<THREE.Mesh>(null);
   const head = useRef<THREE.Mesh>(null);
   const dots = useRef<THREE.Group>(null);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd27a" }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffb020" }), []);
+  const glowMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ffd45a", transparent: true, opacity: 0.35, depthWrite: false }),
+    [],
+  );
+  const glow = useRef<THREE.Mesh>(null);
   const dotMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8 }),
     [],
   );
-  const low = useMemo(() => new THREE.Color("#7CFC6A"), []);
+  const low = useMemo(() => new THREE.Color("#ffd23a"), []);
   const high = useMemo(() => new THREE.Color("#ff3b2f"), []);
 
   useFrame(() => {
@@ -177,13 +183,20 @@ export function AimArrow() {
       shaft.current.position.set(0, 0, BALL_RADIUS + len / 2);
     }
     if (head.current) head.current.position.set(0, 0, BALL_RADIUS + len + 0.15);
+    if (glow.current) {
+      glow.current.scale.set(1, 1, len + 0.4);
+      glow.current.position.set(0, -0.005, BALL_RADIUS + (len + 0.4) / 2);
+    }
     if (dots.current) dots.current.position.set(0, 0, BALL_RADIUS + len + 0.45);
   });
 
   return (
     <group ref={group} visible={false}>
+      <mesh ref={glow} material={glowMat}>
+        <boxGeometry args={[0.5, 0.01, 1]} />
+      </mesh>
       <mesh ref={shaft} material={mat}>
-        <boxGeometry args={[0.16, 0.03, 1]} />
+        <boxGeometry args={[0.2, 0.03, 1]} />
       </mesh>
       <mesh ref={head} material={mat} rotation={[Math.PI / 2, 0, 0]}>
         <coneGeometry args={[0.26, 0.4, 3]} />

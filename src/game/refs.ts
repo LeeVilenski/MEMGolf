@@ -8,6 +8,8 @@ export const gameRefs: {
   ball: RapierRigidBody | null;
   /** Fire the ball: direction is a unit vector on the ground plane (x, z). */
   shoot: ((dirX: number, dirZ: number, power: number) => void) | null;
+  /** Ask the golfer to swing; the golfer calls `shoot` when the putter meets the ball. */
+  swing: ((dirX: number, dirZ: number, power: number) => void) | null;
   /** Current aim for the arrow: direction (x, z) and power 0..1. */
   aim: { x: number; z: number; power: number } | null;
   /** Ball position in page pixels (used by tests / tutorials). */
@@ -16,5 +18,6 @@ export const gameRefs: {
   ballScreen: null,
   ball: null,
   shoot: null,
+  swing: null,
   aim: null,
 };

@@ -3,12 +3,14 @@
 import { Suspense, useEffect } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Sky } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course from "./Course";
 import Ball from "./Ball";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
+import Golfer from "./Golfer";
+import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
@@ -33,10 +35,11 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={["#f3c48a"]} />
-        <fog attach="fog" args={["#f3c48a", 45, 130]} />
-        <Sky sunPosition={[60, 25, -40]} turbidity={6} rayleigh={2.2} mieCoefficient={0.006} />
-        <hemisphereLight args={["#fff2d9", "#c98b4c", 0.9]} />
+        <color attach="background" args={["#bfe6ff"]} />
+        <fog attach="fog" args={["#cfe9f7", 70, 220]} />
+        <SkyDome />
+        <Clouds />
+        <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
         <directionalLight
           position={[18, 26, 10]}
           intensity={2.1}
@@ -58,6 +61,7 @@ export default function Game() {
           </Physics>
         </Suspense>
 
+        <Golfer />
         <AimArrow />
         <OrbitControls
           makeDefault
