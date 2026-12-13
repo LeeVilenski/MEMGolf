@@ -202,7 +202,7 @@ function Strip({ piece }: { piece: StripPiece }) {
         </mesh>
         {piece.style === "plank" &&
           Array.from({ length: Math.floor(length / 0.6) }, (_, i) => (
-            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(PALETTE.woodDark)}>
+            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(haunted ? "#393447" : PALETTE.woodDark)}>
               <boxGeometry args={[piece.width, 0.002, 0.04]} />
             </mesh>
           ))}
@@ -259,7 +259,7 @@ function Wall({ piece, haunted = false }: { piece: WallPiece; haunted?: boolean 
 }
 
 /** Minecart rolling back and forth on a little track. */
-function Mover({ piece }: { piece: MoverPiece }) {
+function Mover({ piece, haunted = false }: { piece: MoverPiece; haunted?: boolean }) {
   const body = useRef<RapierRigidBody>(null);
   const [w, h, d] = piece.size ?? [1.1, 0.55, 0.8];
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
@@ -284,7 +284,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
       {/* Rails */}
       <group position={[track.mid.x, track.mid.y + 0.012, track.mid.z]} rotation={[0, yaw - Math.PI / 2, 0]}>
         {[-d * 0.32, d * 0.32].map((o) => (
-          <mesh key={o} position={[o, 0, 0]} material={toon(PALETTE.rail)}>
+          <mesh key={o} position={[o, 0, 0]} material={toon(haunted ? "#777487" : PALETTE.rail)}>
             <boxGeometry args={[0.05, 0.02, track.len]} />
           </mesh>
         ))}
@@ -303,16 +303,16 @@ function Mover({ piece }: { piece: MoverPiece }) {
         {...BUMPER}
       >
         <CuboidCollider args={[w / 2, h / 2, d / 2]} />
-        <mesh material={toon("#7d4a24")} castShadow>
+        <mesh material={toon(haunted ? "#55424f" : "#7d4a24")} castShadow>
           <boxGeometry args={[w, h, d]} />
         </mesh>
-        <mesh position={[0, h / 2 + 0.01, 0]} material={toon("#3b3b40")}>
+        <mesh position={[0, h / 2 + 0.01, 0]} material={toon(haunted ? "#8c7480" : "#3b3b40")}>
           <boxGeometry args={[w * 0.86, 0.04, d * 0.8]} />
         </mesh>
-        {/* Gold nuggets peeking out */}
-        {[-0.2, 0.05, 0.25].map((x, i) => (
-          <mesh key={i} position={[x * w, h / 2 + 0.06, (i - 1) * 0.12]} material={toon("#f2c230")}>
-            <icosahedronGeometry args={[0.1, 0]} />
+        {/* Gold nuggets on minecarts; iron studs on the mansion coffins. */}
+        {(haunted ? [-0.2, 0.2] : [-0.2, 0.05, 0.25]).map((x, i) => (
+          <mesh key={i} position={[x * w, h / 2 + 0.06, (i - 1) * 0.12]} material={toon(haunted ? "#c6b27b" : "#f2c230")}>
+            {haunted ? <boxGeometry args={[0.12, 0.08, 0.08]} /> : <icosahedronGeometry args={[0.1, 0]} />}
           </mesh>
         ))}
         {[-w * 0.32, w * 0.32].map((x) =>
@@ -798,7 +798,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "spinner":
             return <Spinner key={i} piece={p} />;
           case "mover":
-            return <Mover key={i} piece={p} />;
+            return <Mover key={i} piece={p} haunted={haunted} />;
           case "tunnel":
             return <Tunnel key={i} piece={p} />;
           case "decor":
