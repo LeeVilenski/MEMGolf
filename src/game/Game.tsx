@@ -75,7 +75,7 @@ export default function Game() {
         <fog attach="fog" args={["#cfe9f7", 70, 220]} />
         <SkyDome />
         <Clouds />
-        <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
+        <hemisphereLight args={haunted ? ["#c6c4e6", "#353044", 0.85] : ["#ffffff", "#d9a96a", 1.0]} />
         <SunLight />
 
         <Suspense fallback={null}>
