@@ -24,7 +24,6 @@ export const wildWest01: HoleDef = {
   tee: TEE,
   cup: CUP,
   shortcutHint: "Brave the mine plank for a straight shot at the cup",
-  parSign: { at: [-3.1, -1.2, 9.2], rotation: 0.35 },
   pieces: [
     // --- Surfaces ---
     { kind: "floor", center: [0, 0, 4], size: [4, 14] }, // tee box + fairway (x -2..2, z -3..11)
@@ -49,17 +48,7 @@ export const wildWest01: HoleDef = {
     { kind: "spinner", at: [6, 0, -1], radius: 1.7, arms: 4, speed: 1.1 },
 
     // --- Decoration ---
-    { kind: "decor", at: [-30, -1.2, -24], item: "mesa", scale: 3.5 },
-    { kind: "decor", at: [14, -1.2, -30], item: "mesa", scale: 4.5, rotation: 0.6 },
-    { kind: "decor", at: [32, -1.2, -8], item: "mesa", scale: 3, rotation: 1.4 },
-    { kind: "decor", at: [-6, -1.2, 6], item: "cactus", scale: 1.4 },
-    { kind: "decor", at: [6, -1.2, 9], item: "cactus", scale: 1.1, rotation: 1 },
-    { kind: "decor", at: [15, -1.2, 3], item: "cactus", scale: 1.6, rotation: 2 },
     { kind: "decor", at: [3.0, -1.2, 9.4], item: "sign", text: "SHORTCUT!", rotation: -0.5 },
     { kind: "decor", at: [10.6, -1.2, -1], item: "arch", rotation: Math.PI / 2 },
-    { kind: "decor", at: [-14, -1.19, -2], item: "water", size: [9, 60], rotation: 0.25 },
-    { kind: "decor", at: [-22, -1.2, -30], item: "dune", scale: 9 },
-    { kind: "decor", at: [26, -1.2, -34], item: "dune", scale: 12 },
-    { kind: "decor", at: [40, -1.2, 10], item: "dune", scale: 8 },
   ],
 };

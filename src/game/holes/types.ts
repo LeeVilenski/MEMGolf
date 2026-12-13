@@ -34,9 +34,34 @@ export interface WallPiece {
   kind: "wall";
   from: Vec2;
   to: Vec2;
-  y?: number; // base height, default 0
+  y?: number; // base height at `from`, default 0
+  y2?: number; // base height at `to` (for walls running up a ramp), default = y
   height?: number; // default 0.45
-  thickness?: number; // default 0.25
+  thickness?: number; // default 0.34
+}
+
+/** Kinematic obstacle (minecart) sliding back and forth between two points. */
+export interface MoverPiece {
+  kind: "mover";
+  from: Vec3;
+  to: Vec3;
+  period: number; // seconds for a full there-and-back
+  phase?: number; // 0..1 offset
+  size?: Vec3; // default minecart [1.1, 0.55, 0.8]
+}
+
+/**
+ * Mine shaft: a ball that rolls into the entrance pops out of the exit,
+ * heading in `exitDir` at a fraction of its entry speed.
+ */
+export interface TunnelPiece {
+  kind: "tunnel";
+  entrance: Vec3;
+  /** Direction the entrance faces (the way the ball rolls in), on the ground. */
+  entranceDir: Vec2;
+  exit: Vec3;
+  exitDir: Vec2;
+  speedFactor?: number; // default 0.8
 }
 
 /** Round obstacle (cactus, barrel, post). */
@@ -69,7 +94,15 @@ export interface DecorPiece {
   size?: Vec2;
 }
 
-export type Piece = FloorPiece | StripPiece | WallPiece | PostPiece | SpinnerPiece | DecorPiece;
+export type Piece =
+  | FloorPiece
+  | StripPiece
+  | WallPiece
+  | PostPiece
+  | SpinnerPiece
+  | MoverPiece
+  | TunnelPiece
+  | DecorPiece;
 
 export interface HoleDef {
   id: string;
@@ -80,10 +113,12 @@ export interface HoleDef {
   tee: Vec3;
   cup: Vec3;
   pieces: Piece[];
-  /** Where the camera starts (relative offsets are fine). */
-  camera?: { position: Vec3; target: Vec3 };
-  /** Where the wooden "Par N" sign stands (on the ground beside the tee). */
+  /** Point the camera looks towards for the first shot (defaults to the cup). */
+  teeAim?: Vec3;
+  /** Where the wooden "Par N" sign stands. Placed automatically beside the tee if omitted. */
   parSign?: { at: Vec3; rotation?: number };
+  /** Skip the automatically generated desert scenery around the hole. */
+  noScenery?: boolean;
   /** Short description of the risky hole-in-one shortcut, shown on the hole card. */
   shortcutHint?: string;
 }

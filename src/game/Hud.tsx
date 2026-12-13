@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { useGame, scoreName } from "./store";
 
 const COURSE_NAMES = {
@@ -66,6 +67,77 @@ function StrokeDial({ strokes, power }: { strokes: number; power: number }) {
   );
 }
 
+function Scorecard() {
+  const course = useGame((s) => s.course);
+  const scores = useGame((s) => s.scores);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const setScorecard = useGame((s) => s.setScorecard);
+  const goToHole = useGame((s) => s.goToHole);
+  const restartCourse = useGame((s) => s.restartCourse);
+  const done = scores.every((x) => x !== null);
+  const played = scores.filter((x): x is number => x !== null);
+  const total = played.reduce((a, b) => a + b, 0);
+  const parPlayed = course.reduce((a, h, i) => a + (scores[i] !== null ? h.par : 0), 0);
+  const diff = total - parPlayed;
+  const half = (from: number) => course.slice(from, from + 9);
+  const cell = (i: number) => {
+    const sc = scores[i];
+    const par = course[i].par;
+    const cls = sc === null ? "" : sc === 1 ? "ace" : sc < par ? "under" : sc > par ? "over" : "";
+    return <td className={`${cls} ${i === holeIndex ? "current" : ""}`}>{sc ?? "–"}</td>;
+  };
+  return (
+    <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
+      <div className="scorecard" onClick={(e) => e.stopPropagation()}>
+        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Wild West</div>
+        {[0, 9].map((from) => (
+          <table key={from}>
+            <tbody>
+              <tr>
+                <th>Hole</th>
+                {half(from).map((h, i) => (
+                  <th key={i}>
+                    <button className="sc-hole" onClick={() => goToHole(from + i)}>
+                      {h.number}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                <th>Par</th>
+                {half(from).map((h, i) => (
+                  <td key={i}>{h.par}</td>
+                ))}
+              </tr>
+              <tr>
+                <th>You</th>
+                {half(from).map((_, i) => (
+                  <Fragment key={i}>{cell(from + i)}</Fragment>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        ))}
+        <div className="sc-total">
+          Total {total} · {diff === 0 ? "Level par" : diff > 0 ? `+${diff}` : diff} {played.length < course.length && `(${played.length} holes)`}
+        </div>
+        <div className="sc-buttons">
+          {done ? (
+            <button className="btn primary" onClick={restartCourse}>
+              Play again
+            </button>
+          ) : (
+            <button className="btn" onClick={() => setScorecard(false)}>
+              Close
+            </button>
+          )}
+        </div>
+        {!done && <div className="sc-tip">Tap a hole number to jump to it</div>}
+      </div>
+    </div>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const strokes = useGame((s) => s.strokes);
@@ -75,6 +147,15 @@ export default function Hud() {
   const overview = useGame((s) => s.overview);
   const toggleOverview = useGame((s) => s.toggleOverview);
   const restartHole = useGame((s) => s.restartHole);
+  const nextHole = useGame((s) => s.nextHole);
+  const showScorecard = useGame((s) => s.showScorecard);
+  const setScorecard = useGame((s) => s.setScorecard);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const courseLength = useGame((s) => s.course.length);
+  const scores = useGame((s) => s.scores);
+  const total = scores.reduce<number>((a, b) => a + (b ?? 0), 0);
+  const parSoFar = useGame((s) => s.course.reduce((a, h, i) => a + (s.scores[i] !== null ? h.par : 0), 0));
+  const diff = total - parSoFar;
 
   return (
     <div className="hud">
@@ -83,7 +164,7 @@ export default function Hud() {
           Hole {hole.number}: {hole.name}
         </div>
         <div className="hole-course">
-          {COURSE_NAMES[hole.course]} · Par {hole.par}
+          {COURSE_NAMES[hole.course]} · Par {hole.par} · Round {diff === 0 ? "E" : diff > 0 ? `+${diff}` : diff}
         </div>
       </div>
 
@@ -93,6 +174,9 @@ export default function Hud() {
         </button>
         <button className="btn" onClick={restartHole} aria-label="Restart hole">
           Restart
+        </button>
+        <button className="btn" onClick={() => setScorecard(true)} aria-label="Scorecard">
+          Card
         </button>
       </div>
 
@@ -117,11 +201,18 @@ export default function Hud() {
           <div className="detail">
             {strokes} stroke{strokes === 1 ? "" : "s"} · Par {hole.par}
           </div>
-          <button className="btn primary" onClick={restartHole}>
-            Play again
-          </button>
+          <div className="banner-buttons">
+            <button className="btn" onClick={restartHole}>
+              Replay
+            </button>
+            <button className="btn primary" onClick={nextHole}>
+              {holeIndex + 1 < courseLength ? `Hole ${holeIndex + 2} ▶` : "Final card"}
+            </button>
+          </div>
         </div>
       )}
+
+      {showScorecard && <Scorecard />}
     </div>
   );
 }

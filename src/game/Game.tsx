@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import Course from "./Course";
+import Course, { holeBox } from "./Course";
 import Ball from "./Ball";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
@@ -16,11 +16,47 @@ import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP } from "./constants";
 
+/** Sun that keeps the current hole inside its shadow camera. */
+function SunLight() {
+  const hole = useGame((s) => s.hole);
+  const light = useRef<THREE.DirectionalLight>(null);
+  const box = useMemo(() => holeBox(hole), [hole]);
+  const cx = (box.x1 + box.x2) / 2;
+  const cz = (box.z1 + box.z2) / 2;
+  const half = Math.max(box.x2 - box.x1, box.z2 - box.z1) / 2 + 6;
+  useEffect(() => {
+    const l = light.current;
+    if (!l) return;
+    l.target.position.set(cx, 0, cz);
+    l.target.updateMatrixWorld();
+    const cam = l.shadow.camera;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
+    cam.updateProjectionMatrix();
+  }, [cx, cz, half]);
+  return (
+    <directionalLight
+      ref={light}
+      position={[cx + 18, 26, cz + 10]}
+      intensity={2.1}
+      castShadow
+      shadow-mapSize={[2048, 2048]}
+      shadow-camera-near={1}
+      shadow-camera-far={90}
+      shadow-bias={-0.0005}
+    />
+  );
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
 
-  // Handy hook for testing shots from the browser console.
+  // Handy hook for testing shots from the browser console, and ?hole=N to jump to a hole.
   useEffect(() => {
+    const n = Number(new URLSearchParams(window.location.search).get("hole"));
+    if (n >= 1) useGame.getState().goToHole(n - 1);
     (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
   }, []);
 
@@ -40,23 +76,11 @@ export default function Game() {
         <SkyDome />
         <Clouds />
         <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
-        <directionalLight
-          position={[18, 26, 10]}
-          intensity={2.1}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-20}
-          shadow-camera-right={20}
-          shadow-camera-top={20}
-          shadow-camera-bottom={-20}
-          shadow-camera-near={1}
-          shadow-camera-far={80}
-          shadow-bias={-0.0005}
-        />
+        <SunLight />
 
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>
-            <Course hole={hole} />
+            <Course key={hole.id} hole={hole} />
             <Ball />
           </Physics>
         </Suspense>

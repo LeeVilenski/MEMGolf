@@ -119,8 +119,10 @@ export default function CameraRig() {
     }
 
     if (mode.current === "frame") {
-      let dx = hole.cup[0] - ballPos.x;
-      let dz = hole.cup[2] - ballPos.z;
+      // First shot looks down the hole's intended line; after that, at the cup.
+      const look = g.strokes === 0 && hole.teeAim ? hole.teeAim : hole.cup;
+      let dx = look[0] - ballPos.x;
+      let dz = look[2] - ballPos.z;
       const l = Math.hypot(dx, dz) || 1;
       dx /= l;
       dz /= l;

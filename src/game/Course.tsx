@@ -14,9 +14,11 @@ import type {
   DecorPiece,
   FloorPiece,
   HoleDef,
+  MoverPiece,
   PostPiece,
   SpinnerPiece,
   StripPiece,
+  TunnelPiece,
   WallPiece,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
@@ -166,7 +168,10 @@ function Strip({ piece }: { piece: StripPiece }) {
     const dir = to.clone().sub(from);
     const length = dir.length();
     dir.normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    // Yaw then pitch (never roll), so the strip's top always faces up.
+    const yaw = Math.atan2(dir.x, dir.z);
+    const pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
     const thickness = 0.2;
     const position = from.clone().add(to).multiplyScalar(0.5).addScaledVector(up, -thickness / 2);
@@ -217,18 +222,24 @@ function Strip({ piece }: { piece: StripPiece }) {
 function Wall({ piece }: { piece: WallPiece }) {
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
-  const y = piece.y ?? 0;
+  const y1 = piece.y ?? 0;
+  const y2 = piece.y2 ?? y1;
   const [x1, z1] = piece.from;
   const [x2, z2] = piece.to;
-  const len = Math.hypot(x2 - x1, z2 - z1) + thickness; // overlap the corners
-  const angle = Math.atan2(x2 - x1, z2 - z1);
+  const flat = Math.hypot(x2 - x1, z2 - z1);
+  const len = Math.hypot(flat, y2 - y1) + thickness; // overlap the corners
+  const quaternion = useMemo(() => {
+    const yaw = Math.atan2(x2 - x1, z2 - z1);
+    const pitch = Math.atan2(y2 - y1, flat);
+    return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
+  }, [x1, z1, x2, z2, y1, y2, flat]);
   const mat = useSandstone();
   return (
     <RigidBody
       type="fixed"
       colliders={false}
-      position={[(x1 + x2) / 2, y + height / 2, (z1 + z2) / 2]}
-      rotation={[0, angle, 0]}
+      position={[(x1 + x2) / 2, (y1 + y2) / 2 + height / 2, (z1 + z2) / 2]}
+      quaternion={quaternion}
       {...BUMPER}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} />
@@ -243,6 +254,114 @@ function Wall({ piece }: { piece: WallPiece }) {
         receiveShadow
       />
     </RigidBody>
+  );
+}
+
+/** Minecart rolling back and forth on a little track. */
+function Mover({ piece }: { piece: MoverPiece }) {
+  const body = useRef<RapierRigidBody>(null);
+  const [w, h, d] = piece.size ?? [1.1, 0.55, 0.8];
+  const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
+  const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
+  const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
+  const tmp = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ clock }) => {
+    if (!body.current) return;
+    const t = ((clock.elapsedTime / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
+    const s = 0.5 - 0.5 * Math.cos(t * Math.PI * 2); // ease back and forth
+    tmp.copy(from).lerp(to, s);
+    tmp.y += h / 2 + 0.06;
+    body.current.setNextKinematicTranslation(tmp);
+  });
+  const track = useMemo(() => {
+    const len = from.distanceTo(to) + w + 0.6;
+    const mid = from.clone().add(to).multiplyScalar(0.5);
+    return { len, mid };
+  }, [from, to, w]);
+  return (
+    <>
+      {/* Rails */}
+      <group position={[track.mid.x, track.mid.y + 0.012, track.mid.z]} rotation={[0, yaw - Math.PI / 2, 0]}>
+        {[-d * 0.32, d * 0.32].map((o) => (
+          <mesh key={o} position={[o, 0, 0]} material={toon(PALETTE.rail)}>
+            <boxGeometry args={[0.05, 0.02, track.len]} />
+          </mesh>
+        ))}
+        {Array.from({ length: Math.floor(track.len / 0.5) }, (_, i) => (
+          <mesh key={i} position={[0, -0.004, -track.len / 2 + 0.25 + i * 0.5]} material={toon(PALETTE.woodDark)}>
+            <boxGeometry args={[d * 0.9, 0.012, 0.12]} />
+          </mesh>
+        ))}
+      </group>
+      <RigidBody
+        ref={body}
+        type="kinematicPosition"
+        colliders={false}
+        position={[piece.from[0], piece.from[1] + h / 2 + 0.06, piece.from[2]]}
+        rotation={[0, yaw, 0]}
+        {...BUMPER}
+      >
+        <CuboidCollider args={[w / 2, h / 2, d / 2]} />
+        <mesh material={toon("#7d4a24")} castShadow>
+          <boxGeometry args={[w, h, d]} />
+        </mesh>
+        <mesh position={[0, h / 2 + 0.01, 0]} material={toon("#3b3b40")}>
+          <boxGeometry args={[w * 0.86, 0.04, d * 0.8]} />
+        </mesh>
+        {/* Gold nuggets peeking out */}
+        {[-0.2, 0.05, 0.25].map((x, i) => (
+          <mesh key={i} position={[x * w, h / 2 + 0.06, (i - 1) * 0.12]} material={toon("#f2c230")}>
+            <icosahedronGeometry args={[0.1, 0]} />
+          </mesh>
+        ))}
+        {[-w * 0.32, w * 0.32].map((x) =>
+          [-d / 2, d / 2].map((z) => (
+            <mesh key={`${x}${z}`} position={[x, -h / 2 + 0.02, z]} rotation={[Math.PI / 2, 0, 0]} material={toon("#2b2b30")}>
+              <cylinderGeometry args={[0.12, 0.12, 0.06, 10]} />
+            </mesh>
+          )),
+        )}
+      </RigidBody>
+    </>
+  );
+}
+
+/** Timber mine-shaft entrance (and exit) — the logic lives in Ball. */
+function MineFrame({ at, dir, isExit }: { at: [number, number, number]; dir: [number, number]; isExit?: boolean }) {
+  // The frame faces the incoming ball: open side towards -dir for an entrance, +dir for an exit.
+  const yaw = Math.atan2(dir[0], dir[1]);
+  const beam = toon(PALETTE.woodDark);
+  return (
+    <group position={at} rotation={[0, yaw, 0]}>
+      {/* dark mouth */}
+      <mesh position={[0, 0.34, isExit ? -0.32 : 0.32]} material={toon("#120c07")}>
+        <boxGeometry args={[0.9, 0.68, 0.06]} />
+      </mesh>
+      {[-0.5, 0.5].map((x) => (
+        <mesh key={x} position={[x, 0.42, 0]} material={beam} castShadow>
+          <boxGeometry args={[0.13, 0.84, 0.13]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.86, 0]} material={beam} castShadow>
+        <boxGeometry args={[1.25, 0.15, 0.17]} />
+      </mesh>
+      {/* rock mound around it, on a rock pillar down to the desert */}
+      <mesh position={[0, 0.1, isExit ? -0.55 : 0.55]} scale={[1.5, 1.0, 0.8]} material={toon(SANDSTONE[1])} castShadow>
+        <sphereGeometry args={[0.8, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
+      <mesh position={[0, (0.1 + DESERT_Y) / 2, isExit ? -0.55 : 0.55]} material={toon(SANDSTONE[3])} castShadow>
+        <cylinderGeometry args={[0.75, 0.9, 0.1 - DESERT_Y, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Tunnel({ piece }: { piece: TunnelPiece }) {
+  return (
+    <>
+      <MineFrame at={piece.entrance} dir={piece.entranceDir} />
+      <MineFrame at={piece.exit} dir={piece.exitDir} isExit />
+    </>
   );
 }
 
@@ -459,7 +578,132 @@ function TeeMat({ at }: { at: [number, number, number] }) {
   );
 }
 
+// ---------- Layout helpers ----------
+
+type Rect = { x1: number; z1: number; x2: number; z2: number };
+
+function footprint(hole: HoleDef): Rect[] {
+  const out: Rect[] = [];
+  for (const p of hole.pieces) {
+    if (p.kind === "floor") {
+      out.push({
+        x1: p.center[0] - p.size[0] / 2,
+        x2: p.center[0] + p.size[0] / 2,
+        z1: p.center[2] - p.size[1] / 2,
+        z2: p.center[2] + p.size[1] / 2,
+      });
+    } else if (p.kind === "strip") {
+      const n = 6;
+      for (let i = 0; i <= n; i++) {
+        const x = p.from[0] + ((p.to[0] - p.from[0]) * i) / n;
+        const z = p.from[2] + ((p.to[2] - p.from[2]) * i) / n;
+        out.push({ x1: x - p.width, x2: x + p.width, z1: z - p.width, z2: z + p.width });
+      }
+    }
+  }
+  return out;
+}
+
+function clear(rects: Rect[], x: number, z: number, margin: number) {
+  return !rects.some((r) => x > r.x1 - margin && x < r.x2 + margin && z > r.z1 - margin && z < r.z2 + margin);
+}
+
+export function holeBox(hole: HoleDef) {
+  const rects = footprint(hole);
+  const b = { x1: Infinity, z1: Infinity, x2: -Infinity, z2: -Infinity };
+  for (const r of rects) {
+    b.x1 = Math.min(b.x1, r.x1);
+    b.z1 = Math.min(b.z1, r.z1);
+    b.x2 = Math.max(b.x2, r.x2);
+    b.z2 = Math.max(b.z2, r.z2);
+  }
+  return b;
+}
+
+function teeAimDir(hole: HoleDef): [number, number] {
+  const aim = hole.teeAim ?? hole.cup;
+  const dx = aim[0] - hole.tee[0];
+  const dz = aim[2] - hole.tee[2];
+  const l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
+}
+
+/** Par sign beside the tee, on open ground, facing the player. */
+function autoParSign(hole: HoleDef, rects: Rect[]) {
+  if (hole.parSign) return hole.parSign;
+  const [ax, az] = teeAimDir(hole);
+  // Right-hand vector relative to the aim.
+  const rx = -az;
+  const rz = ax;
+  const rotation = Math.atan2(-ax, -az);
+  const tries: [number, number][] = [
+    [-3, -1.5],
+    [3, -1.5],
+    [-3, 0.5],
+    [3, 0.5],
+    [-4.5, -2.5],
+    [4.5, -2.5],
+    [-3.5, 2.5],
+    [3.5, 2.5],
+    [0, -4],
+  ];
+  for (const [side, back] of tries) {
+    const x = hole.tee[0] + rx * side + ax * back;
+    const z = hole.tee[2] + rz * side + az * back;
+    if (clear(rects, x, z, 0.8)) return { at: [x, DESERT_Y, z] as [number, number, number], rotation };
+  }
+  return null;
+}
+
+/** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
+function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
+  if (hole.noScenery) return [];
+  const box = holeBox(hole);
+  const cx = (box.x1 + box.x2) / 2;
+  const cz = (box.z1 + box.z2) / 2;
+  const radius = Math.max(box.x2 - box.x1, box.z2 - box.z1) / 2;
+  let seed = hole.number * 9973 + 17;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out: DecorPiece[] = [];
+  // Mesas on the horizon.
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius + 18 + rnd() * 20;
+    out.push({ kind: "decor", item: "mesa", at: [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r], scale: 2.5 + rnd() * 2.5, rotation: rnd() * 6 });
+  }
+  // Dunes.
+  for (let i = 0; i < 5; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius + 10 + rnd() * 25;
+    out.push({ kind: "decor", item: "dune", at: [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r], scale: 6 + rnd() * 8, rotation: rnd() * 6 });
+  }
+  // Cacti near the course (but never on it).
+  let placed = 0;
+  for (let i = 0; i < 60 && placed < 9; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius * 0.4 + 2 + rnd() * (radius + 8);
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    if (!clear(rects, x, z, 1.6)) continue;
+    out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale: 0.9 + rnd() * 0.8, rotation: rnd() * 6 });
+    placed++;
+  }
+  // A river off to one side.
+  const side = rnd() > 0.5 ? 1 : -1;
+  out.push({
+    kind: "decor",
+    item: "water",
+    at: [cx + side * (radius + 9 + rnd() * 6), DESERT_Y + 0.01, cz],
+    size: [7, 90],
+    rotation: (rnd() - 0.5) * 0.5,
+  });
+  return out;
+}
+
 export default function Course({ hole }: { hole: HoleDef }) {
+  const rects = useMemo(() => footprint(hole), [hole]);
+  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
+  const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   return (
     <group>
       {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
@@ -482,12 +726,19 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Post key={i} piece={p} />;
           case "spinner":
             return <Spinner key={i} piece={p} />;
+          case "mover":
+            return <Mover key={i} piece={p} />;
+          case "tunnel":
+            return <Tunnel key={i} piece={p} />;
           case "decor":
             return <Decor key={i} piece={p} />;
         }
       })}
 
-      {hole.parSign && <Signpost at={hole.parSign.at} rotation={hole.parSign.rotation} text={`Par ${hole.par}`} />}
+      {scenery.map((p, i) => (
+        <Decor key={`s${i}`} piece={p} />
+      ))}
+      {parSign && <Signpost at={parSign.at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
       <TeeMat at={hole.tee} />
       <Cup at={hole.cup} />
     </group>

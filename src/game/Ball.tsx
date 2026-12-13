@@ -97,6 +97,24 @@ export default function Ball() {
       scaleSpin(b, k);
     }
 
+    // Mine shafts: roll into the entrance, pop out of the exit.
+    for (const piece of hole.pieces) {
+      if (piece.kind !== "tunnel") continue;
+      const [ex, ey, ez] = piece.entrance;
+      if (Math.hypot(pos.x - ex, pos.z - ez) < 0.32 && Math.abs(pos.y - (ey + BALL_RADIUS)) < 0.3) {
+        const sp = Math.max(1.2, Math.hypot(v.x, v.z) * (piece.speedFactor ?? 0.8));
+        const [dx, dz] = piece.exitDir;
+        b.setTranslation(
+          { x: piece.exit[0] + dx * 0.35, y: piece.exit[1] + BALL_RADIUS + 0.02, z: piece.exit[2] + dz * 0.35 },
+          true,
+        );
+        b.setLinvel({ x: dx * sp, y: 0, z: dz * sp }, true);
+        b.setAngvel({ x: (dz * sp) / BALL_RADIUS, y: 0, z: (-dx * sp) / BALL_RADIUS }, true);
+        g.showToast("Down the mine shaft!");
+        return;
+      }
+    }
+
     // Cup suck: slow the ball and nudge it in as it rolls over/near the hole.
     {
       const cdx = hole.cup[0] - pos.x;
