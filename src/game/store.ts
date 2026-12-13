@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
-import { HAUNTED_MANSION } from "./holes/hauntedMansion";
 
 export type Phase = "ready" | "aiming" | "swinging" | "rolling" | "sunk";
 
