@@ -2,7 +2,7 @@
 // The course uses the shared deterministic physics pieces: floors, strips,
 // walls, posts, spinners, movers and tunnels. Decorative props are non-colliding.
 import type { HoleDef, Piece, Vec3 } from "./types";
-import { floor, wall, walls, ramp, rampWalls, plank, spinner, minecart, mineShaft, sign } from "./build";
+import { floor, wall, walls, ramp, rampWalls, plank, spinner } from "./build";
 
 const course = "haunted-mansion" as const;
 const felt = (x1: number, z1: number, x2: number, z2: number, color = "#586b58", y = 0) => ({
