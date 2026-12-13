@@ -182,6 +182,9 @@ export default function Hud() {
         <button className="btn" onClick={() => setScorecard(true)} aria-label="Scorecard">
           Card
         </button>
+        <button className="btn" onClick={() => selectCourse(hole.course === "wild-west" ? HAUNTED_MANSION : WILD_WEST)} aria-label="Switch course">
+          {hole.course === "wild-west" ? "Haunted Mansion" : "Wild West"}
+        </button>
       </div>
 
       <StrokeDial strokes={strokes} power={power} />
