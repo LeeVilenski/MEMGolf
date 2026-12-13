@@ -70,13 +70,13 @@ function GraveyardSlalom(): HoleDef {
 
 // 4 — Climb the chapel ramp; the narrow stair rail is a high-risk ace line.
 function ChapelSteps(): HoleDef {
-  const safe = ramp([-3.2, 0, 1.5], [-3.2, 1.1, -4], 3.2);
+  const safe = ramp([-1.5, 0, 1.5], [-4.5, 1.1, -4], 2.2);
   const ace = plank([0, 0, 2.5], [0, 1.1, -4.4], 0.72);
   return hole(4, "Chapel Steps", 3, [0, 0, 8.5], [0, 1.1, -7], [
     felt(-2.2, 1, 2.2, 10, "#596b58"), felt(-6, -9, 2.2, -3.8, "#596b58", 1.1),
     safe, ace,
     ...wall([-2.2, 1], [-2.2, 10]), ...wall([-2.2, 10], [2.2, 10]),
-    ...wall([2.2, 10], [2.2, 1]), ...wall([-2.2, 1], [-2.2, -3.8], { cut: [ace] }),
+    ...wall([2.2, 10], [2.2, 1]), ...wall([-2.2, 1], [-2.2, -3.8], { cut: [safe, ace] }),
     ...walls([[-6, -3.8], [-6, -9], [-2.4, -9], [-2.4, -3.8]], { y: 1.1 }),
     ...rampWalls(safe), stone(-5.1, -7.5, 1.3), ghost(1.5, 5),
     coffin(2.7, 0.1, 0.2),
@@ -118,10 +118,9 @@ function TheFamilyCrypt(): HoleDef {
     ...wall([-2, 9], [-2, 5], { cut: [entrancePlank] }), ...wall([-2, -5], [-2, -9]),
     ...wall([-2, -9], [6, -9]), ...wall([6, -9], [6, 9]),
     ...wall([6, 9], [2, 9]), ...wall([2, 9], [2, 5]),
-    ...wall([2, -5], [2, -9]), ...wall([-2, 5], [2, 5]),
-    ...wall([-2, -5], [2, -5]),
+    ...wall([2, -5], [2, -9], { cut: [exitPlank] }),
     entrancePlank, exitPlank,
-    { kind: "tunnel", entrance: [-0.8, 0, 5.6], entranceDir: [0, -1], exit: [0.8, 0, -5.6], exitDir: [0, -1], speedFactor: 0.82 },
+    { kind: "tunnel", entrance: [-0.8, 0, 5.6], entranceDir: [0.916, -0.401], exit: [0.8, 0, -5.6], exitDir: [0.916, -0.401], speedFactor: 0.82 },
     stone(-4.9, 6, 1.2), stone(4.8, -6, 1.2), ghost(0, 7.2, 0.8),
   ], "Find the crypt entrance: it spits you out beside the cup");
 }
@@ -221,13 +220,13 @@ function CoffinConveyor(): HoleDef {
 // 14 — Bell tower: spiral round a raised bell platform, or a risky direct ramp.
 function BellTower(): HoleDef {
   const direct = ramp([0, 0, 5], [0, 1.4, -4], 1.05);
-  const sideA = ramp([-4.5, 0, 4], [-3.5, 0.7, 0], 2);
+  const sideA = ramp([-1.5, 0, 4], [-3.5, 0.7, 0], 2);
   const sideB = ramp([-3.5, 0.7, 0], [0, 1.4, -4], 2);
   return hole(14, "The Bell Tower", 4, [0, 0, 8], [0, 1.4, -6], [
     felt(-2, 2, 2, 9, "#5c655b"), felt(-5, -1, -2, 3, "#5c655b", 0.7),
     felt(-2, -8, 2, -4, "#5c655b", 1.4),
     direct, sideA, sideB,
-    ...wall([-2, 2], [-2, 9]), ...wall([-2, 9], [2, 9]), ...wall([2, 9], [2, 2]),
+    ...wall([-2, 2], [-2, 9], { cut: [sideA] }), ...wall([-2, 9], [2, 9]), ...wall([2, 9], [2, 2]),
     ...wall([-5, 3], [-5, -1]), ...wall([-5, -1], [-2, -1], { cut: [sideA] }),
     ...wall([-2, -1], [-2, 2], { cut: [sideA] }),
     ...walls([[-2, -4], [-2, -8], [2, -8], [2, -4]], { y: 1.4 }),
