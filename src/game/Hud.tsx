@@ -2,11 +2,14 @@
 
 import { Fragment } from "react";
 import { useGame, scoreName } from "./store";
+import { WILD_WEST } from "./holes/wildWest";
+import { HAUNTED_MANSION } from "./holes/hauntedMansion";
 
 const COURSE_NAMES = {
   "wild-west": "Wild West",
   pub: "The Pub",
   "space-station": "Space Station",
+  "haunted-mansion": "Haunted Mansion",
 } as const;
 
 /** Polar point on the dial. Angles in degrees, 0 = up, clockwise. */
@@ -89,7 +92,7 @@ function Scorecard() {
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
       <div className="scorecard" onClick={(e) => e.stopPropagation()}>
-        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Wild West</div>
+        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · {COURSE_NAMES[course[0].course]}</div>
         {[0, 9].map((from) => (
           <table key={from}>
             <tbody>
@@ -152,6 +155,7 @@ export default function Hud() {
   const setScorecard = useGame((s) => s.setScorecard);
   const holeIndex = useGame((s) => s.holeIndex);
   const courseLength = useGame((s) => s.course.length);
+  const selectCourse = useGame((s) => s.selectCourse);
   const scores = useGame((s) => s.scores);
   const total = scores.reduce<number>((a, b) => a + (b ?? 0), 0);
   const parSoFar = useGame((s) => s.course.reduce((a, h, i) => a + (s.scores[i] !== null ? h.par : 0), 0));
