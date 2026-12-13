@@ -11,6 +11,7 @@ import {
   BALL_RADIUS,
   CUP_RADIUS,
   MAX_SHOT_SPEED,
+  POWER_CURVE,
   OUT_OF_BOUNDS_Y,
   REST_SPEED,
   REST_TIME,
@@ -50,7 +51,7 @@ export default function Ball() {
       const b = body.current;
       const g = useGame.getState();
       if (!b || g.phase === "rolling" || g.phase === "sunk") return;
-      const speed = power * MAX_SHOT_SPEED;
+      const speed = Math.pow(power, POWER_CURVE) * MAX_SHOT_SPEED;
       b.wakeUp();
       b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
       g.addStroke();

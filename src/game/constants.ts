@@ -6,6 +6,12 @@ export const PHYSICS_STEP = 1 / 120;
 
 /** Ball speed (units/s) at 100% power. */
 export const MAX_SHOT_SPEED = 26;
+/**
+ * Pull → speed curve: speed = MAX_SHOT_SPEED * power^POWER_CURVE.
+ * >1 gives fine control over short putts while full pull still hits hard.
+ * (10% pull ≈ 0.4 u/s tap-in, 50% ≈ 7.5, 100% = 26.)
+ */
+export const POWER_CURVE = 1.8;
 
 /** Exponential slow-down (like air + felt drag). */
 export const BALL_LINEAR_DAMPING = 0.35;
