@@ -10,7 +10,7 @@ import Ball from "./Ball";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
-import { Clouds, SkyDome } from "./Scenery";
+import { Clouds, NeonWestBackdrop, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
@@ -71,11 +71,11 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={["#bfe6ff"]} />
-        <fog attach="fog" args={["#cfe9f7", 70, 220]} />
-        <SkyDome />
-        <Clouds />
-        <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
+        <color attach="background" args={["#ffad70"]} />
+        <fog attach="fog" args={["#e9a06f", 78, 235]} />
+        <SkyDome top="#28234f" horizon="#ffbd79" />
+        <Clouds count={10} />\n        <NeonWestBackdrop />
+        <hemisphereLight args={["#fff0d8", "#8a4638", 1.15]} />
         <SunLight />
 
         <Suspense fallback={null}>
