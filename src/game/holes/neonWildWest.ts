@@ -1,6 +1,6 @@
 import type { HoleDef, Piece, Vec3 } from "./types";
 import {
-  arch, barrel, bumper, cactus, current, floor, minecart, mineShaft,
+  arch, barrel, bumper, cactus, floor, minecart, mineShaft,
   plank, ramp, rock, rideCart, sign, spinner, tumbleweed, wall, walls,
 } from "./build";
 
@@ -78,7 +78,7 @@ function wobblyCrossing(): HoleDef {
 // 6 — waterfall dogleg and cave tunnel.
 function lastChanceWaterfall(): HoleDef {
   const entrance: Vec3 = [-3.5, 0, 1.5], exit: Vec3 = [2.8, 0, -5.8];
-  const tunnel = mineShaft(entrance, [0, -1], exit, [0.2, -1], 0.82);
+  const tunnel = mineShaft(entrance, [0, -1], exit, [3.5, 0, -7.2], 0.82);
   return lane("The Last Chance Waterfall", 6, [-3.5, 0, 7.2], [3.5, 0, -7.2], [
     floor(-5, -9, 5, 9), ...boundary(),
     ...wall([-1.0, 9], [-1.0, 1.5]), ...wall([-1.0, 1.5], [4.8, 1.5]),
@@ -102,7 +102,7 @@ function mineShaftHole(): HoleDef {
 
 // 8 — gold sorting floor with a hidden tunnel through the rock.
 function foolsGold(): HoleDef {
-  const tunnel = mineShaft([-3.4, 0, 0.8], [1, 0], [3.5, 0, -4.5], [0, -1], 0.78);
+  const tunnel = mineShaft([-3.4, 0, 0.8], [1, 0], [3.5, 0, -4.5], [3.5, 0, -7.2], 0.78);
   return lane("Fool's Gold", 8, [0, 0, 7.2], [0, 0, -7.2], [
     ...base([rock(-2.5, 1.8), rock(2.5, 1.8), rock(-2.5, -2.1), rock(2.5, -2.1),
       barrel(0, 3.5), barrel(0, -4.3), spinner(0, -0.1, 2.0, 1.05), tunnel,
