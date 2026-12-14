@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
-import { WILD_WEST } from "./holes/wildWest";
+import { WILD_WEST } from "./holes/neonWildWest";
 
 export type Phase = "ready" | "aiming" | "swinging" | "rolling" | "sunk";
 
