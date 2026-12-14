@@ -77,7 +77,8 @@ function meshArrays(g: THREE.BufferGeometry) {
 function CupFloor({ piece, cup, neon = false }: { piece: FloorPiece; cup: [number, number, number]; neon?: boolean }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
-  const side = useSandstone();
+  const sandstone = useSandstone();
+  const side = useMemo(() => neon ? new THREE.MeshStandardMaterial({ color: "#10142c", metalness: 0.35, roughness: 0.55, emissive: "#32105a", emissiveIntensity: 0.45 }) : sandstone, [neon, sandstone]);
   // Hole centre relative to the floor centre (shape space: y = -z).
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
@@ -114,7 +115,9 @@ function CupFloor({ piece, cup, neon = false }: { piece: FloorPiece; cup: [numbe
       piece.surface === "boards"
         ? repeated(boardsTexture(), 0.5, 0.5)
         : repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1);
-    const top = neon\n      ? new THREE.MeshStandardMaterial({ map: repeated(checkerTexture("#00d9ff", "#27134f"), 1, 1), color: "#ffffff", emissive: "#073b70", emissiveIntensity: 0.95, metalness: 0.18, roughness: 0.48 })\n      : new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
+    const top = neon
+      ? new THREE.MeshStandardMaterial({ map: repeated(checkerTexture("#00d9ff", "#27134f"), 1, 1), color: "#ffffff", emissive: "#073b70", emissiveIntensity: 0.95, metalness: 0.18, roughness: 0.48 })
+      : new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
     return [top, side];
   }, [piece.color, piece.surface, side, neon]);
 
@@ -140,15 +143,16 @@ function CupFloor({ piece, cup, neon = false }: { piece: FloorPiece; cup: [numbe
   );
 }
 
-function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
-  if (containsCup(piece, cup)) return <CupFloor piece={piece} cup={cup} />;
-  return <PlainFloor piece={piece} />;
+function Floor({ piece, cup, neon = false }: { piece: FloorPiece; cup: [number, number, number]; neon?: boolean }) {
+  if (containsCup(piece, cup)) return <CupFloor piece={piece} cup={cup} neon={neon} />;
+  return <PlainFloor piece={piece} neon={neon} />;
 }
 
-function PlainFloor({ piece }: { piece: FloorPiece }) {
+function PlainFloor({ piece, neon = false }: { piece: FloorPiece; neon?: boolean }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
-  const side = useSandstone();
+  const sandstone = useSandstone();
+  const side = useMemo(() => neon ? new THREE.MeshStandardMaterial({ color: "#10142c", metalness: 0.35, roughness: 0.55, emissive: "#32105a", emissiveIntensity: 0.45 }) : sandstone, [neon, sandstone]);
   const surface = piece.surface ?? "felt";
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -157,6 +161,11 @@ function PlainFloor({ piece }: { piece: FloorPiece }) {
       top = new THREE.MeshToonMaterial({ map: repeated(boardsTexture(), w / 2, d / 2), gradientMap });
     } else if (surface === "water") {
       top = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
+    } else if (neon) {
+      top = new THREE.MeshStandardMaterial({
+        map: repeated(checkerTexture("#00d9ff", "#27134f"), w / 1, d / 1),
+        color: "#ffffff", emissive: "#073b70", emissiveIntensity: 0.95, metalness: 0.18, roughness: 0.48,
+      });
     } else {
       // One chequer square = 0.5 units, like a real carpet course.
       top = new THREE.MeshToonMaterial({
@@ -254,7 +263,8 @@ function Wall({ piece, neon = false }: { piece: WallPiece; neon?: boolean }) {
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
-  const mat = useSandstone();
+  const sandstone = useSandstone();
+  const mat = useMemo(() => neon ? new THREE.MeshStandardMaterial({ color: "#11162f", emissive: "#ff00c8", emissiveIntensity: 1.25, metalness: 0.45, roughness: 0.38 }) : sandstone, [neon, sandstone]);
   return (
     <RigidBody
       type="fixed"
@@ -864,7 +874,7 @@ function autoParSign(hole: HoleDef, rects: Rect[]) {
 
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
-  if (hole.noScenery) return [];
+  if (hole.noScenery || hole.course === "neon-frontier") return [];
   const box = holeBox(hole);
   const cx = (box.x1 + box.x2) / 2;
   const cz = (box.z1 + box.z2) / 2;
@@ -934,7 +944,9 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
 
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
-  const neon = hole.course === "neon-frontier";\n  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
+  const neon = hole.course === "neon-frontier";
+  const neon = hole.course === "neon-frontier";
+  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   return (
     <group>
