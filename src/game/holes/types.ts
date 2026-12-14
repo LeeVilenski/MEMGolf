@@ -7,7 +7,7 @@
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "space-station";
+export type Theme = "wild-west" | "neon-frontier" | "pub" | "space-station";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
