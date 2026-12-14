@@ -63,6 +63,7 @@ function pricklyBusiness(): HoleDef {
 // 5 — a properly connected suspension bridge with a wide safe deck and a risky jump.
 function wobblyCrossing(): HoleDef {
   const bridge = plank([-1.15, 0, 3.8], [1.15, 0, -3.8], 2.45);
+  const jump = ramp([-1.65, 0, 1.65], [1.65, 1.6, -1.65], 0.95);
   return lane("The Wobbly Crossing", 5, [-3.2, 0, 7.1], [3.2, 0, -7.1], [
     floor(-5, -9, -0.95, 9),
     floor(0.95, -9, 5, 9),
@@ -76,11 +77,12 @@ function wobblyCrossing(): HoleDef {
     ...wall([-0.95, 5.0], [-0.95, 4.1], { height: 0.25 }),
     ...wall([0.95, -4.1], [0.95, -5.0], { height: 0.25 }),
     bridge,
+    jump,
     rock(-3.8, 1.4, 0, 0.38),
     rock(3.8, -1.4, 0, 0.38),
     spinner(0, 0, 0.95, 0.8, 3, 0.08),
     sign(-3.6, 8.1, "SKYBRIDGE"),
-  ], "Pick your moment and slip past the central sweeper on the wide bridge.");
+  ], "Take the wide bridge around the sweeper, or launch over it on the raised neon kicker.");
 }
 
 // 6 — waterfall dogleg and cave tunnel.
