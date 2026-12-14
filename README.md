@@ -35,7 +35,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
+- **Courses:** Wild West, Haunted Mansion (graveyards, crypts, moving coffins and moonlit halls), The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Lightning:** zaps every ball within range of yours, flinging them away from your ball at speed — could send them out of bounds, further away, or (oops) closer to the hole.
 - **Players:** up to 4 for now.
@@ -65,6 +65,31 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | 18 | Showdown | 4 | Two kicker jumps over the canyon |
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
+
+## Haunted Mansion (par 59)
+
+| # | Hole | Par | Signature idea |
+|---|---|---:|---|
+| 1 | Candlelit Hall | 2 | Two sliding gates in a candlelit corridor |
+| 2 | Coffin Corner | 3 | Dogleg with a risky coffin-lid bridge |
+| 3 | Graveyard Slalom | 3 | Thread between headstones |
+| 4 | Chapel Steps | 3 | Raised chapel green and narrow stair shortcut |
+| 5 | Mirror Maze | 4 | Staggered partitions and multiple routes |
+| 6 | The Grand Ballroom | 3 | Rotating chandelier arms sweep the floor |
+| 7 | The Family Crypt | 3 | Hidden tunnel through the family tombs |
+| 8 | The Moat Bridge | 3 | Narrow plank over the manor moat |
+| 9 | The Organ Pipes | 2 | Precision putt through five pipes |
+| 10 | Spiral Staircase | 4 | Multi-level stair route and central shortcut |
+| 11 | Pumpkin Patch | 3 | Diagonal line through oversized pumpkins |
+| 12 | The Flooded Crypt | 4 | Raised stepping planks over flooded ground |
+| 13 | Coffin Conveyor | 3 | Sliding coffin-lid gates and a rotating obstacle |
+| 14 | The Bell Tower | 4 | Climb to the bell chamber by ramp or shortcut |
+| 15 | The Catacombs | 3 | Underground passage through the central wall |
+| 16 | The Graveyard Carousel | 4 | Two rotating hazards in a headstone ring |
+| 17 | Portrait Gallery | 3 | Zig-zag around portraits or risk the elevated rail |
+| 18 | The Haunted Manor | 5 | Multi-level finale through the great hall |
+
+The course uses a moonlit purple sky, stone-grey bumpers, tombstones, ghosts, dead trees and coffin-themed moving obstacles.
 
 ## Adding a hole
 

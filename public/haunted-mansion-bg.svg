@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#17132f"/><stop offset=".48" stop-color="#514078"/><stop offset="1" stop-color="#24243d"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#fff9d9"/><stop offset=".72" stop-color="#e8d9b8"/><stop offset="1" stop-color="#b8a9b5"/></radialGradient>
+ <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#34334a"/><stop offset="1" stop-color="#111522"/></linearGradient>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#c5b8db" stop-opacity="0"/><stop offset=".55" stop-color="#b8a9d0" stop-opacity=".36"/><stop offset="1" stop-color="#6e668d" stop-opacity="0"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#514c69"/><stop offset="1" stop-color="#242338"/></linearGradient>
+ <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#35324f"/><stop offset="1" stop-color="#17182d"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="20"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="350" cy="205" r="128" fill="#e9d7bc" opacity=".17" filter="url(#soft)"/>
+<circle cx="350" cy="205" r="91" fill="url(#moon)"/>
+<g fill="#fff4d7" opacity=".75">
+ <circle cx="115" cy="110" r="2"/><circle cx="230" cy="65" r="2"/><circle cx="530" cy="88" r="2"/><circle cx="660" cy="190" r="1.8"/><circle cx="800" cy="70" r="2"/><circle cx="1040" cy="145" r="1.6"/><circle cx="1260" cy="85" r="2"/><circle cx="1450" cy="190" r="1.7"/>
+</g>
+<path d="M0 430 Q150 350 270 425 T520 410 T760 440 T1050 395 T1320 420 T1600 380 V650 H0Z" fill="#24233c" opacity=".72"/>
+<g fill="#191d30" opacity=".9">
+ <path d="M0 480l35-95 22 54 31-84 30 97 32-55 40 95zM1300 470l40-120 28 67 40-110 35 104 38-73 43 132z"/>
+ <path d="M520 485l32-100 22 50 30-75 31 98 30-50 40 77zM1060 475l35-90 22 52 28-70 31 108z"/>
+</g>
+<!-- distant manor grounds -->
+<ellipse cx="850" cy="565" rx="490" ry="95" fill="#161a2b" opacity=".65"/>
+<!-- manor silhouette and wings -->
+<g>
+ <path d="M515 600V435l75-58 72 58v-88l84-75 87 75v-115l92-92 96 92v100l75-62 77 62v268z" fill="#171a2d" stroke="#6c6480" stroke-width="7"/>
+ <path d="M580 438l10-135 72-70 74 70v135z" fill="url(#stone)" stroke="#8a7892" stroke-width="5"/>
+ <path d="M725 445l20-225 112-102 116 102 20 225z" fill="url(#stone)" stroke="#9a8297" stroke-width="6"/>
+ <path d="M980 440l8-150 83-75 80 75v150z" fill="url(#stone)" stroke="#81758d" stroke-width="5"/>
+ <path d="M515 440l74-72 72 72-72-145zM724 225l112-107 116 107-116-190zM979 292l90-77 82 77-82-145z" fill="url(#roof)" stroke="#aaa0b1" stroke-width="5"/>
+ <path d="M820 119V55l18-38 18 38v64M630 235V183l17-30 17 30v52M1035 216v-54l18-30 18 30v54" fill="#1a1a2c" stroke="#9a8ca0" stroke-width="5"/>
+ <g fill="#ffc86e" opacity=".95">
+  <path d="M775 290h36v72h-36zM872 260h39v80h-39zM950 305h34v68h-34zM605 395h30v54h-30zM680 395h30v54h-30zM1020 365h31v58h-31zM1080 365h31v58h-31z"/>
+  <path d="M842 405h66v105h-66z"/>
+ </g>
+ <g fill="#fff0b5" opacity=".45" filter="url(#glow)">
+  <ellipse cx="870" cy="458" rx="115" ry="65"/><ellipse cx="640" cy="423" rx="65" ry="40"/><ellipse cx="1060" cy="397" rx="75" ry="45"/>
+ </g>
+ <path d="M820 600v-110q55-78 110 0v110z" fill="#1b1b2d" stroke="#c18e68" stroke-width="8"/>
+ <path d="M868 505v95" stroke="#c18e68" stroke-width="5"/>
+ <path d="M740 600l15-45h185l15 45M725 620h245l-15-18H740z" fill="#62566a"/>
+</g>
+<!-- crooked trees -->
+<g fill="none" stroke="#171a2b" stroke-linecap="round">
+ <path d="M-35 660Q60 530 45 395Q35 280 105 175M35 425Q-30 355-65 300M55 355Q150 320 205 230M62 500Q150 465 190 400" stroke-width="34"/>
+ <path d="M1635 675Q1530 535 1550 385Q1570 265 1490 165M1555 420Q1640 350 1680 275M1545 350Q1450 315 1400 225M1550 510Q1455 470 1415 395" stroke-width="34"/>
+ <path d="M-5 460Q55 380 5 320M100 320Q145 255 120 200M1600 465Q1535 380 1595 320M1490 320Q1450 260 1475 205" stroke-width="16"/>
+</g>
+<!-- fence -->
+<g stroke="#171a2c" stroke-width="9" fill="#29273c">
+ <path d="M180 620V525M250 620V515M320 620V535M390 620V520M460 620V540M1140 620V535M1210 620V520M1280 620V535M1350 620V515M1420 620V530"/>
+ <path d="M160 550H500M1120 550H1440M160 610H500M1120 610H1440" fill="none" stroke-width="12"/>
+ <path d="M180 520l-15-25 15-30 15 30-15 25M250 510l-15-25 15-30 15 30-15 25M320 530l-15-25 15-30 15 30-15 25M390 515l-15-25 15-30 15 30-15 25M460 535l-15-25 15-30 15 30-15 25M1140 530l-15-25 15-30 15 30-15 25M1210 515l-15-25 15-30 15 30-15 25M1280 530l-15-25 15-30 15 30-15 25M1350 510l-15-25 15-30 15 30-15 25M1420 525l-15-25 15-30 15 30-15 25"/>
+</g>
+<!-- lanterns -->
+<g>
+ <g fill="#ffbd62" filter="url(#glow)" opacity=".65"><circle cx="525" cy="520" r="25"/><circle cx="1090" cy="520" r="25"/></g>
+ <g fill="#e2b16c" stroke="#29243a" stroke-width="6"><path d="M510 510h30l-4 40h-22zM1075 510h30l-4 40h-22z"/></g>
+ <g fill="#fff0b7"><rect x="517" y="518" width="16" height="22" rx="3"/><rect x="1082" y="518" width="16" height="22" rx="3"/></g>
+</g>
+<!-- foreground graveyard and low mist -->
+<path d="M0 660Q180 600 350 665T700 650T1050 670T1350 635T1600 675V900H0Z" fill="url(#ground)"/>
+<g fill="url(#stone)" stroke="#77718a" stroke-width="5">
+ <path d="M42 710v-86q0-28 36-28t36 28v86zM1425 720v-105q0-32 42-32t42 32v105zM1320 700v-70q0-25 30-25t30 25v70zM245 695v-58q0-23 28-23t28 23v58z"/>
+ <path d="M130 690v-85h20v85zM152 640q-42-20-25-58q20-22 43 0q17 37-18 58z"/>
+</g>
+<g stroke="#9188a4" stroke-width="4" fill="none" opacity=".8">
+ <path d="M84 648v-40m-18 20h36M1465 650v-45m-18 22h36M275 660v-30m-14 15h28"/>
+</g>
+<g fill="none" stroke="#141a28" stroke-width="12" opacity=".9">
+ <path d="M0 780q100-45 200 0t200 0t200 0t200 0t200 0t200 0t200 0t200 0t200 0"/>
+ <path d="M50 835q90-32 180 0t180 0t180 0t180 0t180 0t180 0t180 0t180 0"/>
+</g>
+<g fill="#b6a9ca" opacity=".23" filter="url(#soft)"><ellipse cx="800" cy="670" rx="720" ry="70"/><ellipse cx="350" cy="735" rx="430" ry="45"/><ellipse cx="1280" cy="745" rx="420" ry="50"/></g>
+<rect y="620" width="1600" height="220" fill="url(#mist)"/>
+</svg>

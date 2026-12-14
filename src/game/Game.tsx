@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, useTexture } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
 import Ball from "./Ball";
@@ -40,7 +40,8 @@ function SunLight() {
     <directionalLight
       ref={light}
       position={[cx + 18, 26, cz + 10]}
-      intensity={2.1}
+      color={hole.course === "haunted-mansion" ? "#b9b8e8" : "#ffffff"}
+      intensity={hole.course === "haunted-mansion" ? 1.35 : 2.1}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-near={1}
@@ -50,8 +51,20 @@ function SunLight() {
   );
 }
 
+function HauntedBackdrop() {
+  const texture = useTexture("/haunted-mansion-bg.svg");
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return (
+    <mesh position={[0, 25, -82]} renderOrder={-2}>
+      <planeGeometry args={[190, 107]} />
+      <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+    </mesh>
+  );
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
+  const haunted = hole.course === "haunted-mansion";
 
   // Handy hook for testing shots from the browser console, and ?hole=N to jump to a hole.
   useEffect(() => {
@@ -71,11 +84,12 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={["#bfe6ff"]} />
-        <fog attach="fog" args={["#cfe9f7", 70, 220]} />
-        <SkyDome />
-        <Clouds />
-        <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
+        <color attach="background" args={[haunted ? "#29283d" : "#bfe6ff"]} />
+        <fog attach="fog" args={[haunted ? "#39364f" : "#cfe9f7", 45, haunted ? 135 : 220]} />
+        <SkyDome top={haunted ? "#17172c" : "#2f86dd"} horizon={haunted ? "#77718e" : "#bfe6ff"} />
+        {!haunted && <Clouds />}
+        {haunted && <Suspense fallback={null}><HauntedBackdrop /></Suspense>}
+        <hemisphereLight args={haunted ? ["#c6c4e6", "#353044", 0.85] : ["#ffffff", "#d9a96a", 1.0]} />
         <SunLight />
 
         <Suspense fallback={null}>

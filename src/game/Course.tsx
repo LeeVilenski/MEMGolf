@@ -240,7 +240,7 @@ function Strip({ piece }: { piece: StripPiece }) {
   );
 }
 
-function Wall({ piece }: { piece: WallPiece }) {
+function Wall({ piece, haunted = false }: { piece: WallPiece; haunted?: boolean }) {
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
   const y1 = piece.y ?? 0;
@@ -254,7 +254,8 @@ function Wall({ piece }: { piece: WallPiece }) {
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
-  const mat = useSandstone();
+  const sandstone = useSandstone();
+  const mat = haunted ? toon("#777486") : sandstone;
   return (
     <RigidBody
       type="fixed"
@@ -279,7 +280,7 @@ function Wall({ piece }: { piece: WallPiece }) {
 }
 
 /** Minecart (or tumbleweed) rolling back and forth. */
-function Mover({ piece }: { piece: MoverPiece }) {
+function Mover({ piece, haunted = false }: { piece: MoverPiece; haunted?: boolean }) {
   const body = useRef<RapierRigidBody>(null);
   const weed = useRef<THREE.Group>(null);
   const isWeed = piece.style === "tumbleweed";
@@ -355,7 +356,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
       {/* Rails */}
       <group position={[track.mid.x, track.mid.y + 0.012, track.mid.z]} rotation={[0, yaw - Math.PI / 2, 0]}>
         {[-d * 0.32, d * 0.32].map((o) => (
-          <mesh key={o} position={[o, 0, 0]} material={toon(PALETTE.rail)}>
+          <mesh key={o} position={[o, 0, 0]} material={toon(haunted ? "#777487" : PALETTE.rail)}>
             <boxGeometry args={[0.05, 0.02, track.len]} />
           </mesh>
         ))}
@@ -374,16 +375,16 @@ function Mover({ piece }: { piece: MoverPiece }) {
         {...BUMPER}
       >
         <CuboidCollider args={[w / 2, h / 2, d / 2]} />
-        <mesh material={toon("#7d4a24")} castShadow>
+        <mesh material={toon(haunted ? "#55424f" : "#7d4a24")} castShadow>
           <boxGeometry args={[w, h, d]} />
         </mesh>
-        <mesh position={[0, h / 2 + 0.01, 0]} material={toon("#3b3b40")}>
+        <mesh position={[0, h / 2 + 0.01, 0]} material={toon(haunted ? "#8c7480" : "#3b3b40")}>
           <boxGeometry args={[w * 0.86, 0.04, d * 0.8]} />
         </mesh>
         {/* Gold nuggets peeking out */}
-        {[-0.2, 0.05, 0.25].map((x, i) => (
-          <mesh key={i} position={[x * w, h / 2 + 0.06, (i - 1) * 0.12]} material={toon("#f2c230")}>
-            <icosahedronGeometry args={[0.1, 0]} />
+        {(haunted ? [-0.2, 0.2] : [-0.2, 0.05, 0.25]).map((x, i) => (
+          <mesh key={i} position={[x * w, h / 2 + 0.06, (i - 1) * 0.12]} material={toon(haunted ? "#c6b27b" : "#f2c230")}>
+            {haunted ? <boxGeometry args={[0.12, 0.08, 0.08]} /> : <icosahedronGeometry args={[0.1, 0]} />}
           </mesh>
         ))}
         {[-w * 0.32, w * 0.32].map((x) =>
@@ -719,6 +720,75 @@ function Decor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
+  if (piece.item === "tombstone") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 0.72, 0]} material={toon("#777783")} castShadow receiveShadow>
+          <RoundedBox args={[0.9, 1.45, 0.22]} radius={0.16} smoothness={3} />
+        </mesh>
+        <mesh position={[0, 0.73, 0.116]} material={toon("#aaa6a0")}>
+          <boxGeometry args={[0.045, 0.72, 0.012]} />
+        </mesh>
+        <mesh position={[0, 0.73, 0.124]} material={toon("#aaa6a0")}>
+          <boxGeometry args={[0.34, 0.045, 0.012]} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]} material={toon("#4d4b55")}>
+          <boxGeometry args={[1.12, 0.18, 0.42]} />
+        </mesh>
+      </group>
+    );
+  }
+  if (piece.item === "ghost") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 1.15, 0]} material={new THREE.MeshToonMaterial({ color: "#dce8f2", transparent: true, opacity: 0.72 })} castShadow>
+          <sphereGeometry args={[0.62, 12, 10]} />
+        </mesh>
+        <mesh position={[0, 0.72, 0]} material={new THREE.MeshToonMaterial({ color: "#dce8f2", transparent: true, opacity: 0.72 })}>
+          <coneGeometry args={[0.62, 1.0, 12]} />
+        </mesh>
+        {[-0.2, 0.2].map((x) => (
+          <mesh key={x} position={[x, 1.2, 0.54]} material={toon("#343347")}>
+            <sphereGeometry args={[0.075, 8, 8]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "dead-tree") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 1.3, 0]} rotation={[0, 0, -0.08]} material={toon("#493c3d")} castShadow>
+          <cylinderGeometry args={[0.16, 0.28, 2.6, 7]} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <group key={side} position={[side * 0.12, 1.65 + side * 0.2, 0]} rotation={[0, 0, side * -0.75]}>
+            <mesh material={toon("#493c3d")} castShadow>
+              <cylinderGeometry args={[0.075, 0.12, 1.35, 6]} />
+            </mesh>
+            <mesh position={[0, 0.68, 0]} rotation={[0, 0, side * 0.5]} material={toon("#493c3d")}>
+              <cylinderGeometry args={[0.045, 0.07, 0.8, 6]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "coffin") {
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} scale={s}>
+        <mesh position={[0, 0.22, 0]} material={toon("#593a39")} castShadow receiveShadow>
+          <RoundedBox args={[0.9, 0.38, 2.0]} radius={0.12} smoothness={2} />
+        </mesh>
+        <mesh position={[0, 0.43, 0]} material={toon("#81534a")} castShadow>
+          <boxGeometry args={[0.82, 0.08, 1.82]} />
+        </mesh>
+        <mesh position={[0, 0.49, 0]} material={toon("#c1a45e")}>
+          <boxGeometry args={[0.08, 0.035, 0.38]} />
+        </mesh>
+      </group>
+    );
+  }
   return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
 }
 
@@ -932,7 +1002,63 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   return out;
 }
 
+/** Raised cemetery banks meet the underside of the mini-golf slab. */
+function HauntedEarthworks({ hole }: { hole: HoleDef }) {
+  const box = useMemo(() => holeBox(hole), [hole]);
+  const geometry = useMemo(() => {
+    const insetY = -FLOOR_THICKNESS;
+    const outerY = DESERT_Y + 0.015;
+    const spread = 6.5;
+    const edges = [
+      [[box.x1, box.z1], [box.x2, box.z1], [box.x1 - spread, box.z1 - spread], [box.x2 + spread, box.z1 - spread]],
+      [[box.x2, box.z1], [box.x2, box.z2], [box.x2 + spread, box.z1 - spread], [box.x2 + spread, box.z2 + spread]],
+      [[box.x2, box.z2], [box.x1, box.z2], [box.x2 + spread, box.z2 + spread], [box.x1 - spread, box.z2 + spread]],
+      [[box.x1, box.z2], [box.x1, box.z1], [box.x1 - spread, box.z2 + spread], [box.x1 - spread, box.z1 - spread]],
+    ] as const;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    for (const [a, b, outerA, outerB] of edges) {
+      const base = positions.length / 3;
+      positions.push(a[0], insetY, a[1], b[0], insetY, b[1], outerA[0], outerY, outerA[1], outerB[0], outerY, outerB[1]);
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }, [box.x1, box.x2, box.z1, box.z2]);
+  const earth = useMemo(() => new THREE.MeshToonMaterial({ color: '#343b35', side: THREE.DoubleSide }), []);
+  const rockMaterial = useMemo(() => toon('#514b55'), []);
+  const rocks = useMemo(() => {
+    const out: { x: number; z: number; s: number; r: number }[] = [];
+    const edges: [number, number, number, number][] = [
+      [box.x1 - 4.5, box.z1 - 5.2, box.x2 + 4.5, box.z1 - 5.2],
+      [box.x2 + 5.2, box.z1 - 4.5, box.x2 + 5.2, box.z2 + 4.5],
+      [box.x1 - 4.5, box.z2 + 5.2, box.x2 + 4.5, box.z2 + 5.2],
+      [box.x1 - 5.2, box.z1 - 4.5, box.x1 - 5.2, box.z2 + 4.5],
+    ];
+    edges.forEach(([x1, z1, x2, z2], edge) => {
+      for (let i = 0; i < 9; i++) {
+        const t = (i + 0.35) / 9;
+        out.push({ x: x1 + (x2 - x1) * t, z: z1 + (z2 - z1) * t, s: 0.55 + ((i * 7 + edge * 3) % 5) * 0.12, r: (i * 1.7 + edge) % 6 });
+      }
+    });
+    return out;
+  }, [box.x1, box.x2, box.z1, box.z2]);
+  return (
+    <group>
+      <mesh geometry={geometry} material={earth} receiveShadow castShadow />
+      {rocks.map((rock, i) => (
+        <mesh key={i} position={[rock.x, DESERT_Y + 0.18, rock.z]} rotation={[0, rock.r, 0]} scale={[rock.s * 1.4, rock.s * 0.75, rock.s]} material={rockMaterial} castShadow receiveShadow>
+          <dodecahedronGeometry args={[1, 0]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 export default function Course({ hole }: { hole: HoleDef }) {
+  const haunted = hole.course === "haunted-mansion";
   const rects = useMemo(() => footprint(hole), [hole]);
   const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
@@ -941,10 +1067,12 @@ export default function Course({ hole }: { hole: HoleDef }) {
       {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
       <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
         <CuboidCollider args={[200, 0.5, 200]} />
-        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
+        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(haunted ? "#29283d" : PALETTE.desert)} receiveShadow>
           <planeGeometry args={[400, 400]} />
         </mesh>
       </RigidBody>
+
+      {haunted && <HauntedEarthworks hole={hole} />}
 
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
@@ -953,13 +1081,13 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":
-            return <Wall key={i} piece={p} />;
+            return <Wall key={i} piece={p} haunted={haunted} />;
           case "post":
             return <Post key={i} piece={p} />;
           case "spinner":
             return <Spinner key={i} piece={p} />;
           case "mover":
-            return <Mover key={i} piece={p} />;
+            return <Mover key={i} piece={p} haunted={haunted} />;
           case "tunnel":
             return <Tunnel key={i} piece={p} />;
           case "ridecart":
