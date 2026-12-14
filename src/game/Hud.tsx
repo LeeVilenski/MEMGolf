@@ -2,6 +2,9 @@
 
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
+import { useState } from "react";
+import { POWER_UPS } from "./powerups";
+import { canTarget, springJump } from "./powerFx";
 
 const COURSE_NAMES = {
   "wild-west": "Wild West",
@@ -205,12 +208,118 @@ function PlayerStrip() {
           <div key={p} className={`chip ${p === current ? "active" : ""} ${b.holed || b.pickedUp ? "done" : ""}`}>
             <span className="dot" style={{ background: players[p].colour }} />
             <span className="chip-name">{players[p].name}</span>
+            <StatusBadges player={p} />
             <span className="chip-strokes">{status}</span>
             <span className="chip-total">{vsPar(totals[p].diff)}</span>
           </div>
         );
       })}
     </div>
+  );
+}
+
+function StatusBadges({ player }: { player: number }) {
+  const fx = useGame((s) => s.effects[player]);
+  const inv = useGame((s) => s.inventory[player]);
+  if (!fx) return null;
+  return (
+    <span className="badges">
+      {fx.shield && <span title="Shield">🛡️</span>}
+      {fx.frozen && <span title="Frozen">🧊</span>}
+      {fx.fogged && <span title="Fogged">🌫️</span>}
+      {inv?.map((k, i) => (
+        <span key={i} className="carried" title={POWER_UPS[k].name}>
+          {POWER_UPS[k].icon}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Your power-ups: tap to use (one per turn, before you putt). */
+function PowerTray() {
+  const phase = useGame((s) => s.phase);
+  const current = useGame((s) => s.current);
+  const inv = useGame((s) => s.inventory[s.current] ?? []);
+  const used = useGame((s) => s.usedThisTurn);
+  const players = useGame((s) => s.players);
+  const fx = useGame((s) => s.effects[s.current]);
+  const usePowerUp = useGame((s) => s.usePowerUp);
+  const showToast = useGame((s) => s.showToast);
+  const [picking, setPicking] = useState<number | null>(null);
+
+  // JUMP button while a sprung ball is rolling.
+  if (phase === "rolling" && fx?.spring) {
+    return (
+      <button
+        className="jump-btn"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          springJump(current);
+          useGame.getState().setEffect(current, { spring: false });
+        }}
+      >
+        🦘 JUMP!
+      </button>
+    );
+  }
+  if (phase !== "ready" || inv.length === 0) return null;
+
+  const tap = (slot: number) => {
+    const kind = inv[slot];
+    const def = POWER_UPS[kind];
+    if (def.needsTarget) {
+      const targets = players.map((_, p) => p).filter((p) => canTarget(kind, current, p));
+      if (targets.length === 0) return showToast(`${def.icon} No one to use it on yet`);
+      if (targets.length === 1) return void usePowerUp(slot, targets[0]);
+      return setPicking(slot);
+    }
+    if (kind === "rewind" && !useGame.getState().prevShot[current]) return showToast("⏪ Nothing to rewind yet");
+    usePowerUp(slot);
+  };
+
+  return (
+    <>
+      <div className="power-tray">
+        {inv.map((k, i) => (
+          <button key={i} className="power-btn" disabled={used} onClick={() => tap(i)}>
+            <span className="power-icon">{POWER_UPS[k].icon}</span>
+            <span className="power-name">{POWER_UPS[k].name}</span>
+          </button>
+        ))}
+        {used && <div className="power-used">Used this turn</div>}
+      </div>
+      {picking !== null && (
+        <div className="handover" onClick={() => setPicking(null)}>
+          <div className="handover-card target-card" onClick={(e) => e.stopPropagation()}>
+            <div className="handover-hole">
+              {POWER_UPS[inv[picking]].icon} {POWER_UPS[inv[picking]].name} — who&apos;s getting it?
+            </div>
+            <div className="target-list">
+              {players.map((pl, p) =>
+                canTarget(inv[picking], current, p) ? (
+                  <button
+                    key={p}
+                    className="btn target-btn"
+                    style={{ background: pl.colour }}
+                    onClick={() => {
+                      usePowerUp(picking, p);
+                      setPicking(null);
+                    }}
+                  >
+                    {pl.name}
+                    {useGame.getState().effects[p]?.shield ? " 🛡️" : ""}
+                  </button>
+                ) : null,
+              )}
+            </div>
+            <button className="btn small" onClick={() => setPicking(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -305,6 +414,7 @@ export default function Hud() {
   const strokes = useGame((s) => s.balls[s.current]?.strokes ?? 0);
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
+  const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
   const totals = useTotals();
 
   if (phase === "menu") return <Menu />;
@@ -338,8 +448,15 @@ export default function Hud() {
         </button>
       </div>
 
+      {fogged && (phase === "ready" || phase === "aiming") && <div className="fog-overlay">🌫️ Fogged in!</div>}
       <StrokeDial strokes={strokes} power={power} />
       <PlayerStrip />
+      {solo && (
+        <div className="solo-badges">
+          <StatusBadges player={0} />
+        </div>
+      )}
+      <PowerTray />
 
       {phase === "ready" && !overview && strokes === 0 && (
         <div className="hint">

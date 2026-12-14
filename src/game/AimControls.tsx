@@ -52,7 +52,10 @@ export function AimControls() {
       const rect = gl.domElement.getBoundingClientRect();
       const bs = toScreen(ball);
       const pull = Math.hypot(e.clientX - bs.x, e.clientY - bs.y);
-      const power = Math.min(1, pull / (DRAG_FOR_FULL_POWER * Math.min(rect.width, rect.height)));
+      const st = useGame.getState();
+      // Frozen: the ball is stuck in ice, so half power at most.
+      const cap = st.effects[st.current]?.frozen ? 0.5 : 1;
+      const power = Math.min(cap, pull / (DRAG_FOR_FULL_POWER * Math.min(rect.width, rect.height)));
 
       // Direction: from the finger's spot on the ground back through the ball.
       ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -168,7 +171,8 @@ export function AimArrow() {
     const aim = gameRefs.aim;
     const b = gameRefs.ball;
     if (!g) return;
-    if (!aim || !b) {
+    const st = useGame.getState();
+    if (!aim || !b || st.effects[st.current]?.fogged) {
       g.visible = false;
       return;
     }

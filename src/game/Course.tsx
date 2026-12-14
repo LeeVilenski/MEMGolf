@@ -28,6 +28,7 @@ import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, boardsTexture, checkerTexture, repeated, signTexture, waterTexture } from "./textures";
 import RideCart from "./RideCart";
+import { OBSTACLE_GROUPS } from "./groups";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useGame } from "./store";
@@ -263,7 +264,7 @@ function Wall({ piece }: { piece: WallPiece }) {
       quaternion={quaternion}
       {...BUMPER}
     >
-      <CuboidCollider args={[thickness / 2, height / 2, len / 2]} />
+      <CuboidCollider args={[thickness / 2, height / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
       {/* Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb. */}
       <RoundedBox
         args={[thickness, height + 0.12, len]}
@@ -325,7 +326,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
         position={[piece.from[0], piece.from[1] + h / 2 + 0.02, piece.from[2]]}
         {...BUMPER}
       >
-        <BallCollider args={[w / 2]} />
+        <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
         <group ref={weed}>
           <mesh material={toon("#b88a4e")} castShadow>
             <icosahedronGeometry args={[w / 2, 1]} />
@@ -373,7 +374,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
         rotation={[0, yaw, 0]}
         {...BUMPER}
       >
-        <CuboidCollider args={[w / 2, h / 2, d / 2]} />
+        <CuboidCollider args={[w / 2, h / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
         <mesh material={toon("#7d4a24")} castShadow>
           <boxGeometry args={[w, h, d]} />
         </mesh>
@@ -505,7 +506,7 @@ function Post({ piece }: { piece: PostPiece }) {
           : undefined
       }
     >
-      <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} />
+      <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
       {piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
       ) : isBumper ? (
@@ -586,7 +587,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
 
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.at} {...BUMPER}>
-      <CylinderCollider args={[0.4, 0.22]} position={[0, 0.4, 0]} />
+      <CylinderCollider args={[0.4, 0.22]} position={[0, 0.4, 0]} collisionGroups={OBSTACLE_GROUPS} />
       <mesh position={[0, 0.4, 0]} material={toon(PALETTE.woodDark)} castShadow>
         <cylinderGeometry args={[0.22, 0.26, 0.8, 10]} />
       </mesh>
@@ -594,7 +595,11 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
         const a = (i / piece.arms) * Math.PI * 2;
         return (
           <group key={i} rotation={[0, a, 0]}>
-            <CuboidCollider args={[0.09, armH / 2, armLen / 2]} position={[0, armH / 2 + 0.04, armLen / 2]} />
+            <CuboidCollider
+              args={[0.09, armH / 2, armLen / 2]}
+              position={[0, armH / 2 + 0.04, armLen / 2]}
+              collisionGroups={OBSTACLE_GROUPS}
+            />
             <mesh position={[0, armH / 2 + 0.04, armLen / 2]} material={toon(PALETTE.wood)} castShadow>
               <boxGeometry args={[0.18, armH, armLen]} />
             </mesh>

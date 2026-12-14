@@ -29,7 +29,10 @@ export const gameRefs: {
   ballScreen: (() => { x: number; y: number } | null) | null;
   /** Ride-on minecarts report which ball they're holding (-1 = none). */
   cartHolding: Map<number, number>;
+  /** A power-up effect is still playing out (e.g. bomb falling). */
+  fxBusy: boolean;
 } = {
+  fxBusy: false,
   ball: null,
   balls: new Map(),
   cartHolding: new Map(),

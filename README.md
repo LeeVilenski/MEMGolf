@@ -19,6 +19,26 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 - **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
+## Power-ups
+
+Roll over a **?** crate to collect one (carry up to 2, kept between holes; crates come back after a couple of turns). Use **one per turn, before you putt**, from the tray by the dial.
+
+| | Power-up | What it does |
+|---|---|---|
+| 💣 | Bomb | Drops on an opponent's ball and blasts it — maybe off the course (+1 to them) |
+| ⚡ | Lightning | Zaps every opponent ball near yours away from you at speed |
+| 🧊 | Freeze | Opponent's next putt is capped at half power |
+| 🌫️ | Fog | Opponent can't see their aim arrow next turn |
+| 🔄 | Swap | Swap places with an opponent's ball |
+| 🛡️ | Shield | Put it up in advance: blocks attacks until your next turn |
+| 🦘 | Spring | Tap JUMP while your ball rolls to hop over trouble |
+| 🎈 | Ballgrow | Giant ball for this shot — bowls others over (too big for the cup!) |
+| 🧲 | Magnet | The cup pulls your ball in hard this shot |
+| 👻 | Ghost | Your ball goes straight through walls this shot |
+| ⏪ | Rewind | Undo your last shot (stroke refunded) |
+
+Solo games only give out the non-attack power-ups.
+
 ## Controls
 
 - **Touch the ball and pull back** to aim. Further = harder. Let go to putt. Add a second finger to cancel.
@@ -33,7 +53,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | 1b | Cartoon golfer (recolourable, swings with your power), behind-the-ball camera, chequered felt, sandstone walls, sky + clouds, strokes dial | ✅ |
 | 2a | Course framework, hole sequence + scorecard, the 18 Wild West holes | ✅ |
 | 2b | Pass-and-play for 2–4 players: setup menu, turn-by-turn play with every ball on the course, handover screen, multi-player scorecard | ✅ |
-| 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | |
+| 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | ✅ |
 | 4 | Solo mode: CPU opponents that use power-ups, medals | |
 | 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
 | 6 | The Pub and Space Station courses (18 holes each) | |

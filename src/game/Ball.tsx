@@ -7,6 +7,7 @@ import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } f
 import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
 import { PALETTE, toon } from "./materials";
+import { BALL_GROUPS, GHOST_BALL_GROUPS } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -90,7 +91,11 @@ function shootCurrent(dx: number, dz: number, power: number) {
   const rt = gameRefs.balls.get(g.current);
   const b = rt?.body;
   if (!rt || !b || !b.isEnabled() || g.phase === "rolling" || g.phase === "holeDone") return;
-  const speed = Math.pow(power, POWER_CURVE) * MAX_SHOT_SPEED;
+  const t = b.translation();
+  g.setPrevShot(g.current, [t.x, t.y - BALL_RADIUS, t.z]);
+  // Frozen: half power at most.
+  const p = g.effects[g.current]?.frozen ? Math.min(power, 0.5) : power;
+  const speed = Math.pow(p, POWER_CURVE) * MAX_SHOT_SPEED;
   b.wakeUp();
   b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
   // Launch it already rolling (no skid), so soft putts don't lose a third of their pace.
@@ -115,6 +120,9 @@ export default function Ball({ player }: { player: number }) {
   const holed = useGame((s) => s.balls[player]?.holed ?? false);
   const pickedUp = useGame((s) => s.balls[player]?.pickedUp ?? false);
   const colour = useGame((s) => s.players[player]?.colour ?? "#d33");
+  const fx = useGame((s) => s.effects[player]);
+  const big = !!fx?.big;
+  const radius = big ? BALL_RADIUS * 2.4 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
 
   // Register this ball.
@@ -147,6 +155,14 @@ export default function Ball({ player }: { player: number }) {
     placeAt(b, spot);
     useGame.getState().setRest(player, spot);
   }, [teed, holed, pickedUp, hole, player, resetId]);
+
+  // Ballgrow: lift the ball so the bigger collider doesn't start inside the floor.
+  useEffect(() => {
+    const b = body.current;
+    if (!b || !b.isEnabled() || !big) return;
+    const t = b.translation();
+    b.setTranslation({ x: t.x, y: t.y + BALL_RADIUS * 1.4 + 0.02, z: t.z }, true);
+  }, [big]);
 
   // Picked up after max strokes: take it off the course.
   useEffect(() => {
@@ -188,6 +204,15 @@ export default function Ball({ player }: { player: number }) {
       g.ballHoled(player);
       rt.moving = false;
       return;
+    }
+
+    // Rolled over a power-up crate?
+    for (let i = 0; i < g.crates.length; i++) {
+      const c = g.crates[i];
+      if (!c.available) continue;
+      if (Math.hypot(pos.x - c.at[0], pos.z - c.at[2]) < 0.42 && Math.abs(pos.y - c.at[1]) < 0.6) {
+        g.collectCrate(i, player);
+      }
     }
 
     // Woken up by another ball (or a spinner / minecart)?
@@ -303,6 +328,11 @@ export default function Ball({ player }: { player: number }) {
     }
   });
 
+  const ghostMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#dff6ff", transparent: true, opacity: 0.45, depthWrite: false }),
+    [],
+  );
+
   // Little colour marker floating over other players' balls so you can tell them apart.
   const markerMat = useMemo(() => toon(colour), [colour]);
   useFrame(({ clock }) => {
@@ -329,21 +359,75 @@ export default function Ball({ player }: { player: number }) {
         angularDamping={0.4}
         canSleep={false}
       >
-        <BallCollider args={[BALL_RADIUS]} friction={0.7} restitution={0.3} density={2} />
-        <mesh material={toon(PALETTE.ball)} castShadow>
-          <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
-        </mesh>
-        {/* Player-coloured stripe (also shows the ball rolling). */}
-        <mesh material={toon(colour)} rotation={[0, 0, Math.PI / 2]}>
-          <torusGeometry args={[BALL_RADIUS * 0.98, 0.022, 6, 24]} />
-        </mesh>
+        <BallCollider
+          key={big ? "big" : "small"}
+          args={[radius]}
+          friction={0.7}
+          restitution={0.3}
+          density={2}
+          collisionGroups={fx?.ghost ? GHOST_BALL_GROUPS : BALL_GROUPS}
+        />
+        <group scale={radius / BALL_RADIUS}>
+          <mesh material={fx?.ghost ? ghostMat : toon(PALETTE.ball)} castShadow={!fx?.ghost}>
+            <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
+          </mesh>
+          {/* Player-coloured stripe (also shows the ball rolling). */}
+          <mesh material={toon(colour)} rotation={[0, 0, Math.PI / 2]}>
+            <torusGeometry args={[BALL_RADIUS * 0.98, 0.022, 6, 24]} />
+          </mesh>
+        </group>
       </RigidBody>
+      <BallStatus player={player} radius={radius} />
       <group ref={marker} visible={false}>
         <mesh material={markerMat} rotation={[Math.PI, 0, 0]}>
           <coneGeometry args={[0.1, 0.22, 4]} />
         </mesh>
       </group>
     </>
+  );
+}
+
+/** Shield bubble and ice block that follow a ball around. */
+function BallStatus({ player, radius }: { player: number; radius: number }) {
+  const group = useRef<THREE.Group>(null);
+  const shield = useGame((s) => !!s.effects[player]?.shield);
+  const frozen = useGame((s) => !!s.effects[player]?.frozen);
+  const bubbleMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({ color: "#7fd3ff", transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }),
+    [],
+  );
+  const iceMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#bfefff", transparent: true, opacity: 0.55, depthWrite: false }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    const g = group.current;
+    const b = gameRefs.balls.get(player)?.body;
+    if (!g) return;
+    if (!b || !b.isEnabled()) {
+      g.visible = false;
+      return;
+    }
+    g.visible = true;
+    const t = b.translation();
+    g.position.set(t.x, t.y, t.z);
+    g.rotation.y = clock.elapsedTime * 0.8;
+  });
+  if (!shield && !frozen) return null;
+  return (
+    <group ref={group}>
+      {shield && (
+        <mesh material={bubbleMat}>
+          <icosahedronGeometry args={[radius * 2.6, 2]} />
+        </mesh>
+      )}
+      {frozen && (
+        <mesh material={iceMat} rotation={[0.3, 0.5, 0.1]}>
+          <boxGeometry args={[radius * 2.8, radius * 2.8, radius * 2.8]} />
+        </mesh>
+      )}
+    </group>
   );
 }
 
@@ -363,7 +447,7 @@ export function TurnReferee() {
   useBeforePhysicsStep(() => {
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
-    if (g.phase !== "rolling") {
+    if (g.phase !== "rolling" && g.phase !== "effect") {
       quiet.current = 0;
       return;
     }
@@ -374,6 +458,14 @@ export function TurnReferee() {
     quiet.current = anyMoving ? 0 : quiet.current + PHYSICS_STEP;
     // Give a just-holed ball time for its celebration before moving on.
     const celebrating = g.lastHoled && g.lastHoled.player === g.current && g.balls[g.current].holed;
+    if (g.phase === "effect") {
+      // Power-up blast: once everything has settled it's still your shot.
+      if (quiet.current > 0.35 && !gameRefs.fxBusy) {
+        quiet.current = 0;
+        g.setPhase("ready");
+      }
+      return;
+    }
     if (quiet.current > (celebrating ? 1.8 : 0.35)) {
       quiet.current = 0;
       g.endTurn();

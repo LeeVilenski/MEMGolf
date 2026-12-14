@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
 import { DEFAULT_PLAYERS, MAX_STROKES, type Player } from "./players";
+import { MAX_CARRIED, POWER_UPS, cratesFor, rollPowerUp, type Crate, type PowerUpId } from "./powerups";
+import { applyLightning, applyRewind, applySwap, canTarget } from "./powerFx";
 
 /**
  * menu      – setup screen
@@ -11,7 +13,44 @@ import { DEFAULT_PLAYERS, MAX_STROKES, type Player } from "./players";
  * rolling   – waiting for every ball to settle
  * holeDone  – everyone has finished the hole
  */
-export type Phase = "menu" | "handover" | "ready" | "aiming" | "swinging" | "rolling" | "holeDone";
+export type Phase = "menu" | "handover" | "ready" | "effect" | "aiming" | "swinging" | "rolling" | "holeDone";
+
+/** Power-up effects currently on a player. */
+export interface Effects {
+  /** Blocks attacks until this player's next turn starts. */
+  shield: boolean;
+  /** Next putt is capped at half power. */
+  frozen: boolean;
+  /** Can't see the aim arrow next turn. */
+  fogged: boolean;
+  /** This shot: through walls. */
+  ghost: boolean;
+  /** This shot: giant ball. */
+  big: boolean;
+  /** This shot: strong cup pull. */
+  magnet: boolean;
+  /** This shot: one JUMP available mid-roll. */
+  spring: boolean;
+}
+
+const NO_EFFECTS: Effects = {
+  shield: false,
+  frozen: false,
+  fogged: false,
+  ghost: false,
+  big: false,
+  magnet: false,
+  spring: false,
+};
+
+/** A visual effect in progress (bomb falling, lightning strike...). */
+export interface FxEvent {
+  id: number;
+  kind: "bomb" | "lightning" | "swap" | "blocked" | "rewind" | "pickup";
+  from: number;
+  targets: number[];
+  at?: Vec3;
+}
 
 export interface BallState {
   strokes: number;
@@ -51,6 +90,15 @@ interface GameState {
   lastHoled: { player: number; strokes: number; id: number } | null;
   /** Cup "suck" multiplier per player (1 = normal). Power-ups can raise it. */
   cupPull: number[];
+  /** Power-ups each player is carrying (kept between holes). */
+  inventory: PowerUpId[][];
+  effects: Effects[];
+  crates: Crate[];
+  /** One power-up per turn. */
+  usedThisTurn: boolean;
+  /** Where each ball was before its last shot (for Rewind). */
+  prevShot: ({ pos: Vec3; strokes: number } | null)[];
+  fx: FxEvent | null;
 
   // ----- actions -----
   startGame: (players: Player[]) => void;
@@ -73,10 +121,17 @@ interface GameState {
   goToHole: (index: number) => void;
   restartHole: () => void;
   restartCourse: () => void;
+  collectCrate: (index: number, player: number) => void;
+  /** Use a carried power-up (current player only). Returns false if it can't be used now. */
+  usePowerUp: (slot: number, target?: number) => boolean;
+  setEffect: (player: number, patch: Partial<Effects>) => void;
+  /** Remember where the ball was before this shot. */
+  setPrevShot: (player: number, pos: Vec3) => void;
 }
 
 let toastCounter = 0;
 let holedCounter = 0;
+let fxCounter = 0;
 
 function freshBalls(hole: HoleDef, n: number): BallState[] {
   return Array.from({ length: n }, () => ({
@@ -131,6 +186,12 @@ export const useGame = create<GameState>((set, get) => {
       lastHoled: null,
       resetId: resetId + 1,
       turnId: s.turnId + 1,
+      crates: cratesFor(hole),
+      effects: s.players.map(() => ({ ...NO_EFFECTS })),
+      cupPull: s.players.map(() => 1),
+      usedThisTurn: false,
+      prevShot: s.players.map(() => null),
+      fx: null,
     };
   };
 
@@ -152,12 +213,19 @@ export const useGame = create<GameState>((set, get) => {
     turnId: 0,
     lastHoled: null,
     cupPull: [1],
+    inventory: [[]],
+    effects: [{ ...NO_EFFECTS }],
+    crates: [],
+    usedThisTurn: false,
+    prevShot: [null],
+    fx: null,
 
     startGame: (players) => {
       set({
         players,
         scores: players.map(() => WILD_WEST.map(() => null)),
         cupPull: players.map(() => 1),
+        inventory: players.map(() => []),
         course: WILD_WEST,
       });
       set(holeStart(0, players.map((_, i) => i), get().resetId));
@@ -175,7 +243,9 @@ export const useGame = create<GameState>((set, get) => {
       set((s) => {
         const balls = s.balls.slice();
         balls[s.current] = { ...balls[s.current], strokes: balls[s.current].strokes + 1 };
-        return { balls, phase: "rolling", power: 0 };
+        const effects = s.effects.slice();
+        effects[s.current] = { ...effects[s.current], frozen: false, fogged: false };
+        return { balls, effects, phase: "rolling", power: 0 };
       }),
 
     penalty: (player, strokes, text) =>
@@ -227,7 +297,7 @@ export const useGame = create<GameState>((set, get) => {
 
       const playing = (p: number) => !balls[p].holed && !balls[p].pickedUp;
       if (!s.order.some(playing)) {
-        set({ balls, scores, toast, phase: "holeDone" });
+        set({ balls, scores, toast, phase: "holeDone", effects: s.players.map(() => ({ ...NO_EFFECTS })) });
         return;
       }
       // Next in tee order after the current player who's still playing.
@@ -241,13 +311,25 @@ export const useGame = create<GameState>((set, get) => {
         }
       }
       if (!balls[next].teed) balls[next] = { ...balls[next], teed: true };
+      const effects = s.effects.slice();
+      // This shot's boosts wear off; the next player's shield drops as their turn starts.
+      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false };
+      effects[next] = { ...effects[next], shield: false };
+      const cupPull = s.cupPull.slice();
+      cupPull[s.current] = 1;
+      const turnId = s.turnId + 1;
+      const crates = s.crates.map((c) => (!c.available && c.respawnTurn <= turnId ? { ...c, available: true } : c));
       set({
         balls,
         scores,
         toast,
+        effects,
+        cupPull,
+        crates,
+        usedThisTurn: false,
         current: next,
         phase: s.players.length > 1 ? "handover" : "ready",
-        turnId: s.turnId + 1,
+        turnId,
       });
     },
 
@@ -282,8 +364,125 @@ export const useGame = create<GameState>((set, get) => {
 
     restartCourse: () => {
       const s = get();
-      set({ scores: s.players.map(() => s.course.map(() => null)) });
+      set({ scores: s.players.map(() => s.course.map(() => null)), inventory: s.players.map(() => []) });
       set(holeStart(0, s.players.map((_, i) => i), s.resetId));
+    },
+
+    collectCrate: (index, player) => {
+      const s = get();
+      const c = s.crates[index];
+      if (!c || !c.available) return;
+      if (s.inventory[player].length >= MAX_CARRIED) return; // pockets full: leave it for someone else
+      const kind = rollPowerUp(s.players.length === 1);
+      const inventory = s.inventory.map((r) => r.slice());
+      inventory[player].push(kind);
+      const crates = s.crates.slice();
+      crates[index] = { ...c, available: false, respawnTurn: s.turnId + Math.max(2, s.players.length) };
+      const who = s.players.length > 1 ? `${s.players[player].name} got ` : "";
+      set({
+        inventory,
+        crates,
+        toast: { id: ++toastCounter, text: `${who}${POWER_UPS[kind].icon} ${POWER_UPS[kind].name}!` },
+        fx: { id: ++fxCounter, kind: "pickup", from: player, targets: [], at: c.at },
+      });
+    },
+
+    setEffect: (player, patch) =>
+      set((s) => {
+        const effects = s.effects.slice();
+        effects[player] = { ...effects[player], ...patch };
+        return { effects };
+      }),
+
+    setPrevShot: (player, pos) =>
+      set((s) => {
+        const prevShot = s.prevShot.slice();
+        prevShot[player] = { pos, strokes: s.balls[player].strokes };
+        return { prevShot };
+      }),
+
+    usePowerUp: (slot, target) => {
+      const s = get();
+      const me = s.current;
+      const kind = s.inventory[me]?.[slot];
+      if (!kind || s.usedThisTurn || s.phase !== "ready") return false;
+      const def = POWER_UPS[kind];
+      if (def.needsTarget && (target === undefined || !canTarget(kind, me, target))) return false;
+      if (kind === "rewind" && !s.prevShot[me]) return false;
+
+      const inventory = s.inventory.map((r) => r.slice());
+      inventory[me].splice(slot, 1);
+      const base = { inventory, usedThisTurn: true };
+      const name = (p: number) => s.players[p].name;
+      const toast = (text: string) => ({ id: ++toastCounter, text });
+
+      // Attacks bounce off a shield (the power-up is still used up).
+      if (def.attack && def.needsTarget && target !== undefined && s.effects[target].shield) {
+        set({
+          ...base,
+          toast: toast(`🛡️ Blocked by ${name(target)}'s shield!`),
+          fx: { id: ++fxCounter, kind: "blocked", from: me, targets: [target] },
+        });
+        return true;
+      }
+
+      switch (kind) {
+        case "shield":
+        case "spring":
+        case "ballgrow":
+        case "ghost":
+        case "magnet": {
+          const effects = s.effects.slice();
+          const key = kind === "ballgrow" ? "big" : kind;
+          effects[me] = { ...effects[me], [key]: true };
+          const cupPull = s.cupPull.slice();
+          if (kind === "magnet") cupPull[me] = 3.2;
+          set({ ...base, effects, cupPull, toast: toast(`${def.icon} ${def.name}: ${def.blurb}`) });
+          return true;
+        }
+        case "freeze":
+        case "fog": {
+          const effects = s.effects.slice();
+          effects[target!] = { ...effects[target!], [kind === "freeze" ? "frozen" : "fogged"]: true };
+          set({ ...base, effects, toast: toast(`${def.icon} ${name(target!)} is ${kind === "freeze" ? "frozen" : "fogged in"}!`) });
+          return true;
+        }
+        case "swap": {
+          applySwap(me, target!);
+          set({ ...base, toast: toast(`🔄 Swapped with ${name(target!)}!`), fx: { id: ++fxCounter, kind: "swap", from: me, targets: [target!] } });
+          return true;
+        }
+        case "rewind": {
+          const prev = s.prevShot[me]!;
+          applyRewind(me, prev.pos);
+          const balls = s.balls.slice();
+          balls[me] = { ...balls[me], strokes: prev.strokes, lastRest: prev.pos };
+          const prevShot = s.prevShot.slice();
+          prevShot[me] = null;
+          set({ ...base, balls, prevShot, toast: toast("⏪ Rewound your last shot"), fx: { id: ++fxCounter, kind: "rewind", from: me, targets: [] } });
+          return true;
+        }
+        case "lightning": {
+          const hit = applyLightning(me, s.effects);
+          set({
+            ...base,
+            phase: hit.length ? "effect" : s.phase,
+            toast: toast(hit.length ? `⚡ Zapped ${hit.map(name).join(" & ")}!` : "⚡ Nobody in range!"),
+            fx: { id: ++fxCounter, kind: "lightning", from: me, targets: hit },
+          });
+          return true;
+        }
+        case "bomb": {
+          set({
+            ...base,
+            phase: "effect",
+            toast: toast(`💣 Incoming on ${name(target!)}!`),
+            fx: { id: ++fxCounter, kind: "bomb", from: me, targets: [target!] },
+          });
+          return true;
+        }
+      }
+      return false;
     },
   };
 });

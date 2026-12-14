@@ -154,7 +154,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     if (!root.current || !swing.current || !pelvis.current) return;
 
     // --- Where to stand and which way to face ---
-    if (b && b.isEnabled() && (g.phase === "ready" || g.phase === "aiming" || g.phase === "handover")) {
+    if (b && b.isEnabled() && (g.phase === "ready" || g.phase === "aiming" || g.phase === "handover" || g.phase === "effect")) {
       const t = b.translation();
       a.anchored.set(t.x, t.y - BALL_RADIUS, t.z);
       if (a.mode !== "address") {

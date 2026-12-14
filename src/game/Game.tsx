@@ -7,6 +7,7 @@ import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
 import Ball, { TurnReferee } from "./Ball";
+import { Crates, PowerFx } from "./PowerFx";
 import { DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
@@ -96,6 +97,8 @@ export default function Game() {
               <Ball key={i} player={i} />
             ))}
             <TurnReferee />
+            <Crates />
+            <PowerFx />
           </Physics>
         </Suspense>
 
