@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment } from "react";
 import { useGame, scoreName } from "./store";
+import Menu from "./Menu";
 
 const COURSE_NAMES = {
   "wild-west": "Wild West",
@@ -67,29 +67,61 @@ function StrokeDial({ strokes, power }: { strokes: number; power: number }) {
   );
 }
 
+function vsPar(diff: number) {
+  return diff === 0 ? "E" : diff > 0 ? `+${diff}` : `${diff}`;
+}
+
+/** Totals so far for one player. */
+function useTotals() {
+  const course = useGame((s) => s.course);
+  const scores = useGame((s) => s.scores);
+  return scores.map((row) => {
+    let total = 0;
+    let par = 0;
+    let played = 0;
+    row.forEach((sc, i) => {
+      if (sc === null) return;
+      total += sc;
+      par += course[i].par;
+      played++;
+    });
+    return { total, diff: total - par, played };
+  });
+}
+
 function Scorecard() {
   const course = useGame((s) => s.course);
   const scores = useGame((s) => s.scores);
+  const players = useGame((s) => s.players);
   const holeIndex = useGame((s) => s.holeIndex);
   const setScorecard = useGame((s) => s.setScorecard);
   const goToHole = useGame((s) => s.goToHole);
   const restartCourse = useGame((s) => s.restartCourse);
-  const done = scores.every((x) => x !== null);
-  const played = scores.filter((x): x is number => x !== null);
-  const total = played.reduce((a, b) => a + b, 0);
-  const parPlayed = course.reduce((a, h, i) => a + (scores[i] !== null ? h.par : 0), 0);
-  const diff = total - parPlayed;
+  const backToMenu = useGame((s) => s.backToMenu);
+  const totals = useTotals();
+  const done = scores.every((row) => row.every((x) => x !== null));
   const half = (from: number) => course.slice(from, from + 9);
-  const cell = (i: number) => {
-    const sc = scores[i];
+  const cell = (p: number, i: number) => {
+    const sc = scores[p][i];
     const par = course[i].par;
     const cls = sc === null ? "" : sc === 1 ? "ace" : sc < par ? "under" : sc > par ? "over" : "";
-    return <td className={`${cls} ${i === holeIndex ? "current" : ""}`}>{sc ?? "–"}</td>;
+    return (
+      <td key={i} className={`${cls} ${i === holeIndex ? "current" : ""}`}>
+        {sc ?? "–"}
+      </td>
+    );
   };
+  // Final standings (lowest total wins).
+  const ranking = players.map((pl, i) => ({ pl, i, ...totals[i] })).sort((a, b) => a.total - b.total);
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
       <div className="scorecard" onClick={(e) => e.stopPropagation()}>
         <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Wild West</div>
+        {done && players.length > 1 && (
+          <div className="sc-winner">
+            🏆 {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
+          </div>
+        )}
         {[0, 9].map((from) => (
           <table key={from}>
             <tbody>
@@ -109,27 +141,45 @@ function Scorecard() {
                   <td key={i}>{h.par}</td>
                 ))}
               </tr>
-              <tr>
-                <th>You</th>
-                {half(from).map((_, i) => (
-                  <Fragment key={i}>{cell(from + i)}</Fragment>
-                ))}
-              </tr>
+              {players.map((pl, p) => (
+                <tr key={p}>
+                  <th className="sc-name">
+                    <span className="dot" style={{ background: pl.colour }} />
+                    {pl.name}
+                  </th>
+                  {half(from).map((_, i) => cell(p, from + i))}
+                </tr>
+              ))}
             </tbody>
           </table>
         ))}
-        <div className="sc-total">
-          Total {total} · {diff === 0 ? "Level par" : diff > 0 ? `+${diff}` : diff} {played.length < course.length && `(${played.length} holes)`}
+        <div className="sc-totals">
+          {players.map((pl, p) => (
+            <span key={p} className="sc-total">
+              <span className="dot" style={{ background: pl.colour }} />
+              {pl.name}: {totals[p].total} ({vsPar(totals[p].diff)})
+            </span>
+          ))}
         </div>
         <div className="sc-buttons">
           {done ? (
-            <button className="btn primary" onClick={restartCourse}>
-              Play again
-            </button>
+            <>
+              <button className="btn" onClick={backToMenu}>
+                Menu
+              </button>
+              <button className="btn primary" onClick={restartCourse}>
+                Play again
+              </button>
+            </>
           ) : (
-            <button className="btn" onClick={() => setScorecard(false)}>
-              Close
-            </button>
+            <>
+              <button className="btn" onClick={backToMenu}>
+                Quit to menu
+              </button>
+              <button className="btn" onClick={() => setScorecard(false)}>
+                Close
+              </button>
+            </>
           )}
         </div>
         {!done && <div className="sc-tip">Tap a hole number to jump to it</div>}
@@ -138,24 +188,126 @@ function Scorecard() {
   );
 }
 
+/** Chips along the bottom-left: who's playing, strokes this hole, whose turn. */
+function PlayerStrip() {
+  const players = useGame((s) => s.players);
+  const balls = useGame((s) => s.balls);
+  const current = useGame((s) => s.current);
+  const order = useGame((s) => s.order);
+  const totals = useTotals();
+  if (players.length < 2) return null;
+  return (
+    <div className="player-strip">
+      {order.map((p) => {
+        const b = balls[p];
+        const status = b.holed ? "✓" : b.pickedUp ? "×" : b.teed ? `${b.strokes}` : "–";
+        return (
+          <div key={p} className={`chip ${p === current ? "active" : ""} ${b.holed || b.pickedUp ? "done" : ""}`}>
+            <span className="dot" style={{ background: players[p].colour }} />
+            <span className="chip-name">{players[p].name}</span>
+            <span className="chip-strokes">{status}</span>
+            <span className="chip-total">{vsPar(totals[p].diff)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Pass the phone" screen between turns. */
+function Handover() {
+  const player = useGame((s) => s.players[s.current]);
+  const ball = useGame((s) => s.balls[s.current]);
+  const hole = useGame((s) => s.hole);
+  const beginTurn = useGame((s) => s.beginTurn);
+  const firstOfHole = useGame((s) => s.balls.every((b) => b.strokes === 0));
+  return (
+    <div className="handover" onClick={beginTurn}>
+      <div className="handover-card" style={{ borderColor: player.colour }}>
+        {firstOfHole && (
+          <div className="handover-hole">
+            Hole {hole.number}: {hole.name} · Par {hole.par}
+          </div>
+        )}
+        <div className="handover-name" style={{ color: player.colour }}>
+          {player.name}
+        </div>
+        <div className="handover-sub">
+          {ball.strokes === 0 ? "You're up — tee off" : `Your turn · ${ball.strokes} stroke${ball.strokes === 1 ? "" : "s"} so far`}
+        </div>
+        <button className="btn primary">Tap to play</button>
+      </div>
+    </div>
+  );
+}
+
+/** Everyone has finished the hole. */
+function HoleSummary() {
+  const players = useGame((s) => s.players);
+  const scores = useGame((s) => s.scores);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const hole = useGame((s) => s.hole);
+  const courseLength = useGame((s) => s.course.length);
+  const nextHole = useGame((s) => s.nextHole);
+  const restartHole = useGame((s) => s.restartHole);
+  const totals = useTotals();
+  const solo = players.length === 1;
+  const mine = scores[0][holeIndex] ?? 0;
+  return (
+    <div className="banner">
+      {solo ? (
+        <>
+          <div className="title">{scoreName(mine, hole.par)}</div>
+          <div className="detail">
+            {mine} stroke{mine === 1 ? "" : "s"} · Par {hole.par} · Round {vsPar(totals[0].diff)}
+          </div>
+        </>
+      ) : (
+        <div className="summary">
+          <div className="summary-title">Hole {hole.number} complete</div>
+          {players
+            .map((pl, p) => ({ pl, p, sc: scores[p][holeIndex] ?? 0 }))
+            .sort((a, b) => a.sc - b.sc)
+            .map(({ pl, p, sc }) => (
+              <div key={p} className="summary-row">
+                <span className="dot" style={{ background: pl.colour }} />
+                <span className="summary-name">{pl.name}</span>
+                <span className="summary-score">
+                  {sc} · {scoreName(sc, hole.par)}
+                </span>
+                <span className="summary-total">{vsPar(totals[p].diff)}</span>
+              </div>
+            ))}
+        </div>
+      )}
+      <div className="banner-buttons">
+        <button className="btn" onClick={restartHole}>
+          Replay
+        </button>
+        <button className="btn primary" onClick={nextHole}>
+          {holeIndex + 1 < courseLength ? `Hole ${holeIndex + 2} ▶` : "Final card"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
-  const strokes = useGame((s) => s.strokes);
   const phase = useGame((s) => s.phase);
   const power = useGame((s) => s.power);
   const toast = useGame((s) => s.toast);
   const overview = useGame((s) => s.overview);
   const toggleOverview = useGame((s) => s.toggleOverview);
   const restartHole = useGame((s) => s.restartHole);
-  const nextHole = useGame((s) => s.nextHole);
   const showScorecard = useGame((s) => s.showScorecard);
   const setScorecard = useGame((s) => s.setScorecard);
-  const holeIndex = useGame((s) => s.holeIndex);
-  const courseLength = useGame((s) => s.course.length);
-  const scores = useGame((s) => s.scores);
-  const total = scores.reduce<number>((a, b) => a + (b ?? 0), 0);
-  const parSoFar = useGame((s) => s.course.reduce((a, h, i) => a + (s.scores[i] !== null ? h.par : 0), 0));
-  const diff = total - parSoFar;
+  const strokes = useGame((s) => s.balls[s.current]?.strokes ?? 0);
+  const player = useGame((s) => s.players[s.current]);
+  const solo = useGame((s) => s.players.length === 1);
+  const totals = useTotals();
+
+  if (phase === "menu") return <Menu />;
 
   return (
     <div className="hud">
@@ -164,8 +316,14 @@ export default function Hud() {
           Hole {hole.number}: {hole.name}
         </div>
         <div className="hole-course">
-          {COURSE_NAMES[hole.course]} · Par {hole.par} · Round {diff === 0 ? "E" : diff > 0 ? `+${diff}` : diff}
+          {COURSE_NAMES[hole.course]} · Par {hole.par}
+          {solo ? ` · Round ${vsPar(totals[0].diff)}` : ""}
         </div>
+        {!solo && phase !== "holeDone" && (
+          <div className="turn-chip" style={{ background: player.colour }}>
+            {player.name}&apos;s turn
+          </div>
+        )}
       </div>
 
       <div className="hud-buttons">
@@ -181,6 +339,7 @@ export default function Hud() {
       </div>
 
       <StrokeDial strokes={strokes} power={power} />
+      <PlayerStrip />
 
       {phase === "ready" && !overview && strokes === 0 && (
         <div className="hint">
@@ -189,29 +348,14 @@ export default function Hud() {
         </div>
       )}
 
-      {toast && phase !== "sunk" && (
+      {toast && phase !== "holeDone" && (
         <div key={toast.id} className="toast">
           {toast.text}
         </div>
       )}
 
-      {phase === "sunk" && (
-        <div className="banner">
-          <div className="title">{scoreName(strokes, hole.par)}</div>
-          <div className="detail">
-            {strokes} stroke{strokes === 1 ? "" : "s"} · Par {hole.par}
-          </div>
-          <div className="banner-buttons">
-            <button className="btn" onClick={restartHole}>
-              Replay
-            </button>
-            <button className="btn primary" onClick={nextHole}>
-              {holeIndex + 1 < courseLength ? `Hole ${holeIndex + 2} ▶` : "Final card"}
-            </button>
-          </div>
-        </div>
-      )}
-
+      {phase === "handover" && !showScorecard && <Handover />}
+      {phase === "holeDone" && !showScorecard && <HoleSummary />}
       {showScorecard && <Scorecard />}
     </div>
   );

@@ -17,27 +17,11 @@ import { BALL_RADIUS } from "./constants";
  * ball), and the target is on the golfer's left (+x). Height ≈ 1.85.
  */
 
-export interface GolferLook {
-  skin: string;
-  hair: string;
-  hairStyle: "quiff" | "spiky" | "bun";
-  shirt: string;
-  sleeve: string;
-  trousers: string;
-  shoes: string;
-  belt: string;
-}
+export type { GolferLook } from "./players";
+import type { GolferLook } from "./players";
+import { DEFAULT_PLAYERS } from "./players";
 
-export const DEFAULT_LOOK: GolferLook = {
-  skin: "#f1c29b",
-  hair: "#7a3a14",
-  hairStyle: "quiff",
-  shirt: "#2f7fd6",
-  sleeve: "#f4f1e8",
-  trousers: "#33364a",
-  shoes: "#e6463a",
-  belt: "#2b1a0e",
-};
+export const DEFAULT_LOOK: GolferLook = DEFAULT_PLAYERS[0].look;
 
 const SCALE = 1.65;
 
@@ -119,6 +103,8 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     timer: 0,
     anchored: new THREE.Vector3(),
     appear: 1,
+    celebratedId: -1,
+    celebrateStrokes: 0,
   });
 
   const m = useMemo(
@@ -168,7 +154,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     if (!root.current || !swing.current || !pelvis.current) return;
 
     // --- Where to stand and which way to face ---
-    if (b && b.isEnabled() && (g.phase === "ready" || g.phase === "aiming")) {
+    if (b && b.isEnabled() && (g.phase === "ready" || g.phase === "aiming" || g.phase === "handover")) {
       const t = b.translation();
       a.anchored.set(t.x, t.y - BALL_RADIUS, t.z);
       if (a.mode !== "address") {
@@ -197,7 +183,10 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       a.heading += diff * (1 - Math.exp(-dt * 14));
     }
 
-    if (g.phase === "sunk" && a.mode !== "celebrate") {
+    const holedNow = g.lastHoled && g.lastHoled.player === g.current && g.lastHoled.id !== a.celebratedId;
+    if (holedNow && g.lastHoled) {
+      a.celebratedId = g.lastHoled.id;
+      a.celebrateStrokes = g.lastHoled.strokes;
       // Pop up behind the cup, facing the camera, to celebrate.
       a.mode = "celebrate";
       a.timer = 0;
@@ -205,6 +194,11 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       const cx = camera.position.x - g.hole.cup[0];
       const cz = camera.position.z - g.hole.cup[2];
       a.heading = Math.atan2(cx, cz);
+    }
+    // Hidden on the setup screen and while a turn is being handed over.
+    if (g.phase === "menu" || (g.phase === "handover" && a.mode !== "address")) {
+      root.current.visible = false;
+      return;
     }
 
     // Visibility: vanish shortly after the hit (like the original), reappear at the ball.
@@ -257,7 +251,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     let hop = 0;
     if (a.mode === "celebrate") {
       a.timer += dt;
-      const hops = g.strokes === 1 ? 5 : g.strokes <= g.hole.par ? 3 : 1;
+      const hops = a.celebrateStrokes === 1 ? 5 : a.celebrateStrokes <= g.hole.par ? 3 : 1;
       if (a.timer < hops * 0.45) hop = Math.abs(Math.sin((a.timer / 0.45) * Math.PI)) * 0.35;
       swing.current.rotation.z += (1.2 - swing.current.rotation.z) * (1 - Math.exp(-dt * 6));
     }

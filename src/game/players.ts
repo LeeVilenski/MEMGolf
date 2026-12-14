@@ -1,0 +1,81 @@
+// Players and how their golfer looks.
+
+export interface GolferLook {
+  skin: string;
+  hair: string;
+  hairStyle: "quiff" | "spiky" | "bun";
+  shirt: string;
+  sleeve: string;
+  trousers: string;
+  shoes: string;
+  belt: string;
+}
+
+export interface Player {
+  name: string;
+  /** Player colour: ball stripe, name chip, scorecard. */
+  colour: string;
+  look: GolferLook;
+}
+
+export const PLAYER_COLOURS = ["#e23b3b", "#2f7fd6", "#f2b81f", "#8e44c9"];
+
+export const SKIN_TONES = ["#f6d2b3", "#f1c29b", "#d9a275", "#b07a4f", "#7d5232", "#5a3a22"];
+export const HAIR_COLOURS = ["#2b1a10", "#7a3a14", "#c4692b", "#e8c35a", "#9b9b9b", "#3a6fd8"];
+export const HAIR_STYLES: GolferLook["hairStyle"][] = ["quiff", "spiky", "bun"];
+
+const BASE: Omit<GolferLook, "skin" | "hair" | "hairStyle" | "shirt"> = {
+  sleeve: "#f4f1e8",
+  trousers: "#33364a",
+  shoes: "#e6463a",
+  belt: "#2b1a0e",
+};
+
+/** Starting looks for players 1–4 (each can be changed on the setup screen). */
+export const DEFAULT_PLAYERS: Player[] = [
+  {
+    name: "Player 1",
+    colour: PLAYER_COLOURS[0],
+    look: { ...BASE, skin: SKIN_TONES[1], hair: HAIR_COLOURS[1], hairStyle: "quiff", shirt: PLAYER_COLOURS[0] },
+  },
+  {
+    name: "Player 2",
+    colour: PLAYER_COLOURS[1],
+    look: { ...BASE, skin: SKIN_TONES[3], hair: HAIR_COLOURS[0], hairStyle: "spiky", shirt: PLAYER_COLOURS[1], shoes: "#f4f1e8" },
+  },
+  {
+    name: "Player 3",
+    colour: PLAYER_COLOURS[2],
+    look: { ...BASE, skin: SKIN_TONES[0], hair: HAIR_COLOURS[3], hairStyle: "bun", shirt: PLAYER_COLOURS[2], trousers: "#4a6a8a" },
+  },
+  {
+    name: "Player 4",
+    colour: PLAYER_COLOURS[3],
+    look: { ...BASE, skin: SKIN_TONES[4], hair: HAIR_COLOURS[0], hairStyle: "quiff", shirt: PLAYER_COLOURS[3], shoes: "#2bb673" },
+  },
+];
+
+/** Stop a hole after this many strokes (score is capped). */
+export const MAX_STROKES = 10;
+
+const STORAGE_KEY = "memgolf.players.v1";
+
+export function loadSavedPlayers(): Player[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Player[];
+    if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 4) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function savePlayers(players: Player[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
+  } catch {
+    /* private mode etc. */
+  }
+}

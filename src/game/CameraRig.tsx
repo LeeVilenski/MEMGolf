@@ -87,7 +87,7 @@ export default function CameraRig() {
 
     // Phase changes drive the camera.
     if (g.phase !== prevPhase.current) {
-      if (g.phase === "ready" && prevPhase.current !== "aiming") mode.current = "frame";
+      if ((g.phase === "ready" || g.phase === "handover") && prevPhase.current !== "aiming") mode.current = "frame";
       if (g.phase === "rolling") mode.current = "track";
       prevPhase.current = g.phase;
     }
@@ -120,7 +120,7 @@ export default function CameraRig() {
 
     if (mode.current === "frame") {
       // First shot looks down the hole's intended line; after that, at the cup.
-      const look = g.strokes === 0 && hole.teeAim ? hole.teeAim : hole.cup;
+      const look = (g.balls[g.current]?.strokes ?? 0) === 0 && hole.teeAim ? hole.teeAim : hole.cup;
       let dx = look[0] - ballPos.x;
       let dz = look[2] - ballPos.z;
       const l = Math.hypot(dx, dz) || 1;

@@ -753,7 +753,7 @@ function Cup({ at }: { at: [number, number, number] }) {
       const p = b.translation();
       const near = Math.hypot(p.x - at[0], p.z - at[2]) < 2.2;
       const phase = useGame.getState().phase;
-      if (near && (phase === "rolling" || phase === "sunk")) want = 1.6;
+      if (near && phase === "rolling") want = 1.6;
     }
     lift.current += (want - lift.current) * (1 - Math.exp(-dt * 8));
     if (pole.current) pole.current.position.y = lift.current;

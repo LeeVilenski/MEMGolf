@@ -13,6 +13,12 @@ npm run dev
 
 Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and turn it landscape.
 
+## Modes
+
+- **Solo** – just you and the course.
+- **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knocking someone in counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
+- Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
+
 ## Controls
 
 - **Touch the ball and pull back** to aim. Further = harder. Let go to putt. Add a second finger to cancel.
@@ -26,7 +32,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 | 1 | Putting physics, touch controls, camera, one test hole (Wild West 1) | ✅ |
 | 1b | Cartoon golfer (recolourable, swings with your power), behind-the-ball camera, chequered felt, sandstone walls, sky + clouds, strokes dial | ✅ |
 | 2a | Course framework, hole sequence + scorecard, the 18 Wild West holes | ✅ |
-| 2b | Pass-and-play for 2–4 players | |
+| 2b | Pass-and-play for 2–4 players: setup menu, turn-by-turn play with every ball on the course, handover screen, multi-player scorecard | ✅ |
 | 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | |
 | 4 | Solo mode: CPU opponents that use power-ups, medals | |
 | 5 | Online: live rooms (join code) and play-at-your-own-pace games | |

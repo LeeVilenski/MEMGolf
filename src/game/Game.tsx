@@ -6,7 +6,8 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
-import Ball from "./Ball";
+import Ball, { TurnReferee } from "./Ball";
+import { DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
@@ -53,10 +54,20 @@ function SunLight() {
 export default function Game() {
   const hole = useGame((s) => s.hole);
 
-  // Handy hook for testing shots from the browser console, and ?hole=N to jump to a hole.
+  const playerCount = useGame((s) => s.players.length);
+  const look = useGame((s) => s.players[s.current]?.look);
+
+  // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players.
   useEffect(() => {
-    const n = Number(new URLSearchParams(window.location.search).get("hole"));
-    if (n >= 1) useGame.getState().goToHole(n - 1);
+    const q = new URLSearchParams(window.location.search);
+    const n = Number(q.get("hole"));
+    const np = Number(q.get("players"));
+    if (n >= 1 || np >= 1) {
+      const players = (loadSavedPlayers() ?? DEFAULT_PLAYERS).slice(0, Math.max(1, Math.min(4, np || 1)));
+      while (players.length < (np || 1)) players.push(DEFAULT_PLAYERS[players.length]);
+      useGame.getState().startGame(players);
+      if (n >= 1) useGame.getState().goToHole(n - 1);
+    }
     (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
   }, []);
 
@@ -81,11 +92,14 @@ export default function Game() {
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>
             <Course key={hole.id} hole={hole} />
-            <Ball />
+            {Array.from({ length: playerCount }, (_, i) => (
+              <Ball key={i} player={i} />
+            ))}
+            <TurnReferee />
           </Physics>
         </Suspense>
 
-        <Golfer />
+        <Golfer look={look} />
         <AimArrow />
         <OrbitControls
           makeDefault

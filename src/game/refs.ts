@@ -1,12 +1,25 @@
 import type { RapierRigidBody } from "@react-three/rapier";
 
+/** Per-ball runtime bookkeeping (changes every physics step, so kept out of React state). */
+export interface BallRuntime {
+  body: RapierRigidBody | null;
+  /** Moving (after a putt, or knocked by another ball). */
+  moving: boolean;
+  restTimer: number;
+  rollTime: number;
+  stuckInWater: number;
+}
+
 /**
- * Mutable handles shared between the ball, the aim controls and the camera.
+ * Mutable handles shared between the balls, the aim controls and the camera.
  * Kept outside React state because they change every frame.
  */
 export const gameRefs: {
+  /** The current player's ball. */
   ball: RapierRigidBody | null;
-  /** Fire the ball: direction is a unit vector on the ground plane (x, z). */
+  /** Every player's ball, by player index. */
+  balls: Map<number, BallRuntime>;
+  /** Fire the current ball: direction is a unit vector on the ground plane (x, z). */
   shoot: ((dirX: number, dirZ: number, power: number) => void) | null;
   /** Ask the golfer to swing; the golfer calls `shoot` when the putter meets the ball. */
   swing: ((dirX: number, dirZ: number, power: number) => void) | null;
@@ -14,18 +27,28 @@ export const gameRefs: {
   aim: { x: number; z: number; power: number } | null;
   /** Ball position in page pixels (used by tests / tutorials). */
   ballScreen: (() => { x: number; y: number } | null) | null;
-  /** Ride-on minecarts report whether they're holding the ball (it isn't "at rest" then). */
-  cartHolding: Map<number, boolean>;
+  /** Ride-on minecarts report which ball they're holding (-1 = none). */
+  cartHolding: Map<number, number>;
 } = {
+  ball: null,
+  balls: new Map(),
   cartHolding: new Map(),
   ballScreen: null,
-  ball: null,
   shoot: null,
   swing: null,
   aim: null,
 };
 
-export function ballInAnyCart() {
-  for (const v of gameRefs.cartHolding.values()) if (v) return true;
+export function ballInCart(player: number) {
+  for (const v of gameRefs.cartHolding.values()) if (v === player) return true;
   return false;
+}
+
+export function runtime(player: number): BallRuntime {
+  let r = gameRefs.balls.get(player);
+  if (!r) {
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0 };
+    gameRefs.balls.set(player, r);
+  }
+  return r;
 }

@@ -61,20 +61,27 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     const s = state.current;
     s.t += dt;
 
-    // Where is the ball relative to the cart?
-    const ball = gameRefs.ball;
-    let inside = false;
-    if (ball && ball.isEnabled()) {
-      const bp = ball.translation();
-      const cp = cart.translation();
-      const cr = cart.rotation();
-      inv.set(cr.x, cr.y, cr.z, cr.w).invert();
+    // Which ball (if any) is inside the cart?
+    let insidePlayer = -1;
+    let ball: RapierRigidBody | null = null;
+    const cp = cart.translation();
+    const cr = cart.rotation();
+    inv.set(cr.x, cr.y, cr.z, cr.w).invert();
+    for (const [p, rt] of gameRefs.balls) {
+      const bb = rt.body;
+      if (!bb || !bb.isEnabled()) continue;
+      const bp = bb.translation();
       tmp.set(bp.x - cp.x, bp.y - cp.y, bp.z - cp.z).applyQuaternion(inv);
-      inside = Math.abs(tmp.x) < L / 2 - T && Math.abs(tmp.z) < W / 2 - T && tmp.y < 0.02 && tmp.y > -H - 0.05;
+      if (Math.abs(tmp.x) < L / 2 - T && Math.abs(tmp.z) < W / 2 - T && tmp.y < 0.02 && tmp.y > -H - 0.05) {
+        insidePlayer = p;
+        ball = bb;
+        break;
+      }
     }
-    const prev = gameRefs.cartHolding.get(id) ?? false;
+    const inside = insidePlayer >= 0;
+    const prev = gameRefs.cartHolding.get(id) ?? -1;
     // Keep "holding" through the tip so the ball isn't declared at rest mid-pour.
-    gameRefs.cartHolding.set(id, inside || (prev && (s.stage === "tipOut" || s.stage === "hold")));
+    gameRefs.cartHolding.set(id, inside ? insidePlayer : (s.stage === "tipOut" || s.stage === "hold") ? prev : -1);
 
     // --- Stage machine ---
     let along = 0; // 0 = at A, 1 = at B
