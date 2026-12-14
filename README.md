@@ -41,41 +41,32 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Neon Wild West (par 54)
+## Neon Frontier (par 54)
 
-A six-stop sunset carnival adventure. Every hole has a safe, intended route and a riskier shortcut.
+An 18-hole cyber-Western arcade course set in a midnight frontier fairground. Electric cyan and magenta greens, emissive bridge rails, a dark violet canyon town, a giant neon saloon sign, a glowing Ferris wheel, telegraph pylons and a starfield replace the original desert presentation.
 
-| # | Hole | Par | Shortcut |
-|---:|---|---:|---|
-| 1 | The Welcome Mat | 3 | Diagonal saloon-door plank |
-| 2 | The Tipsy Saloon | 3 | Polished lane between the barrels |
-| 3 | The Great Escape | 3 | Jump the stable pen |
-| 4 | Prickly Business | 3 | Thread the cactus garden |
-| 5 | The Wobbly Crossing | 3 | Kicker jump across the ravine |
-| 6 | The Last Chance Waterfall | 3 | Cave tunnel behind the falls |
-| 7 | The Mine Shaft | 3 | Narrow timber chute to the lower green |
-| 8 | Fool's Gold | 3 | Hidden tunnel past the sorting wheel |
-| 9 | The Gold Rush Express | 3 | Jump the ore-cart transfer |
-| 10 | The Wanted Man | 3 | Straight shot through the sheriff's office |
-| 11 | The Bandit's Ambush | 3 | Cannon-ramp launch over the barricades |
-| 12 | The Jailbreak | 3 | Escape through the cell-wall gap |
-| 13 | The Ringmaster's Challenge | 3 | Elevated centre-ring line |
-| 14 | The Ferris Wheel | 3 | Narrow shot through the wheel supports |
-| 15 | Bumper Ball Boulevard | 3 | Direct line through the bumper arena |
-| 16 | All Aboard! | 3 | Plank shortcut over the carriage route |
-| 17 | The Trestle of Terror | 3 | Central kicker across the ravine |
-| 18 | Sunset Showdown | 3 | Full-length diagonal plank |
+| # | Hole | Par |
+|---:|---|---:|
+| 1 | The Welcome Mat | 3 |
+| 2 | The Tipsy Saloon | 3 |
+| 3 | The Great Escape | 3 |
+| 4 | Prickly Business | 3 |
+| 5 | The Wobbly Crossing | 3 |
+| 6 | The Last Chance Waterfall | 3 |
+| 7 | The Mine Shaft | 3 |
+| 8 | Fool's Gold | 3 |
+| 9 | The Gold Rush Express | 3 |
+| 10 | The Wanted Man | 3 |
+| 11 | The Bandit's Ambush | 3 |
+| 12 | The Jailbreak | 3 |
+| 13 | The Ringmaster's Challenge | 3 |
+| 14 | The Ferris Wheel | 3 |
+| 15 | Bumper Ball Boulevard | 3 |
+| 16 | All Aboard! | 3 |
+| 17 | The Trestle of Terror | 3 |
+| 18 | Sunset Showdown | 3 |
 
-### The six districts
-
-1. **Dusty Gulch** — saloon, stable yard and timber town.
-2. **Cactus Canyon** — prickly slaloms, ravines and waterfall cave.
-3. **Gold Rush** — mine shaft, gold sorting and ore-cart machinery.
-4. **Outlaw Territory** — sheriff's office, bandit camp and jail.
-5. **The Carnival** — circus rings, Ferris wheel and bumper cars.
-6. **The Last Train** — railway station, trestle bridge and sunset finale.
-
-The environment uses a warm neon-sunset palette, layered red-rock mesas, a distant saloon, mine headframe, windmills and a lit-up Ferris wheel. The automatic desert dressing adds per-hole mesas, dunes and cacti around the playable footprint.
+Hole 5, **The Wobbly Crossing**, has two connected platforms, a continuous central bridge deck and a rotating sweeper. The wide bridge is the reliable route; a raised kicker offers a higher-risk jump over the sweeper.
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
 
