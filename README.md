@@ -41,32 +41,47 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Wild West (par 55)
+## Neon Wild West (par 54)
+
+A six-stop sunset carnival adventure. Every hole has a safe, intended route and a riskier shortcut.
 
 | # | Hole | Par | Shortcut |
-|---|---|---|---|
-| 1 | Dead Man's Plank | 3 | Railless plank straight to the cup |
-| 2 | Barrel Run | 2 | Thread the gap between the front barrels |
-| 3 | Up the Mesa | 3 | Narrow plank climbing to the raised green |
-| 4 | Rattlesnake Pass | 3 | Two planks across the S-bend on one line |
-| 5 | Minecart Express | 3 | Open-pit mine: putt into a ride-on minecart that carries you across and tips you onto the green |
-| 6 | Bank Job | 3 | Narrow slot in the vault wall |
-| 7 | Canyon Leap | 3 | Kicker jump over the canyon |
-| 8 | Tumbleweed Alley | 3 | Long diagonal through rolling tumbleweeds |
-| 9 | High Noon | 4 | Long plank climb to the mesa green |
-| 10 | The Mine Shaft | 3 | Plank spur into a mine shaft that pops out by the cup |
-| 11 | Prickly Pear | 3 | One clear diagonal through the cactus garden |
-| 12 | Boot Hill | 2 | Pace it over the hill |
-| 13 | The Rapids | 3 | Log across a river whose current sweeps you to a waterfall |
-| 14 | Horseshoe | 3 | Plank across the horseshoe gap |
-| 15 | Saloon Brawl | 3 | Pinball bumpers on the saloon floor |
-| 16 | Ghost Town | 4 | Mine shaft under the town |
-| 17 | Dust Bowl | 3 | Half-pipe bowl that sends over-hit putts back |
-| 18 | Showdown | 4 | Two kicker jumps over the canyon |
+|---:|---|---:|---|
+| 1 | The Welcome Mat | 3 | Diagonal saloon-door plank |
+| 2 | The Tipsy Saloon | 3 | Polished lane between the barrels |
+| 3 | The Great Escape | 3 | Jump the stable pen |
+| 4 | Prickly Business | 3 | Thread the cactus garden |
+| 5 | The Wobbly Crossing | 3 | Kicker jump across the ravine |
+| 6 | The Last Chance Waterfall | 3 | Cave tunnel behind the falls |
+| 7 | The Mine Shaft | 3 | Narrow timber chute to the lower green |
+| 8 | Fool's Gold | 3 | Hidden tunnel past the sorting wheel |
+| 9 | The Gold Rush Express | 3 | Jump the ore-cart transfer |
+| 10 | The Wanted Man | 3 | Straight shot through the sheriff's office |
+| 11 | The Bandit's Ambush | 3 | Cannon-ramp launch over the barricades |
+| 12 | The Jailbreak | 3 | Escape through the cell-wall gap |
+| 13 | The Ringmaster's Challenge | 3 | Elevated centre-ring line |
+| 14 | The Ferris Wheel | 3 | Narrow shot through the wheel supports |
+| 15 | Bumper Ball Boulevard | 3 | Direct line through the bumper arena |
+| 16 | All Aboard! | 3 | Plank shortcut over the carriage route |
+| 17 | The Trestle of Terror | 3 | Central kicker across the ravine |
+| 18 | Sunset Showdown | 3 | Full-length diagonal plank |
+
+### The six districts
+
+1. **Dusty Gulch** — saloon, stable yard and timber town.
+2. **Cactus Canyon** — prickly slaloms, ravines and waterfall cave.
+3. **Gold Rush** — mine shaft, gold sorting and ore-cart machinery.
+4. **Outlaw Territory** — sheriff's office, bandit camp and jail.
+5. **The Carnival** — circus rings, Ferris wheel and bumper cars.
+6. **The Last Train** — railway station, trestle bridge and sunset finale.
+
+The environment uses a warm neon-sunset palette, layered red-rock mesas, a distant saloon, mine headframe, windmills and a lit-up Ferris wheel. The automatic desert dressing adds per-hole mesas, dunes and cacti around the playable footprint.
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
 
 ## Adding a hole
+
+
 
 Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest01.ts`. Pieces: `floor`, `strip` (ramps / planks), `wall` (can slope up ramps), `post`, `spinner`, `mover` (minecarts / tumbleweeds), `ridecart` (ride-on minecarts), `current` (flowing water), `tunnel` (mine shafts), `decor`. Posts can be `cactus`, `barrel`, `bumper` or `rock`; floors can be felt, `water` or `boards`; `setting: "mine"` swaps the desert for an open-pit mine. `src/game/holes/build.ts` has helpers — e.g. `wall(a, b, { cut: [plank] })` cuts a gap wherever a plank passes through. Desert scenery and the Par sign are placed automatically.
 
