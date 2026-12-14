@@ -71,11 +71,11 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={["#ffad70"]} />
-        <fog attach="fog" args={["#e9a06f", 78, 235]} />
-        <SkyDome top="#28234f" horizon="#ffbd79" />
-        <Clouds count={10} />\n        <NeonWestBackdrop />
-        <hemisphereLight args={["#fff0d8", "#8a4638", 1.15]} />
+        <color attach="background" args={["#09091d"]} />
+        <fog attach="fog" args={["#17112f", 85, 250]} />
+        <SkyDome top="#07091e" horizon="#39205f" />
+        <NeonWestBackdrop />
+        <hemisphereLight args={["#9cecff", "#21113e", 0.95]} />
         <SunLight />
 
         <Suspense fallback={null}>
