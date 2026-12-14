@@ -134,107 +134,167 @@ function goldRushExpress(): HoleDef {
   ], "Skip the cart transfer with a clean jump onto the far platform.");
 }
 
-// 10 — wanted posters and sheriff's office bank shot.
+// 10 — Sheriff's Switchback: a proper dogleg with two bank-shot corners.
 function wantedMan(): HoleDef {
-  const cut = plank([-3.7, 0, 5.8], [3.6, 0, -5.7], 0.65);
-  return lane("The Wanted Man", 10, [-3.7, 0, 7.2], [3.6, 0, -7.2], [
-    ...base([cut, ...wall([-1.2, 6], [-1.2, -1], { cut: [cut] }), ...wall([-1.2, -1], [4.8, -1], { cut: [cut] }),
-      ...wall([-4.8, 2], [-2.5, 2]), ...wall([-2.5, 2], [-2.5, -6]),
-      barrel(2.5, 3.8), barrel(2.5, -4.2), spinner(0, -5.2, 1.1, -1.4)]),
+  return lane("Sheriff's Switchback", 10, [-3.8, 0, 7.2], [3.7, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-4.8, 3.2], [1.6, 3.2]),
+    ...wall([1.6, 3.2], [1.6, -2.0]),
+    ...wall([-1.5, -2.0], [4.8, -2.0]),
+    ...wall([-1.5, -2.0], [-1.5, -6.2]),
+    ...wall([-4.8, 1.0], [-2.8, 1.0]),
+    ...wall([-2.8, 1.0], [-2.8, -4.4]),
+    barrel(3.0, 5.1), barrel(-3.7, -5.6),
+    bumper(0.2, -4.4, 0, 0.55),
     sign(-3.7, 8.1, "SHERIFF'S OFFICE"),
-  ], "Shoot through the office window on the straight diagonal.");
+  ], "Use the right-hand bank to turn the first corner, then feed the ball down the long alley.");
 }
 
-// 11 — cannon launch, with a predictable perimeter route.
+// 11 — Bandit Cannon: a split-level launch across a genuine gap.
 function banditAmbush(): HoleDef {
-  const cannon = ramp([-2.5, 0, 2.5], [2.5, 1.0, -3.5], 1.35);
-  return lane("The Bandit's Ambush", 11, [-3.5, 0, 7.2], [3.5, 0, -7.2], [
-    ...base([cannon, bumper(-2.6, 1.8), bumper(2.6, 1.8), barrel(-2.6, -2.4),
-      barrel(2.6, -2.4), rock(0, -5.1), cactus(-4, -4.5)]),
-    sign(3.7, 8.1, "BANDIT CAMP"),
-  ], "Use the cannon ramp to fly over the bandits' barricades.");
+  const launch = ramp([-2.7, 0, 3.5], [-0.2, 1.0, 0.2], 1.8);
+  const landing = ramp([0.4, 0.72, -0.6], [3.1, 0, -3.8], 2.0);
+  return lane("The Bandit's Cannon", 11, [-3.4, 0, 7.2], [3.5, 0, -7.2], [
+    floor(-5, 1.4, -1.0, 9),
+    floor(1.0, -9, 5, -3.8),
+    floor(-1.0, -3.8, 1.0, 1.4),
+    ...wall([-5, 9], [-5, -9]), ...wall([5, 9], [5, -9]),
+    ...wall([-5, 9], [-1.0, 9]), ...wall([1.0, 9], [5, 9]),
+    ...wall([-5, -9], [5, -9]),
+    launch, landing,
+    ...wall([-1.0, 1.4], [-1.0, -3.8], { height: 0.3 }),
+    ...wall([1.0, 1.4], [1.0, -3.8], { height: 0.3 }),
+    bumper(-3.8, 4.7), bumper(-2.0, 5.8),
+    rock(3.9, -5.7),
+    sign(3.7, 8.1, "BANDIT CANNON"),
+  ], "Build speed up the cannon ramp and carry it across the broken canyon. The side ledge is safer but longer.");
 }
 
-// 12 — jail cell zig-zag and a narrow wall opening.
+// 12 — Jailbreak: three cell bays force a deliberate left-right-left route.
 function jailbreak(): HoleDef {
-  const cut = plank([-3.5, 0, 6.0], [3.5, 0, -6.0], 0.58);
-  return lane("The Jailbreak", 12, [-3.5, 0, 7.2], [3.5, 0, -7.2], [
-    ...base([cut, ...wall([-1.5, 6], [-1.5, -2], { cut: [cut] }), ...wall([-1.5, -2], [4.8, -2], { cut: [cut] }),
-      ...wall([-4.8, 2], [-2.6, 2]), ...wall([-2.6, 2], [-2.6, -6]),
-      barrel(2.5, 4.0), barrel(-3.5, -4.2), spinner(0, -4.8, 1.1, 1.2)]),
-    sign(-3.7, 8.1, "JAIL — NO ESCAPE"),
-  ], "Escape through the narrow gap in the cell wall.");
+  return lane("The Jailbreak", 12, [0, 0, 7.2], [0, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-1.6, 6.1], [-1.6, 2.0]),
+    ...wall([1.6, 4.0], [1.6, -0.4]),
+    ...wall([-1.6, 1.2], [-1.6, -3.2]),
+    ...wall([1.6, -2.0], [1.6, -6.1]),
+    ...wall([-4.8, 4.0], [-2.8, 4.0]),
+    ...wall([2.8, 1.2], [4.8, 1.2]),
+    ...wall([-4.8, -2.0], [-2.8, -2.0]),
+    ...wall([2.8, -5.0], [4.8, -5.0]),
+    barrel(-3.1, 6.0), barrel(3.1, -0.6), barrel(-3.1, -6.2),
+    spinner(0, -4.5, 1.0, 1.35, 3),
+    sign(-3.7, 8.1, "CELL BLOCK 12"),
+  ], "Thread each cell doorway in sequence; the centre openings alternate sides.");
 }
 
-// 13 — circus rings: three offset gates and a high-risk direct line.
+// 13 — Big Top: concentric rings and a central moving gate, no diagonal plank.
 function ringmaster(): HoleDef {
-  const cut = plank([-3.5, 0, 6.0], [3.5, 0, -6.0], 0.58);
-  return lane("The Ringmaster's Challenge", 13, [-3.5, 0, 7.2], [3.5, 0, -7.2], [
-    ...base([cut, bumper(-2.2, 3.2, 0, 0.48), bumper(2.2, 0.2, 0, 0.48),
-      bumper(-2.2, -3.0, 0, 0.48), spinner(0, 1.4, 1.35, 1.3),
-      barrel(3.8, 4.5), barrel(-3.8, -5.2)]),
+  return lane("The Ringmaster's Challenge", 13, [0, 0, 7.2], [0, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-4.8, 4.8], [-1.8, 4.8]),
+    ...wall([1.8, 4.8], [4.8, 4.8]),
+    ...wall([-3.2, 1.8], [-0.9, 1.8]),
+    ...wall([0.9, 1.8], [3.2, 1.8]),
+    ...wall([-4.8, -1.6], [-1.8, -1.6]),
+    ...wall([1.8, -1.6], [4.8, -1.6]),
+    bumper(-2.8, 3.2, 0, 0.58), bumper(2.8, 3.2, 0, 0.58),
+    bumper(-2.8, -3.4, 0, 0.58), bumper(2.8, -3.4, 0, 0.58),
+    spinner(0, 0, 1.85, 1.15, 5),
     sign(0, 8.1, "THE BIG TOP"),
-  ], "Thread the elevated centre ring instead of weaving through the gates.");
+  ], "Pick a gate, wait for the rotating centre arms, and use the gaps in the circus rings.");
 }
 
-// 14 — Ferris wheel transfer using ride-cart; direct centre route is risky.
+// 14 — Ferris Wheel: a spiral approach around the wheel hub and spokes.
 function ferrisWheel(): HoleDef {
-  const ride = rideCart([0, 0, 2.2], [0, 0, -3.0], [0, -1], 3.0, 1.3);
-  const cut = plank([-0.55, 0, 5.8], [0.55, 0, -5.6], 0.58);
-  return lane("The Ferris Wheel", 14, [0, 0, 7.2], [0, 0, -7.2], [
-    ...base([ride, cut, spinner(0, -0.5, 2.1, 0.85, 6),
-      bumper(-3.1, 0, 0, 0.55), bumper(3.1, 0, 0, 0.55),
-      barrel(-3.7, -5.2), barrel(3.7, 5.2)]),
-    sign(-3.7, 8.1, "MIDWAY"),
-  ], "A very narrow centre line slips through the Ferris wheel supports.");
+  const bridge = plank([-3.5, 0, 5.2], [3.5, 0, -5.0], 0.9);
+  return lane("The Ferris Wheel", 14, [-3.8, 0, 7.2], [3.7, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-4.8, 4.5], [-2.0, 4.5]),
+    ...wall([-2.0, 4.5], [-2.0, -0.5]),
+    ...wall([-2.0, -0.5], [2.2, -0.5]),
+    ...wall([2.2, -0.5], [2.2, -5.8]),
+    ...wall([-2.2, 2.5], [0.3, 2.5]),
+    ...wall([0.3, 2.5], [0.3, 6.4]),
+    bumper(-3.2, -3.2, 0, 0.7), bumper(3.1, 2.8, 0, 0.7),
+    spinner(0, -2.5, 1.65, -0.9, 6),
+    bridge,
+    sign(-3.7, 8.1, "MIDWAY WHEEL"),
+  ], "Follow the outer spiral for control, or risk the narrow illuminated spoke across the hub.");
 }
 
-// 15 — bumper-car arena, with perimeter protected route.
+// 15 — Bumper Ball Boulevard: broad arena with moving hazards and banked pockets.
 function bumperBoulevard(): HoleDef {
-  const cut = plank([-4.0, 0, 6.0], [4.0, 0, -6.0], 0.62);
-  return lane("Bumper Ball Boulevard", 15, [-4.0, 0, 7.2], [4.0, 0, -7.2], [
-    ...base([cut, bumper(-2.2, 3.0), bumper(2.2, 2.0), bumper(-2.2, -1.0),
-      bumper(2.2, -2.0), bumper(0, -4.5), spinner(0, 0.5, 1.4, -1.2)]),
+  return lane("Bumper Ball Boulevard", 15, [0, 0, 7.2], [0, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-4.8, 5.8], [-2.0, 5.8]),
+    ...wall([2.0, 5.8], [4.8, 5.8]),
+    ...wall([-4.8, -5.8], [-2.0, -5.8]),
+    ...wall([2.0, -5.8], [4.8, -5.8]),
+    bumper(-2.4, 3.4, 0, 0.72), bumper(2.4, 3.4, 0, 0.72),
+    bumper(-2.4, -3.4, 0, 0.72), bumper(2.4, -3.4, 0, 0.72),
+    bumper(0, 0, 0, 0.8),
+    tumbleweed([-3.6, 0, 0.2], [3.6, 0, 0.2], 4.4, 0.2, 0.9),
+    spinner(0, -5.0, 1.15, 1.1, 4),
     sign(0, 8.1, "BUMPER BALLS"),
-  ], "Go straight through the bumper arena before the cars deflect you.");
+  ], "Bank off the side cushions to skirt the central bumper and moving ball.");
 }
 
-// 16 — railway station: moving carriage and a roofline shortcut.
+// 16 — Last Train: switchback platform, with a moving carriage crossing the track.
 function allAboard(): HoleDef {
-  const cart = minecart([-3.6, 0, -0.4], [3.6, 0, -0.4], 5.5);
-  const cut = plank([-3.8, 0, 5.8], [3.8, 0, -5.8], 0.7);
+  const cart = minecart([-3.2, 0, -0.2], [3.2, 0, -0.2], 4.8, 0.25);
   return lane("All Aboard!", 16, [-3.8, 0, 7.2], [3.8, 0, -7.2], [
-    ...base([cart, cut, ...wall([-4.8, 2], [-1.0, 2]), ...wall([1.0, 2], [4.8, 2]),
-      barrel(-3.6, 4.4), barrel(3.6, 4.4), spinner(0, -4.8, 1.2, 1.0)]),
+    floor(-5, 3.0, -1.2, 9),
+    floor(1.2, -9, 5, -3.0),
+    floor(-1.2, -3.0, 1.2, 3.0),
+    ...wall([-5, 9], [-5, -9]), ...wall([5, 9], [5, -9]),
+    ...wall([-5, 9], [-1.2, 9]), ...wall([1.2, 9], [5, 9]),
+    ...wall([-1.2, 3.0], [-1.2, -3.0]),
+    ...wall([1.2, -3.0], [1.2, 3.0]),
+    ...wall([-5, -9], [5, -9]),
+    cart,
+    ...wall([-5, 3.0], [-2.5, 3.0]),
+    ...wall([2.5, -3.0], [5, -3.0]),
+    barrel(-3.8, 5.0), barrel(3.8, -5.0),
     sign(-3.7, 8.1, "LAST TRAIN"),
-  ], "Ride the carriage roofline via the direct plank.");
+  ], "Take the switchback station platforms and time your crossing behind the moving locomotive.");
 }
 
-// 17 — trestle over a canyon: safe switchbacks, spectacular jump.
+// 17 — Trestle of Terror: separate high ledges connected by a narrow, rising trestle.
 function trestle(): HoleDef {
-  const jump = ramp([-0.4, 0, 3.1], [0.4, 0.35, -3.1], 1.3);
-  const bridge = plank([-2.2, 0, 5.5], [2.2, 0, -5.5], 0.9);
-  return lane("The Trestle of Terror", 17, [-2.8, 0, 7.2], [2.8, 0, -7.2], [
-    floor(-5, 3, -1.4, 9), floor(1.4, -9, 5, -3), floor(-5, -0.5, -1.4, 0.5),
-    floor(1.4, -0.5, 5, 0.5), ...wall([-5, 9], [-5, -9]), ...wall([5, 9], [5, -9]),
-    ...wall([-5, 9], [-1.4, 9]), ...wall([1.4, 3], [5, 3]),
-    ...wall([-1.4, 9], [-1.4, 3]), ...wall([1.4, 3], [1.4, -9]),
-    ...wall([-5, -9], [5, -9]), bridge, jump,
-    rock(-3.4, 1.0), rock(3.4, -1.2), sign(0, 8.1, "HIGH TRESTLE"),
-  ], "The central kicker clears the ravine if you judge the power.");
+  const bridge = ramp([-1.1, 0, 3.0], [1.1, 0.85, -3.0], 1.25);
+  return lane("The Trestle of Terror", 17, [-3.6, 0, 7.2], [3.6, 0, -7.2], [
+    floor(-5, 2.8, -1.1, 9),
+    floor(1.1, -9, 5, -2.8),
+    floor(-5, -0.5, -1.1, 2.8),
+    floor(1.1, -2.8, 5, 0.5),
+    ...wall([-5, 9], [-5, -9]), ...wall([5, 9], [5, -9]),
+    ...wall([-5, 9], [-1.1, 9]), ...wall([1.1, 9], [5, 9]),
+    ...wall([-5, -9], [5, -9]),
+    ...wall([-1.1, 2.8], [-1.1, -0.5]),
+    ...wall([1.1, 0.5], [1.1, -2.8]),
+    bridge,
+    rock(-3.7, 1.1), rock(3.7, -1.1),
+    sign(0, 8.1, "HIGH TRESTLE"),
+  ], "Cross the narrow rising trestle, or use the two lower ledges to line up a careful approach.");
 }
 
-// 18 — finale combines a dogleg, moving train and two-stage launch.
+// 18 — Sunset Showdown: a final S-bend with a pair of timed hazards.
 function sunsetShowdown(): HoleDef {
-  const kick1 = ramp([-2.6, 0, 4.0], [-0.8, 0.45, 1.0], 1.5);
-  const kick2 = ramp([0.2, 0, -1.8], [2.4, 0.55, -5.2], 1.45);
-  const cut = plank([-3.7, 0, 6.0], [3.7, 0, -6.0], 0.72);
-  return lane("Sunset Showdown", 18, [-3.7, 0, 7.2], [3.5, 0, -7.2], [
-    ...base([kick1, kick2, cut, minecart([-3.6, 0, -0.2], [3.6, 0, -0.2], 5.8),
-      cactus(-3.7, -4.8), barrel(3.7, 4.5), spinner(0, -5.8, 1.1, -1.1)]),
+  return lane("Sunset Showdown", 18, [-3.8, 0, 7.2], [3.8, 0, -7.2], [
+    floor(-4.8, -9, 4.8, 9), ...boundary(4.8, 9),
+    ...wall([-4.8, 4.8], [0.8, 4.8]),
+    ...wall([0.8, 4.8], [0.8, 1.0]),
+    ...wall([-0.8, 1.0], [4.8, 1.0]),
+    ...wall([-0.8, 1.0], [-0.8, -3.0]),
+    ...wall([-4.8, -3.0], [1.0, -3.0]),
+    ...wall([1.0, -3.0], [1.0, -6.0]),
+    bumper(-3.4, 5.9, 0, 0.55), bumper(3.4, -4.8, 0, 0.55),
+    spinner(0.2, 2.9, 1.0, 1.4, 3),
+    minecart([-3.6, 0, -4.8], [3.6, 0, -4.8], 4.2),
     sign(0, 8.1, "SUNSET SHOWDOWN"),
     arch(3.7, -7.5, Math.PI / 2, 1.25),
-  ], "The long diagonal plank is the one-shot shortcut — commit to the line.");
+  ], "Master the final S-bend, then time the last straight past the moving train.");
 }
 
 export const WILD_WEST: HoleDef[] = [
