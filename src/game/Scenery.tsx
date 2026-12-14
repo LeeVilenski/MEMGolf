@@ -76,21 +76,22 @@ export function Clouds({ count = 14 }: { count?: number }) {
  * built into a real place rather than suspended in an empty sky.
  */
 export function NeonWestBackdrop() {
+  const mesas: [number, number, number, number, number, number, string][] = [
+    [-27, -1.8, -18, 13, 10, 8, "#a94f38"],
+    [-19, -1.9, 22, 17, 13, 10, "#c56a43"],
+    [25, -1.8, -22, 16, 12, 9, "#984638"],
+    [30, -1.9, 18, 19, 14, 11, "#bd6040"],
+    [-3, -2.0, -34, 22, 13, 10, "#7e3d3d"],
+    [4, -2.0, 34, 24, 15, 12, "#a64f3c"],
+  ];
   return (
     <group>
       {/* Layered red-rock mesas frame the play space. */}
-      {[
-        [-27, -1.8, -18, 13, 10, 8, "#a94f38"],
-        [-19, -1.9, 22, 17, 13, 10, "#c56a43"],
-        [25, -1.8, -22, 16, 12, 9, "#984638"],
-        [30, -1.9, 18, 19, 14, 11, "#bd6040"],
-        [-3, -2.0, -34, 22, 13, 10, "#7e3d3d"],
-        [4, -2.0, 34, 24, 15, 12, "#a64f3c"],
-      ].map(([x, y, z, w, h, d, color], i) => (
+      {mesas.map(([x, y, z, w, h, d, color], i) => (
         <group key={i} position={[x, y, z]}>
           <mesh position={[0, h * 0.42, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[w * 0.5, w * 0.68, h, 7, 1]} />
-            <meshToonMaterial color={color as string} />
+            <meshToonMaterial color={color} />
           </mesh>
           <mesh position={[0, h * 0.88, 0]} castShadow>
             <cylinderGeometry args={[w * 0.5, w * 0.5, h * 0.18, 7, 1]} />
