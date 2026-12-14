@@ -31,9 +31,18 @@ export const CUP_DEPTH = 0.3;
  * so slightly-too-firm putts can still drop. Scaled by the player's cup-pull
  * multiplier (1 = normal; power-ups like a Magnet can raise it).
  */
-export const CUP_PULL_RADIUS = CUP_RADIUS * 2.2;
-export const CUP_PULL_DRAG = 14; // per second, at the centre
-export const CUP_PULL_ACCEL = 2.5; // units/s², at the centre
+export const CUP_PULL_RADIUS = CUP_RADIUS * 2.7;
+export const CUP_PULL_DRAG = 15; // per second, at the centre
+export const CUP_PULL_ACCEL = 5; // units/s², at the centre
+/** Extra pull on a slow ball hanging over the lip, so it drops instead of stalling. */
+export const CUP_LIP_ACCEL = 14;
+
+/** Sand bunkers: extra rolling resistance (units/s²) and drag (per second). */
+export const SAND_RESISTANCE = 7;
+export const SAND_DRAG = 2.5;
+
+/** Failsafe: a ball still moving after this long (not in water or a cart) is stopped where it is. */
+export const MAX_ROLL_TIME = 18;
 
 /** Below this height the ball has fallen off the course. */
 export const OUT_OF_BOUNDS_Y = -0.6;
@@ -44,3 +53,6 @@ export const DRAG_FOR_FULL_POWER = 0.38;
 export const GRAB_RADIUS_PX = 70;
 
 export const DESERT_Y = -1.2;
+
+/** Frozen balls are stuck in ice: their next putt can't go above this power. */
+export const FREEZE_CAP = 0.35;

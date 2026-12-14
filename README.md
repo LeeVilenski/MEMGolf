@@ -15,20 +15,20 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Modes
 
-- **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners and carts included), judge risk at their own skill level, and use power-ups on you — including mid-roll bombs. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
-- **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
+- **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners, carts, doors and the other balls included), judge risk at their own skill level, go out of their way to grab crates, and use every kind of power-up — bombs and lightning when you're close, freeze and fog on the leader, ghost through walls, magnet near the cup, springs and rewinds mid-roll. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
+- **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). Everyone tees off from the same spot; if a ball is sitting on the tee when the next player's turn starts, it's lifted and they get a clean tee. A hole stops at par + 10 strokes. Between turns a short banner shows whose go it is — no tapping needed.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
 ## Power-ups
 
-Roll over a **?** crate to collect one (carry up to 2, kept between holes; crates come back after a couple of turns). Use **one per turn** from the tray by the dial — before you putt, or **while your ball is still rolling** (the tray glows: wait until you're right next to someone, then hit it).
+Roll over a **?** crate to collect one (carry up to 2, kept between holes; a collected crate comes back after the next shot). Bombs and lightning turn up most often, shields least. Use **one per turn** from the tray by the dial — before you putt, or **while your ball is still rolling** (the tray glows: wait until you're right next to someone, then hit it).
 
 | | Power-up | What it does |
 |---|---|---|
-| 💣 | Bomb | Explodes on your ball: anything right next to it is launched sky-high — maybe off the course (+1 to them) |
-| ⚡ | Lightning | Zaps every opponent ball near yours away from you at speed |
-| 🧊 | Freeze | Opponent's next putt is capped at half power |
-| 🌫️ | Fog | Opponent can't see their aim arrow next turn |
+| 💣 | Bomb | Explodes on your ball: anything nearby is launched sky-high — probably off the course (+1 to them) |
+| ⚡ | Lightning | Zaps every opponent ball within a big radius of yours, hurling them away at speed |
+| 🧊 | Freeze | Opponent's ball is frozen in a block of ice: their next putt is capped at 35% power |
+| 🌫️ | Fog | Thick fog rolls over the opponent's next turn: no aim arrow and they can barely see the course |
 | 🔄 | Swap | Swap places with an opponent's ball |
 | 🛡️ | Shield | Put it up in advance: blocks attacks until your next turn |
 | 🦘 | Spring | Use mid-roll to hop over trouble (or arm it before the shot for a JUMP button) |
@@ -62,39 +62,42 @@ Solo games only give out the non-attack power-ups.
 ### Design notes
 
 - **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
-- **Shortcuts:** every hole has a risky route that can give a hole-in-one. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
+- **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
+- **Physics:** balls only leave the ground when something launches them (kickers, jump pads, springs, bombs, lightning); ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** zaps every ball within range of yours, flinging them away from your ball at speed — could send them out of bounds, further away, or (oops) closer to the hole.
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Wild West (par 55)
+## Wild West (par 56)
 
-| # | Hole | Par | Shortcut |
+Holes generally get longer as the round goes on. The course sits on sandstone plinths in a desert town, with buildings, windmills, water towers and wagons around it.
+
+| # | Hole | Par | What's there |
 |---|---|---|---|
-| 1 | Dead Man's Plank | 3 | Railless plank straight to the cup |
-| 2 | Barrel Run | 2 | Thread the gap between the front barrels |
-| 3 | Up the Mesa | 3 | Narrow plank climbing to the raised green |
-| 4 | Rattlesnake Pass | 3 | Two planks across the S-bend on one line |
-| 5 | Minecart Express | 3 | Open-pit mine: putt into a ride-on minecart that carries you across and tips you onto the green |
-| 6 | Bank Job | 3 | Narrow slot in the vault wall |
-| 7 | Canyon Leap | 3 | Kicker jump over the canyon |
-| 8 | Tumbleweed Alley | 3 | Long diagonal through rolling tumbleweeds |
-| 9 | High Noon | 4 | Long plank climb to the mesa green |
-| 10 | The Mine Shaft | 3 | Plank spur into a mine shaft that pops out by the cup |
-| 11 | Prickly Pear | 3 | One clear diagonal through the cactus garden |
-| 12 | Boot Hill | 2 | Pace it over the hill |
-| 13 | The Rapids | 3 | Log across a river whose current sweeps you to a waterfall |
-| 14 | Horseshoe | 3 | Plank across the horseshoe gap |
-| 15 | Saloon Brawl | 3 | Pinball bumpers on the saloon floor |
-| 16 | Ghost Town | 4 | Mine shaft under the town |
-| 17 | Dust Bowl | 3 | Half-pipe bowl that sends over-hit putts back |
-| 18 | Showdown | 4 | Two kicker jumps over the canyon |
+| 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, banked mine plank cuts the corner if your pace is right |
+| 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off a side wall |
+| 3 | Up the Mesa | 3 | Three-tier switchback climb; a guarded goat trail round the cliff face skips the second ramp |
+| 4 | Rattlesnake Pass | 3 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
+| 5 | Minecart Express | 3 | Ride-on minecart across an open-pit mine — you roll out with the speed and line you came in with |
+| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through a swinging vault door (or the dynamite hole) |
+| 7 | Canyon Leap | 3 | Kicker onto a small ledge across the canyon, green ringed by bunkers; a long safe way round |
+| 8 | Tumbleweed Alley | 3 | Town street over a rise, tumbleweeds rolling across |
+| 9 | High Noon | 4 | Ramp up to the mesa, or a plank two balls wide straight to the flag |
+| 10 | The Mine Shaft | 3 | U-shaped hole; a long, lipless chute into the mine shaft needs a perfect line |
+| 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a scorpion |
+| 12 | Boot Hill | 3 | Jump the open grave and climb to the summit: too soft rolls back, the summit drops away behind |
+| 13 | The Rapids | 3 | Island green between two streams that both push towards it |
+| 14 | Horseshoe | 3 | Round arena, cup inside a horseshoe wall, a slot in the toe behind a spinning wheel |
+| 15 | Saloon Brawl | 3 | Through the swinging batwing doors, off the tables, past the bar |
+| 16 | Ghost Town | 4 | Deserted town; a long thin plank to the old mine, guarded by a tumbleweed |
+| 17 | Dust Bowl | 3 | Down into a bowl where dust devils fling balls about, bunkers and a scorpion |
+| 18 | Showdown | 4 | Kicker onto a knife-edge ledge with a Spring crate and a springboard to the green, or the long way round |
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
 
 ## Adding a hole
 
-Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest01.ts`. Pieces: `floor`, `strip` (ramps / planks), `wall` (can slope up ramps), `post`, `spinner`, `mover` (minecarts / tumbleweeds), `ridecart` (ride-on minecarts), `current` (flowing water), `tunnel` (mine shafts), `decor`. Posts can be `cactus`, `barrel`, `bumper` or `rock`; floors can be felt, `water` or `boards`; `setting: "mine"` swaps the desert for an open-pit mine. `src/game/holes/build.ts` has helpers — e.g. `wall(a, b, { cut: [plank] })` cuts a gap wherever a plank passes through. Desert scenery and the Par sign are placed automatically.
+Holes are pure data — see `src/game/holes/types.ts` and `src/game/holes/wildWest.ts`. Pieces: `floor` (rectangles or any outline), `strip` (ramps / planks / kickers, can be banked), `path` (curving, banked planks or trails, optional lips), `wall` (can slope up ramps; `walls(..., { chamfer })` cuts corners for bank shots), `post`, `spinner`, `mover` (minecarts / tumbleweeds / scorpions / snakes), `ridecart` (ride-on minecarts), `current` (flowing water), `tunnel` (mine shafts), `sand` (bunkers), `jumppad`, `dustdevil`, `door` (swinging batwing or vault doors), `building` (scenery or open set pieces you play through), `decor`. A hole can also place its crates by hand (`powerups`) or fix what's in them (`fixedPowerups`). Posts can be `cactus`, `barrel`, `bumper` or `rock`; floors can be felt, `water` or `boards`; `setting: "mine"` swaps the desert for an open-pit mine. `src/game/holes/build.ts` has helpers — e.g. `wall(a, b, { cut: [plank] })` cuts a gap wherever a plank passes through. Desert scenery, town buildings and the Par sign are placed automatically. Ball rules (rolling, sand, water, tunnels, pads, cup) live in `src/game/ballRules.ts`, shared by the real balls and the CPU's practice putts.
 
 Tuning for the putting feel lives in `src/game/constants.ts`.
 

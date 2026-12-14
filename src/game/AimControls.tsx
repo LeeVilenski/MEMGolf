@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
-import { BALL_RADIUS, DRAG_FOR_FULL_POWER, GRAB_RADIUS_PX } from "./constants";
+import { BALL_RADIUS, DRAG_FOR_FULL_POWER, FREEZE_CAP, GRAB_RADIUS_PX } from "./constants";
 
 type Controls = { enabled: boolean } | null;
 
@@ -54,7 +54,7 @@ export function AimControls() {
       const pull = Math.hypot(e.clientX - bs.x, e.clientY - bs.y);
       const st = useGame.getState();
       // Frozen: the ball is stuck in ice, so half power at most.
-      const cap = st.effects[st.current]?.frozen ? 0.5 : 1;
+      const cap = st.effects[st.current]?.frozen ? FREEZE_CAP : 1;
       const power = Math.min(cap, pull / (DRAG_FOR_FULL_POWER * Math.min(rect.width, rect.height)));
 
       // Direction: from the finger's spot on the ground back through the ball.

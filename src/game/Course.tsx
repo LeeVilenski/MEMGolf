@@ -8,13 +8,11 @@ import {
   CuboidCollider,
   CylinderCollider,
   RigidBody,
-  TrimeshCollider,
   useBeforePhysicsStep,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import type {
   DecorPiece,
-  FloorPiece,
   CurrentPiece,
   HoleDef,
   MoverPiece,
@@ -26,15 +24,16 @@ import type {
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, boardsTexture, checkerTexture, repeated, signTexture, waterTexture } from "./textures";
+import { bandTexture, repeated, signTexture, waterTexture } from "./textures";
+import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, floorOutline } from "./Pieces";
+import { pathSamples } from "./ballRules";
 import RideCart from "./RideCart";
 import { OBSTACLE_GROUPS } from "./groups";
-import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
+import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 
-const FLOOR_THICKNESS = 0.5;
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 
@@ -50,140 +49,6 @@ function useSandstone() {
   return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
 }
 
-function containsCup(piece: FloorPiece, cup: [number, number, number]) {
-  const [cx, cy, cz] = piece.center;
-  const [w, d] = piece.size;
-  return (
-    Math.abs(cup[1] - cy) < 0.01 &&
-    Math.abs(cup[0] - cx) < w / 2 - CUP_RADIUS - 0.05 &&
-    Math.abs(cup[2] - cz) < d / 2 - CUP_RADIUS - 0.05
-  );
-}
-
-/** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
-const FIX_INTERNAL_EDGES = 144;
-
-function meshArrays(g: THREE.BufferGeometry) {
-  const geo = g.index ? g : g.setIndex([...Array(g.attributes.position.count).keys()]);
-  return {
-    vertices: Float32Array.from(geo.attributes.position.array as ArrayLike<number>),
-    indices: Uint32Array.from(geo.index!.array as ArrayLike<number>),
-  };
-}
-
-/**
- * A green with a real hole cut into it. The surface is a triangle mesh with a
- * circular opening, and the cup has physical walls and a floor, so the ball
- * genuinely drops in — or rattles round and hops out if it's going too fast.
- */
-function CupFloor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
-  const [cx, cy, cz] = piece.center;
-  const [w, d] = piece.size;
-  const side = useSandstone();
-  // Hole centre relative to the floor centre (shape space: y = -z).
-  const hx = cup[0] - cx;
-  const hz = cup[2] - cz;
-
-  const { geom, top, wall } = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-w / 2, -d / 2);
-    shape.lineTo(w / 2, -d / 2);
-    shape.lineTo(w / 2, d / 2);
-    shape.lineTo(-w / 2, d / 2);
-    shape.closePath();
-    const hole = new THREE.Path();
-    hole.absarc(hx, -hz, CUP_RADIUS, 0, Math.PI * 2, true);
-    shape.holes.push(hole);
-
-    // Visual slab with the hole punched through.
-    const geom = new THREE.ExtrudeGeometry(shape, { depth: FLOOR_THICKNESS, bevelEnabled: false, curveSegments: 48 });
-    geom.rotateX(-Math.PI / 2);
-    geom.translate(0, -FLOOR_THICKNESS, 0);
-
-    // Collision: the top surface (with the opening) and the cup's wall.
-    const flat = new THREE.ShapeGeometry(shape, 48);
-    flat.rotateX(-Math.PI / 2);
-    const top = meshArrays(flat);
-    const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
-    cyl.translate(hx, -CUP_DEPTH / 2, hz);
-    const wall = meshArrays(cyl);
-    return { geom, top, wall };
-  }, [w, d, hx, hz]);
-
-  const mats = useMemo(() => {
-    // Extrude UVs are in world units: 1 repeat per unit for felt, per 2 units for boards.
-    const map =
-      piece.surface === "boards"
-        ? repeated(boardsTexture(), 0.5, 0.5)
-        : repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1);
-    const top = new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
-    return [top, side];
-  }, [piece.color, piece.surface, side]);
-
-  const liner = useMemo(
-    () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
-    [side],
-  );
-
-  return (
-    <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT}>
-      <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
-      <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.25} friction={0.4} />
-      <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.05} />
-      <mesh geometry={geom} material={mats} receiveShadow castShadow />
-      {/* Cup liner + bottom */}
-      <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
-        <cylinderGeometry args={[CUP_RADIUS - 0.004, CUP_RADIUS - 0.004, CUP_DEPTH, 48, 1, true]} />
-      </mesh>
-      <mesh position={[hx, -CUP_DEPTH + 0.002, hz]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3a3a3a")} receiveShadow>
-        <circleGeometry args={[CUP_RADIUS, 48]} />
-      </mesh>
-    </RigidBody>
-  );
-}
-
-function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
-  if (containsCup(piece, cup)) return <CupFloor piece={piece} cup={cup} />;
-  return <PlainFloor piece={piece} />;
-}
-
-function PlainFloor({ piece }: { piece: FloorPiece }) {
-  const [cx, cy, cz] = piece.center;
-  const [w, d] = piece.size;
-  const side = useSandstone();
-  const surface = piece.surface ?? "felt";
-  const mats = useMemo(() => {
-    const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
-    let top: THREE.Material;
-    if (surface === "boards") {
-      top = new THREE.MeshToonMaterial({ map: repeated(boardsTexture(), w / 2, d / 2), gradientMap });
-    } else if (surface === "water") {
-      top = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
-    } else {
-      // One chequer square = 0.5 units, like a real carpet course.
-      top = new THREE.MeshToonMaterial({
-        map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), w / 1, d / 1),
-        gradientMap,
-      });
-    }
-    return [side, side, top, side, side, side];
-  }, [w, d, piece.color, side, surface]);
-  return (
-    <RigidBody
-      type="fixed"
-      colliders={false}
-      position={[cx, cy - FLOOR_THICKNESS / 2, cz]}
-      {...FELT}
-      friction={surface === "water" ? 0.3 : FELT.friction}
-    >
-      <CuboidCollider args={[w / 2, FLOOR_THICKNESS / 2, d / 2]} />
-      <mesh material={mats} receiveShadow castShadow>
-        <boxGeometry args={[w, FLOOR_THICKNESS, d]} />
-      </mesh>
-    </RigidBody>
-  );
-}
-
 function Strip({ piece }: { piece: StripPiece }) {
   const { position, quaternion, length } = useMemo(() => {
     const from = new THREE.Vector3(...piece.from);
@@ -194,12 +59,13 @@ function Strip({ piece }: { piece: StripPiece }) {
     // Yaw then pitch (never roll), so the strip's top always faces up.
     const yaw = Math.atan2(dir.x, dir.z);
     const pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
+    // Positive bank raises the right-hand edge (local -x).
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, -(piece.bank ?? 0), "YXZ"));
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
     const thickness = 0.2;
     const position = from.clone().add(to).multiplyScalar(0.5).addScaledVector(up, -thickness / 2);
     return { position, quaternion: q, length };
-  }, [piece.from, piece.to]);
+  }, [piece.from, piece.to, piece.bank]);
 
   const top = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
   const mats = useMemo(() => topSideMaterials(top, PALETTE.woodDark), [top]);
@@ -218,6 +84,7 @@ function Strip({ piece }: { piece: StripPiece }) {
 
   return (
     <>
+      {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} position={position} quaternion={quaternion} {...FELT}>
         <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} />
         <mesh material={mats} receiveShadow castShadow>
@@ -280,80 +147,146 @@ function Wall({ piece }: { piece: WallPiece }) {
   );
 }
 
-/** Minecart (or tumbleweed) rolling back and forth. */
+/**
+ * Something that shuttles back and forth: a minecart, a tumbleweed, a
+ * scorpion or a rattlesnake. Critters and tumbleweeds bat the ball out of
+ * their lane (so it can't get caught going back and forth with them forever).
+ */
 function Mover({ piece }: { piece: MoverPiece }) {
   const body = useRef<RapierRigidBody>(null);
   const weed = useRef<THREE.Group>(null);
-  const isWeed = piece.style === "tumbleweed";
-  const [w, h, d] = piece.size ?? (isWeed ? [0.9, 0.9, 0.9] : [1.1, 0.55, 0.8]);
+  const critter = useRef<THREE.Group>(null);
+  const style = piece.style ?? "minecart";
+  const isWeed = style === "tumbleweed";
+  const isCritter = style === "scorpion" || style === "snake";
+  const [w, h, d] =
+    piece.size ?? (isWeed ? [0.9, 0.9, 0.9] : style === "scorpion" ? [0.6, 0.2, 0.42] : style === "snake" ? [1.3, 0.14, 0.16] : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
   const tmp = useMemo(() => new THREE.Vector3(), []);
-  const last = useRef(new THREE.Vector3().copy(from));
+  const last = useMemo(() => new THREE.Vector3().copy(from), [from]);
   const rollAxis = useMemo(() => {
     const dir = to.clone().sub(from).normalize();
     return new THREE.Vector3(dir.z, 0, -dir.x); // up × dir
   }, [from, to]);
+  const lift = h / 2 + (isWeed ? 0.02 : isCritter ? 0.005 : 0.06);
   const time = useRef(0);
-  useKinematicTrack(body, time, (tt) => {
+  const ease = (tt: number) => {
     const t = ((tt / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
-    const k = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
+    return { k: 0.5 - 0.5 * Math.cos(t * Math.PI * 2), forward: t < 0.5 };
+  };
+  // Critters turn round at each end of their patrol.
+  const facing = (forward: boolean) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + (forward ? 0 : Math.PI), 0));
+  useKinematicTrack(body, time, (tt) => {
+    const { k, forward } = ease(tt);
     const p = from.clone().lerp(to, k);
-    return { p: { x: p.x, y: p.y + h / 2 + (isWeed ? 0.02 : 0.06), z: p.z } };
+    const q = isCritter ? facing(forward) : null;
+    return { p: { x: p.x, y: p.y + lift, z: p.z }, ...(q ? { q: { x: q.x, y: q.y, z: q.z, w: q.w } } : {}) };
   });
+  const qTmp = useMemo(() => new THREE.Quaternion(), []);
+  const eTmp = useMemo(() => new THREE.Euler(), []);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
     time.current += PHYSICS_STEP;
-    const t = ((time.current / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
-    const s = 0.5 - 0.5 * Math.cos(t * Math.PI * 2); // ease back and forth
-    tmp.copy(from).lerp(to, s);
-    tmp.y += h / 2 + (isWeed ? 0.02 : 0.06);
+    const { k, forward } = ease(time.current);
+    tmp.copy(from).lerp(to, k);
+    tmp.y += lift;
     body.current.setNextKinematicTranslation(tmp);
+    if (isCritter) {
+      eTmp.set(0, yaw + (forward ? 0 : Math.PI), 0);
+      qTmp.setFromEuler(eTmp);
+      body.current.setNextKinematicRotation(qTmp);
+    }
     if (weed.current) {
       // Roll the tumbleweed by the distance travelled.
-      const moved = tmp.clone().sub(last.current);
+      const moved = tmp.clone().sub(last);
       const sign = Math.sign(moved.dot(to.clone().sub(from)));
       weed.current.rotateOnWorldAxis(rollAxis, (sign * moved.length()) / (w / 2));
-      last.current.copy(tmp);
     }
+    last.copy(tmp);
   });
-  const track = useMemo(() => {
-    const len = from.distanceTo(to) + w + 0.6;
-    const mid = from.clone().add(to).multiplyScalar(0.5);
-    return { len, mid };
-  }, [from, to, w]);
+  useFrame(({ clock }) => {
+    const c = critter.current;
+    if (!c) return;
+    // Wiggle.
+    c.children.forEach((ch, i) => {
+      if (ch.userData.seg !== undefined) ch.position.z = Math.sin(clock.elapsedTime * 9 + ch.userData.seg * 0.9) * (style === "snake" ? 0.06 : 0.01);
+      if (ch.userData.tail) ch.rotation.x = -0.4 + Math.sin(clock.elapsedTime * 5) * 0.25;
+      void i;
+    });
+  });
 
-  if (isWeed) {
+  /** Knock a ball sideways out of our lane, away from the middle of our path. */
+  const knock = (other: { rigidBody?: RapierRigidBody }) => {
+    const b = other.rigidBody;
+    if (!b || !b.isDynamic() || !body.current) return;
+    const c = body.current.translation();
+    const p = b.translation();
+    const lx = to.x - from.x;
+    const lz = to.z - from.z;
+    const l = Math.hypot(lx, lz) || 1;
+    const nx = -lz / l;
+    const nz = lx / l;
+    let side = Math.sign((p.x - c.x) * nx + (p.z - c.z) * nz);
+    if (side === 0) side = 1;
+    const v = b.linvel();
+    const out = (v.x * nx + v.z * nz) * side;
+    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : 2.4;
+    if (out < want) {
+      const add = want - out;
+      b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
+    }
+    if (isCritter && b === gameRefs.ball) useGame.getState().showToast(style === "scorpion" ? "🦂 Stung by a scorpion!" : "🐍 Rattlesnake!");
+  };
+
+  const track = {
+    len: from.distanceTo(to) + w + 0.6,
+    mid: from.clone().add(to).multiplyScalar(0.5),
+  };
+
+  if (isWeed || isCritter) {
     return (
       <RigidBody
         ref={body}
         type="kinematicPosition"
         colliders={false}
-        position={[piece.from[0], piece.from[1] + h / 2 + 0.02, piece.from[2]]}
+        position={[piece.from[0], piece.from[1] + lift, piece.from[2]]}
+        rotation={isCritter ? [0, yaw, 0] : undefined}
         {...BUMPER}
+        onCollisionEnter={({ other }) => knock(other as { rigidBody?: RapierRigidBody })}
       >
-        <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
-        <group ref={weed}>
-          <mesh material={toon("#b88a4e")} castShadow>
-            <icosahedronGeometry args={[w / 2, 1]} />
-          </mesh>
-          {Array.from({ length: 14 }, (_, i) => {
-            const a = i * 2.39996;
-            const y = 1 - (i / 13) * 2;
-            const r = Math.sqrt(1 - y * y);
-            return (
-              <mesh
-                key={i}
-                position={[Math.cos(a) * r * w * 0.45, y * w * 0.45, Math.sin(a) * r * w * 0.45]}
-                rotation={[a, i, a * 0.5]}
-                material={toon("#8d6533")}
-              >
-                <torusGeometry args={[w * 0.22, 0.025, 4, 10]} />
+        {isWeed ? (
+          <>
+            <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
+            <group ref={weed}>
+              <mesh material={toon("#b88a4e")} castShadow>
+                <icosahedronGeometry args={[w / 2, 1]} />
               </mesh>
-            );
-          })}
-        </group>
+              {Array.from({ length: 14 }, (_, i) => {
+                const a = i * 2.39996;
+                const y = 1 - (i / 13) * 2;
+                const r = Math.sqrt(1 - y * y);
+                return (
+                  <mesh
+                    key={i}
+                    position={[Math.cos(a) * r * w * 0.45, y * w * 0.45, Math.sin(a) * r * w * 0.45]}
+                    rotation={[a, i, a * 0.5]}
+                    material={toon("#8d6533")}
+                  >
+                    <torusGeometry args={[w * 0.22, 0.025, 4, 10]} />
+                  </mesh>
+                );
+              })}
+            </group>
+          </>
+        ) : (
+          <>
+            {/* local x = direction of travel */}
+            <CuboidCollider args={[w / 2, Math.max(h, 0.16) / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
+            <group ref={critter}>{style === "scorpion" ? <ScorpionMesh w={w} d={d} /> : <SnakeMesh w={w} />}</group>
+          </>
+        )}
       </RigidBody>
     );
   }
@@ -403,6 +336,72 @@ function Mover({ piece }: { piece: MoverPiece }) {
         )}
       </RigidBody>
     </>
+  );
+}
+
+function ScorpionMesh({ w, d }: { w: number; d: number }) {
+  const shell = toon("#5a2d14");
+  const claw = toon("#7a3b18");
+  return (
+    <group>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} userData={{ seg: i }} position={[w * (0.18 - i * 0.18), 0, 0]} material={shell} castShadow>
+          <sphereGeometry args={[d * 0.34 - i * 0.02, 10, 8]} />
+        </mesh>
+      ))}
+      {/* tail curling up over the back */}
+      <group userData={{ tail: true }} position={[-w * 0.38, 0.02, 0]}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} position={[-0.05 + i * 0.06, 0.06 + i * 0.09, 0]} material={shell} castShadow>
+            <sphereGeometry args={[0.055 - i * 0.006, 8, 6]} />
+          </mesh>
+        ))}
+        <mesh position={[0.2, 0.38, 0]} rotation={[0, 0, -2.2]} material={toon("#2b1408")}>
+          <coneGeometry args={[0.03, 0.12, 6]} />
+        </mesh>
+      </group>
+      {/* claws */}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[w * 0.42, 0, s * d * 0.32]}>
+          <mesh rotation={[0, s * 0.5, 0]} material={claw} castShadow>
+            <boxGeometry args={[0.18, 0.06, 0.05]} />
+          </mesh>
+          <mesh position={[0.1, 0, s * 0.04]} rotation={[0, -s * 0.6, 0]} material={claw}>
+            <coneGeometry args={[0.05, 0.14, 6]} />
+          </mesh>
+        </group>
+      ))}
+      {/* legs */}
+      {[-1, 1].map((s) =>
+        [0, 1, 2].map((i) => (
+          <mesh key={`${s}${i}`} position={[w * (0.1 - i * 0.14), -0.03, s * d * 0.42]} rotation={[s * 0.6, 0, 0]} material={claw}>
+            <boxGeometry args={[0.03, 0.03, 0.16]} />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
+}
+
+function SnakeMesh({ w }: { w: number }) {
+  const n = 9;
+  const a = toon("#9c7a3c");
+  const b = toon("#5e4520");
+  return (
+    <group>
+      {Array.from({ length: n }, (_, i) => (
+        <mesh key={i} userData={{ seg: i }} position={[w / 2 - 0.08 - (i * (w - 0.1)) / (n - 1), 0, 0]} material={i % 2 ? b : a} castShadow>
+          <sphereGeometry args={[0.075 - i * 0.004, 8, 6]} />
+        </mesh>
+      ))}
+      {/* head + rattle */}
+      <mesh position={[w / 2, 0.01, 0]} scale={[1.3, 0.8, 1]} material={a}>
+        <sphereGeometry args={[0.08, 8, 6]} />
+      </mesh>
+      <mesh position={[-w / 2 + 0.02, 0.06, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#e8d9a8")}>
+        <coneGeometry args={[0.04, 0.12, 6]} />
+      </mesh>
+    </group>
   );
 }
 
@@ -735,7 +734,12 @@ function Decor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
-  return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
+  if (piece.item === "building") {
+    const [w, h] = piece.size ?? [3, 2.6];
+    return <Building piece={{ kind: "building", at: piece.at, size: [w, h, 3], rotation: rot, sign: piece.text }} />;
+  }
+  if (piece.item === "sign") return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
+  return <ExtraDecor item={piece.item} at={piece.at} rotation={rot} scale={s} />;
 }
 
 function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
@@ -809,12 +813,20 @@ function footprint(hole: HoleDef): Rect[] {
   const out: Rect[] = [];
   for (const p of hole.pieces) {
     if (p.kind === "floor") {
+      const o = floorOutline(p);
       out.push({
-        x1: p.center[0] - p.size[0] / 2,
-        x2: p.center[0] + p.size[0] / 2,
-        z1: p.center[2] - p.size[1] / 2,
-        z2: p.center[2] + p.size[1] / 2,
+        x1: Math.min(...o.map((q) => q[0])),
+        x2: Math.max(...o.map((q) => q[0])),
+        z1: Math.min(...o.map((q) => q[1])),
+        z2: Math.max(...o.map((q) => q[1])),
       });
+    } else if (p.kind === "building") {
+      const r = Math.max(p.size[0], p.size[2]) / 2 + 0.5;
+      out.push({ x1: p.at[0] - r, x2: p.at[0] + r, z1: p.at[2] - r, z2: p.at[2] + r });
+    } else if (p.kind === "path") {
+      for (const q of pathSamples(p).pts.filter((_, i) => i % 6 === 0)) {
+        out.push({ x1: q.x - p.width, x2: q.x + p.width, z1: q.z - p.width, z2: q.z + p.width });
+      }
     } else if (p.kind === "strip") {
       const n = 6;
       for (let i = 0; i <= n; i++) {
@@ -936,6 +948,40 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
     out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale: 0.9 + rnd() * 0.8, rotation: rnd() * 6 });
     placed++;
   }
+  // A frontier town and its odds and ends just off the course, so the holes sit in a place.
+  const signs = ["SALOON", "HOTEL", "BANK", "GENERAL STORE", "SHERIFF", "BARBER", "ASSAY OFFICE", "LIVERY", "UNDERTAKER", "JAIL"];
+  let built = 0;
+  for (let i = 0; i < 120 && built < 5; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius + 4 + rnd() * 6;
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    const w = 3 + rnd() * 2;
+    if (!clear(rects, x, z, w * 0.8 + 1.2)) continue;
+    // Face the course.
+    out.push({
+      kind: "decor",
+      item: "building",
+      at: [x, DESERT_Y, z],
+      rotation: Math.atan2(cx - x, cz - z),
+      size: [w, 2.4 + rnd() * 1.4],
+      text: signs[(hole.number * 3 + built) % signs.length],
+    });
+    built++;
+  }
+  const props: DecorPiece["item"][] = ["watertower", "windmill", "wagon", "fence", "rocks", "skull", "fence", "rocks"];
+  let propped = 0;
+  for (let i = 0; i < 120 && propped < props.length; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius * 0.5 + 2.5 + rnd() * (radius + 10);
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    const item = props[propped];
+    const big = item === "watertower" || item === "windmill" || item === "wagon";
+    if (!clear(rects, x, z, big ? 3 : 1.8)) continue;
+    out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation: rnd() * 6, scale: item === "rocks" ? 0.8 + rnd() : 1 });
+    propped++;
+  }
   // A river off to one side.
   const side = rnd() > 0.5 ? 1 : -1;
   out.push({
@@ -984,6 +1030,18 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Current key={i} piece={p} />;
           case "decor":
             return <Decor key={i} piece={p} />;
+          case "path":
+            return <Path key={i} piece={p} />;
+          case "sand":
+            return <Sand key={i} piece={p} />;
+          case "jumppad":
+            return <JumpPad key={i} piece={p} />;
+          case "dustdevil":
+            return <DustDevil key={i} piece={p} />;
+          case "door":
+            return <Door key={i} piece={p} />;
+          case "building":
+            return <Building key={i} piece={p} />;
         }
       })}
 

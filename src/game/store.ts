@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
-import { DEFAULT_PLAYERS, MAX_STROKES, type Player } from "./players";
+import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, POWER_UPS, cratesFor, rollPowerUp, type Crate, type PowerUpId } from "./powerups";
 import { gameRefs } from "./refs";
+import { FREEZE_CAP } from "./constants";
 import { applyBombAt, applyLightning, applyRewind, applySwap, canTarget, springJump } from "./powerFx";
 
 /**
@@ -47,7 +48,7 @@ const NO_EFFECTS: Effects = {
 /** A visual effect in progress (bomb falling, lightning strike...). */
 export interface FxEvent {
   id: number;
-  kind: "bomb" | "lightning" | "swap" | "blocked" | "rewind" | "pickup";
+  kind: "bomb" | "lightning" | "swap" | "blocked" | "rewind" | "pickup" | "freeze" | "fog";
   from: number;
   targets: number[];
   at?: Vec3;
@@ -58,8 +59,10 @@ export interface BallState {
   /** Ball has been placed on the tee (first turn of the hole). */
   teed: boolean;
   holed: boolean;
-  /** Gave up at MAX_STROKES. */
+  /** Gave up at the stroke limit (par + 10). */
   pickedUp: boolean;
+  /** Lifted off the tee to make way for another player's tee shot: re-teed at this player's next turn. */
+  lifted: boolean;
   /** Where it last came to rest (for out-of-bounds resets). */
   lastRest: Vec3;
 }
@@ -113,6 +116,7 @@ interface GameState {
   shotTaken: () => void;
   penalty: (player: number, strokes: number, text: string) => void;
   setRest: (player: number, at: Vec3) => void;
+  setLifted: (player: number, lifted: boolean) => void;
   ballHoled: (player: number) => void;
   /** Every ball has stopped: work out whose turn is next. */
   endTurn: () => void;
@@ -140,6 +144,7 @@ function freshBalls(hole: HoleDef, n: number): BallState[] {
     teed: false,
     holed: false,
     pickedUp: false,
+    lifted: false,
     lastRest: hole.tee,
   }));
 }
@@ -251,7 +256,8 @@ export const useGame = create<GameState>((set, get) => {
         const balls = s.balls.slice();
         balls[s.current] = { ...balls[s.current], strokes: balls[s.current].strokes + 1 };
         const effects = s.effects.slice();
-        effects[s.current] = { ...effects[s.current], frozen: false, fogged: false };
+        // The ice shatters as you putt; the fog hangs about until your turn ends.
+        effects[s.current] = { ...effects[s.current], frozen: false };
         return { balls, effects, phase: "rolling", power: 0 };
       }),
 
@@ -266,6 +272,14 @@ export const useGame = create<GameState>((set, get) => {
       set((s) => {
         const balls = s.balls.slice();
         balls[player] = { ...balls[player], lastRest: at };
+        return { balls };
+      }),
+
+    setLifted: (player, lifted) =>
+      set((s) => {
+        if (!s.balls[player] || s.balls[player].lifted === lifted) return {};
+        const balls = s.balls.slice();
+        balls[player] = { ...balls[player], lifted };
         return { balls };
       }),
 
@@ -296,10 +310,11 @@ export const useGame = create<GameState>((set, get) => {
 
       // Out of strokes? Pick the ball up.
       const cur = balls[s.current];
-      if (!cur.holed && !cur.pickedUp && cur.strokes >= MAX_STROKES) {
+      const limit = maxStrokes(s.hole);
+      if (!cur.holed && !cur.pickedUp && cur.strokes >= limit) {
         balls[s.current] = { ...cur, pickedUp: true };
-        scores[s.current][s.holeIndex] = MAX_STROKES;
-        toast = { id: ++toastCounter, text: `${s.players.length > 1 ? s.players[s.current].name + ": " : ""}Max ${MAX_STROKES} strokes` };
+        scores[s.current][s.holeIndex] = limit;
+        toast = { id: ++toastCounter, text: `${s.players.length > 1 ? s.players[s.current].name + ": " : ""}Max ${limit} strokes` };
       }
 
       const playing = (p: number) => !balls[p].holed && !balls[p].pickedUp;
@@ -320,11 +335,12 @@ export const useGame = create<GameState>((set, get) => {
       if (!balls[next].teed) balls[next] = { ...balls[next], teed: true };
       const effects = s.effects.slice();
       // This shot's boosts wear off; the next player's shield drops as their turn starts.
-      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false };
+      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false, fogged: false };
       effects[next] = { ...effects[next], shield: false };
       const cupPull = s.cupPull.slice();
       cupPull[s.current] = 1;
       const turnId = s.turnId + 1;
+      // Crates come back after every shot.
       const crates = s.crates.map((c) => (!c.available && c.respawnTurn <= turnId ? { ...c, available: true } : c));
       set({
         balls,
@@ -380,11 +396,11 @@ export const useGame = create<GameState>((set, get) => {
       const c = s.crates[index];
       if (!c || !c.available) return;
       if (s.inventory[player].length >= MAX_CARRIED) return; // pockets full: leave it for someone else
-      const kind = rollPowerUp(s.players.length === 1);
+      const kind = c.kind ?? rollPowerUp(s.players.length === 1);
       const inventory = s.inventory.map((r) => r.slice());
       inventory[player].push(kind);
       const crates = s.crates.slice();
-      crates[index] = { ...c, available: false, respawnTurn: s.turnId + Math.max(2, s.players.length) };
+      crates[index] = { ...c, available: false, respawnTurn: s.turnId + 1 };
       const who = s.players.length > 1 ? `${s.players[player].name} got ` : "";
       set({
         inventory,
@@ -460,7 +476,16 @@ export const useGame = create<GameState>((set, get) => {
         case "fog": {
           const effects = s.effects.slice();
           effects[target!] = { ...effects[target!], [kind === "freeze" ? "frozen" : "fogged"]: true };
-          set({ ...base, effects, toast: toast(`${def.icon} ${name(target!)} is ${kind === "freeze" ? "frozen" : "fogged in"}!`) });
+          set({
+            ...base,
+            effects,
+            toast: toast(
+              kind === "freeze"
+                ? `🧊 ${name(target!)} is frozen solid — next putt max ${Math.round(FREEZE_CAP * 100)}% power!`
+                : `🌫️ ${name(target!)} is fogged in — they won't see a thing next turn!`,
+            ),
+            fx: { id: ++fxCounter, kind, from: me, targets: [target!] },
+          });
           return true;
         }
         case "swap": {

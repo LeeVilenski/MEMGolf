@@ -17,6 +17,11 @@ export interface FloorPiece {
   color?: string;
   /** Top surface look. Default chequered felt. */
   surface?: "felt" | "water" | "boards";
+  /**
+   * Optional outline (x, z points, either winding) for non-rectangular floors.
+   * `center`/`size` should still give its bounding box.
+   */
+  shape?: Vec2[];
 }
 
 /**
@@ -29,6 +34,86 @@ export interface StripPiece {
   to: Vec3;
   width: number;
   style?: "felt" | "plank" | "rail";
+  /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
+  bank?: number;
+  /** A kicker: the ball is allowed to take off from its far end. */
+  launch?: boolean;
+}
+
+/**
+ * A curved strip: a smooth ribbon through `points` (top-surface centre line),
+ * optionally banked. Used for curving planks and chutes.
+ */
+export interface PathPiece {
+  kind: "path";
+  points: Vec3[];
+  width: number;
+  /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
+  bank?: number;
+  style?: "felt" | "plank";
+  /** Low lips along both edges (height above the surface). 0 / omitted = none. */
+  lip?: number;
+}
+
+/** Sand bunker: an ellipse on a floor that grabs the ball. */
+export interface SandPiece {
+  kind: "sand";
+  at: Vec3;
+  /** Half-widths (x, z) of the ellipse. */
+  radii: Vec2;
+  rotation?: number;
+}
+
+/** Springboard: rolling over it launches the ball up (and on) in its direction of travel. */
+export interface JumpPadPiece {
+  kind: "jumppad";
+  at: Vec3;
+  /** Upward launch speed. */
+  lift: number;
+  /** Minimum forward speed after the launch. */
+  push?: number;
+  /** If set, the pad also turns the ball to roll this way (x, z). */
+  dir?: Vec2;
+}
+
+/** Dust devil: a spinning whirlwind wandering between two points that swirls balls around. */
+export interface DustDevilPiece {
+  kind: "dustdevil";
+  from: Vec3;
+  to: Vec3;
+  period: number;
+  phase?: number;
+  radius: number;
+  /** Swirl speed at the edge. */
+  strength: number;
+}
+
+/** Hinged door (saloon batwings, bank vault): swings open and shut on a timer. */
+export interface DoorPiece {
+  kind: "door";
+  /** Hinge position (x, y, z). */
+  hinge: Vec3;
+  /** Length of the door leaf, and the direction (x, z) it points when shut. */
+  length: number;
+  closedDir: Vec2;
+  /** Angle it swings through (radians, sign = which way). */
+  swing: number;
+  period: number;
+  phase?: number;
+  height?: number;
+  style?: "batwing" | "vault";
+}
+
+/** Western building used as scenery or as a set piece (no collision: give it walls). */
+export interface BuildingPiece {
+  kind: "building";
+  at: Vec3;
+  size: Vec3; // width (x), height, depth (z) before rotation
+  rotation?: number;
+  sign?: string;
+  /** Hollow set piece you play through: just facade, side walls and roof beams. */
+  open?: boolean;
+  colour?: string;
 }
 
 /** Bumper wall between two points on the ground (x, z). */
@@ -50,7 +135,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake";
 }
 
 /**
@@ -119,7 +204,26 @@ export interface SpinnerPiece {
 export interface DecorPiece {
   kind: "decor";
   at: Vec3;
-  item: "mesa" | "cactus" | "sign" | "arch" | "water" | "dune" | "cliff" | "pitfloor" | "lantern" | "timber";
+  item:
+    | "mesa"
+    | "cactus"
+    | "sign"
+    | "arch"
+    | "water"
+    | "dune"
+    | "cliff"
+    | "pitfloor"
+    | "lantern"
+    | "timber"
+    | "tombstone"
+    | "cross"
+    | "skull"
+    | "wagon"
+    | "watertower"
+    | "windmill"
+    | "fence"
+    | "rocks"
+    | "building";
   scale?: number;
   rotation?: number;
   text?: string;
@@ -139,6 +243,12 @@ export type Piece =
   | RideCartPiece
   | CurrentPiece
   | TunnelPiece
+  | PathPiece
+  | SandPiece
+  | JumpPadPiece
+  | DustDevilPiece
+  | DoorPiece
+  | BuildingPiece
   | DecorPiece;
 
 export interface HoleDef {
@@ -158,6 +268,10 @@ export interface HoleDef {
   noScenery?: boolean;
   /** Surroundings: open desert (default) or an open-pit mine. */
   setting?: "desert" | "mine";
-  /** Short description of the risky hole-in-one shortcut, shown on the hole card. */
+  /** Short description of the risky hole-in-one shortcut (for the README / designers; never shown in game). */
   shortcutHint?: string;
+  /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
+  powerups?: Vec3[];
+  /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
+  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" }[];
 }

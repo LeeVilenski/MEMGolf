@@ -12,49 +12,39 @@ import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
   CUP_RADIUS,
+  FREEZE_CAP,
+  MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
   POWER_CURVE,
   OUT_OF_BOUNDS_Y,
   REST_SPEED,
   REST_TIME,
-  ROLLING_RESISTANCE,
-  CUP_DEPTH,
-  CUP_PULL_ACCEL,
-  CUP_PULL_DRAG,
-  CUP_PULL_RADIUS,
   PHYSICS_STEP,
 } from "./constants";
-import type { HoleDef, Piece, Vec3 } from "./holes/types";
+import { ballCollisions, onBridge, stepBallRules } from "./ballRules";
+import type { HoleDef, Vec3 } from "./holes/types";
 
-/** A ball counts as "set moving" (e.g. knocked by another ball) above this speed. */
-const WAKE_SPEED = 0.2;
-const PARKED: Vec3 = [0, -50, 0];
-
-/** Is (x, z) on top of a plank (e.g. a log across a river)? */
-function onBridge(pieces: Piece[], x: number, z: number) {
-  for (const p of pieces) {
-    if (p.kind !== "strip" || p.style !== "plank") continue;
-    const ax = p.from[0];
-    const az = p.from[2];
-    const dx = p.to[0] - ax;
-    const dz = p.to[2] - az;
-    const l2 = dx * dx + dz * dz;
-    const t = ((x - ax) * dx + (z - az) * dz) / l2;
-    if (t < 0 || t > 1) continue;
-    const px = ax + dx * t - x;
-    const pz = az + dz * t - z;
-    if (px * px + pz * pz < (p.width / 2) * (p.width / 2)) return true;
+/** In flowing water (so the ball keeps drifting rather than coming to rest)? */
+function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "current") continue;
+    const [x1, z1] = p.from;
+    const [x2, z2] = p.to;
+    if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
+    if (pos.y > p.y + r + 0.03 || onBridge(hole.pieces, pos.x, pos.z)) continue;
+    return true;
   }
   return false;
 }
 
-function scaleSpin(body: RapierRigidBody, k: number) {
-  const w = body.angvel();
-  body.setAngvel({ x: w.x * k, y: w.y, z: w.z * k }, true);
-}
+/** A ball counts as "set moving" (e.g. knocked by another ball) above this speed. */
+const WAKE_SPEED = 0.2;
+const PARKED: Vec3 = [0, -50, 0];
+/** Balls closer than this to the tee spot are in the way of the next tee shot. */
+const TEE_CLEAR = 0.34;
 
-function placeAt(body: RapierRigidBody, p: Vec3) {
-  body.setTranslation({ x: p[0], y: p[1] + BALL_RADIUS + 0.02, z: p[2] }, true);
+function placeAt(body: RapierRigidBody, p: Vec3, radius = BALL_RADIUS) {
+  body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   body.setAngvel({ x: 0, y: 0, z: 0 }, true);
 }
@@ -63,26 +53,30 @@ function inCup(hole: HoleDef, p: { x: number; y: number; z: number }) {
   return Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) < CUP_RADIUS && p.y < hole.cup[1] - BALL_RADIUS * 0.6;
 }
 
-/** Tee position for a player, nudged sideways if another ball is already sitting there. */
-function teeSpot(hole: HoleDef, player: number): Vec3 {
-  const aim = hole.teeAim ?? hole.cup;
-  let ax = aim[0] - hole.tee[0];
-  let az = aim[2] - hole.tee[2];
-  const l = Math.hypot(ax, az) || 1;
-  ax /= l;
-  az /= l;
-  const offsets = [0, 0.4, -0.4, 0.8, -0.8];
-  for (const o of offsets) {
-    const p: Vec3 = [hole.tee[0] - az * o, hole.tee[1], hole.tee[2] + ax * o];
-    let clear = true;
-    for (const [other, r] of gameRefs.balls) {
-      if (other === player || !r.body || !r.body.isEnabled()) continue;
-      const t = r.body.translation();
-      if (Math.hypot(t.x - p[0], t.z - p[2]) < 0.3) clear = false;
+/**
+ * Everyone tees off from exactly the same spot. Any ball sitting on it is
+ * lifted off (its owner gets a fresh ball on the tee at their next turn).
+ */
+function teeUp(player: number, b: RapierRigidBody) {
+  const g = useGame.getState();
+  const tee = g.hole.tee;
+  for (const [other, r] of gameRefs.balls) {
+    if (other === player || !r.body || !r.body.isEnabled() || g.balls[other]?.holed) continue;
+    const t = r.body.translation();
+    if (Math.hypot(t.x - tee[0], t.z - tee[2]) < TEE_CLEAR && Math.abs(t.y - BALL_RADIUS - tee[1]) < 0.3) {
+      placeAt(r.body, PARKED);
+      r.body.setEnabled(false);
+      r.moving = false;
+      g.setLifted(other, true);
     }
-    if (clear) return p;
   }
-  return hole.tee;
+  b.setEnabled(true);
+  placeAt(b, tee);
+  const rt = runtime(player);
+  rt.moving = false;
+  rt.air = 0;
+  g.setLifted(player, false);
+  g.setRest(player, tee);
 }
 
 /** Fire the current player's ball. */
@@ -93,8 +87,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   if (!rt || !b || !b.isEnabled() || g.phase === "rolling" || g.phase === "holeDone") return;
   const t = b.translation();
   g.setPrevShot(g.current, [t.x, t.y - BALL_RADIUS, t.z]);
-  // Frozen: half power at most.
-  const p = g.effects[g.current]?.frozen ? Math.min(power, 0.5) : power;
+  // Frozen: the ball is stuck in a block of ice, so it can barely be moved.
+  const p = g.effects[g.current]?.frozen ? Math.min(power, FREEZE_CAP) : power;
   const speed = Math.pow(p, POWER_CURVE) * MAX_SHOT_SPEED;
   b.wakeUp();
   b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
@@ -103,6 +97,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.moving = true;
   rt.restTimer = 0;
   rt.rollTime = 0;
+  rt.air = 0;
   g.shotTaken();
 }
 
@@ -116,6 +111,9 @@ export default function Ball({ player }: { player: number }) {
   const marker = useRef<THREE.Group>(null);
   const hole = useGame((s) => s.hole);
   const resetId = useGame((s) => s.resetId);
+  const turnId = useGame((s) => s.turnId);
+  const current = useGame((s) => s.current);
+  const lifted = useGame((s) => s.balls[player]?.lifted ?? false);
   const teed = useGame((s) => s.balls[player]?.teed ?? false);
   const holed = useGame((s) => s.balls[player]?.holed ?? false);
   const pickedUp = useGame((s) => s.balls[player]?.pickedUp ?? false);
@@ -126,6 +124,9 @@ export default function Ball({ player }: { player: number }) {
   const holedAt = useRef<number | null>(null);
 
   // Register this ball.
+  useEffect(() => {
+    runtime(player).radius = radius;
+  }, [player, radius]);
   useEffect(() => {
     const rt = runtime(player);
     rt.body = body.current;
@@ -145,16 +146,14 @@ export default function Ball({ player }: { player: number }) {
     b.setEnabled(false);
   }, [resetId, hole, player]);
 
-  // Tee up on the player's first turn.
+  // Tee up at the start of the player's turn: their first turn of the hole,
+  // or after their ball was lifted off the tee to make way for someone else.
   useEffect(() => {
     const b = body.current;
-    if (!b || !teed || holed || pickedUp) return;
-    if (b.isEnabled()) return;
-    b.setEnabled(true);
-    const spot = teeSpot(hole, player);
-    placeAt(b, spot);
-    useGame.getState().setRest(player, spot);
-  }, [teed, holed, pickedUp, hole, player, resetId]);
+    if (!b || !teed || holed || pickedUp || current !== player) return;
+    if (b.isEnabled() && !lifted) return;
+    teeUp(player, b);
+  }, [teed, holed, pickedUp, lifted, current, turnId, hole, player, resetId]);
 
   // Ballgrow: lift the ball so the bigger collider doesn't start inside the floor.
   useEffect(() => {
@@ -193,9 +192,9 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
 
-    const pos = b.translation();
-    const v = b.linvel();
-    const speed = Math.hypot(v.x, v.y, v.z);
+    let pos = b.translation();
+    let v = b.linvel();
+    let speed = Math.hypot(v.x, v.y, v.z);
 
     // Any ball dropping into the cup is holed — even one knocked in by somebody else,
     // or one that stopped on the lip and toppled in afterwards.
@@ -232,81 +231,33 @@ export default function Ball({ player }: { player: number }) {
     const sendBack = (text: string) => {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
       g.penalty(player, 1, `${who}${text}  +1`);
-      placeAt(b, state.lastRest);
+      placeAt(b, state.lastRest, radius);
       rt.moving = false;
       rt.stuckInWater = 0;
+      rt.air = 0;
     };
 
-    // Rolling resistance: constant deceleration on the horizontal velocity.
-    const hSpeed = Math.hypot(v.x, v.z);
     const riding = ballInCart(player);
-    if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5 && !riding) {
-      const newH = Math.max(0, hSpeed - ROLLING_RESISTANCE * delta);
-      const k = newH / hSpeed;
-      b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
-      scaleSpin(b, k);
+    const event = stepBallRules(
+      b,
+      rt,
+      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime },
+      delta,
+    );
+    if (event === "washed") {
+      sendBack("Washed away");
+      return;
     }
-
-    // Flowing water: drag the ball towards the current's speed and direction.
-    for (const piece of hole.pieces) {
-      if (piece.kind !== "current") continue;
-      const [x1, z1] = piece.from;
-      const [x2, z2] = piece.to;
-      if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
-      if (pos.y > piece.y + BALL_RADIUS + 0.03) continue; // airborne / above the water
-      if (onBridge(hole.pieces, pos.x, pos.z)) continue; // on the log
-      const vv = b.linvel();
-      const k = Math.min(1, (piece.drag ?? 1.4) * delta);
-      const nx = vv.x + (piece.dir[0] * piece.speed - vv.x) * k;
-      const nz = vv.z + (piece.dir[1] * piece.speed - vv.z) * k;
-      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
-      b.setAngvel({ x: nz / BALL_RADIUS, y: 0, z: -nx / BALL_RADIUS }, true);
+    if (event === "tunnel") g.showToast("Down the mine shaft!");
+    if (event === "pad") g.showToast("🦘 Boing!");
+    if (event === "tunnel" || stuckInCurrent(hole, b.translation(), radius)) {
       rt.restTimer = 0;
-      rt.rollTime = 0.1; // never "at rest" while drifting
-      // Pinned against a rock or the log by the current? Count it as washed away.
-      if (Math.hypot(vv.x, vv.z) < 0.35) rt.stuckInWater += delta;
-      else rt.stuckInWater = 0;
-      if (rt.stuckInWater > 1.2) {
-        sendBack("Washed away");
-        return;
-      }
+      rt.rollTime = Math.min(rt.rollTime, 0.1); // never "at rest" while drifting
     }
 
-    // Mine shafts: roll into the entrance, pop out of the exit.
-    for (const piece of hole.pieces) {
-      if (piece.kind !== "tunnel") continue;
-      const [ex, ey, ez] = piece.entrance;
-      if (Math.hypot(pos.x - ex, pos.z - ez) < 0.32 && Math.abs(pos.y - (ey + BALL_RADIUS)) < 0.3) {
-        const sp = Math.max(1.2, Math.hypot(v.x, v.z) * (piece.speedFactor ?? 0.8));
-        const [dx, dz] = piece.exitDir;
-        b.setTranslation(
-          { x: piece.exit[0] + dx * 0.35, y: piece.exit[1] + BALL_RADIUS + 0.02, z: piece.exit[2] + dz * 0.35 },
-          true,
-        );
-        b.setLinvel({ x: dx * sp, y: 0, z: dz * sp }, true);
-        b.setAngvel({ x: (dz * sp) / BALL_RADIUS, y: 0, z: (-dx * sp) / BALL_RADIUS }, true);
-        g.showToast("Down the mine shaft!");
-        return;
-      }
-    }
-
-    // Cup suck: slow the ball and nudge it in as it rolls over/near the hole.
-    {
-      const cdx = hole.cup[0] - pos.x;
-      const cdz = hole.cup[2] - pos.z;
-      const dist = Math.hypot(cdx, cdz);
-      const onGreen = pos.y < hole.cup[1] + BALL_RADIUS + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
-      const pullMul = g.cupPull[player] ?? 1;
-      if (dist < CUP_PULL_RADIUS && onGreen && pullMul > 0) {
-        const w = (1 - dist / CUP_PULL_RADIUS) * pullMul;
-        const vv = b.linvel();
-        const k = Math.exp(-CUP_PULL_DRAG * w * delta);
-        const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * w * delta) / dist : 0;
-        b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
-        // Bleed off spin too, or the leftover spin grips the felt and speeds the ball back up.
-        scaleSpin(b, k);
-      }
-    }
+    pos = b.translation();
+    v = b.linvel();
+    speed = Math.hypot(v.x, v.y, v.z);
 
     // Out of bounds: fell off the course.
     if (pos.y < OUT_OF_BOUNDS_Y) {
@@ -314,14 +265,16 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
 
-    // Come to rest (not while riding in a minecart).
-    if (speed < REST_SPEED && rt.rollTime > 0.2 && !riding) {
+    // Come to rest (not while riding in a minecart). A ball that somehow never
+    // settles (pinned against something that keeps moving) is stopped where it is.
+    const stuck = rt.rollTime > MAX_ROLL_TIME && !riding;
+    if ((speed < REST_SPEED && rt.rollTime > 0.2 && !riding) || stuck) {
       rt.restTimer += delta;
-      if (rt.restTimer > REST_TIME) {
+      if (rt.restTimer > REST_TIME || stuck) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
-        g.setRest(player, [pos.x, pos.y - BALL_RADIUS, pos.z]);
+        g.setRest(player, [pos.x, pos.y - radius, pos.z]);
       }
     } else {
       rt.restTimer = 0;
@@ -398,7 +351,11 @@ function BallStatus({ player, radius }: { player: number; radius: number }) {
     [],
   );
   const iceMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: "#bfefff", transparent: true, opacity: 0.55, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ color: "#bfefff", transparent: true, opacity: 0.6, depthWrite: false }),
+    [],
+  );
+  const iceEdge = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ffffff", wireframe: true, transparent: true, opacity: 0.8 }),
     [],
   );
   useFrame(({ clock }) => {
@@ -423,9 +380,20 @@ function BallStatus({ player, radius }: { player: number; radius: number }) {
         </mesh>
       )}
       {frozen && (
-        <mesh material={iceMat} rotation={[0.3, 0.5, 0.1]}>
-          <boxGeometry args={[radius * 2.8, radius * 2.8, radius * 2.8]} />
-        </mesh>
+        <group>
+          <mesh material={iceMat} rotation={[0.3, 0.5, 0.1]} position={[0, radius * 0.6, 0]}>
+            <boxGeometry args={[radius * 4.6, radius * 4.6, radius * 4.6]} />
+          </mesh>
+          <mesh material={iceEdge} rotation={[0.3, 0.5, 0.1]} position={[0, radius * 0.6, 0]}>
+            <boxGeometry args={[radius * 4.7, radius * 4.7, radius * 4.7]} />
+          </mesh>
+          {/* icicles / frost shards */}
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <mesh key={i} material={iceMat} position={[Math.cos(i) * radius * 2.6, radius * 2.9, Math.sin(i) * radius * 2.6]} rotation={[0, 0, Math.PI]}>
+              <coneGeometry args={[radius * 0.5, radius * 1.8, 5]} />
+            </mesh>
+          ))}
+        </group>
       )}
     </group>
   );
@@ -446,6 +414,10 @@ export function TurnReferee() {
 
   useBeforePhysicsStep(() => {
     gameRefs.physTime += PHYSICS_STEP;
+    // Livelier ball-on-ball knocks.
+    const all: { body: RapierRigidBody; radius: number }[] = [];
+    for (const rt of gameRefs.balls.values()) if (rt.body && rt.body.isEnabled()) all.push({ body: rt.body, radius: rt.radius });
+    if (all.length > 1) ballCollisions(all, PHYSICS_STEP);
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
     if (g.phase !== "rolling" && g.phase !== "effect") {

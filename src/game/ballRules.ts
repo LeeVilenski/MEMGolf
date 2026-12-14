@@ -1,0 +1,469 @@
+// Ball rules shared by the real game (Ball.tsx) and the CPU's practice putts
+// (ai/planner.ts), so both behave identically: rolling resistance, sand,
+// flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
+// that stops the ball hopping into the air for no reason.
+import * as THREE from "three";
+import type { HoleDef, PathPiece, Piece, RideCartPiece, Vec2 } from "./holes/types";
+import {
+  CUP_DEPTH,
+  CUP_LIP_ACCEL,
+  CUP_PULL_ACCEL,
+  CUP_PULL_DRAG,
+  CUP_PULL_RADIUS,
+  CUP_RADIUS,
+  DESERT_Y,
+  ROLLING_RESISTANCE,
+  SAND_DRAG,
+  SAND_RESISTANCE,
+} from "./constants";
+
+/** The bits of a Rapier rigid body the rules need. */
+export interface RuleBody {
+  translation(): { x: number; y: number; z: number };
+  linvel(): { x: number; y: number; z: number };
+  angvel(): { x: number; y: number; z: number };
+  setLinvel(v: { x: number; y: number; z: number }, wake: boolean): void;
+  setAngvel(v: { x: number; y: number; z: number }, wake: boolean): void;
+  setTranslation(v: { x: number; y: number; z: number }, wake: boolean): void;
+  mass(): number;
+  isEnabled(): boolean;
+}
+
+/** Per-ball state the rules keep between steps. */
+export interface RuleState {
+  /** Seconds the ball may still fly (after a kicker, spring, bomb, jump pad...). */
+  air: number;
+  /** Seconds before a jump pad can fire again. */
+  padCooldown: number;
+  /** Seconds spent pinned in flowing water. */
+  stuckInWater: number;
+}
+
+export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0 });
+
+// ---------------------------------------------------------------- geometry
+
+const pathCache = new WeakMap<PathPiece, { pts: THREE.Vector3[]; right: THREE.Vector2[]; slope: number[] }>();
+
+/**
+ * Evenly spaced samples along a curved path, with the right-hand vector and
+ * cross-slope (tan of the bank) at each. The bank fades in and out over the
+ * first and last stretch so the path meets flat floors without a step.
+ */
+export function pathSamples(p: PathPiece) {
+  let hit = pathCache.get(p);
+  if (hit) return hit;
+  const curve = new THREE.CatmullRomCurve3(
+    p.points.map((q) => new THREE.Vector3(...q)),
+    false,
+    "centripetal",
+  );
+  const n = Math.max(8, Math.ceil(curve.getLength() / 0.12));
+  const pts = curve.getSpacedPoints(n);
+  const right = pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const l = Math.hypot(dx, dz) || 1;
+    return new THREE.Vector2(-dz / l, dx / l);
+  });
+  const tb = Math.tan(p.bank ?? 0);
+  const slope = pts.map((_, i) => {
+    const t = i / (pts.length - 1);
+    const e = Math.min(1, t / 0.2, (1 - t) / 0.2);
+    return tb * e * e * (3 - 2 * e);
+  });
+  hit = { pts, right, slope };
+  pathCache.set(p, hit);
+  return hit;
+}
+
+export function pointInPoly(poly: Vec2[], x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Height of the playing surface of one piece at (x, z), or null if not over it. */
+export function surfaceOf(p: Piece, x: number, z: number): number | null {
+  if (p.kind === "floor") {
+    if (p.shape) return pointInPoly(p.shape, x, z) ? p.center[1] : null;
+    if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return p.center[1];
+    return null;
+  }
+  if (p.kind === "strip") {
+    const dx = p.to[0] - p.from[0];
+    const dz = p.to[2] - p.from[2];
+    const l2 = dx * dx + dz * dz;
+    if (l2 < 1e-9) return null;
+    const t = ((x - p.from[0]) * dx + (z - p.from[2]) * dz) / l2;
+    if (t < 0 || t > 1) return null;
+    const l = Math.sqrt(l2);
+    // Offset to the right of the centre line.
+    const off = ((x - p.from[0]) * -dz + (z - p.from[2]) * dx) / l;
+    if (Math.abs(off) > p.width / 2) return null;
+    return p.from[1] + (p.to[1] - p.from[1]) * t + Math.tan(p.bank ?? 0) * off;
+  }
+  if (p.kind === "path") {
+    const { pts, right, slope } = pathSamples(p);
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    if (best < 0) return null;
+    if ((best === 0 || best === pts.length - 1) && bd > 0.04) return null;
+    const c = pts[best];
+    const off = (x - c.x) * right[best].x + (z - c.z) * right[best].y;
+    if (Math.abs(off) > p.width / 2 || Math.sqrt(bd) > p.width / 2 + 0.1) return null;
+    return c.y + slope[best] * off;
+  }
+  return null;
+}
+
+/** Highest playing surface at (x, z) that isn't above `maxY` (the desert if none). */
+export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
+  let g = DESERT_Y;
+  for (const p of hole.pieces) {
+    const y = surfaceOf(p, x, z);
+    if (y !== null && y <= maxY && y > g) g = y;
+  }
+  return g;
+}
+
+/** Is (x, z) on top of a plank or path (e.g. a log across a river)? */
+export function onBridge(pieces: Piece[], x: number, z: number) {
+  for (const p of pieces) {
+    if ((p.kind === "strip" && p.style === "plank") || p.kind === "path") {
+      if (surfaceOf(p, x, z) !== null) return true;
+    }
+  }
+  return false;
+}
+
+/** Inside a kicker's take-off zone? */
+function onKicker(hole: HoleDef, x: number, z: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "strip" || !p.launch) continue;
+    const dx = p.to[0] - p.from[0];
+    const dz = p.to[2] - p.from[2];
+    const l = Math.hypot(dx, dz) || 1;
+    const t = ((x - p.from[0]) * dx + (z - p.from[2]) * dz) / (l * l);
+    const off = ((x - p.from[0]) * -dz + (z - p.from[2]) * dx) / l;
+    if (t > 0.3 && t < 1 + 0.8 / l && Math.abs(off) < p.width / 2 + 0.2) return true;
+  }
+  return false;
+}
+
+/** Where a dust devil is at time t. */
+export function devilAt(p: Extract<Piece, { kind: "dustdevil" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const k = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+  return {
+    x: p.from[0] + (p.to[0] - p.from[0]) * k,
+    y: p.from[1] + (p.to[1] - p.from[1]) * k,
+    z: p.from[2] + (p.to[2] - p.from[2]) * k,
+  };
+}
+
+function scaleSpin(b: RuleBody, k: number) {
+  const w = b.angvel();
+  b.setAngvel({ x: w.x * k, y: w.y, z: w.z * k }, true);
+}
+
+function rollWith(b: RuleBody, vx: number, vz: number, r: number) {
+  b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+}
+
+// ---------------------------------------------------------------- the rules
+
+export interface RuleCtx {
+  hole: HoleDef;
+  radius: number;
+  /** Cup-pull multiplier (Magnet raises it, Ballgrow sets 0). */
+  cupPull: number;
+  /** Riding in a minecart: no friction, no jump guard. */
+  riding: boolean;
+  /** Physics clock (for dust devils). */
+  time: number;
+}
+
+export type RuleEvent = "tunnel" | "washed" | "pad" | null;
+
+/**
+ * One physics step of ball rules for a moving ball. Returns an event the
+ * caller may want to react to (toast, penalty).
+ */
+export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
+  const { hole, radius: r } = ctx;
+  let pos = b.translation();
+  let v = b.linvel();
+  st.air = Math.max(0, st.air - dt);
+  st.padCooldown = Math.max(0, st.padCooldown - dt);
+  const bottom = pos.y - r;
+  const ground = groundAt(hole, pos.x, pos.z, bottom + 0.2);
+  const onGround = bottom < ground + 0.04;
+  let event: RuleEvent = null;
+
+  // Rolling resistance (and sand) on the horizontal velocity.
+  const hSpeed = Math.hypot(v.x, v.z);
+  if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5 && !ctx.riding) {
+    let resist = ROLLING_RESISTANCE;
+    let damp = 1;
+    if (onGround) {
+      for (const p of hole.pieces) {
+        if (p.kind !== "sand" || Math.abs(p.at[1] - ground) > 0.05) continue;
+        const c = Math.cos(-(p.rotation ?? 0));
+        const s = Math.sin(-(p.rotation ?? 0));
+        const lx = (pos.x - p.at[0]) * c - (pos.z - p.at[2]) * s;
+        const lz = (pos.x - p.at[0]) * s + (pos.z - p.at[2]) * c;
+        if ((lx / p.radii[0]) ** 2 + (lz / p.radii[1]) ** 2 <= 1) {
+          resist += SAND_RESISTANCE;
+          damp = Math.exp(-SAND_DRAG * dt);
+          break;
+        }
+      }
+    }
+    const newH = Math.max(0, hSpeed * damp - resist * dt);
+    const k = newH / hSpeed;
+    b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+    scaleSpin(b, k);
+  }
+
+  for (const p of hole.pieces) {
+    // Flowing water: drag the ball towards the current's speed and direction.
+    if (p.kind === "current") {
+      const [x1, z1] = p.from;
+      const [x2, z2] = p.to;
+      if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
+      if (pos.y > p.y + r + 0.03) continue; // airborne / above the water
+      if (onBridge(hole.pieces, pos.x, pos.z)) continue;
+      const vv = b.linvel();
+      const k = Math.min(1, (p.drag ?? 1.4) * dt);
+      const nx = vv.x + (p.dir[0] * p.speed - vv.x) * k;
+      const nz = vv.z + (p.dir[1] * p.speed - vv.z) * k;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      rollWith(b, nx, nz, r);
+      if (Math.hypot(vv.x, vv.z) < 0.35) st.stuckInWater += dt;
+      else st.stuckInWater = 0;
+      if (st.stuckInWater > 1.2) return "washed";
+      continue;
+    }
+    // Mine shafts: roll into the entrance, pop out of the exit.
+    if (p.kind === "tunnel") {
+      const [ex, ey, ez] = p.entrance;
+      if (Math.hypot(pos.x - ex, pos.z - ez) < 0.32 && Math.abs(pos.y - (ey + r)) < 0.3) {
+        const vv = b.linvel();
+        const sp = Math.max(1.2, Math.hypot(vv.x, vv.z) * (p.speedFactor ?? 0.8));
+        const [dx, dz] = p.exitDir;
+        b.setTranslation({ x: p.exit[0] + dx * 0.35, y: p.exit[1] + r + 0.02, z: p.exit[2] + dz * 0.35 }, true);
+        b.setLinvel({ x: dx * sp, y: 0, z: dz * sp }, true);
+        rollWith(b, dx * sp, dz * sp, r);
+        st.air = 0.3;
+        return "tunnel";
+      }
+      continue;
+    }
+    // Springboards.
+    if (p.kind === "jumppad") {
+      if (st.padCooldown > 0 || !onGround) continue;
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) > 0.36 || Math.abs(bottom - p.at[1]) > 0.08) continue;
+      const vv = b.linvel();
+      let hx = vv.x;
+      let hz = vv.z;
+      let h = Math.hypot(hx, hz);
+      const push = p.push ?? 0;
+      if (p.dir) {
+        const l = Math.hypot(p.dir[0], p.dir[1]) || 1;
+        hx = p.dir[0] / l;
+        hz = p.dir[1] / l;
+        h = Math.max(h, push);
+      } else if (h > 1e-3) {
+        hx /= h;
+        hz /= h;
+        h = Math.max(h, push);
+      }
+      b.setLinvel({ x: hx * h, y: p.lift, z: hz * h }, true);
+      st.air = 2;
+      st.padCooldown = 0.6;
+      event = "pad";
+      continue;
+    }
+    // Dust devils swirl the ball round and spit it out.
+    if (p.kind === "dustdevil") {
+      const c = devilAt(p, ctx.time);
+      const dx = pos.x - c.x;
+      const dz = pos.z - c.z;
+      const d = Math.hypot(dx, dz);
+      if (d > p.radius || Math.abs(pos.y - c.y) > 1 || d < 1e-4) continue;
+      const w = 1 - d / p.radius;
+      const vv = b.linvel();
+      // Anticlockwise (seen from above) swirl, plus a slight outward fling.
+      const tx = -dz / d;
+      const tz = dx / d;
+      const a = p.strength * 4 * w * dt;
+      const nx = vv.x + tx * a + (dx / d) * a * 0.35;
+      const nz = vv.z + tz * a + (dz / d) * a * 0.35;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      rollWith(b, nx, nz, r);
+    }
+  }
+
+  // Cup suck: slow the ball and nudge it in as it rolls over/near the hole.
+  pos = b.translation();
+  {
+    const cdx = hole.cup[0] - pos.x;
+    const cdz = hole.cup[2] - pos.z;
+    const dist = Math.hypot(cdx, cdz);
+    const onGreen = pos.y < hole.cup[1] + r + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
+    if (dist < CUP_PULL_RADIUS && onGreen && ctx.cupPull > 0) {
+      const w = (1 - dist / CUP_PULL_RADIUS) * ctx.cupPull;
+      const vv = b.linvel();
+      const k = Math.exp(-CUP_PULL_DRAG * w * dt);
+      const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * w * dt) / dist : 0;
+      b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
+      // Bleed off spin too, or the leftover spin grips the felt and speeds the ball back up.
+      scaleSpin(b, k);
+      // On the lip: no hanging about. A slow ball overhanging the hole drops in.
+      const vh = Math.hypot(vv.x, vv.z);
+      if (dist < CUP_RADIUS + r * 0.9 && dist > 1e-4 && vh < 1.4 && pos.y > hole.cup[1] - r * 0.6) {
+        const vv2 = b.linvel();
+        const a = (CUP_LIP_ACCEL * ctx.cupPull * dt) / dist;
+        b.setLinvel({ x: vv2.x + cdx * a, y: Math.min(vv2.y, 0), z: vv2.z + cdz * a }, true);
+        if (vh < 0.35 && dist < CUP_RADIUS + r * 0.5) {
+          // Teeter, then topple.
+          const s = (CUP_RADIUS - r * 0.4) / dist;
+          b.setTranslation({ x: hole.cup[0] - cdx * s, y: pos.y - 0.01, z: hole.cup[2] - cdz * s }, true);
+        }
+      }
+    }
+  }
+
+  // No spontaneous hops: unless something launched it (kicker, spring, pad,
+  // blast), the ball may only rise as fast as the surface under it does.
+  pos = b.translation();
+  v = b.linvel();
+  if (onKicker(hole, pos.x, pos.z)) st.air = Math.max(st.air, 0.9);
+  const nearCup = Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS + r;
+  if (st.air <= 0 && !ctx.riding && !nearCup && v.y > 0.35) {
+    const h = Math.hypot(v.x, v.z);
+    let expected = 0;
+    if (h > 1e-3) {
+      const e = 0.08;
+      const maxY = pos.y - r + 0.35;
+      const g0 = groundAt(hole, pos.x, pos.z, maxY);
+      const g1 = groundAt(hole, pos.x + (v.x / h) * e, pos.z + (v.z / h) * e, maxY);
+      // Only trust the slope when both samples are on the same surface (not off an edge).
+      if (Math.abs(g1 - g0) < e * 0.8) expected = ((g1 - g0) / e) * h;
+    }
+    const allowed = Math.max(expected, 0) + 0.35;
+    if (v.y > allowed) b.setLinvel({ x: v.x, y: allowed, z: v.z }, true);
+  }
+  return event;
+}
+
+/**
+ * Livelier ball-on-ball knocks than Rapier's averaged restitution gives:
+ * approaching pairs bounce apart (almost elastically) along the line of
+ * centres, on the ground plane only so nothing gets flicked into the air.
+ */
+export function ballCollisions(balls: { body: RuleBody; radius: number }[], dt: number, restitution = 0.95) {
+  for (let i = 0; i < balls.length; i++) {
+    const A = balls[i];
+    if (!A.body.isEnabled()) continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const B = balls[j];
+      if (!B.body.isEnabled()) continue;
+      const pa = A.body.translation();
+      const pb = B.body.translation();
+      if (Math.abs(pa.y - pb.y) > (A.radius + B.radius) * 0.8) continue;
+      const dx = pb.x - pa.x;
+      const dz = pb.z - pa.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1e-5) continue;
+      const nx = dx / d;
+      const nz = dz / d;
+      const va = A.body.linvel();
+      const vb = B.body.linvel();
+      const vn = (vb.x - va.x) * nx + (vb.z - va.z) * nz; // < 0 when closing
+      if (vn > -0.05) continue;
+      if (d + vn * dt * 1.5 > A.radius + B.radius + 0.004) continue;
+      const ma = A.body.mass() || 1;
+      const mb = B.body.mass() || 1;
+      const jImp = (-(1 + restitution) * vn) / (1 / ma + 1 / mb);
+      const ax = va.x - (jImp / ma) * nx;
+      const az = va.z - (jImp / ma) * nz;
+      const bx = vb.x + (jImp / mb) * nx;
+      const bz = vb.z + (jImp / mb) * nz;
+      A.body.setLinvel({ x: ax, y: va.y, z: az }, true);
+      B.body.setLinvel({ x: bx, y: vb.y, z: bz }, true);
+      rollWith(A.body, ax, az, A.radius);
+      rollWith(B.body, bx, bz, B.radius);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- ride-on carts
+
+/** Ride-on cart size (local: x along the track, z across, origin at the rim centre). */
+export const CART = { L: 1.3, W: 1.0, H: 0.45, T: 0.12 };
+
+/** Where a cart at `cartPos` (track yaw from the piece) sees a ball: local coordinates. */
+export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }) {
+  const ax = piece.to[0] - piece.from[0];
+  const az = piece.to[2] - piece.from[2];
+  const l = Math.hypot(ax, az) || 1;
+  const ux = ax / l;
+  const uz = az / l;
+  const dx = p.x - cartPos.x;
+  const dz = p.z - cartPos.z;
+  // local x along the track, local z across it (right-handed, y up)
+  return { x: dx * ux + dz * uz, y: p.y - cartPos.y, z: -dx * uz + dz * ux };
+}
+
+/** Is a ball at local position `c` sitting inside the cart? */
+export const inCart = (c: { x: number; y: number; z: number }) =>
+  Math.abs(c.x) < CART.L / 2 - CART.T && Math.abs(c.z) < CART.W / 2 - CART.T && c.y < 0.02 && c.y > -CART.H - 0.05;
+
+/** Is a ball at local position `c` coming in over the rim? */
+export const overCart = (c: { x: number; y: number; z: number }) =>
+  Math.abs(c.x) < CART.L / 2 + 0.05 && Math.abs(c.z) < CART.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
+
+/**
+ * Where and how a ball leaves the cart at the far end: over the dump-side rim
+ * with the speed and heading it came in with (never back into the cart, and
+ * always enough to clear the rim).
+ */
+export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number } | undefined, radius: number) {
+  const [dx, dz] = piece.dumpDir;
+  const dl = Math.hypot(dx, dz) || 1;
+  const ux = dx / dl;
+  const uz = dz / dl;
+  const v = entry ?? { x: ux * 1.5, z: uz * 1.5 };
+  let vx = v.x;
+  let vz = v.z;
+  const along = vx * ux + vz * uz;
+  if (along < 0) {
+    vx -= 2 * along * ux;
+    vz -= 2 * along * uz;
+  }
+  const out = vx * ux + vz * uz;
+  if (out < 1.2) {
+    vx += (1.2 - out) * ux;
+    vz += (1.2 - out) * uz;
+  }
+  const k = CART.W / 2 + 0.2;
+  return {
+    pos: { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k },
+    vel: { x: vx, y: 0, z: vz },
+  };
+}

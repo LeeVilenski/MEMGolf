@@ -59,8 +59,13 @@ export const DEFAULT_PLAYERS: Player[] = [
   },
 ];
 
-/** Stop a hole after this many strokes (score is capped). */
-export const MAX_STROKES = 10;
+/** Extra strokes allowed over par before the ball is picked up. */
+export const STROKES_OVER_PAR = 10;
+
+/** Stop a hole after this many strokes (score is capped): par + 10. */
+export function maxStrokes(hole: { par: number }) {
+  return hole.par + STROKES_OVER_PAR;
+}
 
 const STORAGE_KEY = "memgolf.players.v1";
 

@@ -1,5 +1,6 @@
 // Power-ups: what they are, how likely each is, and where the crates go on a hole.
 import type { HoleDef, Vec3 } from "./holes/types";
+import { pointInPoly } from "./ballRules";
 
 export type PowerUpId =
   | "bomb"
@@ -28,7 +29,7 @@ export interface PowerUpDef {
 }
 
 export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
-  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Blast balls right next to yours sky-high", attack: true, needsTarget: false, weight: 12 },
+  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Blast balls near yours sky-high", attack: true, needsTarget: false, weight: 18 },
   lightning: {
     id: "lightning",
     name: "Lightning",
@@ -36,12 +37,12 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
     blurb: "Zap every ball within range away from yours",
     attack: true,
     needsTarget: false,
-    weight: 12,
+    weight: 18,
   },
-  freeze: { id: "freeze", name: "Freeze", icon: "🧊", blurb: "Opponent's next putt is half power", attack: true, needsTarget: true, weight: 8 },
-  fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent can't see their aim next turn", attack: true, needsTarget: true, weight: 8 },
+  freeze: { id: "freeze", name: "Freeze", icon: "🧊", blurb: "Freeze an opponent's ball in ice: next putt max 35% power", attack: true, needsTarget: true, weight: 8 },
+  fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent is lost in thick fog (no aim line) next turn", attack: true, needsTarget: true, weight: 8 },
   swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with an opponent's ball", attack: true, needsTarget: true, weight: 6 },
-  shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 10 },
+  shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 4 },
   spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Hop! Use it while rolling (or arm it before)", attack: false, needsTarget: false, weight: 8 },
   ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball for the rest of this shot", attack: false, needsTarget: false, weight: 8 },
   magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard", attack: false, needsTarget: false, weight: 10 },
@@ -50,8 +51,8 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
 };
 
 export const MAX_CARRIED = 2;
-export const LIGHTNING_RANGE = 4.5;
-export const BOMB_RANGE = 2.2;
+export const LIGHTNING_RANGE = 6.5;
+export const BOMB_RANGE = 2.6;
 
 /** Random power-up from a crate. Solo games never roll attacks (nobody to hit). */
 export function rollPowerUp(solo: boolean): PowerUpId {
@@ -68,6 +69,8 @@ export function rollPowerUp(solo: boolean): PowerUpId {
 export interface Crate {
   at: Vec3;
   available: boolean;
+  /** Always holds this power-up (otherwise random). */
+  kind?: PowerUpId;
   /** Turn number when it reappears after being collected. */
   respawnTurn: number;
 }
@@ -78,50 +81,72 @@ export interface Crate {
  * (and the same every time you play the hole).
  */
 export function cratesFor(hole: HoleDef): Crate[] {
-  const explicit = (hole as HoleDef & { powerups?: Vec3[] }).powerups;
-  if (explicit) return explicit.map((at) => ({ at, available: true, respawnTurn: 0 }));
+  const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0 }));
+  if (hole.powerups) return [...fixed, ...hole.powerups.map((at) => ({ at, available: true, respawnTurn: 0 }))];
 
-  const floors = hole.pieces.filter((p) => p.kind === "floor" && (p.surface ?? "felt") !== "water");
+  // Only plain felt floors you can actually roll onto from the tee (at tee or
+  // cup height, so never on a ledge you can't reach).
+  const floors = hole.pieces.filter(
+    (p): p is Extract<typeof p, { kind: "floor" }> => p.kind === "floor" && (p.surface ?? "felt") !== "water",
+  );
   const blockers: { x: number; z: number; r: number }[] = [
     { x: hole.tee[0], z: hole.tee[2], r: 2.2 },
     { x: hole.cup[0], z: hole.cup[2], r: 1.4 },
   ];
+  const segs: [number, number, number, number, number][] = [];
   for (const p of hole.pieces) {
     if (p.kind === "post") blockers.push({ x: p.at[0], z: p.at[2], r: p.radius + 0.8 });
     if (p.kind === "spinner") blockers.push({ x: p.at[0], z: p.at[2], r: p.radius + 0.5 });
-    if (p.kind === "mover") {
+    if (p.kind === "sand") blockers.push({ x: p.at[0], z: p.at[2], r: Math.max(p.radii[0], p.radii[1]) + 0.5 });
+    if (p.kind === "jumppad") blockers.push({ x: p.at[0], z: p.at[2], r: 1.2 });
+    if (p.kind === "dustdevil" || p.kind === "mover") {
       for (let t = 0; t <= 1; t += 0.25)
         blockers.push({ x: p.from[0] + (p.to[0] - p.from[0]) * t, z: p.from[2] + (p.to[2] - p.from[2]) * t, r: 1.1 });
     }
     if (p.kind === "tunnel") {
       blockers.push({ x: p.entrance[0], z: p.entrance[2], r: 1.2 }, { x: p.exit[0], z: p.exit[2], r: 1.2 });
     }
+    if (p.kind === "door") blockers.push({ x: p.hinge[0], z: p.hinge[2], r: p.length + 0.5 });
+    if (p.kind === "wall") segs.push([p.from[0], p.from[1], p.to[0], p.to[1], 0.7]);
+    if (p.kind === "strip" || p.kind === "path") {
+      const pts = p.kind === "strip" ? [p.from, p.to] : p.points;
+      for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i][0], pts[i][2], pts[i + 1][0], pts[i + 1][2], p.width / 2 + 0.6]);
+    }
   }
+  const segDist = (x: number, z: number, [ax, az, bx, bz]: number[]) => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  };
   let area = 0;
-  for (const f of floors) if (f.kind === "floor") area += f.size[0] * f.size[1];
-  const want = Math.max(2, Math.min(4, Math.round(area / 30)));
+  for (const f of floors) area += f.size[0] * f.size[1];
+  const want = Math.max(2, Math.min(5, Math.round(area / 28))) - fixed.length;
 
   let seed = hole.number * 7919 + 3;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const out: Crate[] = [];
-  for (let tries = 0; tries < 400 && out.length < want; tries++) {
+  const out: Crate[] = [...fixed];
+  for (let tries = 0; tries < 600 && out.length < want + fixed.length; tries++) {
     // Pick a floor weighted by area.
     let r = rnd() * area;
     let f = floors[0];
     for (const fl of floors) {
-      if (fl.kind !== "floor") continue;
       r -= fl.size[0] * fl.size[1];
       if (r <= 0) {
         f = fl;
         break;
       }
     }
-    if (f.kind !== "floor") continue;
+    if (!f) break;
     const margin = 0.7;
     if (f.size[0] < margin * 2 + 0.2 || f.size[1] < margin * 2 + 0.2) continue;
     const x = f.center[0] - f.size[0] / 2 + margin + rnd() * (f.size[0] - margin * 2);
     const z = f.center[2] - f.size[1] / 2 + margin + rnd() * (f.size[1] - margin * 2);
+    if (f.shape && !pointInPoly(f.shape, x, z)) continue;
+    // Must be on top of this floor: no higher floor overhead, no other floor overlapping.
+    if (floors.some((o) => o !== f && o.center[1] > f.center[1] && (o.shape ? pointInPoly(o.shape, x, z) : Math.abs(x - o.center[0]) < o.size[0] / 2 && Math.abs(z - o.center[2]) < o.size[1] / 2))) continue;
     if (blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r)) continue;
+    if (segs.some((sg) => segDist(x, z, sg) < sg[4])) continue;
     if (out.some((c) => Math.hypot(c.at[0] - x, c.at[2] - z) < 2.5)) continue;
     out.push({ at: [x, f.center[1], z], available: true, respawnTurn: 0 });
   }

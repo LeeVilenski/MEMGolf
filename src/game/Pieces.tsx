@@ -1,0 +1,705 @@
+"use client";
+
+// Course pieces added for the Wild West rework: grounded floors (any outline),
+// curved/banked paths, sand bunkers, jump pads, dust devils, swinging doors,
+// western buildings, and extra decor.
+import { useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import {
+  CuboidCollider,
+  CylinderCollider,
+  RigidBody,
+  TrimeshCollider,
+  useBeforePhysicsStep,
+  type RapierRigidBody,
+} from "@react-three/rapier";
+import type {
+  BuildingPiece,
+  DoorPiece,
+  DustDevilPiece,
+  FloorPiece,
+  JumpPadPiece,
+  PathPiece,
+  SandPiece,
+  StripPiece,
+  Vec2,
+} from "./holes/types";
+import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
+import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, signTexture } from "./textures";
+import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
+import { OBSTACLE_GROUPS } from "./groups";
+import { devilAt, pathSamples, pointInPoly } from "./ballRules";
+import { gameRefs } from "./refs";
+import { useKinematicTrack } from "./kinematics";
+
+const FLOOR_THICKNESS = 0.5;
+const FELT = { friction: 0.8, restitution: 0.05 };
+const BUMPER = { friction: 0.1, restitution: 0.85 };
+/** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
+const FIX_INTERNAL_EDGES = 144;
+
+function meshArrays(g: THREE.BufferGeometry) {
+  const geo = g.index ? g : g.setIndex([...Array(g.attributes.position.count).keys()]);
+  return {
+    vertices: Float32Array.from(geo.attributes.position.array as ArrayLike<number>),
+    indices: Uint32Array.from(geo.index!.array as ArrayLike<number>),
+  };
+}
+
+function useSandstone() {
+  return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
+}
+
+/** Floor outline in world (x, z). */
+export function floorOutline(p: FloorPiece): Vec2[] {
+  if (p.shape) return p.shape;
+  const [cx, , cz] = p.center;
+  const [w, d] = p.size;
+  return [
+    [cx - w / 2, cz - d / 2],
+    [cx + w / 2, cz - d / 2],
+    [cx + w / 2, cz + d / 2],
+    [cx - w / 2, cz + d / 2],
+  ];
+}
+
+function containsCup(piece: FloorPiece, cup: [number, number, number]) {
+  if (Math.abs(cup[1] - piece.center[1]) > 0.01) return false;
+  if (piece.shape) return pointInPoly(piece.shape, cup[0], cup[2]);
+  const [cx, , cz] = piece.center;
+  const [w, d] = piece.size;
+  return Math.abs(cup[0] - cx) < w / 2 - CUP_RADIUS - 0.05 && Math.abs(cup[2] - cz) < d / 2 - CUP_RADIUS - 0.05;
+}
+
+/**
+ * A floor: the playing surface on a solid sandstone plinth that runs right
+ * down to the desert, so the course sits in the landscape instead of floating
+ * over it. Any outline; a green gets a real hole cut for the cup.
+ */
+export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+  const [cx, cy, cz] = piece.center;
+  const side = useSandstone();
+  const hasCup = containsCup(piece, cup);
+  const outline = useMemo(() => floorOutline(piece), [piece]);
+  const surface = piece.surface ?? "felt";
+  // Shape space: x = world x - cx, y = -(world z - cz).
+  const hx = cup[0] - cx;
+  const hz = cup[2] - cz;
+
+  const { geom, top, wall } = useMemo(() => {
+    const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
+    if (hasCup) {
+      const hole = new THREE.Path();
+      hole.absarc(hx, -hz, CUP_RADIUS, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    }
+    const depth = cy - DESERT_Y + 0.02;
+    const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
+    geom.rotateX(-Math.PI / 2);
+    geom.translate(0, -depth, 0);
+    let top: ReturnType<typeof meshArrays> | null = null;
+    let wall: ReturnType<typeof meshArrays> | null = null;
+    if (hasCup || piece.shape) {
+      const flat = new THREE.ShapeGeometry(shape, 48);
+      flat.rotateX(-Math.PI / 2);
+      top = meshArrays(flat);
+    }
+    if (hasCup) {
+      const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
+      cyl.translate(hx, -CUP_DEPTH / 2, hz);
+      wall = meshArrays(cyl);
+    }
+    return { geom, top, wall };
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape]);
+
+  const mats = useMemo(() => {
+    const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
+    let topMat: THREE.Material;
+    if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: repeated(boardsTexture(), 0.5, 0.5), gradientMap });
+    else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
+    else topMat = new THREE.MeshToonMaterial({ map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), gradientMap });
+    return [topMat, side];
+  }, [piece.color, side, surface]);
+
+  const liner = useMemo(
+    () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
+    [side],
+  );
+  const friction = surface === "water" ? 0.3 : FELT.friction;
+
+  return (
+    <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
+      {top ? (
+        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
+      ) : (
+        <CuboidCollider args={[piece.size[0] / 2, FLOOR_THICKNESS / 2, piece.size[1] / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} />
+      )}
+      {wall && (
+        <>
+          <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.1} friction={0.4} />
+          <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} />
+        </>
+      )}
+      <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {hasCup && (
+        <>
+          <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
+            <cylinderGeometry args={[CUP_RADIUS - 0.004, CUP_RADIUS - 0.004, CUP_DEPTH, 48, 1, true]} />
+          </mesh>
+          <mesh position={[hx, -CUP_DEPTH + 0.002, hz]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3a3a3a")} receiveShadow>
+            <circleGeometry args={[CUP_RADIUS, 48]} />
+          </mesh>
+        </>
+      )}
+    </RigidBody>
+  );
+}
+
+/** Solid earth under a felt ramp, down to the desert (so ramps aren't floating slabs). */
+export function RampBase({ piece }: { piece: StripPiece }) {
+  const sand = useSandstone();
+  const geom = useMemo(() => {
+    const dx = piece.to[0] - piece.from[0];
+    const dz = piece.to[2] - piece.from[2];
+    const l = Math.hypot(dx, dz) || 1;
+    const rx = (-dz / l) * (piece.width / 2 - 0.02);
+    const rz = (dx / l) * (piece.width / 2 - 0.02);
+    const t = Math.tan(piece.bank ?? 0) * (piece.width / 2);
+    const top = (p: number[], s: number) => [p[0] + rx * s, p[1] - 0.19 + t * s, p[2] + rz * s];
+    const corners = [top(piece.from, -1), top(piece.from, 1), top(piece.to, 1), top(piece.to, -1)];
+    const v: number[] = [];
+    for (const c of corners) v.push(c[0], c[1], c[2]);
+    for (const c of corners) v.push(c[0], DESERT_Y, c[2]);
+    const idx = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    g.setIndex(idx);
+    // Simple planar UVs so the sandstone bands run horizontally.
+    const uv: number[] = [];
+    for (let i = 0; i < 8; i++) uv.push((v[i * 3] + v[i * 3 + 2]) * 0.5, v[i * 3 + 1]);
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  }, [piece]);
+  const mat = useMemo(() => {
+    const m = (sand as THREE.MeshToonMaterial).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [sand]);
+  return <mesh geometry={geom} material={mat} receiveShadow />;
+}
+
+/** A curved (optionally banked) plank or felt ribbon, with optional lips along the edges. */
+export function Path({ piece }: { piece: PathPiece }) {
+  const { top, lips, visual, legs } = useMemo(() => {
+    const { pts, right, slope } = pathSamples(piece);
+    const hw = piece.width / 2;
+    const lip = piece.lip ?? 0;
+    const L: THREE.Vector3[] = [];
+    const R: THREE.Vector3[] = [];
+    pts.forEach((c, i) => {
+      const tb = slope[i] * hw;
+      L.push(new THREE.Vector3(c.x - right[i].x * hw, c.y - tb, c.z - right[i].y * hw));
+      R.push(new THREE.Vector3(c.x + right[i].x * hw, c.y + tb, c.z + right[i].y * hw));
+    });
+    const n = pts.length;
+    // Top surface.
+    const tv: number[] = [];
+    const ti: number[] = [];
+    for (let i = 0; i < n; i++) tv.push(L[i].x, L[i].y, L[i].z, R[i].x, R[i].y, R[i].z);
+    // Wind the triangles so they face up (one-sided once internal edges are fixed).
+    const up = n > 1 && L[1].clone().sub(L[0]).cross(R[0].clone().sub(L[0])).y > 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const a = i * 2;
+      if (up) ti.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      else ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    // Lips: vertical strips on both edges.
+    const lv: number[] = [];
+    const li: number[] = [];
+    if (lip > 0) {
+      for (const edge of [L, R]) {
+        const base = lv.length / 3;
+        for (let i = 0; i < n; i++) lv.push(edge[i].x, edge[i].y - 0.02, edge[i].z, edge[i].x, edge[i].y + lip, edge[i].z);
+        for (let i = 0; i + 1 < n; i++) {
+          const a = base + i * 2;
+          li.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+    }
+    // Visual: top plus a thick underside skirt.
+    const vis = new THREE.BufferGeometry();
+    const vv: number[] = [...tv];
+    const vi: number[] = [...ti];
+    const off = vv.length / 3;
+    for (let i = 0; i < n; i++) vv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+    for (let i = 0; i + 1 < n; i++) {
+      const a = i * 2;
+      const b = off + i * 2;
+      vi.push(a, b, a + 2, a + 2, b, b + 2); // left side
+      vi.push(a + 1, a + 3, b + 1, a + 3, b + 3, b + 1); // right side
+    }
+    vis.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
+    vis.setIndex(vi);
+    vis.computeVertexNormals();
+    const legs: THREE.Vector3[] = [];
+    const step = Math.max(1, Math.round(1.8 / 0.12));
+    for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    return {
+      top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
+      lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(lv, 3));
+        g.setIndex(li);
+        g.computeVertexNormals();
+        return g;
+      })() } : null,
+      visual: vis,
+      legs,
+    };
+  }, [piece]);
+  const mat = useMemo(() => {
+    const m = toon(piece.style === "felt" ? PALETTE.felt : PALETTE.plank).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [piece.style]);
+  const lipMat = useMemo(() => {
+    const m = toon(PALETTE.woodDark).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  return (
+    <>
+      <RigidBody type="fixed" colliders={false} {...FELT}>
+        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
+        {lips && (
+          <TrimeshCollider
+            args={[lips.vertices, lips.indices] as [Float32Array, Uint32Array]}
+            restitution={0.5}
+            friction={0.2}
+            collisionGroups={OBSTACLE_GROUPS}
+          />
+        )}
+        <mesh geometry={visual} material={mat} castShadow receiveShadow />
+        {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
+      </RigidBody>
+      {legs.map((p, i) => {
+        const h = p.y - 0.16 - DESERT_Y;
+        return (
+          <mesh key={i} position={[p.x, DESERT_Y + h / 2, p.z]} material={toon(PALETTE.woodDark)} castShadow>
+            <boxGeometry args={[0.16, h, 0.16]} />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
+/** Sand bunker: a raked sand ellipse with a darker lip. */
+export function Sand({ piece }: { piece: SandPiece }) {
+  const mat = useMemo(
+    () =>
+      new THREE.MeshToonMaterial({
+        map: repeated(sandTexture(), piece.radii[0], piece.radii[1]),
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    [piece.radii],
+  );
+  const rim = useMemo(() => new THREE.MeshBasicMaterial({ color: "#b98b4e", polygonOffset: true, polygonOffsetFactor: -1 }), []);
+  return (
+    <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[piece.radii[0] + 0.06, piece.radii[1] + 0.06, 1]} material={rim}>
+        <circleGeometry args={[1, 40]} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[piece.radii[0], piece.radii[1], 1]} material={mat} receiveShadow>
+        <circleGeometry args={[1, 40]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Springboard (the launch itself is a ball rule). */
+export function JumpPad({ piece }: { piece: JumpPadPiece }) {
+  const top = useRef<THREE.Group>(null);
+  const yaw = piece.dir ? Math.atan2(piece.dir[0], piece.dir[1]) : 0;
+  useFrame(({ clock }) => {
+    if (top.current) top.current.position.y = 0.05 + Math.abs(Math.sin(clock.elapsedTime * 3)) * 0.02;
+  });
+  return (
+    <group position={piece.at} rotation={[0, yaw, 0]}>
+      <mesh position={[0, 0.012, 0]} material={toon("#3b3b42")}>
+        <cylinderGeometry args={[0.38, 0.4, 0.024, 24]} />
+      </mesh>
+      <group ref={top}>
+        <mesh material={toon("#e23b3b")}>
+          <cylinderGeometry args={[0.34, 0.34, 0.03, 24]} />
+        </mesh>
+        {/* chevrons */}
+        {[0, 1].map((i) => (
+          <mesh key={i} position={[0, 0.018, -0.08 + i * 0.14]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#f2c230")}>
+            <ringGeometry args={[0.07, 0.12, 3, 1, Math.PI / 6, (Math.PI * 2) / 3]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** A whirling column of dust that wanders about. */
+export function DustDevil({ piece }: { piece: DustDevilPiece }) {
+  const group = useRef<THREE.Group>(null);
+  const rings = useRef<(THREE.Mesh | null)[]>([]);
+  const mat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#d9b27c", transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
+    [],
+  );
+  const floorMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#b98b4e", transparent: true, opacity: 0.35, depthWrite: false }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    const g = group.current;
+    if (!g) return;
+    const c = devilAt(piece, gameRefs.physTime);
+    g.position.set(c.x, c.y, c.z);
+    rings.current.forEach((m, i) => {
+      if (!m) return;
+      m.rotation.y = clock.elapsedTime * (4 + i) * (i % 2 ? -1 : 1);
+      m.position.x = Math.sin(clock.elapsedTime * 2 + i) * 0.06 * i;
+    });
+  });
+  const r = piece.radius;
+  return (
+    <group ref={group}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
+        <circleGeometry args={[r, 32]} />
+      </mesh>
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.25 + i * 0.32, 0]} material={mat}>
+          <cylinderGeometry args={[r * (0.35 + i * 0.13), r * (0.25 + i * 0.12), 0.3, 12, 1, true]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Hinged door that swings open and shut. */
+export function Door({ piece }: { piece: DoorPiece }) {
+  const body = useRef<RapierRigidBody>(null);
+  const time = useRef(0);
+  const h = piece.height ?? (piece.style === "vault" ? 0.5 : 0.42);
+  const yaw0 = Math.atan2(piece.closedDir[0], piece.closedDir[1]);
+  const angleAt = (t: number) => {
+    const u = ((t / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
+    // Mostly open or mostly shut, swinging quickly between.
+    const s = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+    const k = Math.min(1, Math.max(0, (s - 0.2) / 0.6));
+    return piece.swing * (k * k * (3 - 2 * k));
+  };
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const e = useMemo(() => new THREE.Euler(), []);
+  useBeforePhysicsStep(() => {
+    if (!body.current) return;
+    time.current += PHYSICS_STEP;
+    e.set(0, yaw0 + angleAt(time.current), 0);
+    q.setFromEuler(e);
+    body.current.setNextKinematicRotation(q);
+  });
+  useKinematicTrack(body, time, (t) => {
+    const r = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw0 + angleAt(t), 0));
+    return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
+  });
+  const vault = piece.style === "vault";
+  return (
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.hinge} rotation={[0, yaw0, 0]} {...BUMPER}>
+      <CuboidCollider args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
+      {vault ? (
+        <group position={[0, h / 2, piece.length / 2]}>
+          <mesh material={toon("#8a8f99")} castShadow>
+            <boxGeometry args={[0.16, h, piece.length]} />
+          </mesh>
+          <mesh position={[0.1, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#c9a640")}>
+            <torusGeometry args={[Math.min(h, piece.length) * 0.3, 0.025, 6, 16]} />
+          </mesh>
+          {[0, 1, 2].map((i) => (
+            <mesh key={i} position={[0.1, 0, 0]} rotation={[(i * Math.PI) / 3, 0, 0]} material={toon("#c9a640")}>
+              <boxGeometry args={[0.02, Math.min(h, piece.length) * 0.6, 0.025]} />
+            </mesh>
+          ))}
+        </group>
+      ) : (
+        <group position={[0, h / 2 + 0.05, piece.length / 2]}>
+          <mesh material={toon(PALETTE.wood)} castShadow>
+            <boxGeometry args={[0.06, h, piece.length]} />
+          </mesh>
+          {Array.from({ length: Math.max(2, Math.floor(piece.length / 0.12)) }, (_, i) => (
+            <mesh
+              key={i}
+              position={[0.035, 0, -piece.length / 2 + ((i + 0.5) * piece.length) / Math.max(2, Math.floor(piece.length / 0.12))]}
+              material={toon(PALETTE.woodDark)}
+            >
+              <boxGeometry args={[0.01, h * 0.8, 0.03]} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {/* hinge post */}
+      <mesh position={[0, h / 2 + 0.05, 0]} material={toon(PALETTE.woodDark)}>
+        <cylinderGeometry args={[0.04, 0.04, h + 0.1, 6]} />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d", "#7b8a7a"];
+
+/**
+ * False-front western building. Solid ones are scenery; `open` ones are set
+ * pieces you play through (facade with a doorway, side walls, roof beams, no
+ * roof in the way of the camera). Collision comes from the hole's walls.
+ */
+export function Building({ piece }: { piece: BuildingPiece }) {
+  const [w, h, d] = piece.size;
+  const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
+  const wall = toon(colour);
+  const trim = toon("#f4e4c1");
+  const dark = toon("#2b1a0e");
+  const signMat = useMemo(() => {
+    if (!piece.sign) return null;
+    const face = toonMap(signTexture(piece.sign));
+    const wood = toon(PALETTE.woodDark);
+    return [wood, wood, wood, wood, face, wood];
+  }, [piece.sign]);
+  const base = piece.at[1];
+  const facadeH = h + 0.9;
+  if (piece.open) {
+    const doorW = Math.min(w * 0.5, 2.4);
+    const side = (w - doorW) / 2;
+    return (
+      <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+        {/* facade with doorway, at the +z end */}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * (doorW / 2 + side / 2), facadeH / 2, d / 2]} material={wall} castShadow>
+            <boxGeometry args={[side, facadeH, 0.16]} />
+          </mesh>
+        ))}
+        <mesh position={[0, (facadeH + 1.4) / 2, d / 2]} material={wall} castShadow>
+          <boxGeometry args={[doorW, facadeH - 1.4, 0.16]} />
+        </mesh>
+        <mesh position={[0, facadeH + 0.05, d / 2]} material={trim}>
+          <boxGeometry args={[w + 0.2, 0.1, 0.22]} />
+        </mesh>
+        {signMat && (
+          <mesh position={[0, facadeH - 0.45, d / 2 + 0.1]} material={signMat}>
+            <boxGeometry args={[Math.min(w * 0.8, 3.2), 0.6, 0.06]} />
+          </mesh>
+        )}
+        {/* back wall with doorway */}
+        {[-1, 1].map((s) => (
+          <mesh key={`b${s}`} position={[s * (doorW / 2 + side / 2), h / 2, -d / 2]} material={wall} castShadow>
+            <boxGeometry args={[side, h, 0.16]} />
+          </mesh>
+        ))}
+        <mesh position={[0, (h + 1.4) / 2, -d / 2]} material={wall}>
+          <boxGeometry args={[doorW, h - 1.4, 0.16]} />
+        </mesh>
+        {/* side walls, cut away low so you can see in */}
+        {[-1, 1].map((s) => (
+          <mesh key={`s${s}`} position={[s * (w / 2), h * 0.75, 0]} material={wall} castShadow>
+            <boxGeometry args={[0.16, h * 0.5, d]} />
+          </mesh>
+        ))}
+        {/* a few roof beams, kept sparse so they don't hide the play */}
+        {[-0.3, 0.3].map((f) => (
+          <mesh key={`r${f}`} position={[0, h + 0.1, f * d]} material={wall}>
+            <boxGeometry args={[w, 0.1, 0.1]} />
+          </mesh>
+        ))}
+        {/* hanging lamps */}
+        <pointLight position={[0, h - 0.4, 0]} color="#ffcf7a" intensity={3} distance={Math.max(w, d) * 1.2} />
+      </group>
+    );
+  }
+  return (
+    <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+      <mesh position={[0, h / 2, 0]} material={wall} castShadow receiveShadow>
+        <boxGeometry args={[w, h, d]} />
+      </mesh>
+      {/* pitched roof behind the false front */}
+      <mesh position={[0, h, -0.1]} rotation={[0, 0, Math.PI / 4]} scale={[1, 1, 1]} material={toon("#6b4a30")} castShadow>
+        <boxGeometry args={[w * 0.7, w * 0.7, d - 0.2]} />
+      </mesh>
+      {/* false front */}
+      <mesh position={[0, facadeH / 2, d / 2 + 0.06]} material={wall} castShadow>
+        <boxGeometry args={[w + 0.1, facadeH, 0.12]} />
+      </mesh>
+      <mesh position={[0, facadeH + 0.05, d / 2 + 0.06]} material={trim}>
+        <boxGeometry args={[w + 0.3, 0.1, 0.2]} />
+      </mesh>
+      {/* door + windows */}
+      <mesh position={[0, 0.6, d / 2 + 0.13]} material={dark}>
+        <boxGeometry args={[0.6, 1.2, 0.02]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * w * 0.3, 1.0, d / 2 + 0.13]} material={toon("#ffe7a8")}>
+          <boxGeometry args={[0.5, 0.5, 0.02]} />
+        </mesh>
+      ))}
+      {/* porch roof */}
+      <mesh position={[0, 1.55, d / 2 + 0.5]} rotation={[0.2, 0, 0]} material={toon(PALETTE.woodDark)} castShadow>
+        <boxGeometry args={[w + 0.2, 0.06, 0.9]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={`p${s}`} position={[s * (w / 2), 0.75, d / 2 + 0.9]} material={toon(PALETTE.woodDark)}>
+          <boxGeometry args={[0.08, 1.5, 0.08]} />
+        </mesh>
+      ))}
+      {signMat && (
+        <mesh position={[0, facadeH - 0.4, d / 2 + 0.14]} material={signMat}>
+          <boxGeometry args={[Math.min(w * 0.85, 3), 0.55, 0.05]} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+/** The extra decor items (no collision). */
+export function ExtraDecor({ item, at, rotation = 0, scale = 1 }: { item: string; at: [number, number, number]; rotation?: number; scale?: number }) {
+  const wood = toon(PALETTE.woodDark);
+  const stone = toon("#a39a8f");
+  switch (item) {
+    case "tombstone":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          <mesh position={[0, 0.3, 0]} material={stone} castShadow>
+            <boxGeometry args={[0.4, 0.6, 0.1]} />
+          </mesh>
+          <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} material={stone} castShadow>
+            <cylinderGeometry args={[0.2, 0.2, 0.1, 12, 1, false, -Math.PI / 2, Math.PI]} />
+          </mesh>
+          <mesh position={[0, 0.02, 0.35]} material={toon("#8a6a45")}>
+            <boxGeometry args={[0.45, 0.06, 0.7]} />
+          </mesh>
+        </group>
+      );
+    case "cross":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          <mesh position={[0, 0.45, 0]} material={wood} castShadow>
+            <boxGeometry args={[0.08, 0.9, 0.06]} />
+          </mesh>
+          <mesh position={[0, 0.65, 0]} material={wood} castShadow>
+            <boxGeometry args={[0.45, 0.08, 0.06]} />
+          </mesh>
+        </group>
+      );
+    case "skull":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          <mesh position={[0, 0.12, 0]} scale={[1, 0.8, 1.2]} material={toon("#f3ead7")} castShadow>
+            <sphereGeometry args={[0.15, 10, 8]} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.28, 0.2, -0.02]} rotation={[0, 0, s * 0.9]} material={toon("#f3ead7")} castShadow>
+              <coneGeometry args={[0.04, 0.35, 6]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "wagon":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          <mesh position={[0, 0.65, 0]} material={toon(PALETTE.wood)} castShadow>
+            <boxGeometry args={[1.0, 0.35, 2.0]} />
+          </mesh>
+          <mesh position={[0, 1.05, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#f4ecd8")} castShadow>
+            <cylinderGeometry args={[0.55, 0.55, 1.9, 12, 1, true, -Math.PI / 2, Math.PI]} />
+          </mesh>
+          {[-0.65, 0.65].map((z) =>
+            [-0.55, 0.55].map((x) => (
+              <mesh key={`${x}${z}`} position={[x, 0.38, z]} rotation={[0, 0, Math.PI / 2]} material={wood}>
+                <torusGeometry args={[0.34, 0.05, 6, 14]} />
+              </mesh>
+            )),
+          )}
+        </group>
+      );
+    case "watertower":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          {[-1, 1].map((x) =>
+            [-1, 1].map((z) => (
+              <mesh key={`${x}${z}`} position={[x * 0.8, 2, z * 0.8]} material={wood} castShadow>
+                <boxGeometry args={[0.15, 4, 0.15]} />
+              </mesh>
+            )),
+          )}
+          <mesh position={[0, 4.9, 0]} material={toon("#8c5a2b")} castShadow>
+            <cylinderGeometry args={[1.3, 1.3, 1.8, 14]} />
+          </mesh>
+          <mesh position={[0, 6.1, 0]} material={toon("#5e3b1e")} castShadow>
+            <coneGeometry args={[1.45, 0.7, 14]} />
+          </mesh>
+        </group>
+      );
+    case "windmill":
+      return <Windmill at={at} rotation={rotation} scale={scale} />;
+    case "fence":
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          {[-1.5, 0, 1.5].map((x) => (
+            <mesh key={x} position={[x, 0.45, 0]} material={wood} castShadow>
+              <boxGeometry args={[0.1, 0.9, 0.1]} />
+            </mesh>
+          ))}
+          {[0.35, 0.7].map((y) => (
+            <mesh key={y} position={[0, y, 0]} material={toon(PALETTE.wood)}>
+              <boxGeometry args={[3.2, 0.08, 0.05]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "rocks":
+    default:
+      return (
+        <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+          {[
+            [0, 0.3, 0, 0.55],
+            [0.6, 0.2, 0.3, 0.38],
+            [-0.5, 0.18, -0.25, 0.32],
+          ].map(([x, y, z, r], i) => (
+            <mesh key={i} position={[x, y, z]} material={toon(SANDSTONE[(i + 1) % SANDSTONE.length])} castShadow>
+              <dodecahedronGeometry args={[r, 0]} />
+            </mesh>
+          ))}
+        </group>
+      );
+  }
+}
+
+function Windmill({ at, rotation, scale }: { at: [number, number, number]; rotation: number; scale: number }) {
+  const blades = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (blades.current) blades.current.rotation.z += dt * 1.2;
+  });
+  const wood = toon(PALETTE.woodDark);
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <mesh position={[0, 3, 0]} material={wood} castShadow>
+        <cylinderGeometry args={[0.12, 0.6, 6, 4]} />
+      </mesh>
+      <group ref={blades} position={[0, 6, 0.3]}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <mesh key={i} rotation={[0, 0, (i / 8) * Math.PI * 2]} position={[0, 0, 0]} material={toon("#d8d2c4")}>
+            <boxGeometry args={[0.18, 2.4, 0.03]} />
+          </mesh>
+        ))}
+      </group>
+      <mesh position={[0, 6, -0.6]} material={toon("#c0392b")}>
+        <boxGeometry args={[0.04, 0.6, 1.0]} />
+      </mesh>
+    </group>
+  );
+}

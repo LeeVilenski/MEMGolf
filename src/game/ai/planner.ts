@@ -1,7 +1,7 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
 import type { World } from "@dimforge/rapier3d-compat";
-import type { HoleDef, Piece } from "../holes/types";
+import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
 import type { KinematicTrack } from "../refs";
 
@@ -13,10 +13,6 @@ export interface KinSnap {
 }
 import {
   BALL_RADIUS,
-  CUP_DEPTH,
-  CUP_PULL_ACCEL,
-  CUP_PULL_DRAG,
-  CUP_PULL_RADIUS,
   CUP_RADIUS,
   MAX_SHOT_SPEED,
   OUT_OF_BOUNDS_Y,
@@ -24,8 +20,9 @@ import {
   POWER_CURVE,
   REST_SPEED,
   REST_TIME,
-  ROLLING_RESISTANCE,
 } from "../constants";
+import { ballCollisions, cartLocal, cartRelease, inCart, newRuleState, overCart, stepBallRules } from "../ballRules";
+import type { RideCartPiece } from "../holes/types";
 
 type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World } };
 type Body = ReturnType<World["getRigidBody"]>;
@@ -67,24 +64,19 @@ function strokesLeft(d: number) {
 
 const MAX_SIM_TIME = 8;
 
-function onBridge(pieces: Piece[], x: number, z: number) {
-  for (const p of pieces) {
-    if (p.kind !== "strip" || p.style !== "plank") continue;
-    const dx = p.to[0] - p.from[0];
-    const dz = p.to[2] - p.from[2];
-    const t = ((x - p.from[0]) * dx + (z - p.from[2]) * dz) / (dx * dx + dz * dz);
-    if (t < 0 || t > 1) continue;
-    if (Math.hypot(p.from[0] + dx * t - x, p.from[2] + dz * t - z) < p.width / 2) return true;
-  }
-  return false;
+/** Extra things a practice putt needs to know about the world. */
+export interface SimExtras {
+  /** Other balls' body handles (for ball-on-ball knocks). */
+  others: number[];
+  /** Ball radius (Ballgrow). */
+  radius: number;
+  /** Physics clock when planning began (dust devils). */
+  time0: number;
+  /** Crates still on the course that this CPU has room to pick up. */
+  crates: [number, number, number][];
 }
 
-function scaleSpin(b: Body, k: number) {
-  const w = b.angvel();
-  b.setAngvel({ x: w.x * k, y: w.y, z: w.z * k }, true);
-}
-
-/** Run one putt in a fresh copy of the world. Mirrors the in-game ball rules. */
+/** Run one putt in a fresh copy of the world. Uses the same ball rules as the game. */
 function simulate(
   rapier: RapierNS,
   snapshot: Uint8Array,
@@ -94,7 +86,8 @@ function simulate(
   cupPull: number,
   kin: KinSnap[],
   lead: number,
-): { outcome: Result["outcome"]; end: [number, number, number] } {
+  extras: SimExtras,
+): { outcome: Result["outcome"]; end: [number, number, number]; crate: boolean } {
   const w = rapier.World.restoreSnapshot(snapshot);
   try {
     w.timestep = PHYSICS_STEP;
@@ -114,68 +107,90 @@ function simulate(
       }
     };
     placeKin(0, true);
+    // Ride-on carts: find each one's body (the moving obstacle that sits on its track).
+    const carts: { piece: RideCartPiece; body: Body; entry?: { x: number; z: number } }[] = [];
+    for (const p of hole.pieces) {
+      if (p.kind !== "ridecart") continue;
+      const hit = kb.find(({ k }) => {
+        const q = k.track.pose(k.t0 + lead).p;
+        if (!q) return false;
+        const ax = p.to[0] - p.from[0];
+        const az = p.to[2] - p.from[2];
+        const t = Math.max(0, Math.min(1, ((q.x - p.from[0]) * ax + (q.z - p.from[2]) * az) / (ax * ax + az * az || 1)));
+        return Math.hypot(q.x - p.from[0] - ax * t, q.z - p.from[2] - az * t) < 0.1 && Math.abs(q.y - p.from[1]) < 0.3;
+      });
+      if (hit) carts.push({ piece: p, body: hit.body! });
+    }
     let simT = 0;
     const b = w.getRigidBody(handle);
-    if (!b) return { outcome: "timeout", end: [0, 0, 0] };
+    if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
+    const others = extras.others.map((h) => w.getRigidBody(h)).filter((o): o is Body => !!o && o.isEnabled());
+    const all = [{ body: b, radius: extras.radius }, ...others.map((o) => ({ body: o, radius: BALL_RADIUS }))];
     const speed0 = Math.pow(c.power, POWER_CURVE) * MAX_SHOT_SPEED;
     b.setLinvel({ x: c.dx * speed0, y: 0, z: c.dz * speed0 }, true);
-    b.setAngvel({ x: (c.dz * speed0) / BALL_RADIUS, y: 0, z: (-c.dx * speed0) / BALL_RADIUS }, true);
+    b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
+    const st = newRuleState();
     let rollTime = 0;
     let rest = 0;
+    let crate = false;
     const steps = Math.round(MAX_SIM_TIME / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
-      const v = b.linvel();
-      const speed = Math.hypot(v.x, v.y, v.z);
       rollTime += PHYSICS_STEP;
 
       if (Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS && pos.y < hole.cup[1] - BALL_RADIUS * 0.6)
-        return { outcome: "holed", end: [pos.x, pos.y, pos.z] };
-      if (pos.y < OUT_OF_BOUNDS_Y) return { outcome: "oob", end: [pos.x, pos.y, pos.z] };
+        return { outcome: "holed", end: [pos.x, pos.y, pos.z], crate };
+      if (pos.y < OUT_OF_BOUNDS_Y) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (!crate)
+        for (const cr of extras.crates)
+          if (Math.hypot(pos.x - cr[0], pos.z - cr[2]) < 0.42 && Math.abs(pos.y - cr[1]) < 0.6) crate = true;
 
-      const h = Math.hypot(v.x, v.z);
-      if (h > 1e-4 && Math.abs(v.y) < 1.5) {
-        const k = Math.max(0, h - ROLLING_RESISTANCE * PHYSICS_STEP) / h;
-        b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
-        scaleSpin(b, k);
-      }
-      for (const p of hole.pieces) {
-        if (p.kind === "current") {
-          const [x1, z1] = p.from;
-          const [x2, z2] = p.to;
-          if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
-          if (pos.y > p.y + BALL_RADIUS + 0.03 || onBridge(hole.pieces, pos.x, pos.z)) continue;
-          const vv = b.linvel();
-          const k = Math.min(1, (p.drag ?? 1.4) * PHYSICS_STEP);
-          const nx = vv.x + (p.dir[0] * p.speed - vv.x) * k;
-          const nz = vv.z + (p.dir[1] * p.speed - vv.z) * k;
-          b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      const ev = stepBallRules(
+        b,
+        st,
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT },
+        PHYSICS_STEP,
+      );
+      if (ev === "washed") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      // A ride in a cart: out at the far end with the speed and line it went in with.
+      for (const c of carts) {
+        const cp = c.body.translation();
+        const loc = cartLocal(c.piece, cp, pos);
+        if (overCart(loc)) {
+          const v = b.linvel();
+          if (Math.hypot(v.x, v.z) > 0.4) c.entry = { x: v.x, z: v.z };
+        }
+        if (inCart(loc)) {
           rollTime = 0.1;
           rest = 0;
-        } else if (p.kind === "tunnel") {
-          if (Math.hypot(pos.x - p.entrance[0], pos.z - p.entrance[2]) < 0.32 && Math.abs(pos.y - (p.entrance[1] + BALL_RADIUS)) < 0.3) {
-            const sp = Math.max(1.2, h * (p.speedFactor ?? 0.8));
-            const [dx, dz] = p.exitDir;
-            b.setTranslation({ x: p.exit[0] + dx * 0.35, y: p.exit[1] + BALL_RADIUS + 0.02, z: p.exit[2] + dz * 0.35 }, true);
-            b.setLinvel({ x: dx * sp, y: 0, z: dz * sp }, true);
+          if (Math.hypot(cp.x - c.piece.to[0], cp.z - c.piece.to[2]) < 0.02) {
+            const r = cartRelease(c.piece, c.entry, extras.radius);
+            b.setTranslation(r.pos, true);
+            b.setLinvel(r.vel, true);
+            b.setAngvel({ x: r.vel.z / extras.radius, y: 0, z: -r.vel.x / extras.radius }, true);
+            c.entry = undefined;
           }
         }
       }
-      // Cup suck
-      const cdx = hole.cup[0] - pos.x;
-      const cdz = hole.cup[2] - pos.z;
-      const dist = Math.hypot(cdx, cdz);
-      if (dist < CUP_PULL_RADIUS && pos.y < hole.cup[1] + BALL_RADIUS + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH) {
-        const wgt = (1 - dist / CUP_PULL_RADIUS) * cupPull;
-        const vv = b.linvel();
-        const k = Math.exp(-CUP_PULL_DRAG * wgt * PHYSICS_STEP);
-        const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * wgt * PHYSICS_STEP) / dist : 0;
-        b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
-        scaleSpin(b, k);
+      if (all.length > 1) ballCollisions(all, PHYSICS_STEP);
+      const inWater = hole.pieces.some(
+        (p) =>
+          p.kind === "current" &&
+          pos.x > Math.min(p.from[0], p.to[0]) &&
+          pos.x < Math.max(p.from[0], p.to[0]) &&
+          pos.z > Math.min(p.from[1], p.to[1]) &&
+          pos.z < Math.max(p.from[1], p.to[1]) &&
+          pos.y < p.y + extras.radius + 0.03,
+      );
+      if (inWater || ev === "tunnel") {
+        rollTime = 0.1;
+        rest = 0;
       }
+      const v = b.linvel();
+      const speed = Math.hypot(v.x, v.y, v.z);
       if (speed < REST_SPEED && rollTime > 0.2) {
         rest += PHYSICS_STEP;
-        if (rest > REST_TIME) return { outcome: "rest", end: [pos.x, pos.y, pos.z] };
+        if (rest > REST_TIME) return { outcome: "rest", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 
       simT += PHYSICS_STEP;
@@ -183,7 +198,7 @@ function simulate(
       w.step();
     }
     const p = b.translation();
-    return { outcome: "timeout", end: [p.x, p.y, p.z] };
+    return { outcome: "timeout", end: [p.x, p.y, p.z], crate };
   } finally {
     w.free();
   }
@@ -215,6 +230,7 @@ export class ShotPlanner {
     private level: Level,
     private kin: KinSnap[] = [],
     private lead = 0,
+    private extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: 0, crates: [] },
   ) {
     this.snapshot = world.takeSnapshot();
     this.startCost = nav.distAt(from[0], from[2]);
@@ -237,8 +253,14 @@ export class ShotPlanner {
   }
 
   /** Expected strokes still to play after this putt (lower is better). */
-  private cost(outcome: Result["outcome"], end: [number, number, number]) {
+  private cost(outcome: Result["outcome"], end: [number, number, number], crate = false) {
     if (outcome === "holed") return 0;
+    // Grabbing a power-up on the way is worth a little.
+    const bonus = crate && outcome !== "oob" ? -0.25 : 0;
+    return this.baseCost(outcome, end) + bonus;
+  }
+
+  private baseCost(outcome: Result["outcome"], end: [number, number, number]) {
     // Penalty stroke + replay from where we were, plus a little extra dread of going off.
     const fromStart = 1.8 + strokesLeft(this.startCost);
     if (outcome === "oob") return fromStart;
@@ -256,8 +278,8 @@ export class ShotPlanner {
       // Stage 3: replay the best few with this CPU's own mis-hits, to judge the risk.
       if (this.robustQueue.length) {
         const job = this.robustQueue.shift()!;
-        const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, job.shot, this.cupPull, this.kin, this.lead);
-        job.of.samples.push(this.cost(r.outcome, r.end));
+        const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, job.shot, this.cupPull, this.kin, this.lead, this.extras);
+        job.of.samples.push(this.cost(r.outcome, r.end, r.crate));
         continue;
       }
       const c = this.queue.shift();
@@ -272,8 +294,8 @@ export class ShotPlanner {
         }
         return true;
       }
-      const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, c, this.cupPull, this.kin, this.lead);
-      this.results.push({ ...c, ...r, cost: this.cost(r.outcome, r.end) });
+      const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, c, this.cupPull, this.kin, this.lead, this.extras);
+      this.results.push({ ...c, outcome: r.outcome, end: r.end, cost: this.cost(r.outcome, r.end, r.crate) });
     }
     return false;
   }

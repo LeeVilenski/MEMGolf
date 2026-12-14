@@ -2,6 +2,7 @@
 // over the hole, used by CPU players to judge where a putt leaves them.
 import type { HoleDef, Vec3 } from "../holes/types";
 import { BALL_RADIUS } from "../constants";
+import { surfaceOf } from "../ballRules";
 
 const CELL = 0.25;
 /** Each unit along a bare plank "feels" this long to the CPU. */
@@ -34,8 +35,8 @@ export function buildNavField(hole: HoleDef): NavField {
       x2 = Math.max(x2, p.center[0] + p.size[0] / 2);
       z1 = Math.min(z1, p.center[2] - p.size[1] / 2);
       z2 = Math.max(z2, p.center[2] + p.size[1] / 2);
-    } else if (p.kind === "strip") {
-      for (const q of [p.from, p.to]) {
+    } else if (p.kind === "strip" || p.kind === "path") {
+      for (const q of p.kind === "strip" ? [p.from, p.to] : p.points) {
         x1 = Math.min(x1, q[0] - 1);
         x2 = Math.max(x2, q[0] + 1);
         z1 = Math.min(z1, q[2] - 1);
@@ -53,10 +54,7 @@ export function buildNavField(hole: HoleDef): NavField {
   const cx = (i: number) => x1 + (i + 0.5) * CELL;
   const cz = (j: number) => z1 + (j + 0.5) * CELL;
 
-  const onFloor = (x: number, z: number) =>
-    hole.pieces.some(
-      (p) => p.kind === "floor" && Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2,
-    );
+  const onFloor = (x: number, z: number) => hole.pieces.some((p) => p.kind === "floor" && surfaceOf(p, x, z) !== null);
 
   // Walkable cells: on a floor or plank/ramp, not inside a wall or post.
   const walk = new Uint8Array(nx * nz);
@@ -68,12 +66,17 @@ export function buildNavField(hole: HoleDef): NavField {
       let plankCell = false;
       for (const p of hole.pieces) {
         if (p.kind === "floor") {
-          if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) ok = true;
+          if (surfaceOf(p, x, z) !== null) ok = true;
         } else if (p.kind === "strip") {
           if (segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {
             ok = true;
             // Narrow railless planks are risky: count them as a longer way round.
             if (p.style === "plank" && !onFloor(x, z)) plankCell = true;
+          }
+        } else if (p.kind === "path") {
+          if (surfaceOf(p, x, z) !== null) {
+            ok = true;
+            if (!p.lip && !onFloor(x, z)) plankCell = true;
           }
         }
         if (ok && !plankCell) break;

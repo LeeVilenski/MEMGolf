@@ -23,11 +23,12 @@ export function canTarget(kind: PowerUpId, me: number, target: number) {
   return !!body(target);
 }
 
-function wake(p: number) {
+function wake(p: number, air = 0) {
   const rt = runtime(p);
   rt.moving = true;
   rt.restTimer = 0;
   rt.rollTime = 0;
+  rt.air = Math.max(rt.air, air);
 }
 
 /** Fling every unshielded opponent ball within range directly away from mine. */
@@ -52,11 +53,11 @@ export function applyLightning(me: number, effects: Effects[]): number[] {
       dx /= d;
       dz /= d;
     }
-    // Closer = stronger zap.
-    const speed = 7 + (1 - d / LIGHTNING_RANGE) * 6;
-    b.setLinvel({ x: dx * speed, y: 2.5, z: dz * speed }, true);
+    // Closer = stronger zap. It's a lightning bolt: it should hurt.
+    const speed = 13 + (1 - d / LIGHTNING_RANGE) * 9;
+    b.setLinvel({ x: dx * speed, y: 4.5, z: dz * speed }, true);
     b.setAngvel({ x: (dz * speed) / BALL_RADIUS, y: 0, z: (-dx * speed) / BALL_RADIUS }, true);
-    wake(p);
+    wake(p, 1.2);
     hit.push(p);
   }
   return hit;
@@ -85,9 +86,9 @@ export function applyBombAt(me: number, effects: Effects[]): number[] {
       dx /= d;
       dz /= d;
     }
-    const k = 5 + (1 - d / BOMB_RANGE) * 5;
-    b.setLinvel({ x: dx * k, y: 6 + (1 - d / BOMB_RANGE) * 3, z: dz * k }, true);
-    wake(p);
+    const k = 6 + (1 - d / BOMB_RANGE) * 6;
+    b.setLinvel({ x: dx * k, y: 7 + (1 - d / BOMB_RANGE) * 3, z: dz * k }, true);
+    wake(p, 2.5);
     hit.push(p);
   }
   return hit;
@@ -124,4 +125,5 @@ export function springJump(me: number) {
   if (!b) return;
   const v = b.linvel();
   b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 6.5, z: v.z }, true);
+  wake(me, 2);
 }
