@@ -209,7 +209,16 @@ function Strip({ piece, neon = false }: { piece: StripPiece; neon?: boolean }) {
   }, [piece.from, piece.to]);
 
   const top = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
-  const mats = useMemo(() => topSideMaterials(top, PALETTE.woodDark), [top]);
+  const mats = useMemo(() => {
+    if (!neon) return topSideMaterials(top, PALETTE.woodDark);
+    const side = new THREE.MeshStandardMaterial({ color: "#11152e", emissive: "#00d9ff", emissiveIntensity: 1.05, metalness: 0.45, roughness: 0.35 });
+    const face = new THREE.MeshStandardMaterial({
+      color: piece.style === "plank" ? "#24103d" : "#00d9ff",
+      emissive: piece.style === "plank" ? "#ff00bd" : "#00d9ff",
+      emissiveIntensity: 1.55, metalness: 0.35, roughness: 0.32,
+    });
+    return [side, side, face, side, side, side];
+  }, [top, neon, piece.style]);
 
   // Wooden supports down to the desert floor, purely visual.
   const supports = useMemo(() => {
@@ -944,7 +953,6 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
 
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
-  const neon = hole.course === "neon-frontier";
   const neon = hole.course === "neon-frontier";
   const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
