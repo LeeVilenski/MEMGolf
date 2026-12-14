@@ -74,7 +74,7 @@ function meshArrays(g: THREE.BufferGeometry) {
  * circular opening, and the cup has physical walls and a floor, so the ball
  * genuinely drops in — or rattles round and hops out if it's going too fast.
  */
-function CupFloor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+function CupFloor({ piece, cup, neon = false }: { piece: FloorPiece; cup: [number, number, number]; neon?: boolean }) {
   const [cx, cy, cz] = piece.center;
   const [w, d] = piece.size;
   const side = useSandstone();
@@ -114,9 +114,9 @@ function CupFloor({ piece, cup }: { piece: FloorPiece; cup: [number, number, num
       piece.surface === "boards"
         ? repeated(boardsTexture(), 0.5, 0.5)
         : repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1);
-    const top = new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
+    const top = neon\n      ? new THREE.MeshStandardMaterial({ map: repeated(checkerTexture("#00d9ff", "#27134f"), 1, 1), color: "#ffffff", emissive: "#073b70", emissiveIntensity: 0.95, metalness: 0.18, roughness: 0.48 })\n      : new THREE.MeshToonMaterial({ map, gradientMap: (side as THREE.MeshToonMaterial).gradientMap });
     return [top, side];
-  }, [piece.color, piece.surface, side]);
+  }, [piece.color, piece.surface, side, neon]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
@@ -165,7 +165,7 @@ function PlainFloor({ piece }: { piece: FloorPiece }) {
       });
     }
     return [side, side, top, side, side, side];
-  }, [w, d, piece.color, side, surface]);
+  }, [w, d, piece.color, side, surface, neon]);
   return (
     <RigidBody
       type="fixed"
@@ -182,7 +182,7 @@ function PlainFloor({ piece }: { piece: FloorPiece }) {
   );
 }
 
-function Strip({ piece }: { piece: StripPiece }) {
+function Strip({ piece, neon = false }: { piece: StripPiece; neon?: boolean }) {
   const { position, quaternion, length } = useMemo(() => {
     const from = new THREE.Vector3(...piece.from);
     const to = new THREE.Vector3(...piece.to);
@@ -240,7 +240,7 @@ function Strip({ piece }: { piece: StripPiece }) {
   );
 }
 
-function Wall({ piece }: { piece: WallPiece }) {
+function Wall({ piece, neon = false }: { piece: WallPiece; neon?: boolean }) {
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
   const y1 = piece.y ?? 0;
@@ -934,7 +934,7 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
 
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
-  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
+  const neon = hole.course === "neon-frontier";\n  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   return (
     <group>
@@ -949,11 +949,11 @@ export default function Course({ hole }: { hole: HoleDef }) {
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
           case "floor":
-            return <Floor key={i} piece={p} cup={hole.cup} />;
+            return <Floor key={i} piece={p} cup={hole.cup} neon={neon} />;
           case "strip":
-            return <Strip key={i} piece={p} />;
+            return <Strip key={i} piece={p} neon={neon} />;
           case "wall":
-            return <Wall key={i} piece={p} />;
+            return <Wall key={i} piece={p} neon={neon} />;
           case "post":
             return <Post key={i} piece={p} />;
           case "spinner":
