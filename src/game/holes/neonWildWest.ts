@@ -4,7 +4,7 @@ import {
   plank, ramp, rock, rideCart, sign, spinner, tumbleweed, wall, walls,
 } from "./build";
 
-const course = "wild-west" as const;
+const course = "neon-frontier" as const;
 const boundary = (x = 5, z = 9) => walls([[-x, -z], [x, -z], [x, z], [-x, z]], { closed: true });
 const lane = (name: string, number: number, tee: Vec3, cup: Vec3, pieces: Piece[], hint: string, par = 3): HoleDef => ({
   id: `neon-ww-${String(number).padStart(2, "0")}`, course, number, name, par, tee, cup,
@@ -60,19 +60,28 @@ function pricklyBusiness(): HoleDef {
   ], "Thread the single-plank shortcut through the cactus garden.");
 }
 
-// 5 — broken bridge: safe zig-zag ledges and a jump ramp.
+// 5 — a properly connected suspension bridge with a wide safe deck and a risky jump.
 function wobblyCrossing(): HoleDef {
-  const jump = ramp([-0.4, 0, 2.5], [0.4, 0.25, -2.5], 1.25);
-  const bridge = plank([-1.6, 0, 5.5], [1.6, 0, -5.5], 0.95);
-  return lane("The Wobbly Crossing", 5, [-2.6, 0, 7.2], [2.6, 0, -7.2], [
-    floor(-5, 3.4, -1.5, 9), floor(1.5, -9, 5, -3.4),
-    floor(-5, -0.7, -1.5, 0.7), floor(1.5, -0.7, 5, 0.7),
-    ...wall([-5, 9], [-5, -9]), ...wall([5, 9], [5, -9]),
-    ...wall([-5, 9], [-1.5, 9]), ...wall([1.5, 9], [5, 9]),
-    ...wall([-1.5, 9], [-1.5, 3.4]), ...wall([1.5, 3.4], [1.5, -9]),
-    ...wall([-5, -9], [5, -9]), bridge, jump,
-    rock(-3.4, 1.8), rock(3.4, -1.8), sign(-3.6, 8.1, "ROPE BRIDGE"),
-  ], "Use the kicker to clear the ravine in one bold shot.");
+  const bridge = plank([-1.15, 0, 3.8], [1.15, 0, -3.8], 2.45);
+  const shortcut = ramp([-2.6, 0, 2.6], [2.6, 0.7, -2.6], 1.35);
+  return lane("The Wobbly Crossing", 5, [-3.2, 0, 7.1], [3.2, 0, -7.1], [
+    floor(-5, -9, -0.95, 9),
+    floor(0.95, -9, 5, 9),
+    ...wall([-5, 9], [-5, -9]),
+    ...wall([5, 9], [5, -9]),
+    ...wall([-5, 9], [-0.95, 9]),
+    ...wall([0.95, 9], [5, 9]),
+    ...wall([-5, -9], [5, -9]),
+    // Low kerbs guide the ball onto the bridge without blocking its entrance.
+    ...wall([-0.95, 5.0], [-0.95, 4.1], { height: 0.25 }),
+    ...wall([0.95, -4.1], [0.95, -5.0], { height: 0.25 }),
+    bridge,
+    shortcut,
+    rock(-3.8, 1.4, 0, 0.38),
+    rock(3.8, -1.4, 0, 0.38),
+    spinner(0, 0, 0.95, 0.8, 3, 0.08),
+    sign(-3.6, 8.1, "SKYBRIDGE"),
+  ], "Take the elevated kicker and fly diagonally over the bridge's central sweeper.");
 }
 
 // 6 — waterfall dogleg and cave tunnel.
