@@ -56,8 +56,8 @@ An 18-hole cyber-Western arcade course set in a midnight frontier fairground. El
 | 7 | The Mine Shaft | 3 |
 | 8 | Fool's Gold | 3 |
 | 9 | The Gold Rush Express | 3 |
-| 10 | The Wanted Man | 3 |
-| 11 | The Bandit's Ambush | 3 |
+| 10 | Sheriff's Switchback | 3 |
+| 11 | The Bandit's Cannon | 3 |
 | 12 | The Jailbreak | 3 |
 | 13 | The Ringmaster's Challenge | 3 |
 | 14 | The Ferris Wheel | 3 |
@@ -66,7 +66,7 @@ An 18-hole cyber-Western arcade course set in a midnight frontier fairground. El
 | 17 | The Trestle of Terror | 3 |
 | 18 | Sunset Showdown | 3 |
 
-Hole 5, **The Wobbly Crossing**, has two connected platforms, a continuous central bridge deck and a rotating sweeper. The wide bridge is the reliable route; a raised kicker offers a higher-risk jump over the sweeper.
+The back nine is built around distinct layouts rather than repeating the front-nine diagonal shortcut: a two-stage sheriff's dogleg, split-level cannon jump, alternating jail-cell gates, circus ring gates, a spiral Ferris Wheel route, a bumper-car arena, railway switchbacks, a rising trestle and a final S-bend with timed hazards. Hole 5, **The Wobbly Crossing**, has two connected platforms, a continuous central bridge deck and a rotating sweeper; its raised kicker is an optional high-risk jump.
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
 
