@@ -213,9 +213,12 @@ function Strip({ piece, neon = false }: { piece: StripPiece; neon?: boolean }) {
     if (!neon) return topSideMaterials(top, PALETTE.woodDark);
     const side = new THREE.MeshStandardMaterial({ color: "#11152e", emissive: "#00d9ff", emissiveIntensity: 1.05, metalness: 0.45, roughness: 0.35 });
     const face = new THREE.MeshStandardMaterial({
-      color: piece.style === "plank" ? "#24103d" : "#00d9ff",
-      emissive: piece.style === "plank" ? "#ff00bd" : "#00d9ff",
-      emissiveIntensity: 1.55, metalness: 0.35, roughness: 0.32,
+      // Keep timber shortcuts visibly timber-coloured; neon belongs on their
+      // edge/support lighting, not as a solid pink strip across the green.
+      color: piece.style === "plank" ? "#392b46" : "#00d9ff",
+      emissive: piece.style === "plank" ? "#142b55" : "#00d9ff",
+      emissiveIntensity: piece.style === "plank" ? 0.35 : 1.55,
+      metalness: 0.25, roughness: 0.58,
     });
     return [side, side, face, side, side, side];
   }, [top, neon, piece.style]);
