@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { useGame, scoreName } from "./store";
 
 const COURSE_NAMES = {
-  "wild-west": "Wild West",
+  "wild-west": "Neon Wild West",
   pub: "The Pub",
   "space-station": "Space Station",
 } as const;
@@ -89,7 +89,7 @@ function Scorecard() {
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
       <div className="scorecard" onClick={(e) => e.stopPropagation()}>
-        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Wild West</div>
+        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Neon Wild West</div>
         {[0, 9].map((from) => (
           <table key={from}>
             <tbody>
