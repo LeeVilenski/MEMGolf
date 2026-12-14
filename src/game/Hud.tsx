@@ -4,7 +4,8 @@ import { Fragment } from "react";
 import { useGame, scoreName } from "./store";
 
 const COURSE_NAMES = {
-  "wild-west": "Neon Wild West",
+  "wild-west": "Wild West",
+  "neon-frontier": "Neon Frontier",
   pub: "The Pub",
   "space-station": "Space Station",
 } as const;
