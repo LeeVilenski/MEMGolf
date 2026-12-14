@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
@@ -53,6 +53,30 @@ function SunLight() {
   );
 }
 
+/**
+ * Thick fog rolls in around a fogged player's ball: the course a few steps
+ * away disappears, so they have to remember the line.
+ */
+function SceneFog() {
+  const scene = useThree((s) => s.scene);
+  const clear = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color("#cfe9f7") }), []);
+  const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
+  const k = useRef(0);
+  useFrame((_, dt) => {
+    const fog = scene.fog as THREE.Fog | null;
+    if (!fog) return;
+    const g = useGame.getState();
+    const want = g.effects[g.current]?.fogged && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
+    k.current += (want - k.current) * (1 - Math.exp(-dt * 3));
+    const e = k.current;
+    // Interpolate in log space so the wall of fog closes in smoothly.
+    fog.near = Math.exp(Math.log(clear.near) * (1 - e) + Math.log(thick.near) * e);
+    fog.far = Math.exp(Math.log(clear.far) * (1 - e) + Math.log(thick.far) * e);
+    fog.color.copy(clear.colour).lerp(thick.colour, e);
+  });
+  return null;
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
 
@@ -91,6 +115,7 @@ export default function Game() {
       >
         <color attach="background" args={["#bfe6ff"]} />
         <fog attach="fog" args={["#cfe9f7", 70, 220]} />
+        <SceneFog />
         <SkyDome />
         <Clouds />
         <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />

@@ -2,10 +2,14 @@
 
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { canTarget, springJump } from "./powerFx";
+import { FREEZE_CAP } from "./constants";
+
+/** How long the "X's turn" banner stays up before play carries on by itself. */
+const TURN_BANNER_MS = 1500;
 
 const COURSE_NAMES = {
   "wild-west": "Wild West",
@@ -27,10 +31,11 @@ function arc(cx: number, cy: number, r: number, from: number, to: number) {
 }
 
 /** Power + strokes dial: the needle sweeps green → red as you pull back. */
-function StrokeDial({ strokes, power }: { strokes: number; power: number }) {
+function StrokeDial({ strokes, power, cap = 1 }: { strokes: number; power: number; cap?: number }) {
   const start = -135;
   const end = 135;
   const needle = start + (end - start) * power;
+  const capAngle = start + (end - start) * cap;
   const [nx, ny] = polar(60, 60, 50, needle);
   const segs = [
     { from: -135, to: -60, c: "#46c94b" },
@@ -45,6 +50,7 @@ function StrokeDial({ strokes, power }: { strokes: number; power: number }) {
         {segs.map((s) => (
           <path key={s.from} d={arc(60, 60, 48, s.from, s.to)} stroke={s.c} strokeWidth="10" fill="none" />
         ))}
+        {cap < 1 && <path d={arc(60, 60, 48, capAngle, end)} stroke="#bfefff" strokeWidth="12" fill="none" />}
         {power > 0 && (
           <path d={arc(60, 60, 48, start, needle)} stroke="#ffffff" strokeOpacity="0.55" strokeWidth="4" fill="none" />
         )}
@@ -363,15 +369,22 @@ function PowerTray() {
   );
 }
 
-/** "Pass the phone" screen between turns. */
+/** "Pass the phone" flash between turns: shows for a moment, then play carries on. */
 function Handover() {
   const player = useGame((s) => s.players[s.current]);
   const ball = useGame((s) => s.balls[s.current]);
   const hole = useGame((s) => s.hole);
+  const turnId = useGame((s) => s.turnId);
   const beginTurn = useGame((s) => s.beginTurn);
   const firstOfHole = useGame((s) => s.balls.every((b) => b.strokes === 0));
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (useGame.getState().phase === "handover") beginTurn();
+    }, TURN_BANNER_MS);
+    return () => clearTimeout(t);
+  }, [turnId, beginTurn]);
   return (
-    <div className="handover" onClick={beginTurn}>
+    <div className="handover turn-flash">
       <div className="handover-card" style={{ borderColor: player.colour }}>
         {firstOfHole && (
           <div className="handover-hole">
@@ -384,7 +397,7 @@ function Handover() {
         <div className="handover-sub">
           {ball.strokes === 0 ? "You're up — tee off" : `Your turn · ${ball.strokes} stroke${ball.strokes === 1 ? "" : "s"} so far`}
         </div>
-        <button className="btn primary">Tap to play</button>
+        <div className="turn-flash-bar" style={{ background: player.colour, animationDuration: `${TURN_BANNER_MS}ms` }} />
       </div>
     </div>
   );
@@ -455,6 +468,7 @@ export default function Hud() {
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
   const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
+  const frozen = useGame((s) => !!s.effects[s.current]?.frozen);
   const totals = useTotals();
 
   if (phase === "menu") return <Menu />;
@@ -488,8 +502,19 @@ export default function Hud() {
         </button>
       </div>
 
-      {fogged && (phase === "ready" || phase === "aiming") && <div className="fog-overlay">🌫️ Fogged in!</div>}
-      <StrokeDial strokes={strokes} power={power} />
+      {fogged && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (
+        <div className="fog-overlay">
+          <div className="fog-layer a" />
+          <div className="fog-layer b" />
+          <span>🌫️ Fogged in!</span>
+        </div>
+      )}
+      {frozen && (phase === "ready" || phase === "aiming") && (
+        <div className="frost-overlay">
+          <span>🧊 FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
+        </div>
+      )}
+      <StrokeDial strokes={strokes} power={power} cap={frozen ? FREEZE_CAP : 1} />
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
@@ -501,7 +526,6 @@ export default function Hud() {
       {phase === "ready" && !overview && strokes === 0 && !player.cpu && (
         <div className="hint">
           Drag back from the ball to aim · let go to putt
-          {hole.shortcutHint ? <div className="hint-sub">💀 {hole.shortcutHint}</div> : null}
         </div>
       )}
 

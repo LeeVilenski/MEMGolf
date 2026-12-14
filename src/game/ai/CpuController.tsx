@@ -7,9 +7,9 @@ import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
 import { ShotPlanner, type Result } from "./planner";
-import { BOMB_RANGE, POWER_UPS, type PowerUpId } from "../powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
-import { BALL_RADIUS } from "../constants";
+import { BALL_RADIUS, FREEZE_CAP } from "../constants";
 import type { CpuLevel } from "../players";
 
 /** Seconds from starting to plan to striking the putt (planning + lining up). */
@@ -18,7 +18,7 @@ const AIM_TIME = 1.0;
 /** Roughly how long the golfer's downswing takes before contact. */
 const SWING_TIME = 0.12;
 
-type Stage = "idle" | "settle" | "tactics" | "planning" | "aiming" | "shot";
+type Stage = "idle" | "settle" | "tactics" | "boosted" | "planning" | "aiming" | "shot";
 
 const ATTACKS: PowerUpId[] = ["bomb", "lightning", "freeze", "fog", "swap"];
 
@@ -48,6 +48,10 @@ export default function CpuController() {
     planner: null as ShotPlanner | null,
     shot: null as Result | null,
     launchAt: 0,
+    /** Route distance to the cup when the putt was struck (for Rewind). */
+    startDist: Infinity,
+    /** Our putt has started rolling this turn. */
+    rolled: false,
   });
 
   useFrame((_, dtRaw) => {
@@ -71,15 +75,23 @@ export default function CpuController() {
       s.t = 0;
       s.planner = null;
       s.shot = null;
+      s.rolled = false;
     }
     s.t += dt;
 
     // --- While our ball rolls: look for a chance to use a power-up. ---
     if (g.phase === "rolling") {
-      if (!g.usedThisTurn) rollTactics(me, level, keen, nav);
+      s.rolled = true;
+      if (!g.usedThisTurn) rollTactics(me, level, keen, nav, s.startDist);
       return;
     }
     if (g.phase !== "ready" && g.phase !== "aiming") return;
+    // Rewound mid-roll: it's our shot again, so start over.
+    if (s.stage === "shot" && s.rolled && g.phase === "ready") {
+      s.stage = "settle";
+      s.t = 0;
+      s.rolled = false;
+    }
 
     switch (s.stage) {
       case "settle":
@@ -90,22 +102,33 @@ export default function CpuController() {
         }
         break;
       case "tactics": {
-        if (!g.usedThisTurn) preShotTactics(me, keen, nav);
+        if (!g.usedThisTurn) preShotTactics(me, level, keen, nav);
         // A blast (bomb/lightning) moves to the "effect" phase; we resume once back to ready.
-        s.stage = "planning";
+        // Give a boost (ghost, ballgrow) a moment to change the ball before practising.
+        s.stage = "boosted";
         s.t = 0;
         break;
       }
+      case "boosted":
+        if (s.t > 0.35 && g.phase === "ready") {
+          s.stage = "planning";
+          s.t = 0;
+        }
+        break;
       case "planning": {
         if (g.phase !== "ready") break;
         const from = ballPos(me);
         const rb = gameRefs.balls.get(me)?.body;
         if (!from || !rb) break;
         if (!s.planner) {
-          const maxPower = g.effects[me]?.frozen ? 0.5 : 1;
+          const maxPower = g.effects[me]?.frozen ? FREEZE_CAP : 1;
           // Plan for a launch LEAD seconds from now, with spinners/carts where they'll be then.
           const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
           s.launchAt = gameRefs.physTime + LEAD;
+          const others: number[] = [];
+          for (const [p, rt] of gameRefs.balls) if (p !== me && rt.body && rt.body.isEnabled()) others.push(rt.body.handle);
+          const crates =
+            (g.inventory[me]?.length ?? 0) < MAX_CARRIED ? g.crates.filter((c) => c.available).map((c) => c.at) : [];
           s.planner = new ShotPlanner(
             rapier,
             world,
@@ -118,6 +141,7 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates },
           );
         }
         const done = s.planner.step(7);
@@ -156,6 +180,8 @@ export default function CpuController() {
           const hit = gameRefs.swing ?? gameRefs.shoot;
           gameRefs.aim = null;
           g.setPower(0);
+          const at = ballPos(me);
+          s.startDist = at ? nav.distAt(at[0], at[2]) : Infinity;
           hit?.(shot.dx, shot.dz, shot.power);
           s.stage = "shot";
         }
@@ -167,18 +193,55 @@ export default function CpuController() {
   return null;
 }
 
-/** Before the putt: shields, and the "next turn" attacks. */
-function preShotTactics(me: number, keen: number, nav: NavField) {
+/** Opponents still on the course, and within `range` of (x, z) if given. */
+function victimsNear(me: number, x: number, z: number, range: number) {
+  const g = useGame.getState();
+  return g.players
+    .map((_, q) => q)
+    .filter((q) => {
+      if (q === me || g.effects[q]?.shield || g.balls[q].holed || g.balls[q].pickedUp) return false;
+      const qp = ballPos(q);
+      return !!qp && Math.hypot(qp[0] - x, qp[2] - z) < range;
+    });
+}
+
+/** Distance from point p to segment a→b on the ground. */
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(px - ax - dx * t, pz - az - dz * t);
+}
+
+/**
+ * Before the putt: blast anyone close by, swap/freeze/fog the leaders, shield
+ * up when threatened, or boost this shot (Magnet near the cup, Ghost when
+ * walls are in the way, Ballgrow to bowl someone over).
+ */
+function preShotTactics(me: number, level: CpuLevel, keen: number, nav: NavField) {
   const g = useGame.getState();
   const inv = g.inventory[me] ?? [];
   if (!inv.length) return;
   const others = g.players.map((_, p) => p).filter((p) => p !== me && !g.balls[p].holed && !g.balls[p].pickedUp);
   const myPos = ballPos(me);
-  const myDist = myPos ? nav.distAt(myPos[0], myPos[2]) : Infinity;
+  if (!myPos) return;
+  const myDist = nav.distAt(myPos[0], myPos[2]);
+  const cup = g.hole.cup;
+  const straight = Math.hypot(cup[0] - myPos[0], cup[2] - myPos[2]);
+  const use = (kind: PowerUpId, target?: number) => g.usePowerUp(inv.indexOf(kind), target);
+
+  // Blast whoever's parked next to us right now.
+  for (const kind of ["bomb", "lightning"] as PowerUpId[]) {
+    if (!inv.includes(kind) || Math.random() > keen) continue;
+    const range = kind === "bomb" ? BOMB_RANGE * 0.85 : LIGHTNING_RANGE * 0.85;
+    if (victimsNear(me, myPos[0], myPos[2], range).length) {
+      use(kind);
+      return;
+    }
+  }
 
   // Swap with someone much closer to the cup.
-  const swapSlot = inv.indexOf("swap");
-  if (swapSlot >= 0 && Math.random() < keen) {
+  if (inv.includes("swap") && Math.random() < keen) {
     let best = -1;
     let bestD = myDist - 4;
     for (const p of others) {
@@ -191,30 +254,48 @@ function preShotTactics(me: number, keen: number, nav: NavField) {
       }
     }
     if (best >= 0) {
-      g.usePowerUp(swapSlot, best);
+      use("swap", best);
       return;
     }
   }
 
   // Freeze / fog whoever's doing best.
   for (const kind of ["freeze", "fog"] as PowerUpId[]) {
-    const slot = inv.indexOf(kind);
-    if (slot < 0 || Math.random() > keen * 0.8) continue;
+    if (!inv.includes(kind) || Math.random() > keen * 0.85) continue;
     const ranked = others
       .filter((p) => canTarget(kind, me, p) && !g.effects[p].shield)
       .sort((a, b) => roundDiff(a) - roundDiff(b));
     if (ranked.length) {
-      g.usePowerUp(slot, ranked[0]);
+      use(kind, ranked[0]);
       return;
     }
   }
 
   // Shield up if somebody's carrying an attack.
-  const shieldSlot = inv.indexOf("shield");
-  if (shieldSlot >= 0 && !g.effects[me].shield) {
+  if (inv.includes("shield") && !g.effects[me].shield) {
     const threatened = others.some((p) => g.inventory[p].some((k) => ATTACKS.includes(k)));
     if (threatened && Math.random() < keen) {
-      g.usePowerUp(shieldSlot);
+      use("shield");
+      return;
+    }
+  }
+
+  // Boost this shot.
+  if (inv.includes("magnet") && straight < 7 && Math.abs(myPos[1] - BALL_RADIUS - cup[1]) < 0.3 && Math.random() < keen) {
+    use("magnet");
+    return;
+  }
+  if (inv.includes("ghost") && level !== "easy" && isFinite(myDist) && myDist > straight * 1.6 && straight < 12 && Math.random() < keen) {
+    use("ghost");
+    return;
+  }
+  if (inv.includes("ballgrow") && straight > 3 && Math.random() < keen) {
+    const inTheWay = others.some((p) => {
+      const q = ballPos(p);
+      return q && Math.hypot(q[0] - myPos[0], q[2] - myPos[2]) > 0.8 && segDist(q[0], q[2], myPos[0], myPos[2], cup[0], cup[2]) < 0.6;
+    });
+    if (inTheWay) {
+      use("ballgrow");
       return;
     }
   }
@@ -229,8 +310,12 @@ function roundDiff(p: number) {
   return d;
 }
 
-/** While the ball rolls: bombs and lightning when passing someone, rewind if falling off, magnet near the cup. */
-function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField) {
+/**
+ * While the ball rolls: bombs and lightning when passing someone, rewind if
+ * it's falling off or ending up worse off, a spring to hop an obstacle, and a
+ * magnet near the cup.
+ */
+function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField, startDist: number) {
   const g = useGame.getState();
   const inv = g.inventory[me] ?? [];
   if (!inv.length) return;
@@ -238,6 +323,7 @@ function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField) {
   if (!b || !b.isEnabled()) return;
   const p = b.translation();
   const v = b.linvel();
+  const h = Math.hypot(v.x, v.z);
   const use = (kind: PowerUpId, target?: number) => {
     const slot = inv.indexOf(kind);
     if (slot >= 0) g.usePowerUp(slot, target);
@@ -245,32 +331,56 @@ function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField) {
   // A per-frame chance so weaker CPUs sometimes miss the moment.
   const now = () => Math.random() < keen * 0.5;
 
-  // Falling off the course? Rewind!
-  if (inv.includes("rewind") && v.y < -1.5 && p.y < g.balls[me].lastRest[1] - 0.2 && level !== "easy") {
-    use("rewind");
-    return;
+  if (inv.includes("rewind") && level !== "easy") {
+    // Falling off the course? Rewind!
+    if (v.y < -1.5 && p.y < g.balls[me].lastRest[1] - 0.2) {
+      use("rewind");
+      return;
+    }
+    // Pulling up somewhere worse than where we started? Have another go.
+    if (h < 0.5 && Math.abs(v.y) < 0.3 && isFinite(startDist) && nav.distAt(p.x, p.z) > startDist + 1.5 && now()) {
+      use("rewind");
+      return;
+    }
   }
 
   for (const kind of ["bomb", "lightning"] as PowerUpId[]) {
     if (!inv.includes(kind)) continue;
-    const range = kind === "bomb" ? BOMB_RANGE * 0.75 : 3.6;
-    const victims = g.players
-      .map((_, q) => q)
-      .filter((q) => {
-        if (q === me || g.effects[q]?.shield || g.balls[q].holed) return false;
-        const qp = ballPos(q);
-        return qp && Math.hypot(qp[0] - p.x, qp[2] - p.z) < range;
-      });
-    if (victims.length && now()) {
+    const range = kind === "bomb" ? BOMB_RANGE * 0.75 : LIGHTNING_RANGE * 0.75;
+    if (victimsNear(me, p.x, p.z, range).length && now()) {
       use(kind);
+      return;
+    }
+  }
+
+  // Spring: hop over a cactus / barrel / rock / bunker coming up fast.
+  if (inv.includes("spring") && h > 2.5 && Math.abs(v.y) < 0.5) {
+    const ux = v.x / h;
+    const uz = v.z / h;
+    const ahead = Math.min(1.1, h * 0.18);
+    const blocked = g.hole.pieces.some((q) => {
+      if (q.kind === "post") {
+        const dx = q.at[0] - p.x;
+        const dz = q.at[2] - p.z;
+        const along = dx * ux + dz * uz;
+        return along > 0.2 && along < ahead + q.radius && Math.abs(dx * uz - dz * ux) < q.radius + 0.12;
+      }
+      if (q.kind === "sand") {
+        const along = (q.at[0] - p.x) * ux + (q.at[2] - p.z) * uz;
+        const off = Math.abs((q.at[0] - p.x) * uz - (q.at[2] - p.z) * ux);
+        const r = Math.max(q.radii[0], q.radii[1]);
+        return along > r * 0.6 && along < r + ahead && off < r * 0.7;
+      }
+      return false;
+    });
+    if (blocked && now()) {
+      use("spring");
       return;
     }
   }
 
   if (inv.includes("magnet")) {
     const d = Math.hypot(p.x - g.hole.cup[0], p.z - g.hole.cup[2]);
-    if (d < 2 && Math.hypot(v.x, v.z) > 1 && now()) use("magnet");
+    if (d < 2 && h > 1 && now()) use("magnet");
   }
-  void nav;
-  void POWER_UPS;
 }

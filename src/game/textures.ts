@@ -122,3 +122,27 @@ export function waterTexture() {
     }
   });
 }
+
+/** Raked bunker sand. */
+export function sandTexture() {
+  return canvasTexture("sand", 128, 128, (ctx) => {
+    ctx.fillStyle = "#ecd29a";
+    ctx.fillRect(0, 0, 128, 128);
+    // rake lines
+    ctx.strokeStyle = "rgba(190, 150, 90, 0.45)";
+    ctx.lineWidth = 2;
+    for (let y = 6; y < 128; y += 12) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= 128; x += 16) ctx.lineTo(x, y + Math.sin(x / 20) * 2);
+      ctx.stroke();
+    }
+    // speckles
+    let seed = 5;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = rnd() > 0.5 ? "rgba(160,120,70,0.35)" : "rgba(255,245,220,0.5)";
+      ctx.fillRect(rnd() * 128, rnd() * 128, 2, 2);
+    }
+  });
+}

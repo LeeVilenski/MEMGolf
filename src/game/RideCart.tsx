@@ -7,25 +7,25 @@ import * as THREE from "three";
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import type { RideCartPiece } from "./holes/types";
 import { PALETTE, toon } from "./materials";
-import { gameRefs } from "./refs";
+import { gameRefs, runtime } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
+import { CART, cartRelease } from "./ballRules";
 
 // Cart dimensions (local: x along the track, z across it, origin at the top-centre / rim).
-const L = 1.3;
-const W = 1.0;
-const H = 0.45;
-const T = 0.12;
-const TIP_ANGLE = 2.3; // radians (~130°) — past vertical so the ball pours out over the rim
+const { L, W, H, T } = CART;
+/** A little tip of the cart as it lets the ball go (the ball itself is released with its own momentum). */
+const TIP_ANGLE = 0.55;
 const TIP_TIME = 0.8;
 const HOLD_TIME = 0.5;
 
 type Stage = "waitA" | "toB" | "tipOut" | "hold" | "tipBack" | "waitB" | "toA";
 
 /**
- * Ride-on minecart. Shuttles between `from` and `to`. If the ball is inside
- * when it reaches `to`, it tips over on its dump-side rim and pours the ball
- * out onto the next section of the hole.
+ * Ride-on minecart. Shuttles between `from` and `to`. If a ball is inside
+ * when it reaches `to`, the cart lets it go over its dump-side rim with the
+ * same speed and direction it came in with — so a well-angled bank shot into
+ * the cart carries straight on towards the cup.
  */
 export default function RideCart({ piece }: { piece: RideCartPiece }) {
   const body = useRef<RapierRigidBody>(null);
@@ -45,7 +45,9 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     return { a, b, qYaw, side, yaw };
   }, [piece.from, piece.to, piece.dumpDir]);
 
-  const state = useRef({ stage: "waitA" as Stage, t: 0, carrying: false });
+  const state = useRef({ stage: "waitA" as Stage, t: 0, carrying: false, released: false });
+  /** Horizontal velocity of each ball as it dropped into the cart. */
+  const entry = useRef(new Map<number, { x: number; z: number }>());
   // Shuttle clock (paused while tipping) so CPU practice runs can predict where the cart will be.
   const cycle = useRef(0);
   useKinematicTrack(body, cycle, (t) => {
@@ -85,6 +87,12 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
       if (!bb || !bb.isEnabled()) continue;
       const bp = bb.translation();
       tmp.set(bp.x - cp.x, bp.y - cp.y, bp.z - cp.z).applyQuaternion(inv);
+      const over = Math.abs(tmp.x) < L / 2 + 0.05 && Math.abs(tmp.z) < W / 2 + 0.05;
+      // Arriving over the rim: remember how it was travelling.
+      if (over && tmp.y > -0.05 && tmp.y < 0.45) {
+        const v = bb.linvel();
+        if (Math.hypot(v.x, v.z) > 0.4) entry.current.set(p, { x: v.x, z: v.z });
+      }
       if (Math.abs(tmp.x) < L / 2 - T && Math.abs(tmp.z) < W / 2 - T && tmp.y < 0.02 && tmp.y > -H - 0.05) {
         insidePlayer = p;
         ball = bb;
@@ -92,9 +100,7 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
       }
     }
     const inside = insidePlayer >= 0;
-    const prev = gameRefs.cartHolding.get(id) ?? -1;
-    // Keep "holding" through the tip so the ball isn't declared at rest mid-pour.
-    gameRefs.cartHolding.set(id, inside ? insidePlayer : (s.stage === "tipOut" || s.stage === "hold") ? prev : -1);
+    gameRefs.cartHolding.set(id, inside && !s.released ? insidePlayer : -1);
 
     // --- Stage machine ---
     let along = 0; // 0 = at A, 1 = at B
@@ -115,6 +121,10 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
       case "tipOut":
         along = 1;
         tip = ease(s.t / TIP_TIME);
+        if (!s.released && inside && ball) {
+          release(insidePlayer, ball);
+          s.released = true;
+        }
         if (s.t >= TIP_TIME) next("hold");
         break;
       case "hold":
@@ -122,11 +132,8 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
         tip = 1;
         if (s.t >= HOLD_TIME) {
           // Safety net: if the ball somehow didn't pour out, put it on the next section.
-          if (inside && ball) {
-            const out = new THREE.Vector3(piece.dumpDir[0], 0, piece.dumpDir[1]).multiplyScalar(W / 2 + 0.45);
-            ball.setTranslation({ x: geo.b.x + out.x, y: geo.b.y + BALL_RADIUS + 0.02, z: geo.b.z + out.z }, true);
-            ball.setLinvel({ x: piece.dumpDir[0] * 0.8, y: 0, z: piece.dumpDir[1] * 0.8 }, true);
-          }
+          if (inside && ball) release(insidePlayer, ball);
+          s.released = false;
           next("tipBack");
         }
         break;
@@ -155,6 +162,20 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     pos.add(tmp);
     cart.setNextKinematicTranslation(pos);
     cart.setNextKinematicRotation(q);
+
+    /** Let the ball go over the dump-side rim with the speed and heading it came in with. */
+    function release(player: number, b: RapierRigidBody) {
+      const r = cartRelease(piece, entry.current.get(player), runtime(player).radius ?? BALL_RADIUS);
+      entry.current.delete(player);
+      b.setTranslation(r.pos, true);
+      b.setLinvel(r.vel, true);
+      b.setAngvel({ x: r.vel.z / BALL_RADIUS, y: 0, z: -r.vel.x / BALL_RADIUS }, true);
+      const rt = runtime(player);
+      rt.moving = true;
+      rt.restTimer = 0;
+      rt.rollTime = 0;
+      gameRefs.cartHolding.set(id, -1);
+    }
 
     function next(stage: Stage) {
       s.stage = stage;

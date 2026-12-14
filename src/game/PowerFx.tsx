@@ -241,7 +241,8 @@ export function PowerFx() {
           const q = ballPos(p);
           if (q) spots.push(q);
         }
-        const colour = f.kind === "blocked" ? "#7fd3ff" : f.kind === "pickup" ? "#ffd23a" : "#ffffff";
+        const colour =
+          f.kind === "blocked" ? "#7fd3ff" : f.kind === "pickup" ? "#ffd23a" : f.kind === "freeze" ? "#9fe4ff" : f.kind === "fog" ? "#c9cfd6" : "#ffffff";
         return spots.map((at, i) => <Ring key={`${f.id}-${i}`} at={at} colour={colour} onDone={() => i === 0 && done(f.id)} />);
       })}
     </>

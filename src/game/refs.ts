@@ -1,13 +1,15 @@
 import type { RapierRigidBody } from "@react-three/rapier";
+import type { RuleState } from "./ballRules";
 
 /** Per-ball runtime bookkeeping (changes every physics step, so kept out of React state). */
-export interface BallRuntime {
+export interface BallRuntime extends RuleState {
   body: RapierRigidBody | null;
   /** Moving (after a putt, or knocked by another ball). */
   moving: boolean;
   restTimer: number;
   rollTime: number;
-  stuckInWater: number;
+  /** Current collider radius (Ballgrow makes it bigger). */
+  radius: number;
 }
 
 /** A moving obstacle that the CPU's practice simulations can replay. */
@@ -64,7 +66,7 @@ export function ballInCart(player: number) {
 export function runtime(player: number): BallRuntime {
   let r = gameRefs.balls.get(player);
   if (!r) {
-    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0 };
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, radius: 0.09 };
     gameRefs.balls.set(player, r);
   }
   return r;

@@ -19,6 +19,8 @@ function holeBounds(hole: HoleDef) {
     } else if (p.kind === "strip") {
       box.expandByPoint(new THREE.Vector3(...p.from));
       box.expandByPoint(new THREE.Vector3(...p.to));
+    } else if (p.kind === "path") {
+      for (const q of p.points) box.expandByPoint(new THREE.Vector3(...q));
     }
   }
   return box;

@@ -1,7 +1,13 @@
 // Little helpers that make hole layouts readable.
 import type {
+  BuildingPiece,
   CurrentPiece,
   DecorPiece,
+  DoorPiece,
+  DustDevilPiece,
+  JumpPadPiece,
+  PathPiece,
+  SandPiece,
   RideCartPiece,
   FloorPiece,
   MoverPiece,
@@ -27,15 +33,84 @@ export function plank(from: Vec3, to: Vec3, width = 0.9): StripPiece {
   return { kind: "strip", from, to, width, style: "plank" };
 }
 
-/** Felt ramp (or kicker) between two points. */
+/** Felt ramp between two points. */
 export function ramp(from: Vec3, to: Vec3, width: number): StripPiece {
   return { kind: "strip", from, to, width, style: "felt" };
 }
 
-type WallOpts = { y?: number; height?: number; thickness?: number; cut?: StripPiece[] };
+/** Kicker ramp: the ball is meant to take off from its far end. */
+export function kicker(from: Vec3, to: Vec3, width: number): StripPiece {
+  return { kind: "strip", from, to, width, style: "felt", launch: true };
+}
+
+/** Non-rectangular floor from an outline of (x, z) points. */
+export function polyFloor(points: Vec2[], y = 0): FloorPiece {
+  const xs = points.map((p) => p[0]);
+  const zs = points.map((p) => p[1]);
+  const x1 = Math.min(...xs);
+  const x2 = Math.max(...xs);
+  const z1 = Math.min(...zs);
+  const z2 = Math.max(...zs);
+  return { kind: "floor", center: [(x1 + x2) / 2, y, (z1 + z2) / 2], size: [x2 - x1, z2 - z1], shape: points };
+}
+
+/** Points round an arc (for curved floors and walls). Angles in radians, 0 = +x, π/2 = +z. */
+export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: number, n = 12): Vec2[] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + Math.cos(a) * r, cz + Math.sin(a) * r] as Vec2;
+  });
+}
+
+/** Curved plank / ribbon through points (top-surface centre line). */
+export function path(points: Vec3[], width: number, opts: { bank?: number; lip?: number; style?: "felt" | "plank" } = {}): PathPiece {
+  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank" };
+}
+
+export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
+  return { kind: "sand", at: [x, y, z], radii: [rx, rz], rotation };
+}
+
+export function jumpPad(x: number, z: number, y: number, lift: number, push = 0, dir?: Vec2): JumpPadPiece {
+  return { kind: "jumppad", at: [x, y, z], lift, push, dir };
+}
+
+export function dustDevil(from: Vec3, to: Vec3, period: number, radius = 0.9, strength = 3, phase = 0): DustDevilPiece {
+  return { kind: "dustdevil", from, to, period, radius, strength, phase };
+}
+
+export function door(
+  hinge: Vec3,
+  length: number,
+  closedDir: Vec2,
+  swing: number,
+  period: number,
+  opts: { phase?: number; style?: "batwing" | "vault"; height?: number } = {},
+): DoorPiece {
+  return { kind: "door", hinge, length, closedDir, swing, period, ...opts };
+}
+
+export function building(x: number, z: number, size: Vec3, opts: { y?: number; rotation?: number; sign?: string; open?: boolean; colour?: string } = {}): BuildingPiece {
+  return { kind: "building", at: [x, opts.y ?? -1.2, z], size, rotation: opts.rotation, sign: opts.sign, open: opts.open, colour: opts.colour };
+}
+
+export function decor(item: DecorPiece["item"], x: number, z: number, y = -1.2, rotation = 0, scale = 1): DecorPiece {
+  return { kind: "decor", item, at: [x, y, z], rotation, scale };
+}
+
+type WallOpts = { y?: number; height?: number; thickness?: number; cut?: (StripPiece | PathPiece)[] };
 
 /** Where a strip's centre line crosses the segment a→b: distance along a→b and gap half-width. */
-function crossing(a: Vec2, b: Vec2, s: StripPiece): { t: number; half: number } | null {
+function crossing(a: Vec2, b: Vec2, piece: StripPiece | PathPiece): { t: number; half: number } | null {
+  if (piece.kind === "path") {
+    // Try each leg of the path's control polygon.
+    for (let i = 0; i + 1 < piece.points.length; i++) {
+      const c = crossing(a, b, { kind: "strip", from: piece.points[i], to: piece.points[i + 1], width: piece.width });
+      if (c) return c;
+    }
+    return null;
+  }
+  const s = piece;
   const p: Vec2 = [s.from[0], s.from[2]];
   const r: Vec2 = [s.to[0] - p[0], s.to[2] - p[1]];
   const q = a;
@@ -73,12 +148,57 @@ export function wall(a: Vec2, b: Vec2, opts: WallOpts = {}): WallPiece[] {
   return out;
 }
 
-/** Walls along a polyline of points (closed = join last to first). */
-export function walls(points: Vec2[], opts: WallOpts & { closed?: boolean } = {}): WallPiece[] {
+/**
+ * Walls along a polyline of points (closed = join last to first).
+ * `chamfer` cuts every sharp corner off with a short diagonal wall that far
+ * back along each side, so balls bank cleanly round turns.
+ */
+export function walls(points: Vec2[], opts: WallOpts & { closed?: boolean; chamfer?: number } = {}): WallPiece[] {
+  const pts = opts.chamfer ? chamferPoints(points, opts.chamfer, !!opts.closed) : points;
   const out: WallPiece[] = [];
-  const n = points.length;
+  const n = pts.length;
   for (let i = 0; i < (opts.closed ? n : n - 1); i++) {
-    out.push(...wall(points[i], points[(i + 1) % n], opts));
+    out.push(...wall(pts[i], pts[(i + 1) % n], opts));
+  }
+  return out;
+}
+
+/** Replace each corner sharper than ~150° with two points `c` back along its sides. */
+export function chamferPoints(points: Vec2[], c: number, closed: boolean): Vec2[] {
+  const n = points.length;
+  const out: Vec2[] = [];
+  // For a closed outline only the outside (convex) corners are cut.
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % n];
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const hasPrev = closed || i > 0;
+    const hasNext = closed || i < n - 1;
+    if (!hasPrev || !hasNext) {
+      out.push(p);
+      continue;
+    }
+    const a = points[(i - 1 + n) % n];
+    const b = points[(i + 1) % n];
+    const ax = a[0] - p[0];
+    const az = a[1] - p[1];
+    const bx = b[0] - p[0];
+    const bz = b[1] - p[1];
+    const la = Math.hypot(ax, az);
+    const lb = Math.hypot(bx, bz);
+    const cos = (ax * bx + az * bz) / (la * lb);
+    const cross = -ax * bz + az * bx; // (p - a) × (b - p)
+    const convex = !closed || Math.sign(cross) === Math.sign(area);
+    if (cos < -0.85 || la < 1e-6 || lb < 1e-6 || !convex) {
+      out.push(p);
+      continue;
+    }
+    const k = Math.min(c, la * 0.45, lb * 0.45);
+    out.push([p[0] + (ax / la) * k, p[1] + (az / la) * k], [p[0] + (bx / lb) * k, p[1] + (bz / lb) * k]);
   }
   return out;
 }
@@ -182,4 +302,46 @@ export function bumper(x: number, z: number, y = 0, radius = 0.45): PostPiece {
 
 export function rock(x: number, z: number, y = 0, radius = 0.4): PostPiece {
   return { kind: "post", at: [x, y, z], radius, height: 0.5, style: "rock" };
+}
+
+export function scorpion(from: Vec3, to: Vec3, period: number, phase = 0): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "scorpion" };
+}
+
+export function snake(from: Vec3, to: Vec3, period: number, phase = 0): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "snake" };
+}
+
+/**
+ * Outline of a winding channel of constant width along a centre line (mitred
+ * corners), for canyons and passes. Returns the polygon (x, z).
+ */
+export function channel(centre: Vec2[], width: number): Vec2[] {
+  const h = width / 2;
+  const n = centre.length;
+  const left: Vec2[] = [];
+  const right: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = centre[Math.max(0, i - 1)];
+    const b = centre[Math.min(n - 1, i + 1)];
+    // Average of the neighbouring segment normals, scaled to keep the width.
+    const norm = (p: Vec2, q: Vec2): Vec2 => {
+      const dx = q[0] - p[0];
+      const dz = q[1] - p[1];
+      const l = Math.hypot(dx, dz) || 1;
+      return [-dz / l, dx / l];
+    };
+    const n1 = i > 0 ? norm(centre[i - 1], centre[i]) : norm(a, b);
+    const n2 = i < n - 1 ? norm(centre[i], centre[i + 1]) : norm(a, b);
+    let mx = n1[0] + n2[0];
+    let mz = n1[1] + n2[1];
+    const ml = Math.hypot(mx, mz) || 1;
+    mx /= ml;
+    mz /= ml;
+    const k = h / Math.max(0.35, mx * n1[0] + mz * n1[1]);
+    const c = centre[i];
+    right.push([c[0] + mx * k, c[1] + mz * k]);
+    left.push([c[0] - mx * k, c[1] - mz * k]);
+  }
+  return [...left, ...right.reverse()];
 }
