@@ -4,6 +4,7 @@ import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useState } from "react";
 import { POWER_UPS } from "./powerups";
+import { medalFor, saveBest } from "./players";
 import { canTarget, springJump } from "./powerFx";
 
 const COURSE_NAMES = {
@@ -125,6 +126,7 @@ function Scorecard() {
             🏆 {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
           </div>
         )}
+        {done && <RoundMedal />}
         {[0, 9].map((from) => (
           <table key={from}>
             <tbody>
@@ -187,6 +189,30 @@ function Scorecard() {
         </div>
         {!done && <div className="sc-tip">Tap a hole number to jump to it</div>}
       </div>
+    </div>
+  );
+}
+
+/** Medal (and new best) for the human player in a solo round. */
+function RoundMedal() {
+  const players = useGame((s) => s.players);
+  const totals = useTotals();
+  const humans = players.map((p, i) => ({ p, i })).filter((x) => !x.p.cpu);
+  const [isBest] = useState(() => {
+    if (humans.length !== 1) return false;
+    const t = totals[humans[0].i];
+    return saveBest("wild-west", t.total, t.diff);
+  });
+  if (humans.length !== 1) return null;
+  const me = totals[humans[0].i];
+  const m = medalFor(me.diff);
+  const cpuBeaten = players.every((p, i) => !p.cpu || totals[i].total > me.total);
+  const hasCpus = players.some((p) => p.cpu);
+  return (
+    <div className="sc-medal">
+      <span className="medal-icon">{m.icon}</span> {m.name} medal · {me.total} ({vsPar(me.diff)})
+      {isBest && <span className="new-best"> · New best!</span>}
+      {hasCpus && <div>{cpuBeaten ? "You beat the CPUs! 🤠" : "The CPUs got you this time."}</div>}
     </div>
   );
 }
@@ -264,6 +290,7 @@ function PowerTray() {
         🦘 JUMP!
       </button>
     ) : null;
+  if (players[current]?.cpu) return null;
   if (!(phase === "ready" || rolling) || holed || (inv.length === 0 && !jump)) return jump;
 
   const tap = (slot: number) => {
@@ -444,7 +471,7 @@ export default function Hud() {
         </div>
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>
-            {player.name}&apos;s turn
+            {player.cpu && phase === "ready" ? `${player.name} is thinking…` : `${player.name}'s turn`}
           </div>
         )}
       </div>
@@ -471,7 +498,7 @@ export default function Hud() {
       )}
       <PowerTray />
 
-      {phase === "ready" && !overview && strokes === 0 && (
+      {phase === "ready" && !overview && strokes === 0 && !player.cpu && (
         <div className="hint">
           Drag back from the ball to aim · let go to putt
           {hole.shortcutHint ? <div className="hint-sub">💀 {hole.shortcutHint}</div> : null}

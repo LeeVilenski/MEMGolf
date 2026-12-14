@@ -10,6 +10,14 @@ export interface BallRuntime {
   stuckInWater: number;
 }
 
+/** A moving obstacle that the CPU's practice simulations can replay. */
+export interface KinematicTrack {
+  /** The obstacle's own clock right now. */
+  now: () => number;
+  /** Where it will be at its own time `t` (translation and/or rotation). */
+  pose: (t: number) => { p?: { x: number; y: number; z: number }; q?: { x: number; y: number; z: number; w: number } };
+}
+
 /**
  * Mutable handles shared between the balls, the aim controls and the camera.
  * Kept outside React state because they change every frame.
@@ -31,7 +39,13 @@ export const gameRefs: {
   cartHolding: Map<number, number>;
   /** A power-up effect is still playing out (e.g. bomb falling). */
   fxBusy: boolean;
+  /** Moving obstacles by physics body handle. */
+  kinematics: Map<number, KinematicTrack>;
+  /** Physics time in seconds (fixed steps). */
+  physTime: number;
 } = {
+  kinematics: new Map(),
+  physTime: 0,
   fxBusy: false,
   ball: null,
   balls: new Map(),

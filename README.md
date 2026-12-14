@@ -15,7 +15,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Modes
 
-- **Solo** – just you and the course.
+- **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners and carts included), judge risk at their own skill level, and use power-ups on you — including mid-roll bombs. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
 - **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
@@ -54,7 +54,7 @@ Solo games only give out the non-attack power-ups.
 | 2a | Course framework, hole sequence + scorecard, the 18 Wild West holes | ✅ |
 | 2b | Pass-and-play for 2–4 players: setup menu, turn-by-turn play with every ball on the course, handover screen, multi-player scorecard | ✅ |
 | 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | ✅ |
-| 4 | Solo mode: CPU opponents that use power-ups, medals | |
+| 4 | Solo mode: CPU opponents (Easy/Medium/Hard) that use power-ups, medals, best round | ✅ |
 | 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
 | 6 | The Pub and Space Station courses (18 holes each) | |
 | 7 | Sound, music, menus, polish | |

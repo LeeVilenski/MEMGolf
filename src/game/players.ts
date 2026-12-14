@@ -11,8 +11,12 @@ export interface GolferLook {
   belt: string;
 }
 
+export type CpuLevel = "easy" | "medium" | "hard";
+
 export interface Player {
   name: string;
+  /** Computer-controlled, at this difficulty. */
+  cpu?: CpuLevel;
   /** Player colour: ball stripe, name chip, scorecard. */
   colour: string;
   look: GolferLook;
@@ -78,4 +82,53 @@ export function savePlayers(players: Player[]) {
   } catch {
     /* private mode etc. */
   }
+}
+
+/** Computer opponents for solo games. */
+export const CPU_PLAYERS: Omit<Player, "cpu">[] = [
+  {
+    name: "Dusty",
+    colour: PLAYER_COLOURS[1],
+    look: { ...BASE, skin: SKIN_TONES[2], hair: HAIR_COLOURS[4], hairStyle: "spiky", shirt: "#c4692b", trousers: "#4a3a2a", shoes: "#7a3e17" },
+  },
+  {
+    name: "Tumble Tess",
+    colour: PLAYER_COLOURS[2],
+    look: { ...BASE, skin: SKIN_TONES[0], hair: HAIR_COLOURS[2], hairStyle: "bun", shirt: "#2bb673", shoes: "#f4f1e8" },
+  },
+  {
+    name: "Old Pete",
+    colour: PLAYER_COLOURS[3],
+    look: { ...BASE, skin: SKIN_TONES[4], hair: HAIR_COLOURS[4], hairStyle: "quiff", shirt: "#8e44c9", trousers: "#222831" },
+  },
+];
+
+const BEST_KEY = "memgolf.best.v1";
+
+export function loadBest(course: string): { total: number; diff: number } | null {
+  try {
+    const all = JSON.parse(localStorage.getItem(BEST_KEY) ?? "{}");
+    return all[course] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Save if it beats the stored best. Returns true for a new best. */
+export function saveBest(course: string, total: number, diff: number): boolean {
+  try {
+    const all = JSON.parse(localStorage.getItem(BEST_KEY) ?? "{}");
+    if (all[course] && all[course].total <= total) return false;
+    all[course] = { total, diff };
+    localStorage.setItem(BEST_KEY, JSON.stringify(all));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function medalFor(diff: number): { icon: string; name: string } {
+  if (diff <= -6) return { icon: "🥇", name: "Gold" };
+  if (diff <= 0) return { icon: "🥈", name: "Silver" };
+  return { icon: "🥉", name: "Bronze" };
 }

@@ -8,7 +8,8 @@ import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
-import { DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
+import CpuController from "./ai/CpuController";
+import { CPU_PLAYERS, DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
@@ -63,9 +64,14 @@ export default function Game() {
     const q = new URLSearchParams(window.location.search);
     const n = Number(q.get("hole"));
     const np = Number(q.get("players"));
-    if (n >= 1 || np >= 1) {
+    const cpuLevel = q.get("cpu") as "easy" | "medium" | "hard" | null;
+    const cpus = Number(q.get("cpus") ?? (cpuLevel ? 1 : 0));
+    if (n >= 1 || np >= 1 || cpus >= 1) {
       const players = (loadSavedPlayers() ?? DEFAULT_PLAYERS).slice(0, Math.max(1, Math.min(4, np || 1)));
       while (players.length < (np || 1)) players.push(DEFAULT_PLAYERS[players.length]);
+      for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: cpuLevel ?? "medium" });
+      // ?cpuonly: every player is a CPU (for testing).
+      if (q.has("cpuonly")) players.forEach((p, i) => (players[i] = { ...p, cpu: p.cpu ?? cpuLevel ?? "medium" }));
       useGame.getState().startGame(players);
       if (n >= 1) useGame.getState().goToHole(n - 1);
     }
@@ -98,6 +104,7 @@ export default function Game() {
             ))}
             <TurnReferee />
             <Crates />
+            <CpuController />
             <PowerFx />
           </Physics>
         </Suspense>

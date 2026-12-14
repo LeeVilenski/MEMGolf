@@ -106,7 +106,7 @@ export function AimControls() {
         return;
       }
       const g = useGame.getState();
-      if (g.phase !== "ready" || g.overview) return;
+      if (g.phase !== "ready" || g.overview || g.players[g.current]?.cpu) return;
       const ball = ballWorld();
       if (!ball) return;
       const bs = toScreen(ball);

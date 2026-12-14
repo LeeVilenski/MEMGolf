@@ -786,3 +786,28 @@ body {
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
+
+.menu-best {
+  font-weight: 800;
+  color: #7a3e17;
+}
+
+.menu-cpus {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.sc-medal {
+  font-weight: 800;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.medal-icon {
+  font-size: 22px;
+}
+
+.new-best {
+  color: #c0392b;
+}

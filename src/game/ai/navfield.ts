@@ -1,0 +1,266 @@
+// "How far is it to the cup from here, going round the walls?" — a distance map
+// over the hole, used by CPU players to judge where a putt leaves them.
+import type { HoleDef, Vec3 } from "../holes/types";
+import { BALL_RADIUS } from "../constants";
+
+const CELL = 0.25;
+/** Each unit along a bare plank "feels" this long to the CPU. */
+const PLANK_COST = 3;
+
+export interface NavField {
+  /** Distance to the cup by the walkable route, or Infinity if off the course. */
+  distAt: (x: number, z: number) => number;
+  /** A point a short way along the best route from (x, z) — used to pick an aim line. */
+  lookAhead: (x: number, z: number, maxDist: number) => Vec3 | null;
+}
+
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const l2 = dx * dx + dz * dz || 1e-9;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+export function buildNavField(hole: HoleDef): NavField {
+  // Bounds
+  let x1 = Infinity;
+  let z1 = Infinity;
+  let x2 = -Infinity;
+  let z2 = -Infinity;
+  for (const p of hole.pieces) {
+    if (p.kind === "floor") {
+      x1 = Math.min(x1, p.center[0] - p.size[0] / 2);
+      x2 = Math.max(x2, p.center[0] + p.size[0] / 2);
+      z1 = Math.min(z1, p.center[2] - p.size[1] / 2);
+      z2 = Math.max(z2, p.center[2] + p.size[1] / 2);
+    } else if (p.kind === "strip") {
+      for (const q of [p.from, p.to]) {
+        x1 = Math.min(x1, q[0] - 1);
+        x2 = Math.max(x2, q[0] + 1);
+        z1 = Math.min(z1, q[2] - 1);
+        z2 = Math.max(z2, q[2] + 1);
+      }
+    }
+  }
+  x1 -= 1;
+  z1 -= 1;
+  x2 += 1;
+  z2 += 1;
+  const nx = Math.ceil((x2 - x1) / CELL);
+  const nz = Math.ceil((z2 - z1) / CELL);
+  const idx = (i: number, j: number) => j * nx + i;
+  const cx = (i: number) => x1 + (i + 0.5) * CELL;
+  const cz = (j: number) => z1 + (j + 0.5) * CELL;
+
+  const onFloor = (x: number, z: number) =>
+    hole.pieces.some(
+      (p) => p.kind === "floor" && Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2,
+    );
+
+  // Walkable cells: on a floor or plank/ramp, not inside a wall or post.
+  const walk = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const x = cx(i);
+      const z = cz(j);
+      let ok = false;
+      let plankCell = false;
+      for (const p of hole.pieces) {
+        if (p.kind === "floor") {
+          if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) ok = true;
+        } else if (p.kind === "strip") {
+          if (segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {
+            ok = true;
+            // Narrow railless planks are risky: count them as a longer way round.
+            if (p.style === "plank" && !onFloor(x, z)) plankCell = true;
+          }
+        }
+        if (ok && !plankCell) break;
+      }
+      if (!ok) continue;
+      for (const p of hole.pieces) {
+        if (p.kind === "wall") {
+          const t = (p.thickness ?? 0.34) / 2 + BALL_RADIUS;
+          if (segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) < t) ok = false;
+        } else if (p.kind === "post") {
+          if (Math.hypot(x - p.at[0], z - p.at[2]) < p.radius + BALL_RADIUS) ok = false;
+        }
+        if (!ok) break;
+      }
+      if (ok) walk[idx(i, j)] = plankCell ? 3 : 1;
+    }
+  }
+
+  const cellOf = (x: number, z: number) => {
+    const i = Math.floor((x - x1) / CELL);
+    const j = Math.floor((z - z1) / CELL);
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return -1;
+    return idx(i, j);
+  };
+  /** Nearest walkable cell to a point (within a small radius). */
+  const nearestWalk = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    if (c >= 0 && walk[c]) return c;
+    const i0 = Math.floor((x - x1) / CELL);
+    const j0 = Math.floor((z - z1) / CELL);
+    let best = -1;
+    let bd = Infinity;
+    for (let dj = -3; dj <= 3; dj++)
+      for (let di = -3; di <= 3; di++) {
+        const i = i0 + di;
+        const j = j0 + dj;
+        if (i < 0 || j < 0 || i >= nx || j >= nz || !walk[idx(i, j)]) continue;
+        const d = di * di + dj * dj;
+        if (d < bd) {
+          bd = d;
+          best = idx(i, j);
+        }
+      }
+    return best;
+  };
+
+  // Shortcuts that teleport the ball: mine shafts, and ride-on carts.
+  const links: { from: number; to: number; cost: number }[] = [];
+  for (const p of hole.pieces) {
+    if (p.kind === "tunnel") {
+      const a = nearestWalk(p.entrance[0], p.entrance[2]);
+      const b = nearestWalk(p.exit[0] + p.exitDir[0] * 0.5, p.exit[2] + p.exitDir[1] * 0.5);
+      if (a >= 0 && b >= 0) links.push({ from: a, to: b, cost: 0.5 });
+    } else if (p.kind === "ridecart") {
+      // The cart's pick-up spot is "walkable" and leads to the drop-off ledge.
+      const pick = cellOf(p.from[0], p.from[2]);
+      if (pick >= 0) {
+        walk[pick] = 2;
+        const drop = nearestWalk(p.to[0] + p.dumpDir[0] * 1.0, p.to[2] + p.dumpDir[1] * 1.0);
+        if (drop >= 0) links.push({ from: pick, to: drop, cost: 1 });
+      }
+    }
+  }
+
+  // Dijkstra outwards from the cup.
+  const dist = new Float32Array(nx * nz).fill(Infinity);
+  const start = nearestWalk(hole.cup[0], hole.cup[2]);
+  if (start >= 0) {
+    dist[start] = 0;
+    // Simple binary heap.
+    const heap: number[] = [start];
+    const push = (n: number) => {
+      heap.push(n);
+      let k = heap.length - 1;
+      while (k > 0) {
+        const pk = (k - 1) >> 1;
+        if (dist[heap[pk]] <= dist[heap[k]]) break;
+        [heap[pk], heap[k]] = [heap[k], heap[pk]];
+        k = pk;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        let k = 0;
+        for (;;) {
+          const l = 2 * k + 1;
+          const r = l + 1;
+          let m = k;
+          if (l < heap.length && dist[heap[l]] < dist[heap[m]]) m = l;
+          if (r < heap.length && dist[heap[r]] < dist[heap[m]]) m = r;
+          if (m === k) break;
+          [heap[m], heap[k]] = [heap[k], heap[m]];
+          k = m;
+        }
+      }
+      return top;
+    };
+    const seen = new Uint8Array(nx * nz);
+    const D = [
+      [1, 0, 1],
+      [-1, 0, 1],
+      [0, 1, 1],
+      [0, -1, 1],
+      [1, 1, Math.SQRT2],
+      [1, -1, Math.SQRT2],
+      [-1, 1, Math.SQRT2],
+      [-1, -1, Math.SQRT2],
+    ];
+    while (heap.length) {
+      const n = pop();
+      if (seen[n]) continue;
+      seen[n] = 1;
+      const i = n % nx;
+      const j = (n - i) / nx;
+      for (const [di, dj, c] of D) {
+        const a = i + di;
+        const b = j + dj;
+        if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+        const m = idx(a, b);
+        if (!walk[m]) continue;
+        const nd = dist[n] + c * CELL * (walk[m] === 3 ? PLANK_COST : 1);
+        if (nd < dist[m]) {
+          dist[m] = nd;
+          push(m);
+        }
+      }
+      // Reverse links: reaching the link's exit means its entrance is that close too.
+      for (const l of links) {
+        if (l.to === n && dist[n] + l.cost < dist[l.from]) {
+          dist[l.from] = dist[n] + l.cost;
+          push(l.from);
+        }
+      }
+    }
+  }
+
+  const distAt = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    if (c >= 0 && walk[c]) return dist[c];
+    const n = nearestWalk(x, z);
+    return n >= 0 ? dist[n] + 0.1 : Infinity;
+  };
+
+  const lookAhead = (x: number, z: number, maxDist: number): Vec3 | null => {
+    let c = nearestWalk(x, z);
+    if (c < 0 || !isFinite(dist[c])) return null;
+    const sx = x;
+    const sz = z;
+    let last: Vec3 | null = null;
+    for (let step = 0; step < 400; step++) {
+      const i = c % nx;
+      const j = (c - i) / nx;
+      // Walk downhill on the distance map.
+      let best = c;
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const a = i + di;
+          const b = j + dj;
+          if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+          const m = idx(a, b);
+          if (walk[m] && dist[m] < dist[best]) best = m;
+        }
+      if (best === c) break;
+      c = best;
+      const bi = c % nx;
+      const bj = (c - bi) / nx;
+      const px = cx(bi);
+      const pz = cz(bj);
+      if (Math.hypot(px - sx, pz - sz) > maxDist) break;
+      // Stop once the straight line from the ball would cut through a wall.
+      if (!clearLine(sx, sz, px, pz)) break;
+      last = [px, 0, pz];
+    }
+    return last;
+  };
+
+  const clearLine = (ax: number, az: number, bx: number, bz: number) => {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL * 0.5));
+    for (let k = 1; k <= n; k++) {
+      const c = cellOf(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
+      if (c < 0 || !walk[c]) return false;
+    }
+    return true;
+  };
+
+  return { distAt, lookAhead };
+}

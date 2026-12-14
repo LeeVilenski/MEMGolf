@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { useGame } from "./store";
 import {
+  CPU_PLAYERS,
   DEFAULT_PLAYERS,
+  loadBest,
+  medalFor,
+  type CpuLevel,
   HAIR_COLOURS,
   HAIR_STYLES,
   SKIN_TONES,
@@ -37,8 +41,21 @@ export default function Menu() {
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
   const [editing, setEditing] = useState<number | null>(null);
+  const [cpus, setCpus] = useState(0);
+  const [level, setLevel] = useState<CpuLevel>("medium");
+  const [best, setBest] = useState<{ total: number; diff: number } | null>(null);
 
   useEffect(() => {
+    setBest(loadBest("wild-west"));
+    try {
+      const c = JSON.parse(localStorage.getItem("memgolf.cpu.v1") ?? "null");
+      if (c) {
+        setCpus(c.cpus ?? 0);
+        setLevel(c.level ?? "medium");
+      }
+    } catch {
+      /* ignore */
+    }
     const saved = loadSavedPlayers();
     if (saved) {
       const merged = DEFAULT_PLAYERS.map((d, i) => saved[i] ?? d);
@@ -59,6 +76,14 @@ export default function Menu() {
   const start = () => {
     const players = active.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
     savePlayers(players);
+    if (mode === "solo") {
+      for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: level });
+      try {
+        localStorage.setItem("memgolf.cpu.v1", JSON.stringify({ cpus, level }));
+      } catch {
+        /* ignore */
+      }
+    }
     startGame(players);
   };
 
@@ -68,7 +93,15 @@ export default function Menu() {
         <div className="menu-title">
           MEM<span>Golf</span>
         </div>
-        <div className="menu-sub">Wild West · 18 holes · Par 55</div>
+        <div className="menu-sub">
+          Wild West · 18 holes · Par 55
+          {best && (
+            <span className="menu-best">
+              {" "}
+              · Best {best.total} ({best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) {medalFor(best.diff).icon}
+            </span>
+          )}
+        </div>
 
         <div className="menu-row">
           <button className={`seg ${mode === "solo" ? "on" : ""}`} onClick={() => setMode("solo")}>
@@ -81,6 +114,30 @@ export default function Menu() {
             Online <small>soon</small>
           </button>
         </div>
+
+        {mode === "solo" && (
+          <>
+            <div className="menu-row">
+              <span className="menu-label">CPU opponents</span>
+              {[0, 1, 2, 3].map((k) => (
+                <button key={k} className={`seg small ${cpus === k ? "on" : ""}`} onClick={() => setCpus(k)}>
+                  {k === 0 ? "None" : k}
+                </button>
+              ))}
+            </div>
+            {cpus > 0 && (
+              <div className="menu-row">
+                <span className="menu-label">Difficulty</span>
+                {(["easy", "medium", "hard"] as CpuLevel[]).map((l) => (
+                  <button key={l} className={`seg small ${level === l ? "on" : ""}`} onClick={() => setLevel(l)}>
+                    {l[0].toUpperCase() + l.slice(1)}
+                  </button>
+                ))}
+                <span className="menu-cpus">vs {CPU_PLAYERS.slice(0, cpus).map((c) => c.name).join(", ")}</span>
+              </div>
+            )}
+          </>
+        )}
 
         {mode === "local" && (
           <div className="menu-row">

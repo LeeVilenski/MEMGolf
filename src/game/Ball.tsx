@@ -445,6 +445,7 @@ export function TurnReferee() {
   }, []);
 
   useBeforePhysicsStep(() => {
+    gameRefs.physTime += PHYSICS_STEP;
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
     if (g.phase !== "rolling" && g.phase !== "effect") {

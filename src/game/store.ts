@@ -156,6 +156,12 @@ export function scoreName(strokes: number, par: number): string {
   return `+${diff}`;
 }
 
+/** Pass-the-phone screen only between different humans; CPUs just play. */
+function turnPhase(players: Player[], next: number): Phase {
+  if (players[next]?.cpu) return "ready";
+  return players.filter((p) => !p.cpu).length > 1 ? "handover" : "ready";
+}
+
 /** Honours: best score on the previous hole tees off first (ties keep the old order). */
 function honours(order: number[], scores: (number | null)[][], prevHole: number) {
   if (prevHole < 0) return order.slice();
@@ -179,7 +185,7 @@ export const useGame = create<GameState>((set, get) => {
       balls,
       order,
       current: first,
-      phase: (s.players.length > 1 ? "handover" : "ready") as Phase,
+      phase: turnPhase(s.players, first),
       power: 0,
       toast: null,
       overview: false,
@@ -329,7 +335,7 @@ export const useGame = create<GameState>((set, get) => {
         crates,
         usedThisTurn: false,
         current: next,
-        phase: s.players.length > 1 ? "handover" : "ready",
+        phase: turnPhase(s.players, next),
         turnId,
       });
     },

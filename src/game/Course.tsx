@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -31,6 +31,7 @@ import RideCart from "./RideCart";
 import { OBSTACLE_GROUPS } from "./groups";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
+import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 
 const FLOOR_THICKNESS = 0.5;
@@ -295,6 +296,12 @@ function Mover({ piece }: { piece: MoverPiece }) {
     return new THREE.Vector3(dir.z, 0, -dir.x); // up × dir
   }, [from, to]);
   const time = useRef(0);
+  useKinematicTrack(body, time, (tt) => {
+    const t = ((tt / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
+    const k = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
+    const p = from.clone().lerp(to, k);
+    return { p: { x: p.x, y: p.y + h / 2 + (isWeed ? 0.02 : 0.06), z: p.z } };
+  });
   useBeforePhysicsStep(() => {
     if (!body.current) return;
     time.current += PHYSICS_STEP;
@@ -583,6 +590,10 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
     e.set(0, time.current * piece.speed, 0);
     q.setFromEuler(e);
     body.current.setNextKinematicRotation(q);
+  });
+  useKinematicTrack(body, time, (t) => {
+    const r = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t * piece.speed, 0));
+    return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
   });
 
   return (

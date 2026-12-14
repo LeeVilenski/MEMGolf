@@ -8,6 +8,7 @@ import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody }
 import type { RideCartPiece } from "./holes/types";
 import { PALETTE, toon } from "./materials";
 import { gameRefs } from "./refs";
+import { useKinematicTrack } from "./kinematics";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 
 // Cart dimensions (local: x along the track, z across it, origin at the top-centre / rim).
@@ -45,6 +46,17 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
   }, [piece.from, piece.to, piece.dumpDir]);
 
   const state = useRef({ stage: "waitA" as Stage, t: 0, carrying: false });
+  // Shuttle clock (paused while tipping) so CPU practice runs can predict where the cart will be.
+  const cycle = useRef(0);
+  useKinematicTrack(body, cycle, (t) => {
+    const P = 2 * (wait + piece.travel);
+    const m = ((t % P) + P) % P;
+    const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.min(1, Math.max(0, x)) * Math.PI);
+    const along =
+      m < wait ? 0 : m < wait + piece.travel ? ease((m - wait) / piece.travel) : m < 2 * wait + piece.travel ? 1 : 1 - ease((m - 2 * wait - piece.travel) / piece.travel);
+    const p = geo.a.clone().lerp(geo.b, along);
+    return { p: { x: p.x, y: p.y, z: p.z }, q: { x: geo.qYaw.x, y: geo.qYaw.y, z: geo.qYaw.z, w: geo.qYaw.w } };
+  });
   const pos = useMemo(() => new THREE.Vector3(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const qTip = useMemo(() => new THREE.Quaternion(), []);
@@ -60,6 +72,7 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     if (!cart) return;
     const s = state.current;
     s.t += dt;
+    if (s.stage !== "tipOut" && s.stage !== "hold" && s.stage !== "tipBack") cycle.current += dt;
 
     // Which ball (if any) is inside the cart?
     let insidePlayer = -1;
@@ -146,6 +159,8 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     function next(stage: Stage) {
       s.stage = stage;
       s.t = 0;
+      if (stage === "waitA") cycle.current = 0;
+      if (stage === "waitB") cycle.current = wait + piece.travel;
     }
   });
 
