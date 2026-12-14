@@ -92,7 +92,7 @@ function lastChanceWaterfall(): HoleDef {
 function mineShaftHole(): HoleDef {
   const chute = plank([-3.8, 0, 6.2], [3.8, 0, -5.8], 0.62);
   return lane("The Mine Shaft", 7, [-3.8, 0, 7.2], [3.7, 0, -7.2], [
-    ...base([chute, ...wall([-1.5, 6], [-1.5, -2]), ...wall([-1.5, -2], [4.8, -2]),
+    ...base([chute, ...wall([-1.5, 6], [-1.5, -2], { cut: [chute] }), ...wall([-1.5, -2], [4.8, -2]),
       ...wall([-4.8, 1], [-2.5, 1]), ...wall([-2.5, 1], [-2.5, -6]),
       minecart([-3.7, 0, -0.8], [3.6, 0, -0.8], 4.4),
       barrel(2.8, 4.1), rock(-3.4, -4.8)]),
@@ -128,7 +128,7 @@ function goldRushExpress(): HoleDef {
 function wantedMan(): HoleDef {
   const cut = plank([-3.7, 0, 5.8], [3.6, 0, -5.7], 0.65);
   return lane("The Wanted Man", 10, [-3.7, 0, 7.2], [3.6, 0, -7.2], [
-    ...base([cut, ...wall([-1.2, 6], [-1.2, -1]), ...wall([-1.2, -1], [4.8, -1]),
+    ...base([cut, ...wall([-1.2, 6], [-1.2, -1], { cut: [cut] }), ...wall([-1.2, -1], [4.8, -1], { cut: [cut] }),
       ...wall([-4.8, 2], [-2.5, 2]), ...wall([-2.5, 2], [-2.5, -6]),
       barrel(2.5, 3.8), barrel(2.5, -4.2), spinner(0, -5.2, 1.1, -1.4)]),
     sign(-3.7, 8.1, "SHERIFF'S OFFICE"),
@@ -149,7 +149,7 @@ function banditAmbush(): HoleDef {
 function jailbreak(): HoleDef {
   const cut = plank([-3.5, 0, 6.0], [3.5, 0, -6.0], 0.58);
   return lane("The Jailbreak", 12, [-3.5, 0, 7.2], [3.5, 0, -7.2], [
-    ...base([cut, ...wall([-1.5, 6], [-1.5, -2]), ...wall([-1.5, -2], [4.8, -2]),
+    ...base([cut, ...wall([-1.5, 6], [-1.5, -2], { cut: [cut] }), ...wall([-1.5, -2], [4.8, -2], { cut: [cut] }),
       ...wall([-4.8, 2], [-2.6, 2]), ...wall([-2.6, 2], [-2.6, -6]),
       barrel(2.5, 4.0), barrel(-3.5, -4.2), spinner(0, -4.8, 1.1, 1.2)]),
     sign(-3.7, 8.1, "JAIL — NO ESCAPE"),
@@ -210,7 +210,7 @@ function trestle(): HoleDef {
     ...wall([-5, 9], [-1.4, 9]), ...wall([1.4, 3], [5, 3]),
     ...wall([-1.4, 9], [-1.4, 3]), ...wall([1.4, 3], [1.4, -9]),
     ...wall([-5, -9], [5, -9]), bridge, jump,
-    rock(-3.4, 1.0), rock(3.4, -1.2), sign(0, 8.1, "HIGH TREstLE"),
+    rock(-3.4, 1.0), rock(3.4, -1.2), sign(0, 8.1, "HIGH TRESTLE"),
   ], "The central kicker clears the ravine if you judge the power.");
 }
 
@@ -224,7 +224,7 @@ function sunsetShowdown(): HoleDef {
       cactus(-3.7, -4.8), barrel(3.7, 4.5), spinner(0, -5.8, 1.1, -1.1)]),
     sign(0, 8.1, "SUNSET SHOWDOWN"),
     arch(3.7, -7.5, Math.PI / 2, 1.25),
-  ], "The long diagonal plank is the one-shot shortcut — commit to the line.", 4);
+  ], "The long diagonal plank is the one-shot shortcut — commit to the line.");
 }
 
 export const WILD_WEST: HoleDef[] = [
