@@ -16,7 +16,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 ## Modes
 
 - **Solo** – just you and the course.
-- **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knocking someone in counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
+- **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). A hole stops at 10 strokes.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
 ## Controls

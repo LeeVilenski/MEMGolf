@@ -202,11 +202,11 @@ export default function Ball({ player }: { player: number }) {
     }
     rt.rollTime += delta;
 
-    // The current player's ball after their putt pays penalties; others don't.
-    const isShooter = player === g.current && g.phase === "rolling";
+    // Whoever's ball leaves the course pays the penalty — even if someone else knocked it off.
+    const isShooter = player === g.current;
     const sendBack = (text: string) => {
-      if (isShooter) g.penalty(player, 1, `${text}  +1`);
-      else g.showToast(`${g.players.length > 1 ? g.players[player].name + "'s ball: " : ""}${text}`);
+      const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
+      g.penalty(player, 1, `${who}${text}  +1`);
       placeAt(b, state.lastRest);
       rt.moving = false;
       rt.stuckInWater = 0;
