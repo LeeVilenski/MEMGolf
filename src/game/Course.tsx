@@ -954,6 +954,9 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
   const neon = hole.course === "neon-frontier";
+  const environmentFloor = useMemo(() => neon
+    ? new THREE.MeshStandardMaterial({ color: "#11102b", emissive: "#241044", emissiveIntensity: 0.35, roughness: 0.92 })
+    : toon(PALETTE.desert), [neon]);
   const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   return (
@@ -961,7 +964,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
       {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
       <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
         <CuboidCollider args={[200, 0.5, 200]} />
-        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
+        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={environmentFloor} receiveShadow>
           <planeGeometry args={[400, 400]} />
         </mesh>
       </RigidBody>
