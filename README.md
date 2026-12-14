@@ -21,21 +21,21 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Power-ups
 
-Roll over a **?** crate to collect one (carry up to 2, kept between holes; crates come back after a couple of turns). Use **one per turn, before you putt**, from the tray by the dial.
+Roll over a **?** crate to collect one (carry up to 2, kept between holes; crates come back after a couple of turns). Use **one per turn** from the tray by the dial — before you putt, or **while your ball is still rolling** (the tray glows: wait until you're right next to someone, then hit it).
 
 | | Power-up | What it does |
 |---|---|---|
-| 💣 | Bomb | Drops on an opponent's ball and blasts it — maybe off the course (+1 to them) |
+| 💣 | Bomb | Explodes on your ball: anything right next to it is launched sky-high — maybe off the course (+1 to them) |
 | ⚡ | Lightning | Zaps every opponent ball near yours away from you at speed |
 | 🧊 | Freeze | Opponent's next putt is capped at half power |
 | 🌫️ | Fog | Opponent can't see their aim arrow next turn |
 | 🔄 | Swap | Swap places with an opponent's ball |
 | 🛡️ | Shield | Put it up in advance: blocks attacks until your next turn |
-| 🦘 | Spring | Tap JUMP while your ball rolls to hop over trouble |
+| 🦘 | Spring | Use mid-roll to hop over trouble (or arm it before the shot for a JUMP button) |
 | 🎈 | Ballgrow | Giant ball for this shot — bowls others over (too big for the cup!) |
 | 🧲 | Magnet | The cup pulls your ball in hard this shot |
 | 👻 | Ghost | Your ball goes straight through walls this shot |
-| ⏪ | Rewind | Undo your last shot (stroke refunded) |
+| ⏪ | Rewind | Undo your shot — even mid-roll as it heads for the edge — stroke refunded, go again |
 
 Solo games only give out the non-attack power-ups.
 

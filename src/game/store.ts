@@ -3,7 +3,8 @@ import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
 import { DEFAULT_PLAYERS, MAX_STROKES, type Player } from "./players";
 import { MAX_CARRIED, POWER_UPS, cratesFor, rollPowerUp, type Crate, type PowerUpId } from "./powerups";
-import { applyLightning, applyRewind, applySwap, canTarget } from "./powerFx";
+import { gameRefs } from "./refs";
+import { applyBombAt, applyLightning, applyRewind, applySwap, canTarget, springJump } from "./powerFx";
 
 /**
  * menu      – setup screen
@@ -405,7 +406,10 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       const me = s.current;
       const kind = s.inventory[me]?.[slot];
-      if (!kind || s.usedThisTurn || s.phase !== "ready") return false;
+      // Usable on your turn: before you putt, or while your shot is still rolling.
+      const rolling = s.phase === "rolling";
+      if (!kind || s.usedThisTurn || !(s.phase === "ready" || rolling)) return false;
+      if (s.balls[me].holed) return false;
       const def = POWER_UPS[kind];
       if (def.needsTarget && (target === undefined || !canTarget(kind, me, target))) return false;
       if (kind === "rewind" && !s.prevShot[me]) return false;
@@ -427,8 +431,14 @@ export const useGame = create<GameState>((set, get) => {
       }
 
       switch (kind) {
-        case "shield":
         case "spring":
+          if (rolling) {
+            springJump(me);
+            set({ ...base, toast: toast("🦘 Boing!") });
+            return true;
+          }
+        // falls through: armed for the coming shot (JUMP button)
+        case "shield":
         case "ballgrow":
         case "ghost":
         case "magnet": {
@@ -459,25 +469,35 @@ export const useGame = create<GameState>((set, get) => {
           balls[me] = { ...balls[me], strokes: prev.strokes, lastRest: prev.pos };
           const prevShot = s.prevShot.slice();
           prevShot[me] = null;
-          set({ ...base, balls, prevShot, toast: toast("⏪ Rewound your last shot"), fx: { id: ++fxCounter, kind: "rewind", from: me, targets: [] } });
+          // Then it's your shot again.
+          set({
+            ...base,
+            balls,
+            prevShot,
+            phase: "effect",
+            toast: toast(rolling ? "⏪ Shot rewound — go again" : "⏪ Rewound your last shot"),
+            fx: { id: ++fxCounter, kind: "rewind", from: me, targets: [] },
+          });
           return true;
         }
         case "lightning": {
           const hit = applyLightning(me, s.effects);
           set({
             ...base,
-            phase: hit.length ? "effect" : s.phase,
+            phase: hit.length && !rolling ? "effect" : s.phase,
             toast: toast(hit.length ? `⚡ Zapped ${hit.map(name).join(" & ")}!` : "⚡ Nobody in range!"),
             fx: { id: ++fxCounter, kind: "lightning", from: me, targets: hit },
           });
           return true;
         }
         case "bomb": {
+          const at = gameRefs.balls.get(me)?.body?.translation();
+          const hit = applyBombAt(me, s.effects);
           set({
             ...base,
-            phase: "effect",
-            toast: toast(`💣 Incoming on ${name(target!)}!`),
-            fx: { id: ++fxCounter, kind: "bomb", from: me, targets: [target!] },
+            phase: hit.length && !rolling ? "effect" : s.phase,
+            toast: toast(hit.length ? `💣 BOOM! ${hit.map(name).join(" & ")} blasted!` : "💣 BOOM! (nobody close enough)"),
+            fx: { id: ++fxCounter, kind: "bomb", from: me, targets: hit, at: at ? [at.x, at.y, at.z] : undefined },
           });
           return true;
         }

@@ -6,8 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGame, type FxEvent } from "./store";
 import { gameRefs } from "./refs";
 import { toon } from "./materials";
-import { applyBomb } from "./powerFx";
-import { LIGHTNING_RANGE } from "./powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE } from "./powerups";
 
 // ---------------------------------------------------------------- crates
 
@@ -142,90 +141,59 @@ function Lightning({ fx, onDone }: { fx: FxEvent; onDone: () => void }) {
   );
 }
 
+/** Explosion on the player's ball (the blast itself is applied in the store). */
 function Bomb({ fx, onDone }: { fx: FxEvent; onDone: () => void }) {
   const t = useRef(0);
-  const blasted = useRef(false);
-  const bomb = useRef<THREE.Group>(null);
   const boom = useRef<THREE.Mesh>(null);
   const smoke = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Mesh>(null);
   const boomMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ff8a1f", transparent: true, depthWrite: false }), []);
+  const coreMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#fff1a8", transparent: true, depthWrite: false }), []);
   const smokeMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#5a4a3a", transparent: true, depthWrite: false }), []);
-  const target = fx.targets[0];
-  const start = useMemo(() => ballPos(target), [target]);
-  const FALL = 0.8;
-
-  useEffect(() => {
-    gameRefs.fxBusy = true;
-    return () => {
-      gameRefs.fxBusy = false;
-    };
-  }, []);
+  const ringMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ff8a1f", transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+    [],
+  );
+  const at = useMemo(() => new THREE.Vector3(...(fx.at ?? [0, -50, 0])), [fx.at]);
 
   useFrame((_, dt) => {
     t.current += dt;
-    const k = t.current;
-    const now = ballPos(target) ?? start;
-    if (!now) {
-      gameRefs.fxBusy = false;
-      onDone();
-      return;
+    const e = t.current;
+    if (boom.current) {
+      boom.current.visible = e < 0.45;
+      boom.current.scale.setScalar(0.3 + e * 5);
+      boomMat.opacity = Math.max(0, 1 - e * 2.3);
+      coreMat.opacity = Math.max(0, 1 - e * 4);
     }
-    if (bomb.current) {
-      if (k < FALL) {
-        bomb.current.visible = true;
-        const f = k / FALL;
-        bomb.current.position.set(now.x, now.y + 7 * (1 - f * f) + 0.1, now.z);
-        bomb.current.rotation.z = k * 6;
-      } else bomb.current.visible = false;
+    if (smoke.current) {
+      smoke.current.visible = e < 1.4;
+      smoke.current.scale.setScalar(0.6 + e * 2);
+      smoke.current.position.y = at.y + 0.3 + e * 0.9;
+      smokeMat.opacity = Math.max(0, 0.6 - e * 0.45);
     }
-    if (k >= FALL && !blasted.current) {
-      blasted.current = true;
-      applyBomb(target, useGame.getState().effects);
-      if (boom.current) boom.current.position.copy(now);
-      if (smoke.current) smoke.current.position.copy(now);
+    if (ring.current) {
+      ring.current.scale.setScalar(0.2 + Math.min(1, e * 4));
+      ringMat.opacity = Math.max(0, 0.8 - e * 1.3);
     }
-    if (blasted.current) {
-      const e = k - FALL;
-      if (boom.current) {
-        boom.current.visible = e < 0.5;
-        boom.current.scale.setScalar(0.3 + e * 4);
-        boomMat.opacity = Math.max(0, 1 - e * 2);
-      }
-      if (smoke.current) {
-        smoke.current.visible = e < 1.2;
-        smoke.current.scale.setScalar(0.5 + e * 2.2);
-        smoke.current.position.y += dt * 0.8;
-        smokeMat.opacity = Math.max(0, 0.6 - e * 0.5);
-      }
-      if (e > 0.15) gameRefs.fxBusy = false;
-      if (e > 1.3) onDone();
-    }
+    if (e > 1.5) onDone();
   });
 
   return (
-    <>
-      <group ref={bomb} visible={false}>
-        <mesh material={toon("#1d1d22")} castShadow>
-          <sphereGeometry args={[0.2, 14, 10]} />
+    <group>
+      <mesh ref={boom} position={at} material={boomMat}>
+        <icosahedronGeometry args={[0.5, 1]} />
+        <mesh material={coreMat} scale={0.6}>
+          <icosahedronGeometry args={[0.5, 1]} />
         </mesh>
-        <mesh position={[0, 0.22, 0]} material={toon("#8a8a90")}>
-          <cylinderGeometry args={[0.06, 0.06, 0.08, 8]} />
-        </mesh>
-        <mesh position={[0, 0.32, 0]} material={toon("#c9a36b")}>
-          <cylinderGeometry args={[0.015, 0.015, 0.14, 4]} />
-        </mesh>
-        <mesh position={[0, 0.4, 0]}>
-          <sphereGeometry args={[0.04, 6, 6]} />
-          <meshBasicMaterial color="#ffcc33" />
-        </mesh>
-      </group>
-      <mesh ref={boom} visible={false} material={boomMat}>
+      </mesh>
+      <mesh ref={smoke} position={at} material={smokeMat}>
         <icosahedronGeometry args={[0.5, 1]} />
       </mesh>
-      <mesh ref={smoke} visible={false} material={smokeMat}>
-        <icosahedronGeometry args={[0.5, 1]} />
+      <mesh ref={ring} position={[at.x, at.y - 0.07, at.z]} rotation={[-Math.PI / 2, 0, 0]} material={ringMat}>
+        <ringGeometry args={[BOMB_RANGE - 0.12, BOMB_RANGE, 40]} />
       </mesh>
-    </>
+      <pointLight position={[at.x, at.y + 0.6, at.z]} color="#ff9a3a" intensity={25} distance={8} />
+    </group>
   );
 }
 

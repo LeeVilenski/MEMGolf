@@ -248,9 +248,11 @@ function PowerTray() {
   const showToast = useGame((s) => s.showToast);
   const [picking, setPicking] = useState<number | null>(null);
 
-  // JUMP button while a sprung ball is rolling.
-  if (phase === "rolling" && fx?.spring) {
-    return (
+  const holed = useGame((s) => s.balls[s.current]?.holed);
+  const rolling = phase === "rolling";
+  // An armed Spring gives a JUMP button while the ball rolls.
+  const jump =
+    rolling && fx?.spring ? (
       <button
         className="jump-btn"
         onPointerDown={(e) => {
@@ -261,9 +263,8 @@ function PowerTray() {
       >
         🦘 JUMP!
       </button>
-    );
-  }
-  if (phase !== "ready" || inv.length === 0) return null;
+    ) : null;
+  if (!(phase === "ready" || rolling) || holed || (inv.length === 0 && !jump)) return jump;
 
   const tap = (slot: number) => {
     const kind = inv[slot];
@@ -280,9 +281,21 @@ function PowerTray() {
 
   return (
     <>
-      <div className="power-tray">
+      {jump}
+      <div className={`power-tray ${rolling && !used ? "live" : ""}`}>
+        {rolling && !used && inv.length > 0 && <div className="power-live">Use it now?</div>}
         {inv.map((k, i) => (
-          <button key={i} className="power-btn" disabled={used} onClick={() => tap(i)}>
+          <button
+            key={i}
+            className="power-btn"
+            disabled={used}
+            onPointerDown={(e) => {
+              // Fire instantly mid-roll (a click waits for the finger to lift).
+              e.stopPropagation();
+              if (rolling) tap(i);
+            }}
+            onClick={() => !rolling && tap(i)}
+          >
             <span className="power-icon">{POWER_UPS[k].icon}</span>
             <span className="power-name">{POWER_UPS[k].name}</span>
           </button>

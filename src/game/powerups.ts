@@ -28,12 +28,12 @@ export interface PowerUpDef {
 }
 
 export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
-  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Blow an opponent's ball sky-high", attack: true, needsTarget: true, weight: 12 },
+  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Blast balls right next to yours sky-high", attack: true, needsTarget: false, weight: 12 },
   lightning: {
     id: "lightning",
     name: "Lightning",
     icon: "⚡",
-    blurb: "Zap every ball near yours away from you",
+    blurb: "Zap every ball within range away from yours",
     attack: true,
     needsTarget: false,
     weight: 12,
@@ -42,15 +42,16 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent can't see their aim next turn", attack: true, needsTarget: true, weight: 8 },
   swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with an opponent's ball", attack: true, needsTarget: true, weight: 6 },
   shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 10 },
-  spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Tap JUMP mid-roll to hop", attack: false, needsTarget: false, weight: 8 },
-  ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball this shot — bowl them over", attack: false, needsTarget: false, weight: 8 },
-  magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard this shot", attack: false, needsTarget: false, weight: 10 },
-  ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls this shot", attack: false, needsTarget: false, weight: 8 },
-  rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo your last shot", attack: false, needsTarget: false, weight: 8 },
+  spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Hop! Use it while rolling (or arm it before)", attack: false, needsTarget: false, weight: 8 },
+  ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball for the rest of this shot", attack: false, needsTarget: false, weight: 8 },
+  magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard", attack: false, needsTarget: false, weight: 10 },
+  ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls", attack: false, needsTarget: false, weight: 8 },
+  rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo the shot (even mid-roll)", attack: false, needsTarget: false, weight: 8 },
 };
 
 export const MAX_CARRIED = 2;
 export const LIGHTNING_RANGE = 4.5;
+export const BOMB_RANGE = 2.2;
 
 /** Random power-up from a crate. Solo games never roll attacks (nobody to hit). */
 export function rollPowerUp(solo: boolean): PowerUpId {

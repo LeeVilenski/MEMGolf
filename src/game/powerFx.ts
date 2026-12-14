@@ -2,7 +2,7 @@
 // store can call it directly.
 import { gameRefs, runtime } from "./refs";
 import { BALL_RADIUS } from "./constants";
-import { LIGHTNING_RANGE, type PowerUpId } from "./powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE, type PowerUpId } from "./powerups";
 import type { Vec3 } from "./holes/types";
 import type { Effects } from "./store";
 import { useGame } from "./store";
@@ -62,28 +62,35 @@ export function applyLightning(me: number, effects: Effects[]): number[] {
   return hit;
 }
 
-/** The bomb goes off on `target`: launch it, and shove anything close by. */
-export function applyBomb(target: number, effects: Effects[]) {
-  const tb = body(target);
-  if (!tb) return;
-  const c = tb.translation();
-  const a = Math.random() * Math.PI * 2;
-  const speed = 5 + Math.random() * 3;
-  tb.setLinvel({ x: Math.cos(a) * speed, y: 7.5, z: Math.sin(a) * speed }, true);
-  wake(target);
+/** The bomb goes off on your ball: anything close by gets launched up and away. */
+export function applyBombAt(me: number, effects: Effects[]): number[] {
+  const mine = body(me);
+  if (!mine) return [];
+  const c = mine.translation();
+  const hit: number[] = [];
   for (const [p] of gameRefs.balls) {
-    if (p === target || effects[p]?.shield) continue;
+    if (p === me || effects[p]?.shield) continue;
     const b = body(p);
     if (!b) continue;
     const t = b.translation();
-    const dx = t.x - c.x;
-    const dz = t.z - c.z;
+    let dx = t.x - c.x;
+    let dz = t.z - c.z;
     const d = Math.hypot(dx, dz);
-    if (d > 1.6 || d < 1e-3) continue;
-    const k = (1 - d / 1.6) * 6;
-    b.setLinvel({ x: (dx / d) * k, y: 2.5, z: (dz / d) * k }, true);
+    if (d > BOMB_RANGE) continue;
+    if (d < 1e-3) {
+      const a = Math.random() * Math.PI * 2;
+      dx = Math.cos(a);
+      dz = Math.sin(a);
+    } else {
+      dx /= d;
+      dz /= d;
+    }
+    const k = 5 + (1 - d / BOMB_RANGE) * 5;
+    b.setLinvel({ x: dx * k, y: 6 + (1 - d / BOMB_RANGE) * 3, z: dz * k }, true);
     wake(p);
+    hit.push(p);
   }
+  return hit;
 }
 
 export function applySwap(me: number, target: number) {
