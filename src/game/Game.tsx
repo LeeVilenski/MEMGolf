@@ -10,7 +10,7 @@ import Ball from "./Ball";
 import CameraRig from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
-import { Clouds, NeonWestBackdrop, SkyDome } from "./Scenery";
+import { NeonWestBackdrop, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
