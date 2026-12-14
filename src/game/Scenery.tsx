@@ -77,12 +77,12 @@ export function Clouds({ count = 14 }: { count?: number }) {
  */
 export function NeonWestBackdrop() {
   const mesas: [number, number, number, number, number, number, string][] = [
-    [-27, -1.8, -18, 13, 10, 8, "#a94f38"],
-    [-19, -1.9, 22, 17, 13, 10, "#c56a43"],
-    [25, -1.8, -22, 16, 12, 9, "#984638"],
-    [30, -1.9, 18, 19, 14, 11, "#bd6040"],
-    [-3, -2.0, -34, 22, 13, 10, "#7e3d3d"],
-    [4, -2.0, 34, 24, 15, 12, "#a64f3c"],
+    [-27, -1.2, -18, 13, 10, 8, "#a94f38"],
+    [-19, -1.2, 22, 17, 13, 10, "#c56a43"],
+    [25, -1.2, -22, 16, 12, 9, "#984638"],
+    [30, -1.2, 18, 19, 14, 11, "#bd6040"],
+    [-3, -1.2, -34, 22, 13, 10, "#7e3d3d"],
+    [4, -1.2, 34, 24, 15, 12, "#a64f3c"],
   ];
   return (
     <group>
@@ -100,7 +100,7 @@ export function NeonWestBackdrop() {
         </group>
       ))}
       {/* Distant saloon: foundations, timber facade, roof and glowing sign. */}
-      <group position={[-15, -2.1, -3]} rotation={[0, 0.22, 0]}>
+      <group position={[-15, -1.2, -3]} rotation={[0, 0.22, 0]}>
         <mesh position={[0, 2.0, 0]} castShadow>
           <boxGeometry args={[7.5, 4.0, 3.2]} />
           <meshToonMaterial color="#8c4527" />
@@ -122,7 +122,7 @@ export function NeonWestBackdrop() {
         <pointLight position={[0, 4.8, 2.4]} color="#ff4b91" intensity={5} distance={12} />
       </group>
       {/* Mine headframe, with a visible timber gantry and pulley. */}
-      <group position={[15, -2.1, 5]}>
+      <group position={[15, -1.2, 5]}>
         {[-2.0, 2.0].map((x) => (
           <mesh key={x} position={[x, 2.3, 0]} rotation={[0, 0, x < 0 ? -0.22 : 0.22]} castShadow>
             <boxGeometry args={[0.35, 5.2, 0.38]} />
@@ -143,7 +143,7 @@ export function NeonWestBackdrop() {
         </mesh>
       </group>
       {/* Carnival wheel on the far ridge: bright rim, spokes and gondolas. */}
-      <group position={[17, -1.6, -17]} rotation={[0, -0.18, 0]}>
+      <group position={[17, -1.2, -17]} rotation={[0, -0.18, 0]}>
         <mesh position={[0, 7.0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <torusGeometry args={[5.0, 0.22, 10, 48]} />
           <meshStandardMaterial color="#ffcb55" emissive="#ff8b2c" emissiveIntensity={1.0} />
@@ -171,7 +171,7 @@ export function NeonWestBackdrop() {
       </group>
       {/* Windmills and telegraph poles give the skyline scale. */}
       {[-23, 22].map((x, i) => (
-        <group key={x} position={[x, -1.9, i === 0 ? 10 : -5]}>
+        <group key={x} position={[x, -1.2, i === 0 ? 10 : -5]}>
           <mesh position={[0, 3.0, 0]}>
             <cylinderGeometry args={[0.18, 0.32, 6, 7]} />
             <meshToonMaterial color="#704327" />
