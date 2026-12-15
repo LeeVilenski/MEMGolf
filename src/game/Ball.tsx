@@ -327,7 +327,10 @@ export default function Ball({ player }: { player: number }) {
         ref={body}
         colliders={false}
         position={PARKED}
-        ccd
+        // Soft (predictive) CCD rather than full CCD: full CCD clamps a fast
+        // ball at its "impact" with the ground it is rolling on, so quick putts
+        // lost half their pace in a step and stuttered up slopes.
+        softCcdPrediction={0.3}
         linearDamping={BALL_LINEAR_DAMPING}
         angularDamping={0.4}
         canSleep={false}
