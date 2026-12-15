@@ -259,3 +259,196 @@ export function dimpleTexture(bump: boolean) {
     }
   });
 }
+
+// ---------------------------------------------------------------- wall surfaces
+// All tile horizontally; one repeat covers WALL_TILE metres of wall.
+
+/** Rough pine bark running along a log. */
+export function barkTexture() {
+  return canvasTexture("bark", 256, 64, (ctx) => {
+    ctx.fillStyle = "#7a4a26";
+    ctx.fillRect(0, 0, 256, 64);
+    for (let i = 0; i < 140; i++) {
+      const y = (i * 37) % 64;
+      const x = (i * 97) % 256;
+      ctx.fillStyle = ["#5e3519", "#8d5a30", "#6b3f1f", "#a06a3a"][i % 4];
+      ctx.fillRect(x, y, 30 + ((i * 13) % 50), 2 + (i % 3));
+    }
+    ctx.fillStyle = "rgba(30,15,5,0.45)";
+    for (let i = 0; i < 12; i++) {
+      ctx.beginPath();
+      ctx.ellipse((i * 71) % 256, (i * 29) % 64, 4, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** Sawn log end: rings. */
+export function logEndTexture() {
+  return canvasTexture("logend", 64, 64, (ctx) => {
+    ctx.fillStyle = "#5e3519";
+    ctx.fillRect(0, 0, 64, 64);
+    for (let r = 30; r > 0; r -= 4) {
+      ctx.fillStyle = r % 8 === 2 ? "#d9a86a" : "#c8945a";
+      ctx.beginPath();
+      ctx.arc(32, 32, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** Weathered horizontal fence boards with nail heads. */
+export function wallPlanksTexture() {
+  return canvasTexture("wallplanks", 256, 64, (ctx) => {
+    const tones = ["#b98a55", "#a77a48", "#c49660"];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = tones[i];
+      ctx.fillRect(0, i * 21.33, 256, 21.33);
+      ctx.fillStyle = "rgba(70,40,15,0.35)";
+      for (let k = 0; k < 6; k++) ctx.fillRect((k * 53 + i * 31) % 256, i * 21.33 + 4 + ((k * 7) % 12), 40, 1);
+      ctx.fillStyle = "#4b2a10";
+      ctx.fillRect(0, i * 21.33 + 19.5, 256, 2);
+      ctx.fillRect(((i * 97) % 200) + 20, i * 21.33, 2, 20);
+    }
+    ctx.fillStyle = "#2e2e2e";
+    for (const x of [8, 120, 136, 248]) for (let i = 0; i < 3; i++) ctx.fillRect(x, i * 21.33 + 9, 3, 3);
+  });
+}
+
+/** Sun-baked adobe plaster with cracks and the odd exposed brick. */
+export function adobeTexture() {
+  return canvasTexture("adobe", 256, 64, (ctx) => {
+    ctx.fillStyle = "#d9b48a";
+    ctx.fillRect(0, 0, 256, 64);
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,240,215,0.25)" : "rgba(150,100,60,0.18)";
+      ctx.beginPath();
+      ctx.arc((i * 83) % 256, (i * 41) % 64, 3 + (i % 7), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#b46c45";
+    for (const [x, y] of [[40, 30], [52, 30], [46, 38], [180, 14], [192, 14]]) {
+      ctx.fillRect(x, y, 11, 7);
+    }
+    ctx.strokeStyle = "rgba(90,55,30,0.6)";
+    ctx.lineWidth = 1;
+    for (const [x, y] of [[100, 10], [220, 40], [10, 50]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 8, y + 7);
+      ctx.lineTo(x + 5, y + 15);
+      ctx.lineTo(x + 12, y + 22);
+      ctx.stroke();
+    }
+  });
+}
+
+/** Dry-stacked fieldstone. */
+export function stoneTexture() {
+  return canvasTexture("stone", 256, 64, (ctx) => {
+    ctx.fillStyle = "#5e5045";
+    ctx.fillRect(0, 0, 256, 64);
+    const tones = ["#9c8f80", "#8a7d6e", "#b0a290", "#7d7064", "#a39380"];
+    let i = 0;
+    for (let row = 0; row < 3; row++) {
+      let x = row % 2 ? -12 : 0;
+      while (x < 256) {
+        const w = 22 + ((i * 17) % 20);
+        ctx.fillStyle = tones[i % tones.length];
+        ctx.beginPath();
+        ctx.roundRect(x + 1.5, row * 21.33 + 1.5, w - 3, 18.5, 6);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.15)";
+        ctx.fillRect(x + 4, row * 21.33 + 3, w - 10, 3);
+        x += w;
+        i++;
+      }
+    }
+  });
+}
+
+/** Old railway sleepers: dark creosoted timbers with iron spikes. */
+export function sleeperTexture() {
+  return canvasTexture("sleepers", 256, 64, (ctx) => {
+    for (let i = 0; i < 2; i++) {
+      ctx.fillStyle = i ? "#4a3323" : "#57402c";
+      ctx.fillRect(0, i * 32, 256, 32);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      for (let k = 0; k < 8; k++) ctx.fillRect((k * 61 + i * 17) % 256, i * 32 + 5 + ((k * 5) % 20), 45, 1.5);
+      ctx.fillStyle = "#1f150d";
+      ctx.fillRect(0, i * 32 + 30, 256, 2);
+    }
+    ctx.fillStyle = "#1f150d";
+    ctx.fillRect(126, 0, 3, 64);
+    ctx.fillStyle = "#8b8f94";
+    for (const x of [30, 100, 160, 230]) {
+      ctx.fillRect(x, 12, 5, 5);
+      ctx.fillRect(x, 44, 5, 5);
+    }
+  });
+}
+
+/** Riveted, rusting iron plate (mine works). */
+export function ironTexture() {
+  return canvasTexture("iron", 256, 64, (ctx) => {
+    ctx.fillStyle = "#5d6066";
+    ctx.fillRect(0, 0, 256, 64);
+    for (let i = 0; i < 70; i++) {
+      ctx.fillStyle = `rgba(${150 + (i % 5) * 12},${70 + (i % 3) * 10},30,${0.25 + (i % 4) * 0.08})`;
+      ctx.beginPath();
+      ctx.ellipse((i * 59) % 256, (i * 23) % 64, 6 + (i % 9), 3 + (i % 5), i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#33363b";
+    for (const x of [0, 128]) ctx.fillRect(x, 0, 3, 64);
+    ctx.fillRect(0, 31, 256, 2);
+    ctx.fillStyle = "#9da2a8";
+    for (let x = 8; x < 256; x += 20) {
+      ctx.beginPath();
+      ctx.arc(x, 5, 2.2, 0, Math.PI * 2);
+      ctx.arc(x, 59, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** Painted clapboard siding, weathered (one repeat = 1 m square). */
+export function sidingTexture(colour: string) {
+  return canvasTexture(`siding:${colour}`, 128, 128, (ctx) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 8; i++) {
+      const y = i * 16;
+      const g = ctx.createLinearGradient(0, y, 0, y + 16);
+      g.addColorStop(0, "rgba(255,255,255,0.14)");
+      g.addColorStop(0.8, "rgba(0,0,0,0.05)");
+      g.addColorStop(1, "rgba(0,0,0,0.35)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y, 128, 16);
+      ctx.fillStyle = "rgba(60,35,15,0.55)";
+      ctx.fillRect(0, y + 15, 128, 1.5);
+      // Peeling paint / bare wood
+      ctx.fillStyle = "rgba(150,110,70,0.45)";
+      ctx.fillRect((i * 47) % 110, y + 4, 8 + (i % 3) * 6, 5);
+    }
+    ctx.fillStyle = "rgba(40,25,10,0.18)";
+    for (let k = 0; k < 40; k++) ctx.fillRect((k * 29) % 128, (k * 53) % 128, 14, 1);
+  });
+}
+
+/** Wooden shingles for roofs. */
+export function shingleTexture() {
+  return canvasTexture("shingles", 128, 128, (ctx) => {
+    ctx.fillStyle = "#5a3a22";
+    ctx.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 9; c++) {
+        const x = c * 16 - (r % 2) * 8;
+        ctx.fillStyle = ["#6e4a2c", "#7d5534", "#63412a", "#86603c"][(r * 3 + c) % 4];
+        ctx.fillRect(x + 1, r * 16 + 1, 14, 15);
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fillRect(x + 1, r * 16 + 14, 14, 2);
+      }
+    }
+  });
+}

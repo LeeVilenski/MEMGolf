@@ -232,6 +232,14 @@ export function spinner(x: number, z: number, radius: number, speed: number, arm
   return { kind: "spinner", at: [x, y, z], radius, speed, arms };
 }
 
+export function stagecoach(from: Vec3, to: Vec3, period: number, phase = 0): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "stagecoach" };
+}
+
+export function cow(from: Vec3, to: Vec3, period: number, phase = 0): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "cow" };
+}
+
 export function minecart(from: Vec3, to: Vec3, period: number, phase = 0): MoverPiece {
   return { kind: "mover", from, to, period, phase };
 }

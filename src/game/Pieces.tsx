@@ -26,7 +26,7 @@ import type {
   Vec2,
 } from "./holes/types";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, signTexture } from "./textures";
+import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, shingleTexture, sidingTexture, signTexture } from "./textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth } from "./ballRules";
@@ -76,7 +76,7 @@ const BUNKER_SEG = 40;
 const BUNKER_RINGS = 7;
 
 /** Points round a bunker's rim (world x, z). */
-function bunkerRim(b: SandPiece): Vec2[] {
+export function bunkerRim(b: SandPiece): Vec2[] {
   const c = Math.cos(b.rotation ?? 0);
   const s = Math.sin(b.rotation ?? 0);
   return Array.from({ length: BUNKER_SEG }, (_, i) => {
@@ -554,6 +554,25 @@ export function Door({ piece }: { piece: DoorPiece }) {
   );
 }
 
+/** A box with UVs in metres / `unit`, so tiled textures keep their scale. */
+const uvBoxCache = new Map<string, THREE.BufferGeometry>();
+function uvBox(w: number, h: number, d: number, unit: number) {
+  const key = [w, h, d, unit].map((v) => v.toFixed(2)).join(":");
+  let g = uvBoxCache.get(key);
+  if (g) return g;
+  g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  // Face order: +x, -x, +y, -y, +z, -z.
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++)
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      uv.setXY(i, (uv.getX(i) * dims[f][0]) / unit, (uv.getY(i) * dims[f][1]) / unit);
+    }
+  uvBoxCache.set(key, g);
+  return g;
+}
+
 const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d", "#7b8a7a"];
 
 /**
@@ -564,7 +583,13 @@ const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d",
 export function Building({ piece }: { piece: BuildingPiece }) {
   const [w, h, d] = piece.size;
   const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
-  const wall = toon(colour);
+  const wall = toonMap(sidingTexture(colour));
+  const siding = wall;
+  const roof = toonMap(shingleTexture());
+  const boards = toonMap(boardsTexture());
+  const doorMat = toon("#4a2c16");
+  const glass = toon("#2c3e55");
+  const shutter = toon(colour === "#7b8a7a" ? "#4c5a4b" : "#5c3a1e");
   const trim = toon("#f4e4c1");
   const dark = toon("#2b1a0e");
   const signMat = useMemo(() => {
@@ -623,42 +648,85 @@ export function Building({ piece }: { piece: BuildingPiece }) {
       </group>
     );
   }
+  const front = d / 2 + 0.06;
+  const winY = Math.min(1.25, h * 0.45);
   return (
     <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
-      <mesh position={[0, h / 2, 0]} material={wall} castShadow receiveShadow>
-        <boxGeometry args={[w, h, d]} />
-      </mesh>
-      {/* pitched roof behind the false front */}
-      <mesh position={[0, h, -0.1]} rotation={[0, 0, Math.PI / 4]} scale={[1, 1, 1]} material={toon("#6b4a30")} castShadow>
-        <boxGeometry args={[w * 0.7, w * 0.7, d - 0.2]} />
-      </mesh>
-      {/* false front */}
-      <mesh position={[0, facadeH / 2, d / 2 + 0.06]} material={wall} castShadow>
-        <boxGeometry args={[w + 0.1, facadeH, 0.12]} />
-      </mesh>
-      <mesh position={[0, facadeH + 0.05, d / 2 + 0.06]} material={trim}>
-        <boxGeometry args={[w + 0.3, 0.1, 0.2]} />
-      </mesh>
-      {/* door + windows */}
-      <mesh position={[0, 0.6, d / 2 + 0.13]} material={dark}>
-        <boxGeometry args={[0.6, 1.2, 0.02]} />
+      <mesh geometry={uvBox(w, h, d, 1)} position={[0, h / 2, 0]} material={siding} castShadow receiveShadow />
+      {/* shingled pitched roof behind the false front */}
+      {[-1, 1].map((s) => (
+        <mesh
+          key={`roof${s}`}
+          geometry={uvBox(w * 0.56, 0.08, d - 0.1, 0.8)}
+          position={[(s * w) / 4, h + w * 0.14, -0.05]}
+          rotation={[0, 0, -s * 0.52]}
+          material={roof}
+          castShadow
+        />
+      ))}
+      {/* stepped false front with a cornice */}
+      <mesh geometry={uvBox(w + 0.1, facadeH, 0.12, 1)} position={[0, facadeH / 2, front]} material={siding} castShadow />
+      <mesh geometry={uvBox(w * 0.5, 0.45, 0.12, 1)} position={[0, facadeH + 0.22, front]} material={siding} castShadow />
+      <mesh position={[0, facadeH + 0.47, front]} material={trim}>
+        <boxGeometry args={[w * 0.5 + 0.2, 0.08, 0.22]} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * w * 0.3, 1.0, d / 2 + 0.13]} material={toon("#ffe7a8")}>
-          <boxGeometry args={[0.5, 0.5, 0.02]} />
+        <mesh key={`cor${s}`} position={[s * (w * 0.375 + 0.05), facadeH + 0.04, front]} material={trim}>
+          <boxGeometry args={[w * 0.25 + 0.2, 0.08, 0.22]} />
         </mesh>
       ))}
-      {/* porch roof */}
-      <mesh position={[0, 1.55, d / 2 + 0.5]} rotation={[0.2, 0, 0]} material={toon(PALETTE.woodDark)} castShadow>
-        <boxGeometry args={[w + 0.2, 0.06, 0.9]} />
-      </mesh>
+      {/* corner boards */}
       {[-1, 1].map((s) => (
-        <mesh key={`p${s}`} position={[s * (w / 2), 0.75, d / 2 + 0.9]} material={toon(PALETTE.woodDark)}>
-          <boxGeometry args={[0.08, 1.5, 0.08]} />
+        <mesh key={`cb${s}`} position={[s * (w / 2 + 0.02), facadeH / 2, front + 0.02]} material={trim}>
+          <boxGeometry args={[0.1, facadeH, 0.14]} />
         </mesh>
       ))}
+      {/* door with frame */}
+      <mesh position={[0, 0.72, front + 0.07]} material={trim}>
+        <boxGeometry args={[0.8, 1.44, 0.03]} />
+      </mesh>
+      <mesh position={[0, 0.66, front + 0.09]} material={doorMat}>
+        <boxGeometry args={[0.62, 1.3, 0.03]} />
+      </mesh>
+      <mesh position={[0.2, 0.66, front + 0.12]} material={toon("#d4a640")}>
+        <sphereGeometry args={[0.035, 8, 6]} />
+      </mesh>
+      {/* windows: frame, glass, cross bars, shutters */}
+      {[-1, 1].map((s) => (
+        <group key={`w${s}`} position={[s * w * 0.3, winY, front + 0.07]}>
+          <mesh material={trim}>
+            <boxGeometry args={[0.66, 0.66, 0.03]} />
+          </mesh>
+          <mesh position={[0, 0, 0.02]} material={glass}>
+            <boxGeometry args={[0.52, 0.52, 0.02]} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]} material={trim}>
+            <boxGeometry args={[0.05, 0.52, 0.02]} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]} material={trim}>
+            <boxGeometry args={[0.52, 0.05, 0.02]} />
+          </mesh>
+          {[-1, 1].map((k) => (
+            <mesh key={k} position={[k * 0.47, 0, 0.01]} rotation={[0, k * 0.25, 0]} material={shutter}>
+              <boxGeometry args={[0.24, 0.66, 0.03]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* boardwalk porch with a slanted roof and posts */}
+      <mesh geometry={uvBox(w + 0.4, 0.16, 1.1, 0.8)} position={[0, 0.08, front + 0.55]} material={boards} receiveShadow castShadow />
+      <mesh geometry={uvBox(w + 0.3, 0.06, 1.05, 0.8)} position={[0, 1.72, front + 0.5]} rotation={[0.22, 0, 0]} material={roof} castShadow />
+      {[-1, 0, 1].map((s) => (
+        <mesh key={`p${s}`} position={[s * (w / 2 + 0.05), 0.95, front + 1.0]} material={toon(PALETTE.woodDark)} castShadow>
+          <boxGeometry args={[0.1, 1.6, 0.1]} />
+        </mesh>
+      ))}
+      {/* hitching rail */}
+      <mesh position={[0, 0.55, front + 1.0]} material={toon(PALETTE.woodDark)}>
+        <boxGeometry args={[w * 0.9, 0.06, 0.06]} />
+      </mesh>
       {signMat && (
-        <mesh position={[0, facadeH - 0.4, d / 2 + 0.14]} material={signMat}>
+        <mesh position={[0, facadeH - 0.4, front + 0.08]} material={signMat}>
           <boxGeometry args={[Math.min(w * 0.85, 3), 0.55, 0.05]} />
         </mesh>
       )}

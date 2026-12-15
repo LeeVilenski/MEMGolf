@@ -309,4 +309,6 @@ export interface HoleDef {
   pits?: Vec2[][];
   /** What the bumper walls are made of (default sandstone). */
   wallStyle?: WallStyle;
+  /** What surrounds the hole (defaults by hole number). */
+  scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
 }

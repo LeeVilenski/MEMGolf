@@ -25,13 +25,68 @@ import type {
   StripPiece,
   TunnelPiece,
   WallPiece,
+  WallStyle,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, repeated, signTexture, waterTexture } from "./textures";
+import {
+  adobeTexture,
+  bandTexture,
+  barkTexture,
+  ironTexture,
+  logEndTexture,
+  repeated,
+  signTexture,
+  sleeperTexture,
+  stoneTexture,
+  wallPlanksTexture,
+  waterTexture,
+} from "./textures";
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import { Cow, Horse, Prop } from "./Props";
+
+const PROP_ITEMS = new Set<string>([
+  "cow", "horse", "miner", "outhouse", "well", "hay", "campfire", "train", "anvil", "wanted",
+  "hitch", "chicken", "boardwalk", "minecartdecor", "pickaxe", "goldpan", "crates",
+]);
+
+type Theme = "town" | "ranch" | "mine" | "trail" | "graveyard";
+const THEME_BY_HOLE: Theme[] = [
+  "trail", "town", "trail", "trail", "mine", "town", "trail", "town", "town",
+  "mine", "ranch", "graveyard", "trail", "ranch", "town", "graveyard", "ranch", "town",
+];
+type Item = DecorPiece["item"];
+/** What stands around a hole, by theme (big things first: they need the most room). */
+const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: Item[] }> = {
+  town: {
+    buildings: 5,
+    signs: ["SALOON", "HOTEL", "BANK", "GENERAL STORE", "SHERIFF", "BARBER", "ASSAY OFFICE", "JAIL", "POST OFFICE", "SMITHY"],
+    props: ["watertower", "well", "boardwalk", "hitch", "horse", "wanted", "crates", "anvil", "outhouse", "chicken", "wagon"],
+  },
+  ranch: {
+    buildings: 2,
+    signs: ["LIVERY", "RANCH HOUSE", "FEED & SEED", "BARN"],
+    props: ["windmill", "hay", "cow", "cow", "cow", "horse", "fence", "fence", "well", "chicken", "chicken", "hay"],
+  },
+  mine: {
+    buildings: 2,
+    signs: ["ASSAY OFFICE", "MINING CO.", "TOOLS"],
+    props: ["train", "minecartdecor", "miner", "miner", "pickaxe", "crates", "campfire", "rocks", "goldpan"],
+  },
+  trail: {
+    buildings: 1,
+    signs: ["TRADING POST", "STAGE STOP", "GENERAL STORE"],
+    props: ["train", "wagon", "campfire", "horse", "skull", "rocks", "goldpan", "rocks", "wanted", "crates"],
+  },
+  graveyard: {
+    buildings: 2,
+    signs: ["UNDERTAKER", "CHAPEL", "SALOON"],
+    props: ["windmill", "outhouse", "skull", "fence", "fence", "campfire", "wagon", "chicken", "rocks"],
+  },
+};
+const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
 import { OBSTACLE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
@@ -199,7 +254,43 @@ function FlatStrip({ piece }: { piece: StripPiece }) {
   );
 }
 
-function Wall({ piece }: { piece: WallPiece }) {
+/** A box whose UVs are in wall-texture units, so textures keep their size on any length. */
+const wallBoxCache = new Map<string, THREE.BufferGeometry>();
+function wallBox(w: number, h: number, l: number) {
+  const key = `${w.toFixed(2)}:${h.toFixed(2)}:${l.toFixed(2)}`;
+  let g = wallBoxCache.get(key);
+  if (g) return g;
+  g = new THREE.BoxGeometry(w, h, l);
+  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  // Face order: +x, -x, +y, -y, +z, -z (4 vertices each). One repeat = 2 m × 0.5 m.
+  const dims: [number, number][] = [
+    [l, h],
+    [l, h],
+    [w, l],
+    [w, l],
+    [w, h],
+    [w, h],
+  ];
+  for (let f = 0; f < 6; f++) {
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      uv.setXY(i, (uv.getX(i) * dims[f][0]) / 2, (uv.getY(i) * dims[f][1]) / 0.5);
+    }
+  }
+  wallBoxCache.set(key, g);
+  return g;
+}
+
+const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Texture> = {
+  planks: wallPlanksTexture,
+  adobe: adobeTexture,
+  stone: stoneTexture,
+  sleepers: sleeperTexture,
+  iron: ironTexture,
+};
+
+function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
+  const style = piece.style ?? holeStyle ?? "sandstone";
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
   const y1 = piece.y ?? 0;
@@ -213,7 +304,61 @@ function Wall({ piece }: { piece: WallPiece }) {
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
-  const mat = useSandstone();
+  const sand = useSandstone();
+  const mat = useMemo(() => {
+    if (style === "sandstone") return sand;
+    if (style === "logs") return [toonMap(barkTexture()), toonMap(logEndTexture()), toonMap(logEndTexture())];
+    return toonMap(WALL_TEX[style]());
+  }, [style, sand]);
+
+  let visual: React.ReactNode;
+  if (style === "sandstone") {
+    // Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb.
+    visual = (
+      <RoundedBox
+        args={[thickness, height + 0.12, len]}
+        radius={Math.min(thickness, height) * 0.48}
+        smoothness={3}
+        position={[0, -0.06, 0]}
+        material={mat as THREE.Material}
+        castShadow
+        receiveShadow
+      />
+    );
+  } else if (style === "logs") {
+    // Two stacked logs, a little proud of the ends.
+    const r = Math.min(thickness / 2, (height + 0.06) / 4);
+    visual = [0, 1].map((k) => (
+      <mesh
+        key={k}
+        position={[0, -height / 2 + r + k * r * 1.85 - 0.04, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={mat as THREE.Material[]}
+        castShadow
+        receiveShadow
+      >
+        <cylinderGeometry args={[r, r * 1.04, len - thickness + r * 2.4, 12]} />
+      </mesh>
+    ));
+  } else {
+    const cap = style === "adobe" || style === "stone";
+    const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
+    visual = (
+      <>
+        <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
+        {cap && (
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : "#8a7d6e")} castShadow>
+            <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
+          </mesh>
+        )}
+        {Array.from({ length: posts + 1 }, (_, k) => (
+          <mesh key={k} position={[0, 0.03, -len / 2 + (len * k) / posts]} material={toon(PALETTE.woodDark)} castShadow>
+            <boxGeometry args={[thickness + 0.08, height + 0.14, 0.14]} />
+          </mesh>
+        ))}
+      </>
+    );
+  }
   return (
     <RigidBody
       type="fixed"
@@ -223,16 +368,7 @@ function Wall({ piece }: { piece: WallPiece }) {
       {...BUMPER}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
-      {/* Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb. */}
-      <RoundedBox
-        args={[thickness, height + 0.12, len]}
-        radius={Math.min(thickness, height) * 0.48}
-        smoothness={3}
-        position={[0, -0.06, 0]}
-        material={mat}
-        castShadow
-        receiveShadow
-      />
+      {visual}
     </RigidBody>
   );
 }
@@ -248,9 +384,20 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
   const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake";
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach";
   const [w, h, d] =
-    piece.size ?? (isWeed ? [0.9, 0.9, 0.9] : style === "scorpion" ? [0.6, 0.2, 0.42] : style === "snake" ? [1.3, 0.14, 0.16] : [1.1, 0.55, 0.8]);
+    piece.size ??
+    (isWeed
+      ? [0.9, 0.9, 0.9]
+      : style === "scorpion"
+        ? [0.6, 0.2, 0.42]
+        : style === "snake"
+          ? [1.3, 0.14, 0.16]
+          : style === "cow"
+            ? [1.25, 0.9, 0.55]
+            : style === "stagecoach"
+              ? [3.0, 1.1, 1.1]
+              : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
@@ -322,12 +469,22 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (side === 0) side = 1;
     const v = b.linvel();
     const out = (v.x * nx + v.z * nz) * side;
-    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : 2.4;
+    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
     }
-    if (isCritter && b === gameRefs.ball) useGame.getState().showToast(style === "scorpion" ? "🦂 Stung by a scorpion!" : "🐍 Rattlesnake!");
+    if (isCritter && b === gameRefs.ball) useGame
+        .getState()
+        .showToast(
+          style === "scorpion"
+            ? "🦂 Stung by a scorpion!"
+            : style === "cow"
+              ? "🐄 Moo! Out of the way!"
+              : style === "stagecoach"
+                ? "🐎 Run down by the stagecoach!"
+                : "🐍 Rattlesnake!",
+        );
   };
 
   const track = {
@@ -374,7 +531,17 @@ function Mover({ piece }: { piece: MoverPiece }) {
           <>
             {/* local x = direction of travel */}
             <CuboidCollider args={[w / 2, Math.max(h, 0.16) / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
-            <group ref={critter}>{style === "scorpion" ? <ScorpionMesh w={w} d={d} /> : <SnakeMesh w={w} />}</group>
+            <group ref={critter}>
+              {style === "scorpion" ? (
+                <ScorpionMesh w={w} d={d} />
+              ) : style === "cow" ? (
+                <Cow at={[0, -h / 2, 0]} rotation={Math.PI / 2} scale={0.8} />
+              ) : style === "stagecoach" ? (
+                <StagecoachMesh w={w} h={h} />
+              ) : (
+                <SnakeMesh w={w} />
+              )}
+            </group>
           </>
         )}
       </RigidBody>
@@ -429,6 +596,55 @@ function Mover({ piece }: { piece: MoverPiece }) {
   );
 }
 
+/** A stagecoach and its horse (local +x = the way it's heading). */
+function StagecoachMesh({ w, h }: { w: number; h: number }) {
+  const body = toon("#7a2e22");
+  const trim = toon("#d4a640");
+  const wood = toon(PALETTE.woodDark);
+  const wheel = toon("#3a2414");
+  const cx = -w / 2 + 0.85;
+  const base = -h / 2;
+  return (
+    <group>
+      <mesh position={[cx, base + 0.95, 0]} material={body} castShadow>
+        <boxGeometry args={[1.4, 0.85, 1.0]} />
+      </mesh>
+      <mesh position={[cx, base + 1.42, 0]} material={wood} castShadow>
+        <boxGeometry args={[1.5, 0.08, 1.06]} />
+      </mesh>
+      {/* luggage on the roof */}
+      <mesh position={[cx - 0.2, base + 1.58, 0]} material={toon("#8c6a3a")}>
+        <boxGeometry args={[0.6, 0.25, 0.7]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[cx, base + 1.05, s * 0.505]} material={toon("#2c3e55")}>
+            <boxGeometry args={[0.5, 0.35, 0.02]} />
+          </mesh>
+          <mesh position={[cx, base + 0.6, s * 0.505]} material={trim}>
+            <boxGeometry args={[1.4, 0.06, 0.02]} />
+          </mesh>
+          {[cx - 0.5, cx + 0.5].map((x, i) => (
+            <mesh key={x} position={[x, base + (i ? 0.3 : 0.38), s * 0.6]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
+              <torusGeometry args={[i ? 0.28 : 0.36, 0.04, 5, 14]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* driver's bench and the shafts to the horse */}
+      <mesh position={[cx + 0.8, base + 1.1, 0]} material={wood}>
+        <boxGeometry args={[0.25, 0.08, 0.9]} />
+      </mesh>
+      {[-0.3, 0.3].map((z) => (
+        <mesh key={z} position={[cx + 1.3, base + 0.75, z]} rotation={[0, 0, Math.PI / 2]} material={wood}>
+          <cylinderGeometry args={[0.025, 0.025, 1.1, 5]} />
+        </mesh>
+      ))}
+      <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} />
+    </group>
+  );
+}
+
 function ScorpionMesh({ w, d }: { w: number; d: number }) {
   const shell = toon("#5a2d14");
   const claw = toon("#7a3b18");
@@ -473,24 +689,103 @@ function ScorpionMesh({ w, d }: { w: number; d: number }) {
   );
 }
 
+/** A diamondback rattler: tapered, patterned body that slithers, head up, rattle shaking. */
 function SnakeMesh({ w }: { w: number }) {
-  const n = 9;
-  const a = toon("#9c7a3c");
-  const b = toon("#5e4520");
+  const n = 22;
+  const segs = useRef<(THREE.Mesh | null)[]>([]);
+  const marks = useRef<(THREE.Mesh | null)[]>([]);
+  const rattle = useRef<THREE.Group>(null);
+  const tongue = useRef<THREE.Group>(null);
+  const head = useRef<THREE.Group>(null);
+  const belly = toon("#c9b27a");
+  const scales = toon("#9a7b3e");
+  const diamond = toon("#4a3418");
+  const pale = toon("#e2cf96");
+  const rattleMat = toon("#e8dcb4");
+  const len = w * 1.15;
+  // Body thickness along its length: thin neck, fat middle, thin tail.
+  const radius = (k: number) => 0.03 + 0.045 * Math.sin(Math.min(1, k * 1.15 + 0.08) * Math.PI) ** 0.7;
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      const x = len / 2 - 0.12 - k * (len - 0.12);
+      // S-curves travelling down the body, small at the neck.
+      const amp = 0.035 + 0.09 * Math.min(1, k * 2.2);
+      const z = Math.sin(t * 6 - k * 9) * amp;
+      const y = i < 3 ? 0.07 * (1 - i / 3) : 0;
+      const m = segs.current[i];
+      if (m) m.position.set(x, y, z);
+      const mk = marks.current[i];
+      if (mk) mk.position.set(x, y + radius(k) * 0.72, z);
+    }
+    if (rattle.current) {
+      const k = 1;
+      rattle.current.position.set(-len / 2 - 0.02, 0.05, Math.sin(t * 6 - k * 9) * 0.12);
+      rattle.current.rotation.y = Math.sin(t * 60) * 0.35;
+    }
+    if (head.current) head.current.position.z = Math.sin(t * 6) * 0.035;
+    if (tongue.current) {
+      const flick = (t * 1.3) % 1 < 0.25;
+      tongue.current.visible = flick;
+      tongue.current.rotation.y = Math.sin(t * 40) * 0.25;
+    }
+  });
   return (
     <group>
-      {Array.from({ length: n }, (_, i) => (
-        <mesh key={i} userData={{ seg: i }} position={[w / 2 - 0.08 - (i * (w - 0.1)) / (n - 1), 0, 0]} material={i % 2 ? b : a} castShadow>
-          <sphereGeometry args={[0.075 - i * 0.004, 8, 6]} />
+      {Array.from({ length: n }, (_, i) => {
+        const k = i / (n - 1);
+        const r = radius(k);
+        return (
+          <group key={i}>
+            <mesh ref={(el) => void (segs.current[i] = el)} scale={[1.6, 0.85, 1]} material={i % 3 === 0 ? belly : scales} castShadow>
+              <sphereGeometry args={[r, 8, 6]} />
+            </mesh>
+            {i % 2 === 1 && (
+              <mesh ref={(el) => void (marks.current[i] = el)} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.25, 1]} material={i % 4 === 1 ? diamond : pale}>
+                <boxGeometry args={[r * 1.15, r, r * 1.15]} />
+              </mesh>
+            )}
+          </group>
+        );
+      })}
+      {/* triangular head with eyes and a forked tongue, raised off the ground */}
+      <group ref={head} position={[len / 2 - 0.02, 0.1, 0]}>
+        <mesh rotation={[0, 0, -Math.PI / 2]} scale={[1, 1, 0.55]} material={scales} castShadow>
+          <coneGeometry args={[0.085, 0.2, 3]} />
         </mesh>
-      ))}
-      {/* head + rattle */}
-      <mesh position={[w / 2, 0.01, 0]} scale={[1.3, 0.8, 1]} material={a}>
-        <sphereGeometry args={[0.08, 8, 6]} />
-      </mesh>
-      <mesh position={[-w / 2 + 0.02, 0.06, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#e8d9a8")}>
-        <coneGeometry args={[0.04, 0.12, 6]} />
-      </mesh>
+        <mesh position={[-0.02, 0.025, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.3, 1]} material={diamond}>
+          <boxGeometry args={[0.07, 0.07, 0.07]} />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <group key={s} position={[0.01, 0.03, s * 0.05]}>
+            <mesh material={toon("#e8c020")}>
+              <sphereGeometry args={[0.017, 6, 5]} />
+            </mesh>
+            <mesh position={[0.008, 0.002, s * 0.008]} material={toon("#111111")}>
+              <boxGeometry args={[0.006, 0.026, 0.006]} />
+            </mesh>
+          </group>
+        ))}
+        <group ref={tongue} position={[0.1, -0.01, 0]}>
+          <mesh position={[0.04, 0, 0]} material={toon("#c0283a")}>
+            <boxGeometry args={[0.08, 0.006, 0.008]} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[0.09, 0, s * 0.01]} rotation={[0, s * 0.6, 0]} material={toon("#c0283a")}>
+              <boxGeometry args={[0.03, 0.006, 0.006]} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+      {/* rattle: stacked buttons, held up and buzzing */}
+      <group ref={rattle}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} position={[-i * 0.028, i * 0.012, 0]} rotation={[0, 0, Math.PI / 2 - 0.4]} material={rattleMat}>
+            <cylinderGeometry args={[0.022 - i * 0.003, 0.026 - i * 0.003, 0.03, 8]} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
@@ -829,6 +1124,7 @@ function Decor({ piece }: { piece: DecorPiece }) {
     return <Building piece={{ kind: "building", at: piece.at, size: [w, h, 3], rotation: rot, sign: piece.text }} />;
   }
   if (piece.item === "sign") return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
+  if (PROP_ITEMS.has(piece.item)) return <Prop item={piece.item} at={piece.at} rotation={rot} scale={s} />;
   return <ExtraDecor item={piece.item} at={piece.at} rotation={rot} scale={s} />;
 }
 
@@ -1038,10 +1334,10 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
     out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale: 0.9 + rnd() * 0.8, rotation: rnd() * 6 });
     placed++;
   }
-  // A frontier town and its odds and ends just off the course, so the holes sit in a place.
-  const signs = ["SALOON", "HOTEL", "BANK", "GENERAL STORE", "SHERIFF", "BARBER", "ASSAY OFFICE", "LIVERY", "UNDERTAKER", "JAIL"];
+  // Buildings and odds and ends just off the course, so the hole sits in a place.
+  const theme = THEME_PROPS[hole.scenery ?? THEME_BY_HOLE[(hole.number - 1) % THEME_BY_HOLE.length]];
   let built = 0;
-  for (let i = 0; i < 120 && built < 5; i++) {
+  for (let i = 0; i < 120 && built < theme.buildings; i++) {
     const a = rnd() * Math.PI * 2;
     const r = radius + 4 + rnd() * 6;
     const x = cx + Math.cos(a) * r;
@@ -1055,21 +1351,27 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
       at: [x, DESERT_Y, z],
       rotation: Math.atan2(cx - x, cz - z),
       size: [w, 2.4 + rnd() * 1.4],
-      text: signs[(hole.number * 3 + built) % signs.length],
+      text: theme.signs[(hole.number * 3 + built) % theme.signs.length],
     });
     built++;
   }
-  const props: DecorPiece["item"][] = ["watertower", "windmill", "wagon", "fence", "rocks", "skull", "fence", "rocks"];
+  const props = theme.props;
   let propped = 0;
-  for (let i = 0; i < 120 && propped < props.length; i++) {
+  const taken: [number, number, number][] = out.filter((d) => d.item === "building").map((d) => [d.at[0], d.at[2], 4]);
+  for (let i = 0; i < 200 && propped < props.length; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = radius * 0.5 + 2.5 + rnd() * (radius + 10);
+    const r = radius * 0.5 + 2.5 + rnd() * (radius + 9);
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
     const item = props[propped];
-    const big = item === "watertower" || item === "windmill" || item === "wagon";
-    if (!clear(rects, x, z, big ? 3 : 1.8)) continue;
-    out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation: rnd() * 6, scale: item === "rocks" ? 0.8 + rnd() : 1 });
+    const big = BIG_PROPS.has(item);
+    const room = item === "train" ? 5 : big ? 3 : 1.6;
+    if (!clear(rects, x, z, room)) continue;
+    if (taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + room)) continue;
+    taken.push([x, z, room]);
+    // Animals and folk face somewhere sensible; trains and boardwalks line up with the course.
+    const rotation = item === "train" || item === "boardwalk" ? Math.atan2(cx - x, cz - z) + Math.PI / 2 : rnd() * 6;
+    out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation, scale: item === "rocks" ? 0.8 + rnd() : 1 });
     propped++;
   }
   // A river off to one side.
@@ -1119,7 +1421,7 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":
-            return <Wall key={i} piece={p} />;
+            return <Wall key={i} piece={p} style={hole.wallStyle} />;
           case "post":
             return <Post key={i} piece={p} />;
           case "spinner":

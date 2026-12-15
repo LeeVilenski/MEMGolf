@@ -12,6 +12,32 @@ import { PALETTE, SANDSTONE, toon } from "./materials";
 import { bandTexture, desertTexture, repeated, riverbedTexture } from "./textures";
 import { hasGround } from "./ballRules";
 import { holeBox } from "./Course";
+import { bunkerOnFloor, bunkerRim } from "./Pieces";
+import type { FloorPiece } from "./holes/types";
+import { CUP_RADIUS } from "./constants";
+
+/**
+ * Holes in the desert surface under the course where something goes below
+ * ground level: the cup and bunker bowls on floors at ground height.
+ */
+function sunkenHoles(hole: HoleDef): Vec2[][] {
+  const out: Vec2[][] = [];
+  if (hole.cup[1] < 0.35) {
+    out.push(
+      Array.from({ length: 20 }, (_, i) => {
+        const a = (i / 20) * Math.PI * 2;
+        return [hole.cup[0] + Math.cos(a) * (CUP_RADIUS + 0.04), hole.cup[2] + Math.sin(a) * (CUP_RADIUS + 0.04)] as Vec2;
+      }),
+    );
+  }
+  const floors = hole.pieces.filter((p): p is FloorPiece => p.kind === "floor");
+  for (const p of hole.pieces) {
+    if (p.kind !== "sand" || p.at[1] > 0.35) continue;
+    if (!floors.some((f) => bunkerOnFloor(p, f, hole.cup))) continue;
+    out.push(bunkerRim({ ...p, radii: [p.radii[0] + 0.03, p.radii[1] + 0.03] }));
+  }
+  return out;
+}
 
 const SIZE = 420;
 
@@ -57,18 +83,19 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
       new THREE.Vector2(cx + h, -(cz + h)),
       new THREE.Vector2(cx - h, -(cz + h)),
     ]);
-    for (const pit of hole.pits ?? []) shape.holes.push(new THREE.Path(pit.map(([x, z]) => new THREE.Vector2(x, -z))));
+    for (const pit of [...(hole.pits ?? []), ...sunkenHoles(hole)])
+      shape.holes.push(new THREE.Path(pit.map(([x, z]) => new THREE.Vector2(x, -z))));
     const g = new THREE.ShapeGeometry(shape);
     g.rotateX(-Math.PI / 2);
     g.translate(0, GROUND_Y, 0);
     const pos = g.attributes.position.array as ArrayLike<number>;
     const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
     return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
-  }, [hole.pits, cx, cz]);
+  }, [hole, cx, cz]);
 
   const mats = useMemo(() => {
     const gm = gradientOf();
-    const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 6, 1 / 6), gradientMap: gm });
+    const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 9, 1 / 9), gradientMap: gm });
     const bed = new THREE.MeshToonMaterial({ map: repeated(riverbedTexture(), 1 / 3, 1 / 3), gradientMap: gm });
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
     return { sand, bed, rock };

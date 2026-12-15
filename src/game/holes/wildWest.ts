@@ -19,7 +19,6 @@ import {
   jumpPad,
   kicker,
   mineShaft,
-  minecart,
   path,
   plank,
   polyFloor,
@@ -32,6 +31,7 @@ import {
   sign,
   snake,
   spinner,
+  stagecoach,
   tumbleweed,
   wall,
   walls,
@@ -41,6 +41,21 @@ import { pointInPoly } from "../ballRules";
 const course = "wild-west" as const;
 /** How far back the outside corners of a hole are cut off, for clean bank shots. */
 const CH = 0.9;
+
+/** A ravine under a plank: its footprint, `pad` wider on each side. */
+function pitUnder(s: StripPiece, pad: number): Vec2[] {
+  const dx = s.to[0] - s.from[0];
+  const dz = s.to[2] - s.from[2];
+  const l = Math.hypot(dx, dz) || 1;
+  const nx = (-dz / l) * (s.width / 2 + pad);
+  const nz = (dx / l) * (s.width / 2 + pad);
+  return [
+    [s.from[0] + nx, s.from[2] + nz],
+    [s.to[0] + nx, s.to[2] + nz],
+    [s.to[0] - nx, s.to[2] - nz],
+    [s.from[0] - nx, s.from[2] - nz],
+  ];
+}
 
 /** Planks bridging every gap where the straight line a→b leaves the outline `poly`. */
 function bridgeLine(poly: Vec2[], a: Vec3, b: Vec3, width: number): StripPiece[] {
@@ -63,14 +78,16 @@ function bridgeLine(poly: Vec2[], a: Vec3, b: Vec3, width: number): StripPiece[]
 // ---------------------------------------------------------------- 1
 function deadMansPlank(): HoleDef {
   const tee: Vec3 = [0, 0, 11];
-  const cup: Vec3 = [12.6, 0, -0.3];
-  // A curving, banked mine plank: take it at the right pace or it throws you off.
+  const cup: Vec3 = [12.6, 0.6, -0.3];
+  // The long way climbs a ramp onto the raised green.
+  const climb = ramp([2, 0, -0.75], [5, 0.6, -0.75], 4.5);
+  // A curving, banked mine plank over the ravine: take it at the right pace or it throws you off.
   const trail = path(
     [
       [0.9, 0, 9.6],
-      [3.0, 0, 7.25],
-      [5.3, 0, 5.2],
-      [7.9, 0, 3.2],
+      [3.0, 0.12, 7.25],
+      [5.3, 0.36, 5.2],
+      [7.9, 0.6, 3.2],
     ],
     0.9,
     { bank: -0.03 },
@@ -80,35 +97,57 @@ function deadMansPlank(): HoleDef {
     course,
     number: 1,
     name: "Dead Man's Plank",
+    wallStyle: "planks",
     par: 3,
     tee,
     cup,
     teeAim: [0, 0, 0],
     shortcutHint: "The curving mine plank runs straight to the green — if your pace is right",
+    pits: [
+      [
+        [2.25, 12.3],
+        [2.25, 1.8],
+        [6.55, 1.8],
+        [6.55, 4.3],
+        [11, 4.3],
+        [11, 9.5],
+        [5.5, 12.3],
+      ],
+    ],
     pieces: [
       floor(-2, -3, 2, 12.5),
-      floor(2, -3, 14.5, 1.5),
-      floor(6.8, 1.5, 14.5, 4),
+      climb,
+      floor(5, -3, 14.5, 1.5, 0.6),
+      floor(6.8, 1.5, 14.5, 4, 0.6),
       trail,
       ...walls(
         [
-          [2, 1.5],
-          [2, 12.5],
-          [-2, 12.5],
+          [2, -3],
           [-2, -3],
-          [14.5, -3],
-          [14.5, 4],
-          [6.8, 4],
-          [6.8, 1.5],
+          [-2, 12.5],
+          [2, 12.5],
           [2, 1.5],
         ],
-        { chamfer: CH, closed: true, cut: [trail] },
+        { chamfer: CH, cut: [trail] },
+      ),
+      ...rampWalls(climb),
+      ...walls(
+        [
+          [5, 1.5],
+          [6.8, 1.5],
+          [6.8, 4],
+          [14.5, 4],
+          [14.5, -3],
+          [5, -3],
+        ],
+        { y: 0.6, chamfer: CH, cut: [trail] },
       ),
       cactus(-0.9, 0.4, 0, 0.35, 1.3),
       barrel(1.2, -2.2),
-      spinner(6.6, -0.8, 1.7, 1.1),
-      rock(11.2, -2.3, 0, 0.35),
+      spinner(8.6, -0.8, 1.6, 1.1, 4, 0.6),
+      rock(11.2, -2.3, 0.6, 0.35),
       decor("skull", 4.5, 8.5, -1.2, 0.6),
+      decor("pickaxe", 3.2, -5.4, -1.2, 0.4),
     ],
   };
 }
@@ -120,6 +159,7 @@ function barrelRun(): HoleDef {
     course,
     number: 2,
     name: "Barrel Run",
+    wallStyle: "logs",
     par: 2,
     tee: [0, 0, 8.5],
     cup: [0, 0, -8],
@@ -150,18 +190,18 @@ function barrelRun(): HoleDef {
 // ---------------------------------------------------------------- 3
 function upTheMesa(): HoleDef {
   const tee: Vec3 = [-2.5, 0, 10];
-  const cup: Vec3 = [2.5, 1.2, -9];
-  const rampA = ramp([3.3, 0, 5], [3.3, 0.6, 2], 2.6);
-  const rampB = ramp([-3.3, 0.6, -1], [-3.3, 1.2, -4], 2.6);
+  const cup: Vec3 = [2.5, 1.8, -9];
+  const rampA = ramp([3.3, 0, 5], [3.3, 0.9, 2], 2.6);
+  const rampB = ramp([-3.3, 0.9, -1], [-3.3, 1.8, -4], 2.6);
   // A guarded goat trail round the east face of the mesa, from the middle tier
   // straight to the top: hit it too soft and it rolls all the way back down.
   const trail = path(
     [
-      [4.3, 0.6, 0.4],
-      [5.75, 0.64, -0.7],
-      [6.05, 0.95, -3.0],
-      [5.3, 1.2, -5.0],
-      [4.1, 1.2, -6.0],
+      [4.3, 0.9, 0.4],
+      [5.75, 0.96, -0.7],
+      [6.05, 1.42, -3.0],
+      [5.3, 1.8, -5.0],
+      [4.1, 1.8, -6.0],
     ],
     0.62,
     { lip: 0.1 },
@@ -171,15 +211,24 @@ function upTheMesa(): HoleDef {
     course,
     number: 3,
     name: "Up the Mesa",
+    wallStyle: "sandstone",
     par: 3,
     tee,
     cup,
     teeAim: [3.3, 0, 4],
     shortcutHint: "A goat trail round the side of the mesa skips the second ramp",
+    pits: [
+      [
+        [5.25, 1.6],
+        [7.4, 1.6],
+        [7.4, -7.2],
+        [5.25, -7.2],
+      ],
+    ],
     pieces: [
       floor(-5, 5, 5, 12),
-      floor(-5, -1, 5, 2, 0.6),
-      floor(-5, -12, 5, -4, 1.2),
+      floor(-5, -1, 5, 2, 0.9),
+      floor(-5, -12, 5, -4, 1.8),
       rampA,
       rampB,
       trail,
@@ -196,10 +245,10 @@ function upTheMesa(): HoleDef {
       ...wall([-5, 5], [5, 5], { cut: [rampA] }),
       ...rampWalls(rampA),
       // Middle tier
-      ...wall([-5, -1], [-5, 2], { y: 0.6 }),
-      ...wall([5, -1], [5, 2], { y: 0.6, cut: [trail] }),
-      ...wall([-5, 2], [5, 2], { y: 0.6, cut: [rampA] }),
-      ...wall([-5, -1], [5, -1], { y: 0.6, cut: [rampB] }),
+      ...wall([-5, -1], [-5, 2], { y: 0.9 }),
+      ...wall([5, -1], [5, 2], { y: 0.9, cut: [trail] }),
+      ...wall([-5, 2], [5, 2], { y: 0.9, cut: [rampA] }),
+      ...wall([-5, -1], [5, -1], { y: 0.9, cut: [rampB] }),
       ...rampWalls(rampB),
       // Mesa top
       ...walls(
@@ -209,15 +258,17 @@ function upTheMesa(): HoleDef {
           [5, -12],
           [5, -4],
         ],
-        { y: 1.2, chamfer: CH, cut: [trail] },
+        { y: 1.8, chamfer: CH, cut: [trail] },
       ),
-      ...wall([-5, -4], [5, -4], { y: 1.2, cut: [rampB] }),
-      cactus(-2.5, 8.2, 0, 0.3, 1.2),
-      barrel(0.5, 0.5, 0.6),
-      rock(-1.2, 0.9, 0.6, 0.3),
-      sand(-1.8, -8.6, 1.3, 0.9, 1.2),
-      scorpion([0.2, 1.2, -6.2], [3.6, 1.2, -6.2], 5.5),
-      barrel(3.6, -11, 1.2),
+      ...wall([-5, -4], [5, -4], { y: 1.8, cut: [rampB] }),
+      cactus(-2.5, 8.2, 0, 0.3, 1.8),
+      // Sand at the top of the first ramp soaks up an over-hit shot.
+      sand(2.9, -0.45, 1.1, 0.45, 0.9),
+      barrel(0.5, 0.5, 0.9),
+      rock(-1.8, 0.9, 0.9, 0.3),
+      sand(-1.8, -8.6, 1.3, 0.9, 1.8),
+      scorpion([0.2, 1.8, -6.2], [3.6, 1.8, -6.2], 5.5),
+      barrel(3.6, -11, 1.8),
     ],
   };
 }
@@ -243,11 +294,13 @@ function rattlesnakePass(): HoleDef {
     course,
     number: 4,
     name: "Rattlesnake Pass",
+    wallStyle: "stone",
     par: 3,
     tee,
     cup,
     teeAim: [0, 0, 5],
     shortcutHint: "Planks span the drops on the dead-straight line — mind the snakes",
+    pits: planks.map((p) => pitUnder(p, 0.9)),
     pieces: [
       polyFloor(pass),
       ...planks,
@@ -274,6 +327,7 @@ function minecartExpress(): HoleDef {
     course,
     number: 5,
     name: "Minecart Express",
+    wallStyle: "iron",
     par: 3,
     tee: [-4, 0, 5.6],
     cup: [4, 0, -5],
@@ -325,6 +379,7 @@ function bankJob(): HoleDef {
     course,
     number: 6,
     name: "Bank Job",
+    wallStyle: "adobe",
     par: 3,
     tee: [0, 0, 11],
     cup: [0, 0, -8.5],
@@ -374,10 +429,23 @@ function canyonLeap(): HoleDef {
     course,
     number: 7,
     name: "Canyon Leap",
+    wallStyle: "sandstone",
     par: 3,
     tee: [0, 0, 13],
     cup: [0.5, 0, -4.5],
     shortcutHint: "Hit the kicker to land on the little ledge across the canyon",
+    pits: [
+      [
+        [-3.8, 7.8],
+        [3.8, 7.8],
+        [3.8, 1.2],
+        [1.4, 1.2],
+        [1.4, 4.7],
+        [-1.4, 4.7],
+        [-1.4, 1.2],
+        [-3.8, 1.2],
+      ],
+    ],
     pieces: [
       floor(-3, 8, 7, 15),
       floor(4, 1, 7, 8),
@@ -419,22 +487,36 @@ function canyonLeap(): HoleDef {
 // ---------------------------------------------------------------- 8
 function tumbleweedAlley(): HoleDef {
   const up = ramp([0, 0, 6], [0, 0.7, 3], 7);
-  const down = ramp([0, 0.7, -5], [0, 0, -8], 7);
+  const climb = ramp([0, 0.7, -5], [0, 1.4, -8], 7);
+  // Behind the raised green the hill drops away to a gully: too much pace and down you go,
+  // with a tumbleweed blowing across the slope.
+  const runoff = ramp([1.5, 1.4, -13], [1.5, 0.25, -17], 4);
   return {
     id: "ww-08",
     course,
     number: 8,
     name: "Tumbleweed Alley",
+    wallStyle: "planks",
     par: 3,
     tee: [-1.8, 0, 13],
-    cup: [1.8, 0, -12.5],
-    shortcutHint: "Dodge the tumbleweeds on the long diagonal over the rise",
+    cup: [1.8, 1.4, -11.4],
+    shortcutHint: "The long diagonal over both rises — stop it on the raised green or it runs off the back",
+    pits: [
+      [
+        [-2.6, -13.3],
+        [5.6, -13.3],
+        [5.6, -16.8],
+        [-2.6, -16.8],
+      ],
+    ],
     pieces: [
       floor(-3.5, 6, 3.5, 15),
       up,
       floor(-3.5, -5, 3.5, 3, 0.7),
-      down,
-      floor(-3.5, -16, 3.5, -8),
+      climb,
+      floor(-3.5, -13, 3.5, -8, 1.4),
+      runoff,
+      floor(-0.8, -20, 3.8, -17, 0.25),
       ...walls(
         [
           [-3.5, 6],
@@ -447,31 +529,44 @@ function tumbleweedAlley(): HoleDef {
       ...rampWalls(up),
       ...wall([-3.5, 3], [-3.5, -5], { y: 0.7 }),
       ...wall([3.5, 3], [3.5, -5], { y: 0.7 }),
-      ...rampWalls(down),
+      ...rampWalls(climb),
+      // The green: walled at the sides, open at the back over the run-off.
       ...walls(
         [
           [-3.5, -8],
-          [-3.5, -16],
-          [3.5, -16],
-          [3.5, -8],
+          [-3.5, -13],
+          [-0.5, -13],
         ],
-        { chamfer: 0.8 },
+        { y: 1.4, chamfer: 0.6 },
+      ),
+      ...wall([3.5, -8], [3.5, -13], { y: 1.4 }),
+      ...walls(
+        [
+          [-0.8, -17],
+          [-0.8, -20],
+          [3.8, -20],
+          [3.8, -17],
+        ],
+        { y: 0.25, chamfer: 0.6 },
       ),
       // Lanes stop well short of the walls so a ball can't get pinned and batted back and forth.
       tumbleweed([-2.3, 0, 9.6], [2.3, 0, 8.4], 3.4, 0.2, 0.8),
       tumbleweed([2.3, 0.7, 0.9], [-2.3, 0.7, -0.7], 3.0, 0.5, 0.9),
       tumbleweed([-2.3, 0.7, -3.4], [2.3, 0.7, -2.6], 4.0, 0.1, 0.8),
-      tumbleweed([2.3, 0, -10.2], [-2.3, 0, -11.2], 3.6, 0.7, 0.8),
+      tumbleweed([-1.2, 0.83, -15], [4.2, 0.83, -15], 2.6, 0.3, 0.75),
       cactus(2.6, 11.8, 0, 0.28, 1.1),
-      barrel(-2.8, -15.2),
+      barrel(-2.8, -12.2, 1.4),
       barrel(2.8, 14.2),
+      sand(-1.6, -9.6, 0.9, 0.6, 1.4),
       // The town either side of the alley.
-      building(-6.6, 11, [4, 3, 4], { rotation: Math.PI / 2, sign: "HOTEL" }),
-      building(-6.6, 3, [4, 3.4, 5], { rotation: Math.PI / 2, sign: "SALOON" }),
-      building(-6.6, -6, [4, 2.8, 4], { rotation: Math.PI / 2, sign: "BARBER" }),
-      building(6.6, 9, [4, 3.2, 5], { rotation: -Math.PI / 2, sign: "GENERAL STORE" }),
-      building(6.6, -1, [4, 2.6, 4], { rotation: -Math.PI / 2, sign: "SHERIFF" }),
-      building(6.6, -10, [4, 3, 4], { rotation: -Math.PI / 2, sign: "JAIL" }),
+      building(-7.8, 11, [4, 3, 4], { rotation: Math.PI / 2, sign: "HOTEL" }),
+      building(-7.8, 3, [4, 3.4, 5], { rotation: Math.PI / 2, sign: "SALOON" }),
+      building(-7.8, -6, [4, 2.8, 4], { rotation: Math.PI / 2, sign: "BARBER" }),
+      building(7.8, 9, [4, 3.2, 5], { rotation: -Math.PI / 2, sign: "GENERAL STORE" }),
+      building(7.8, -1, [4, 2.6, 4], { rotation: -Math.PI / 2, sign: "SHERIFF" }),
+      building(7.8, -10, [4, 3, 4], { rotation: -Math.PI / 2, sign: "JAIL" }),
+      decor("hitch", -4.6, 7.5, -1.2, Math.PI / 2),
+      decor("wanted", 4.6, 4.6, -1.2, -Math.PI / 2),
     ],
   };
 }
@@ -479,57 +574,76 @@ function tumbleweedAlley(): HoleDef {
 // ---------------------------------------------------------------- 9
 function highNoon(): HoleDef {
   const tee: Vec3 = [-3.5, 0, 11];
-  const cup: Vec3 = [3.5, 1.2, -11];
-  const main = ramp([-4.5, 0, 1], [-4.5, 1.2, -5], 3);
-  // Two ball-widths wide: walk it, don't run it.
-  const pk = extend(plank(atZ(tee, cup, 1, 0), atZ(tee, cup, -5, 1.2), 0.36), 0.3);
+  const cup: Vec3 = [-3.2, 1.2, -10.5];
+  // The long way: along Main Street (mind the stagecoach), up the ramp, back along the mesa.
+  const climb = ramp([3.8, 0, 1], [3.8, 1.2, -4.5], 3.4);
+  // Two ball-widths wide across the canyon: walk it, don't run it.
+  const pk = extend(plank(atZ(tee, cup, 1, 0), atZ(tee, cup, -4.5, 1.2), 0.3), 0.3);
   return {
     id: "ww-09",
     course,
     number: 9,
     name: "High Noon",
+    wallStyle: "adobe",
     par: 4,
     tee,
     cup,
-    shortcutHint: "A plank two balls wide climbs straight to the flag",
+    shortcutHint: "A plank two balls wide climbs straight over the canyon to the flag",
     // Hand-placed crates, both on open felt you can roll to.
     powerups: [
-      [2.2, 0, 7],
-      [-2.4, 1.2, -9.6],
+      [0.6, 0, 2.2],
+      [3.2, 1.2, -11.6],
+    ],
+    pits: [
+      [
+        [-5.3, 0.8],
+        [1.9, 0.8],
+        [1.9, -4.3],
+        [-5.3, -4.3],
+      ],
     ],
     pieces: [
-      floor(-6, 1, 6, 13),
-      floor(-6, -15, 6, -5, 1.2),
-      main,
+      floor(-5.5, 6, -1.5, 13),
+      floor(-5.5, 1, 5.5, 6),
+      climb,
+      floor(-5.5, -14, 5.5, -4.5, 1.2),
       pk,
       ...walls(
         [
-          [-6, 1],
-          [-6, 13],
-          [6, 13],
-          [6, 1],
+          [5.5, 1],
+          [5.5, 6],
+          [-1.5, 6],
+          [-1.5, 13],
+          [-5.5, 13],
+          [-5.5, 1],
+          [2.1, 1],
         ],
-        { chamfer: CH },
+        { chamfer: CH, cut: [pk] },
       ),
-      ...wall([-6, 1], [6, 1], { cut: [main, pk] }),
+      ...rampWalls(climb),
       ...walls(
         [
-          [-6, -5],
-          [-6, -15],
-          [6, -15],
-          [6, -5],
+          [2.1, -4.5],
+          [-5.5, -4.5],
+          [-5.5, -14],
+          [5.5, -14],
+          [5.5, -4.5],
         ],
-        { y: 1.2, chamfer: CH },
+        { y: 1.2, chamfer: CH, cut: [pk] },
       ),
-      ...wall([-6, -5], [6, -5], { y: 1.2, cut: [main, pk] }),
-      ...rampWalls(main),
-      spinner(0.3, -10, 1.5, 1.2, 4, 1.2),
-      sand(4.4, -7.2, 0.9, 0.7, 1.2),
-      cactus(3, 6, 0, 0.3, 1.3),
-      cactus(-3.2, 4, 0, 0.3, 1.1),
-      barrel(4.5, 2.5),
+      stagecoach([-3.6, 0, 4.7], [3.6, 0, 4.7], 7),
+      barrel(-0.8, 2.0, 0, 0.28),
+      rock(2.6, 3.0, 0, 0.32),
+      // On the mesa: a gun-slinger's spinner and bunkers round the flag.
+      spinner(0.4, -9.4, 1.5, 1.2, 4, 1.2),
+      sand(-1.2, -12.4, 0.9, 0.6, 1.2),
+      sand(-4.4, -7.6, 0.7, 0.9, 1.2),
+      barrel(4.4, -6.2, 1.2, 0.28),
+      cactus(-3.2, 8.2, 0, 0.3, 1.1),
       // The clock strikes twelve over the mesa.
-      building(0, -18.5, [5, 4.2, 3], { y: -1.2, sign: "HIGH NOON" }),
+      building(0, -17.5, [5, 4.2, 3], { y: -1.2, sign: "HIGH NOON" }),
+      decor("well", 8, 3.5, -1.2),
+      decor("hitch", -7.6, 3.5, -1.2, Math.PI / 2),
     ],
   };
 }
@@ -542,18 +656,20 @@ function mineShaftHole(): HoleDef {
   const dz = entrance[2] - mouth[2];
   const l = Math.hypot(dx, dz);
   // A long, narrow, lipless chute (under two ball widths) into the shaft: line it up or fall off.
-  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.34);
+  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, { bank: 0.07 });
   const tee: Vec3 = [mouth[0] - (dx / l) * 1.8, 0, mouth[2] - (dz / l) * 1.8];
   return {
     id: "ww-10",
     course,
     number: 10,
     name: "The Mine Shaft",
+    wallStyle: "sleepers",
     par: 3,
     tee,
     cup: [5, 0, 6.5],
     teeAim: [-5, 0, -6],
-    shortcutHint: "Line up perfectly with the long chute into the mine shaft",
+    shortcutHint: "Line up perfectly with the long, tilted chute into the mine shaft",
+    pits: [pitUnder({ kind: "strip", from: mouth, to: entrance, width: 0.27 }, 1.4)],
     pieces: [
       floor(-7, -6, -3, 9),
       floor(-7, -10, 7, -6),
@@ -605,6 +721,7 @@ function pricklyPear(): HoleDef {
     course,
     number: 11,
     name: "Prickly Pear",
+    wallStyle: "stone",
     par: 3,
     tee: [0, 0, 11.5],
     cup: [1, 0, -9.5],
@@ -648,6 +765,7 @@ function bootHill(): HoleDef {
     course,
     number: 12,
     name: "Boot Hill",
+    wallStyle: "planks",
     par: 3,
     tee: [0, 0, 12],
     cup: [0, 1.4, -5.9],
@@ -701,74 +819,105 @@ function theRapids(): HoleDef {
     course,
     number: 13,
     name: "The Rapids",
+    wallStyle: "logs",
     par: 3,
     tee: [0, 0, 14.5],
     cup: [-1.5, 0, -0.5],
-    shortcutHint: "The green is an island between two streams that both run towards it",
+    shortcutHint: "The green is an island: the first stream runs right, the second runs left — both off the edge",
+    // Each stream pours off an open end into a gorge.
+    pits: [
+      [
+        [6.05, 6.3],
+        [12, 6.3],
+        [12, 1.7],
+        [6.05, 1.7],
+      ],
+      [
+        [-12, -2.75],
+        [-6.05, -2.75],
+        [-6.05, -5.25],
+        [-12, -5.25],
+      ],
+    ],
     pieces: [
       floor(-6, 6, 6, 16.5),
       { ...floor(-6, 2, 6, 6), surface: "water" },
       floor(-6, -3, 6, 2),
-      { ...floor(-6, -7.5, 6, -3), surface: "water" },
-      // Both streams sweep towards the island green (and off the waterfall to the east).
-      current(-6, 2, 6, 6, 0, [0.42, -0.91], 2.4),
-      current(-6, -7.5, 6, -3, 0, [0.42, 0.91], 2.4),
+      { ...floor(-6, -5, 6, -3), surface: "water" },
+      // Fast water: the first stream sweeps east, the second west, and both run off the course.
+      current(-6, 2, 6, 6, 0, [1, 0], 5.5),
+      current(-6, -5, 6, -3, 0, [-1, 0], 6),
       ...walls(
         [
           [6, 6],
           [6, 16.5],
           [-6, 16.5],
-          [-6, -7.5],
-          [6, -7.5],
+          [-6, -3],
         ],
         { chamfer: CH },
       ),
-      ...wall([6, 2], [6, -3]),
-      rock(-3, 4, 0, 0.4),
-      rock(2.2, 3.2, 0, 0.35),
-      rock(-2.2, -5.6, 0, 0.4),
-      rock(3, -4.6, 0, 0.35),
+      ...wall([6, 2], [6, -5]),
+      // A thin log rail along the back of the second stream.
+      ...wall([-6, -5], [6, -5], { thickness: 0.16, height: 0.32 }),
+      rock(-3, 4.2, 0, 0.35),
+      rock(2.2, 3.4, 0, 0.3),
+      rock(-1.4, -4, 0, 0.25),
       sand(2.6, -0.6, 1.0, 0.7),
       cactus(-4.6, 0.6),
       cactus(-4.4, 11, 0, 0.3, 1.1),
       barrel(4.2, 14.6),
-      { kind: "decor", item: "water", at: [9.5, -1.19, -0.8], size: [6, 12] },
+      { kind: "decor", item: "water", at: [9, -1.15, 4], size: [5.8, 4.4] },
+      { kind: "decor", item: "water", at: [-9, -1.15, -4], size: [5.8, 2.3] },
       sign(8, 9, "WATERFALL", -0.6),
+      decor("goldpan", -8.5, 1.5, -1.2, 0.3),
     ],
   };
 }
 
 // ---------------------------------------------------------------- 14
 function horseshoe(): HoleDef {
-  const ring = arcPoints(0, 0, 9.5, 0, Math.PI * 2, 32).slice(0, 32);
   const deg = Math.PI / 180;
-  // The horseshoe: open to the north, with a ball-and-a-bit gap at the toe facing the tee.
-  const shoeA = arcPoints(0, -0.2, 3.3, -65 * deg, 84 * deg, 10);
-  const shoeB = arcPoints(0, -0.2, 3.3, 96 * deg, 245 * deg, 10);
+  const R = 6.5;
+  const r = 3;
+  // The course IS the horseshoe: open to the south, tee on one heel, cup on the other.
+  const shoe: Vec2[] = [...arcPoints(0, 0, R, 125 * deg, 415 * deg, 30), ...arcPoints(0, 0, r, 415 * deg, 125 * deg, 16)];
+  const mid = (R + r) / 2;
+  const tee: Vec3 = [mid * Math.cos(133 * deg), 0, mid * Math.sin(133 * deg)];
+  const cup: Vec3 = [mid * Math.cos(47 * deg), 0, mid * Math.sin(47 * deg)];
+  // A plank across the gap between the heels, with a ranch gate that swings open and shut.
+  const bridge = bridgeLine(shoe, tee, cup, 0.5);
+  const gate = door([0, 0, tee[2] + 0.32], 0.66, [0, -1], (Math.PI / 2) * 0.95, 3.2, { style: "batwing", height: 0.45 });
+  // Nail heads round the shoe.
+  const nails = [165, 200, 235, 270, 305, 340, 15].map((a) => rock(mid * Math.cos(a * deg), mid * Math.sin(a * deg), 0, 0.3));
   return {
     id: "ww-14",
     course,
     number: 14,
     name: "Horseshoe",
-    par: 3,
-    tee: [0, 0, 8.2],
-    cup: [0, 0, -0.4],
-    shortcutHint: "Thread the slot in the toe of the horseshoe — past the wheel",
+    wallStyle: "iron",
+    par: 4,
+    tee,
+    cup,
+    teeAim: [mid * Math.cos(180 * deg), 0, mid * Math.sin(180 * deg) - 1.5],
+    shortcutHint: "Straight across the gate between the heels — time it",
+    pits: [
+      [
+        ...arcPoints(0, 0, 2.8, 53 * deg, -233 * deg, 28),
+        [9 * Math.cos(127 * deg), 9 * Math.sin(127 * deg)],
+        [9 * Math.cos(53 * deg), 9 * Math.sin(53 * deg)],
+      ],
+    ],
     pieces: [
-      polyFloor(ring),
-      ...walls(ring, { closed: true }),
-      ...walls(shoeA, { thickness: 0.4 }),
-      ...walls(shoeB, { thickness: 0.4 }),
-      spinner(0, 4.9, 0.95, 1.6, 3),
-      sand(-1.5, -0.7, 0.55, 0.85),
-      sand(1.5, -0.7, 0.55, 0.85),
-      scorpion([-2.4, 0, -6], [2.4, 0, -6], 4.4),
-      rock(-6.4, 3.4, 0, 0.45),
-      rock(6.2, -4.0, 0, 0.4),
-      barrel(5.6, 5.4),
-      cactus(-5.4, -5.6, 0, 0.3, 1.2),
-      decor("fence", -11.5, 6, -1.2, 0.8),
-      decor("wagon", 12, 2, -1.2, 1.2),
+      polyFloor(shoe),
+      ...bridge,
+      gate,
+      ...walls(shoe, { closed: true, cut: bridge }),
+      ...nails,
+      sand(0, -mid, 0.9, 0.55),
+      decor("horse", -9, -3, -1.2, 0.6),
+      decor("hay", 8.5, -4, -1.2, -0.4),
+      decor("anvil", 9.5, 2.5, -1.2, 0.3),
+      decor("campfire", -9.2, 3.5, -1.2),
     ],
   };
 }
@@ -781,6 +930,7 @@ function saloonBrawl(): HoleDef {
     course,
     number: 15,
     name: "Saloon Brawl",
+    wallStyle: "planks",
     par: 3,
     tee: [0, 0, 12.2],
     cup: [0, 0, -6.6],
@@ -836,11 +986,20 @@ function ghostTown(): HoleDef {
     course,
     number: 16,
     name: "Ghost Town",
+    wallStyle: "sleepers",
     par: 4,
     tee,
     cup: [5, 0.6, -12.5],
     teeAim: [-5, 0, -2],
-    shortcutHint: "A long, thin plank to the old mine runs right under the town",
+    shortcutHint: "A long, thin plank over the gulch to the old mine",
+    pits: [
+      [
+        [-3.4, -2.25],
+        [0.4, -2.25],
+        [0.4, -5.6],
+        [-3.4, -5.6],
+      ],
+    ],
     pieces: [
       floor(-7, 2, -3, 12),
       floor(-7, -2, 7, 2),
@@ -870,8 +1029,8 @@ function ghostTown(): HoleDef {
         ],
         { y: 0.6, chamfer: 0.8 },
       ),
-      minecart([1.4, 0, 1.3], [1.4, 0, -1.3], 3),
-      tumbleweed([-6.2, 0, -0.6], [-2.6, 0, 0.9], 2.6, 0.3, 0.75),
+      // The old stagecoach still runs down Main Street.
+      stagecoach([-4.2, 0, 0.2], [4.6, 0, 0.2], 6.5),
       spinner(5, -9.5, 1.2, 1.4, 4, 0.6),
       cactus(-6, 5),
       barrel(-4, 0.9),
@@ -880,7 +1039,9 @@ function ghostTown(): HoleDef {
       building(4, 6, [4, 2.6, 4], { sign: "BANK", rotation: Math.PI, colour: "#7a6f60" }),
       building(10.5, -8, [4, 3.2, 4], { sign: "HOTEL", rotation: -Math.PI / 2, colour: "#6a625a" }),
       building(-6, -9, [4, 2.8, 4], { sign: "UNDERTAKER", rotation: Math.PI / 2, colour: "#5e5850" }),
-      decor("skull", 0.8, -4, -1.2),
+      decor("skull", 2, -4, -1.2),
+      decor("minecartdecor", -5.2, -6.6, -1.2, 0.3),
+      decor("miner", -3.6, -7.6, -1.2, 2.4),
       decor("tombstone", -3, -10.5, -1.2, 0.4),
     ],
   };
@@ -899,11 +1060,14 @@ function dustBowl(): HoleDef {
     [-7, 2],
     [-3, 6],
   ];
+  // Bare sand where the twisters have stripped the grass (slows the ball, no lip).
+  const patch = (x: number, z: number, rx: number, rz: number, rot = 0) => ({ ...sand(x, z, rx, rz, 0, rot), depth: 0 });
   return {
     id: "ww-17",
     course,
     number: 17,
     name: "Dust Bowl",
+    wallStyle: "adobe",
     par: 3,
     tee: [0, 1.0, 14.5],
     cup: [2.4, 0, -9],
@@ -923,17 +1087,31 @@ function dustBowl(): HoleDef {
       ),
       ...rampWalls(down),
       ...walls(basin, { chamfer: CH }),
-      // Whirlwinds wander the bowl and fling balls about.
-      dustDevil([-4.5, 0, 0], [4, 0, -4.5], 7, 1.1, 3.4, 0),
-      dustDevil([4.5, 0, -1.5], [-4, 0, -7.5], 9, 1.1, 3.4, 0.5),
-      sand(-3.6, -6.2, 1.3, 1.0),
-      sand(4.9, -3.4, 1.0, 1.4),
-      sand(0.2, -5.6, 1.1, 0.6),
+      // A whole storm of whirlwinds roaming the bowl.
+      dustDevil([-4.5, 0, 0], [4, 0, -4.5], 7, 1.2, 6, 0),
+      dustDevil([4.5, 0, -1.5], [-4, 0, -7.5], 9, 1.2, 6, 0.5),
+      dustDevil([-5, 0, -9], [4.5, 0, -10.5], 6, 1.0, 5.5, 0.25),
+      dustDevil([0.5, 0, 4], [-0.5, 0, -3], 5, 1.0, 5.5, 0.7),
+      dustDevil([5.5, 0, 2.5], [-5.5, 0, 0.5], 8, 1.0, 5.5, 0.1),
+      dustDevil([-5.5, 0, -5], [5.5, 0, -6.5], 10, 1.1, 6, 0.85),
+      // Patchy ground.
+      patch(-3.6, 3.6, 1.6, 0.9, 0.4),
+      patch(3.4, 3.4, 1.3, 0.8, -0.5),
+      patch(-0.4, 0.4, 1.4, 1.0, 0.9),
+      patch(-5.0, -2.4, 1.0, 1.6, 0.2),
+      patch(4.9, -1.2, 1.0, 1.2, -0.3),
+      patch(0.6, -3.6, 1.6, 0.8, 0.1),
+      patch(-3.2, -10.4, 1.4, 0.8, -0.4),
+      patch(5.2, -6.4, 0.8, 1.0, 0.6),
+      // Proper bunkers by the flag.
+      sand(-3.6, -6.6, 1.3, 1.0),
+      sand(0.2, -7.2, 1.1, 0.6),
       scorpion([-5, 0, -9.2], [-1, 0, -11.2], 5),
       rock(-5.4, 1, 0, 0.4),
       cactus(5.4, 0.4, 0, 0.3, 1.1),
       decor("skull", 8.8, -4, -1.2, 1.2, 1.3),
       decor("windmill", -9.5, 9, -1.2, 0.5),
+      decor("hay", 9.4, 6, -1.2, 0.4),
     ],
   };
 }
@@ -941,53 +1119,76 @@ function dustBowl(): HoleDef {
 // ---------------------------------------------------------------- 18
 function showdown(): HoleDef {
   const kick = kicker([0, 0, 11.4], [0, 0.5, 10.1], 1.3);
+  // The green sits at the bottom of a hill, with nothing behind the cup but a drop.
+  const hill = ramp([1.25, 0.45, -4.2], [1.25, 0, -8], 5.5);
   return {
     id: "ww-18",
     course,
     number: 18,
     name: "Showdown",
+    wallStyle: "stone",
     par: 4,
     tee: [0, 0, 15],
-    cup: [0, 0, -11.5],
-    shortcutHint: "Kicker onto the knife-edge ledge, then the springboard to the green",
+    cup: [0.2, 0, -10.8],
+    shortcutHint: "Kicker onto the knife-edge ledge, springboard onto the hill — and judge the pace down to the cup",
     // A Spring on the ledge, for the brave.
     fixedPowerups: [{ at: [0, 0, 3.4], kind: "spring" }],
+    pits: [
+      [
+        [-4.8, 9.8],
+        [3.9, 9.8],
+        [3.9, -4.0],
+        [-1.3, -4.0],
+        [-1.3, -4.8],
+        [-4.8, -4.8],
+      ],
+      [
+        [-1.3, -13.7],
+        [6, -13.7],
+        [6, -18],
+        [-1.3, -18],
+      ],
+    ],
     pieces: [
       floor(-9, 10, 4, 17),
       floor(-9, -5, -5, 10),
-      // Knife-edge ledge between the two canyons, with a springboard at the end.
-      floor(-0.45, -2, 0.45, 5.5),
-      floor(-9, -17, 4, -5),
+      // Knife-edge ledge between the canyons, with a springboard at the end.
+      floor(-0.45, -2, 0.45, 6.6),
       kick,
-      jumpPad(0, -1.3, 0, 9, 12, [0, -1]),
+      jumpPad(0, -1.3, 0, 8.5, 0, [0, -1]),
+      hill,
+      floor(-9, -8, -1.5, -5),
+      floor(-9, -13.5, 4, -8),
       ...walls(
         [
           [0.8, 10],
           [4, 10],
           [4, 17],
           [-9, 17],
-          [-9, -17],
-          [4, -17],
-          [4, -5],
-          [1.2, -5],
+          [-9, -13.5],
+          [-1.5, -13.5],
         ],
         { chamfer: CH },
       ),
+      ...wall([4, -8], [4, -13.5]),
+      ...rampWalls(hill),
       ...walls([
-        [-1.2, -5],
-        [-5, -5],
-        [-5, 10],
         [-0.8, 10],
+        [-5, 10],
+        [-5, -5],
+        [-1.5, -5],
       ]),
       spinner(-7, 4, 1.6, 1.4),
       spinner(-7, -1.5, 1.4, -1.2),
-      sand(-2.2, -12, 0.8, 1.2),
-      sand(2.2, -10, 0.7, 1.0),
-      barrel(-5, 14),
-      cactus(-3, -15.6),
+      stagecoach([-7, 0, 13.2], [-7, 0, 6.2], 6.5),
+      sand(-4.6, -6.6, 0.9, 0.6),
+      sand(-2.6, -11.6, 0.8, 1.0),
+      barrel(-8, -12.4),
+      cactus(-3, -9.6),
       building(8, 13, [4, 3.4, 5], { rotation: -Math.PI / 2, sign: "SALOON" }),
       building(8, -13, [4, 3, 4], { rotation: -Math.PI / 2, sign: "SHERIFF" }),
       sign(-11, 13, "SHOWDOWN", 0.6),
+      decor("wanted", -11, 6, -1.2, Math.PI / 2),
     ],
   };
 }
