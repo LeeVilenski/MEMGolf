@@ -62,6 +62,11 @@ export interface SandPiece {
   /** Half-widths (x, z) of the ellipse. */
   radii: Vec2;
   rotation?: number;
+  /**
+   * How deep the bunker is dug into the floor (a smooth bowl). Default 0.14;
+   * 0 = a flat patch of sand (e.g. where the grass has worn away).
+   */
+  depth?: number;
 }
 
 /** Springboard: rolling over it launches the ball up (and on) in its direction of travel. */
@@ -125,7 +130,12 @@ export interface WallPiece {
   y2?: number; // base height at `to` (for walls running up a ramp), default = y
   height?: number; // default 0.45
   thickness?: number; // default 0.34
+  /** Look of the wall (defaults to the hole's `wallStyle`). */
+  style?: WallStyle;
 }
+
+/** What a hole's bumper walls are made of. */
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron";
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
 export interface MoverPiece {
@@ -135,7 +145,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow";
 }
 
 /**
@@ -223,7 +233,24 @@ export interface DecorPiece {
     | "windmill"
     | "fence"
     | "rocks"
-    | "building";
+    | "building"
+    | "cow"
+    | "horse"
+    | "miner"
+    | "outhouse"
+    | "well"
+    | "hay"
+    | "campfire"
+    | "train"
+    | "anvil"
+    | "wanted"
+    | "hitch"
+    | "chicken"
+    | "boardwalk"
+    | "minecartdecor"
+    | "pickaxe"
+    | "goldpan"
+    | "crates";
   scale?: number;
   rotation?: number;
   text?: string;
@@ -273,5 +300,15 @@ export interface HoleDef {
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
   powerups?: Vec3[];
   /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
-  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" }[];
+  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind" }[];
+  /**
+   * Ravines and canyons cut into the desert (x, z outlines). Everywhere else
+   * the desert is level with the course, and a ball that rolls off the course
+   * onto it is out of bounds.
+   */
+  pits?: Vec2[][];
+  /** What the bumper walls are made of (default sandstone). */
+  wallStyle?: WallStyle;
+  /** What surrounds the hole (defaults by hole number). */
+  scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
 }

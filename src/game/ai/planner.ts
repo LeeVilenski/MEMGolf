@@ -151,7 +151,7 @@ function simulate(
         { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT },
         PHYSICS_STEP,
       );
-      if (ev === "washed") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();

@@ -26,10 +26,10 @@ import type {
   Vec2,
 } from "./holes/types";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, signTexture } from "./textures";
+import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, shingleTexture, sidingTexture, signTexture } from "./textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS } from "./groups";
-import { devilAt, pathSamples, pointInPoly } from "./ballRules";
+import { devilAt, pathSamples, pointInPoly, sandDepth } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 
@@ -72,12 +72,92 @@ function containsCup(piece: FloorPiece, cup: [number, number, number]) {
   return Math.abs(cup[0] - cx) < w / 2 - CUP_RADIUS - 0.05 && Math.abs(cup[2] - cz) < d / 2 - CUP_RADIUS - 0.05;
 }
 
+const BUNKER_SEG = 40;
+const BUNKER_RINGS = 7;
+
+/** Points round a bunker's rim (world x, z). */
+export function bunkerRim(b: SandPiece): Vec2[] {
+  const c = Math.cos(b.rotation ?? 0);
+  const s = Math.sin(b.rotation ?? 0);
+  return Array.from({ length: BUNKER_SEG }, (_, i) => {
+    const a = (i / BUNKER_SEG) * Math.PI * 2;
+    const lx = Math.cos(a) * b.radii[0];
+    const lz = Math.sin(a) * b.radii[1];
+    return [b.at[0] + lx * c + lz * s, b.at[2] - lx * s + lz * c] as Vec2;
+  });
+}
+
+/** Is this bunker dug into this floor (whole rim on it, clear of the cup)? */
+export function bunkerOnFloor(b: SandPiece, f: FloorPiece, cup: [number, number, number]) {
+  if (sandDepth(b) <= 0 || Math.abs(b.at[1] - f.center[1]) > 0.01) return false;
+  const o = floorOutline(f);
+  const rim = bunkerRim(b);
+  if (!rim.every(([x, z]) => pointInPoly(o, x, z))) return false;
+  if (Math.abs(cup[1] - f.center[1]) < 0.01) {
+    const c = Math.cos(-(b.rotation ?? 0));
+    const s2 = Math.sin(-(b.rotation ?? 0));
+    const lx = (cup[0] - b.at[0]) * c - (cup[2] - b.at[2]) * s2;
+    const lz = (cup[0] - b.at[0]) * s2 + (cup[2] - b.at[2]) * c;
+    const grow = CUP_RADIUS + 0.1;
+    if ((lx / (b.radii[0] + grow)) ** 2 + (lz / (b.radii[1] + grow)) ** 2 < 1) return false;
+  }
+  return true;
+}
+
+/** A bunker's bowl (in floor-local coordinates: origin at the floor centre top). */
+function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number) {
+  const depth = sandDepth(b);
+  const c = Math.cos(b.rotation ?? 0);
+  const s = Math.sin(b.rotation ?? 0);
+  const v: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  // Centre vertex, then rings from the middle outwards; the last ring is the rim.
+  v.push(b.at[0] - cx, b.at[1] - cy - depth, b.at[2] - cz);
+  uv.push(0.5, 0.5);
+  for (let r = 1; r <= BUNKER_RINGS; r++) {
+    const t = r / BUNKER_RINGS;
+    const u = 1 - t * t;
+    const y = -depth * u * u;
+    for (let i = 0; i < BUNKER_SEG; i++) {
+      const a = (i / BUNKER_SEG) * Math.PI * 2;
+      const lx = Math.cos(a) * b.radii[0] * t;
+      const lz = Math.sin(a) * b.radii[1] * t;
+      v.push(b.at[0] + lx * c + lz * s - cx, b.at[1] - cy + y, b.at[2] - lx * s + lz * c - cz);
+      uv.push(0.5 + (Math.cos(a) * t) / 2, 0.5 + (Math.sin(a) * t) / 2);
+    }
+  }
+  const ring = (r: number, i: number) => 1 + (r - 1) * BUNKER_SEG + (i % BUNKER_SEG);
+  for (let i = 0; i < BUNKER_SEG; i++) idx.push(0, ring(1, i + 1), ring(1, i));
+  for (let r = 1; r < BUNKER_RINGS; r++)
+    for (let i = 0; i < BUNKER_SEG; i++) {
+      const a = ring(r, i);
+      const b2 = ring(r, i + 1);
+      const c2 = ring(r + 1, i);
+      const d = ring(r + 1, i + 1);
+      idx.push(a, b2, d, a, d, c2);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  // Face up whichever way the ellipse was wound.
+  g.computeVertexNormals();
+  const n = g.attributes.normal;
+  if (n.getY(0) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
 /**
  * A floor: the playing surface on a solid sandstone plinth that runs right
  * down to the desert, so the course sits in the landscape instead of floating
  * over it. Any outline; a green gets a real hole cut for the cup.
  */
-export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [number, number, number]; bunkers?: SandPiece[] }) {
   const [cx, cy, cz] = piece.center;
   const side = useSandstone();
   const hasCup = containsCup(piece, cup);
@@ -87,31 +167,44 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
 
-  const { geom, top, wall } = useMemo(() => {
+  const { geom, top, wall, bowls } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
     if (hasCup) {
       const hole = new THREE.Path();
       hole.absarc(hx, -hz, CUP_RADIUS, 0, Math.PI * 2, true);
       shape.holes.push(hole);
     }
+    for (const b of bunkers) shape.holes.push(new THREE.Path(bunkerRim(b).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
     const depth = cy - DESERT_Y + 0.02;
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
     let top: ReturnType<typeof meshArrays> | null = null;
     let wall: ReturnType<typeof meshArrays> | null = null;
-    if (hasCup || piece.shape) {
+    const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
+    if (hasCup || piece.shape || bunkers.length) {
       const flat = new THREE.ShapeGeometry(shape, 48);
       flat.rotateX(-Math.PI / 2);
       top = meshArrays(flat);
+      // Bunker bowls join the top surface.
+      if (bowls.length) {
+        const vs = [...top.vertices];
+        const is = [...top.indices];
+        for (const g of bowls) {
+          const base = vs.length / 3;
+          vs.push(...Array.from(g.attributes.position.array as ArrayLike<number>));
+          for (const i of Array.from(g.index!.array as ArrayLike<number>)) is.push(i + base);
+        }
+        top = { vertices: Float32Array.from(vs), indices: Uint32Array.from(is) };
+      }
     }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
-    return { geom, top, wall };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape]);
+    return { geom, top, wall, bowls };
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -127,6 +220,10 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
     [side],
   );
   const friction = surface === "water" ? 0.3 : FELT.friction;
+  const bunkerMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: repeated(sandTexture(), 2, 2), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
+    [side],
+  );
 
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
@@ -142,6 +239,9 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
         </>
       )}
       <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {bowls.map((g, i) => (
+        <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
+      ))}
       {hasCup && (
         <>
           <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
@@ -297,7 +397,7 @@ export function Path({ piece }: { piece: PathPiece }) {
 }
 
 /** Sand bunker: a raked sand ellipse with a darker lip. */
-export function Sand({ piece }: { piece: SandPiece }) {
+export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   const mat = useMemo(
     () =>
       new THREE.MeshToonMaterial({
@@ -308,6 +408,7 @@ export function Sand({ piece }: { piece: SandPiece }) {
     [piece.radii],
   );
   const rim = useMemo(() => new THREE.MeshBasicMaterial({ color: "#b98b4e", polygonOffset: true, polygonOffsetFactor: -1 }), []);
+  if (dug) return null;
   return (
     <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[piece.radii[0] + 0.06, piece.radii[1] + 0.06, 1]} material={rim}>
@@ -453,6 +554,25 @@ export function Door({ piece }: { piece: DoorPiece }) {
   );
 }
 
+/** A box with UVs in metres / `unit`, so tiled textures keep their scale. */
+const uvBoxCache = new Map<string, THREE.BufferGeometry>();
+function uvBox(w: number, h: number, d: number, unit: number) {
+  const key = [w, h, d, unit].map((v) => v.toFixed(2)).join(":");
+  let g = uvBoxCache.get(key);
+  if (g) return g;
+  g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  // Face order: +x, -x, +y, -y, +z, -z.
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++)
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      uv.setXY(i, (uv.getX(i) * dims[f][0]) / unit, (uv.getY(i) * dims[f][1]) / unit);
+    }
+  uvBoxCache.set(key, g);
+  return g;
+}
+
 const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d", "#7b8a7a"];
 
 /**
@@ -463,7 +583,13 @@ const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d",
 export function Building({ piece }: { piece: BuildingPiece }) {
   const [w, h, d] = piece.size;
   const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
-  const wall = toon(colour);
+  const wall = toonMap(sidingTexture(colour));
+  const siding = wall;
+  const roof = toonMap(shingleTexture());
+  const boards = toonMap(boardsTexture());
+  const doorMat = toon("#4a2c16");
+  const glass = toon("#2c3e55");
+  const shutter = toon(colour === "#7b8a7a" ? "#4c5a4b" : "#5c3a1e");
   const trim = toon("#f4e4c1");
   const dark = toon("#2b1a0e");
   const signMat = useMemo(() => {
@@ -522,42 +648,85 @@ export function Building({ piece }: { piece: BuildingPiece }) {
       </group>
     );
   }
+  const front = d / 2 + 0.06;
+  const winY = Math.min(1.25, h * 0.45);
   return (
     <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
-      <mesh position={[0, h / 2, 0]} material={wall} castShadow receiveShadow>
-        <boxGeometry args={[w, h, d]} />
-      </mesh>
-      {/* pitched roof behind the false front */}
-      <mesh position={[0, h, -0.1]} rotation={[0, 0, Math.PI / 4]} scale={[1, 1, 1]} material={toon("#6b4a30")} castShadow>
-        <boxGeometry args={[w * 0.7, w * 0.7, d - 0.2]} />
-      </mesh>
-      {/* false front */}
-      <mesh position={[0, facadeH / 2, d / 2 + 0.06]} material={wall} castShadow>
-        <boxGeometry args={[w + 0.1, facadeH, 0.12]} />
-      </mesh>
-      <mesh position={[0, facadeH + 0.05, d / 2 + 0.06]} material={trim}>
-        <boxGeometry args={[w + 0.3, 0.1, 0.2]} />
-      </mesh>
-      {/* door + windows */}
-      <mesh position={[0, 0.6, d / 2 + 0.13]} material={dark}>
-        <boxGeometry args={[0.6, 1.2, 0.02]} />
+      <mesh geometry={uvBox(w, h, d, 1)} position={[0, h / 2, 0]} material={siding} castShadow receiveShadow />
+      {/* shingled pitched roof behind the false front */}
+      {[-1, 1].map((s) => (
+        <mesh
+          key={`roof${s}`}
+          geometry={uvBox(w * 0.56, 0.08, d - 0.1, 0.8)}
+          position={[(s * w) / 4, h + w * 0.14, -0.05]}
+          rotation={[0, 0, -s * 0.52]}
+          material={roof}
+          castShadow
+        />
+      ))}
+      {/* stepped false front with a cornice */}
+      <mesh geometry={uvBox(w + 0.1, facadeH, 0.12, 1)} position={[0, facadeH / 2, front]} material={siding} castShadow />
+      <mesh geometry={uvBox(w * 0.5, 0.45, 0.12, 1)} position={[0, facadeH + 0.22, front]} material={siding} castShadow />
+      <mesh position={[0, facadeH + 0.47, front]} material={trim}>
+        <boxGeometry args={[w * 0.5 + 0.2, 0.08, 0.22]} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * w * 0.3, 1.0, d / 2 + 0.13]} material={toon("#ffe7a8")}>
-          <boxGeometry args={[0.5, 0.5, 0.02]} />
+        <mesh key={`cor${s}`} position={[s * (w * 0.375 + 0.05), facadeH + 0.04, front]} material={trim}>
+          <boxGeometry args={[w * 0.25 + 0.2, 0.08, 0.22]} />
         </mesh>
       ))}
-      {/* porch roof */}
-      <mesh position={[0, 1.55, d / 2 + 0.5]} rotation={[0.2, 0, 0]} material={toon(PALETTE.woodDark)} castShadow>
-        <boxGeometry args={[w + 0.2, 0.06, 0.9]} />
-      </mesh>
+      {/* corner boards */}
       {[-1, 1].map((s) => (
-        <mesh key={`p${s}`} position={[s * (w / 2), 0.75, d / 2 + 0.9]} material={toon(PALETTE.woodDark)}>
-          <boxGeometry args={[0.08, 1.5, 0.08]} />
+        <mesh key={`cb${s}`} position={[s * (w / 2 + 0.02), facadeH / 2, front + 0.02]} material={trim}>
+          <boxGeometry args={[0.1, facadeH, 0.14]} />
         </mesh>
       ))}
+      {/* door with frame */}
+      <mesh position={[0, 0.72, front + 0.07]} material={trim}>
+        <boxGeometry args={[0.8, 1.44, 0.03]} />
+      </mesh>
+      <mesh position={[0, 0.66, front + 0.09]} material={doorMat}>
+        <boxGeometry args={[0.62, 1.3, 0.03]} />
+      </mesh>
+      <mesh position={[0.2, 0.66, front + 0.12]} material={toon("#d4a640")}>
+        <sphereGeometry args={[0.035, 8, 6]} />
+      </mesh>
+      {/* windows: frame, glass, cross bars, shutters */}
+      {[-1, 1].map((s) => (
+        <group key={`w${s}`} position={[s * w * 0.3, winY, front + 0.07]}>
+          <mesh material={trim}>
+            <boxGeometry args={[0.66, 0.66, 0.03]} />
+          </mesh>
+          <mesh position={[0, 0, 0.02]} material={glass}>
+            <boxGeometry args={[0.52, 0.52, 0.02]} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]} material={trim}>
+            <boxGeometry args={[0.05, 0.52, 0.02]} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]} material={trim}>
+            <boxGeometry args={[0.52, 0.05, 0.02]} />
+          </mesh>
+          {[-1, 1].map((k) => (
+            <mesh key={k} position={[k * 0.47, 0, 0.01]} rotation={[0, k * 0.25, 0]} material={shutter}>
+              <boxGeometry args={[0.24, 0.66, 0.03]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* boardwalk porch with a slanted roof and posts */}
+      <mesh geometry={uvBox(w + 0.4, 0.16, 1.1, 0.8)} position={[0, 0.08, front + 0.55]} material={boards} receiveShadow castShadow />
+      <mesh geometry={uvBox(w + 0.3, 0.06, 1.05, 0.8)} position={[0, 1.72, front + 0.5]} rotation={[0.22, 0, 0]} material={roof} castShadow />
+      {[-1, 0, 1].map((s) => (
+        <mesh key={`p${s}`} position={[s * (w / 2 + 0.05), 0.95, front + 1.0]} material={toon(PALETTE.woodDark)} castShadow>
+          <boxGeometry args={[0.1, 1.6, 0.1]} />
+        </mesh>
+      ))}
+      {/* hitching rail */}
+      <mesh position={[0, 0.55, front + 1.0]} material={toon(PALETTE.woodDark)}>
+        <boxGeometry args={[w * 0.9, 0.06, 0.06]} />
+      </mesh>
       {signMat && (
-        <mesh position={[0, facadeH - 0.4, d / 2 + 0.14]} material={signMat}>
+        <mesh position={[0, facadeH - 0.4, front + 0.08]} material={signMat}>
           <boxGeometry args={[Math.min(w * 0.85, 3), 0.55, 0.05]} />
         </mesh>
       )}

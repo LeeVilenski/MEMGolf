@@ -6,30 +6,55 @@ import { useFrame } from "@react-three/fiber";
 import { useGame, type FxEvent } from "./store";
 import { gameRefs } from "./refs";
 import { toon } from "./materials";
-import { BOMB_RANGE, LIGHTNING_RANGE } from "./powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE, POWER_UPS, crateKind, type PowerUpId } from "./powerups";
 
 // ---------------------------------------------------------------- crates
 
-function crateTexture() {
+const crateTex = new Map<string, THREE.CanvasTexture>();
+/** A wooden crate stencilled with what's inside. */
+function crateTexture(kind: PowerUpId) {
+  const hit = crateTex.get(kind);
+  if (hit) return hit;
+  const t = drawCrate(POWER_UPS[kind].icon);
+  crateTex.set(kind, t);
+  return t;
+}
+
+function drawCrate(icon: string) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#c0392b";
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = "#f2c230";
-  ctx.fillRect(0, 54, 128, 20);
-  ctx.fillRect(54, 0, 20, 128);
-  ctx.strokeStyle = "#7a1d1d";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 120, 120);
-  ctx.font = "bold 76px system-ui, sans-serif";
+  // Planks
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = ["#b0773c", "#a56c34", "#b97f42", "#a8703a"][i];
+    ctx.fillRect(0, i * 32, 128, 32);
+    ctx.fillStyle = "rgba(60,30,10,0.25)";
+    for (let k = 0; k < 5; k++) ctx.fillRect(Math.random() * 128, i * 32 + 4 + Math.random() * 24, 20 + Math.random() * 30, 1.5);
+    ctx.fillStyle = "rgba(40,20,5,0.6)";
+    ctx.fillRect(0, i * 32 + 30, 128, 2);
+  }
+  // Frame + nails
+  ctx.strokeStyle = "#5c3515";
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, 116, 116);
+  ctx.fillStyle = "#2b2b2b";
+  for (const [x, y] of [[12, 12], [116, 12], [12, 116], [116, 116]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Painted badge with the power-up
+  ctx.fillStyle = "#f4e2b8";
+  ctx.beginPath();
+  ctx.arc(64, 64, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#c0392b";
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.font = "50px system-ui, 'Noto Color Emoji', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = "#2b1a0e";
-  ctx.strokeText("?", 64, 68);
-  ctx.fillStyle = "#fff8ec";
-  ctx.fillText("?", 64, 68);
+  ctx.fillText(icon, 64, 68);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -38,7 +63,13 @@ function crateTexture() {
 /** Spinning "?" crates sitting on the course. Rolling over one gives you a power-up. */
 export function Crates() {
   const crates = useGame((s) => s.crates);
-  const mat = useMemo(() => new THREE.MeshToonMaterial({ map: crateTexture() }), []);
+  const solo = useGame((s) => s.players.length === 1);
+  const mats = useMemo(() => new Map<PowerUpId, THREE.Material>(), []);
+  const matFor = (k: PowerUpId) => {
+    let m = mats.get(k);
+    if (!m) mats.set(k, (m = new THREE.MeshToonMaterial({ map: crateTexture(k) })));
+    return m;
+  };
   const refs = useRef<(THREE.Group | null)[]>([]);
   useFrame(({ clock }) => {
     refs.current.forEach((g, i) => {
@@ -53,7 +84,7 @@ export function Crates() {
         c.available ? (
           <group key={i} position={[c.at[0], c.at[1], c.at[2]]}>
             <group ref={(el) => void (refs.current[i] = el)} position={[0, 0.34, 0]}>
-              <mesh material={mat} castShadow rotation={[0.25, 0, 0.25]}>
+              <mesh material={matFor(crateKind(c.kind, solo))} castShadow rotation={[0.25, 0, 0.25]}>
                 <boxGeometry args={[0.32, 0.32, 0.32]} />
               </mesh>
             </group>
@@ -136,7 +167,6 @@ function Lightning({ fx, onDone }: { fx: FxEvent; onDone: () => void }) {
       <mesh name="ring" position={[parts.me.x, parts.me.y - 0.08, parts.me.z]} rotation={[-Math.PI / 2, 0, 0]} material={ringMat}>
         <ringGeometry args={[LIGHTNING_RANGE - 0.15, LIGHTNING_RANGE, 48]} />
       </mesh>
-      <pointLight position={[parts.me.x, parts.me.y + 1, parts.me.z]} color="#fff3a0" intensity={30} distance={10} />
     </group>
   );
 }
@@ -192,7 +222,6 @@ function Bomb({ fx, onDone }: { fx: FxEvent; onDone: () => void }) {
       <mesh ref={ring} position={[at.x, at.y - 0.07, at.z]} rotation={[-Math.PI / 2, 0, 0]} material={ringMat}>
         <ringGeometry args={[BOMB_RANGE - 0.12, BOMB_RANGE, 40]} />
       </mesh>
-      <pointLight position={[at.x, at.y + 0.6, at.z]} color="#ff9a3a" intensity={25} distance={8} />
     </group>
   );
 }
@@ -218,6 +247,57 @@ function Ring({ at, colour, onDone }: { at: THREE.Vector3; colour: string; onDon
   );
 }
 
+/**
+ * Lightning charge and armed bombs ride along with the current ball: a crackling
+ * ring shows the zap range (and zaps anyone inside), a ticking ring the blast.
+ */
+function Auras() {
+  const current = useGame((s) => s.current);
+  const charged = useGame((s) => s.effects[s.current]?.charged ?? false);
+  const bomb = useGame((s) => s.effects[s.current]?.bomb ?? false);
+  const zap = useRef<THREE.Group>(null);
+  const blast = useRef<THREE.Mesh>(null);
+  const zapMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ffe066", transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    [],
+  );
+  const blastMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ff5a2a", transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    const p = ballPos(current);
+    const t = clock.elapsedTime;
+    if (zap.current) {
+      zap.current.visible = charged && !!p;
+      if (p) zap.current.position.set(p.x, p.y - 0.06, p.z);
+      zap.current.rotation.y = t * 2;
+      zapMat.opacity = 0.35 + (Math.sin(t * 40) > 0.6 ? 0.4 : 0);
+    }
+    if (blast.current) {
+      blast.current.visible = bomb && !!p;
+      if (p) blast.current.position.set(p.x, p.y - 0.06, p.z);
+      blastMat.opacity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 9));
+    }
+    if (charged) useGame.getState().zapNearby();
+  });
+  return (
+    <>
+      <group ref={zap} visible={false}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} material={zapMat}>
+          <ringGeometry args={[LIGHTNING_RANGE - 0.08, LIGHTNING_RANGE, 64]} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} material={zapMat}>
+          <ringGeometry args={[0.16, 0.22, 24]} />
+        </mesh>
+      </group>
+      <mesh ref={blast} rotation={[-Math.PI / 2, 0, 0]} material={blastMat} visible={false}>
+        <ringGeometry args={[BOMB_RANGE - 0.1, BOMB_RANGE, 48]} />
+      </mesh>
+    </>
+  );
+}
+
 export function PowerFx() {
   const fx = useGame((s) => s.fx);
   const [active, setActive] = useState<FxEvent[]>([]);
@@ -232,6 +312,7 @@ export function PowerFx() {
 
   return (
     <>
+      <Auras />
       {active.map((f) => {
         if (f.kind === "lightning") return <Lightning key={f.id} fx={f} onDone={() => done(f.id)} />;
         if (f.kind === "bomb") return <Bomb key={f.id} fx={f} onDone={() => done(f.id)} />;

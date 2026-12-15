@@ -7,6 +7,7 @@ import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } f
 import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
 import { PALETTE, toon } from "./materials";
+import { dimpleTexture } from "./textures";
 import { BALL_GROUPS, GHOST_BALL_GROUPS } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
@@ -120,7 +121,7 @@ export default function Ball({ player }: { player: number }) {
   const colour = useGame((s) => s.players[player]?.colour ?? "#d33");
   const fx = useGame((s) => s.effects[player]);
   const big = !!fx?.big;
-  const radius = big ? BALL_RADIUS * 2.4 : BALL_RADIUS;
+  const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
 
   // Register this ball.
@@ -248,6 +249,10 @@ export default function Ball({ player }: { player: number }) {
       sendBack("Washed away");
       return;
     }
+    if (event === "desert") {
+      sendBack("Out of bounds");
+      return;
+    }
     if (event === "tunnel") g.showToast("Down the mine shaft!");
     if (event === "pad") g.showToast("🦘 Boing!");
     if (event === "tunnel" || stuckInCurrent(hole, b.translation(), radius)) {
@@ -281,6 +286,21 @@ export default function Ball({ player }: { player: number }) {
     }
   });
 
+  // A real golf ball: white with hundreds of dimples.
+  const ballMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.ball,
+        map: dimpleTexture(false),
+        bumpMap: dimpleTexture(true),
+        bumpScale: 2.2,
+        roughness: 0.38,
+        metalness: 0,
+        emissive: "#ffffff",
+        emissiveIntensity: 0.12,
+      }),
+    [],
+  );
   const ghostMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#dff6ff", transparent: true, opacity: 0.45, depthWrite: false }),
     [],
@@ -321,12 +341,15 @@ export default function Ball({ player }: { player: number }) {
           collisionGroups={fx?.ghost ? GHOST_BALL_GROUPS : BALL_GROUPS}
         />
         <group scale={radius / BALL_RADIUS}>
-          <mesh material={fx?.ghost ? ghostMat : toon(PALETTE.ball)} castShadow={!fx?.ghost}>
-            <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
+          <mesh material={fx?.ghost ? ghostMat : ballMat} castShadow={!fx?.ghost}>
+            <sphereGeometry args={[BALL_RADIUS, 32, 20]} />
           </mesh>
-          {/* Player-coloured stripe (also shows the ball rolling). */}
+          {/* Player-coloured alignment line (also shows the ball rolling). */}
           <mesh material={toon(colour)} rotation={[0, 0, Math.PI / 2]}>
-            <torusGeometry args={[BALL_RADIUS * 0.98, 0.022, 6, 24]} />
+            <torusGeometry args={[BALL_RADIUS * 1.0, BALL_RADIUS * 0.09, 6, 32, Math.PI * 0.7]} />
+          </mesh>
+          <mesh material={toon(colour)} rotation={[0, Math.PI, Math.PI / 2]}>
+            <torusGeometry args={[BALL_RADIUS * 1.0, BALL_RADIUS * 0.09, 6, 32, Math.PI * 0.7]} />
           </mesh>
         </group>
       </RigidBody>

@@ -5,13 +5,13 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
-import { BALL_RADIUS, DRAG_FOR_FULL_POWER, FREEZE_CAP, GRAB_RADIUS_PX } from "./constants";
+import { BALL_RADIUS, GRAB_RADIUS_PX } from "./constants";
 
 type Controls = { enabled: boolean } | null;
 
 /**
- * Slingshot controls: touch the ball (or near it) and pull back.
- * The further you pull, the harder the shot. Let go to putt.
+ * Aiming: the shot goes wherever the camera faces (swipe to turn it), or drag
+ * out from the ball to point it exactly. Power comes from the power bar (Hud).
  * Touches that don't start on the ball are left for the camera.
  */
 export function AimControls() {
@@ -19,6 +19,34 @@ export function AimControls() {
   const controls = useThree((s) => s.controls) as unknown as Controls;
   const controlsRef = useRef<Controls>(null);
   controlsRef.current = controls;
+  const turnId = useGame((s) => s.turnId);
+  const fwd = useMemo(() => new THREE.Vector3(), []);
+
+  // Each turn starts aiming where the camera looks.
+  useEffect(() => {
+    gameRefs.aimLock = null;
+  }, [turnId]);
+
+  // Turning the camera takes the aim with it.
+  useEffect(() => {
+    const c = controls as unknown as THREE.EventDispatcher<{ start: object }> | null;
+    if (!c?.addEventListener) return;
+    const clear = () => {
+      if (useGame.getState().phase === "ready") gameRefs.aimLock = null;
+    };
+    c.addEventListener("start", clear);
+    return () => c.removeEventListener("start", clear);
+  }, [controls]);
+
+  useFrame(() => {
+    if (gameRefs.aimLock) {
+      gameRefs.aimDir = gameRefs.aimLock;
+      return;
+    }
+    camera.getWorldDirection(fwd);
+    const l = Math.hypot(fwd.x, fwd.z);
+    if (l > 1e-3) gameRefs.aimDir = { x: fwd.x / l, z: fwd.z / l };
+  });
 
   useEffect(() => {
     const host = gl.domElement.parentElement ?? gl.domElement;
@@ -27,8 +55,7 @@ export function AimControls() {
     const hit = new THREE.Vector3();
     const tmp = new THREE.Vector3();
     const ndc = new THREE.Vector2();
-    const pointers = new Set<number>();
-    let aimingId: number | null = null;
+    let dragId: number | null = null;
 
     const ballWorld = () => {
       const b = gameRefs.ball;
@@ -46,85 +73,41 @@ export function AimControls() {
       };
     };
 
+    // Point the shot from the ball towards the finger.
     const update = (e: PointerEvent) => {
       const ball = ballWorld();
       if (!ball) return;
       const rect = gl.domElement.getBoundingClientRect();
       const bs = toScreen(ball);
-      const pull = Math.hypot(e.clientX - bs.x, e.clientY - bs.y);
-      const st = useGame.getState();
-      // Frozen: the ball is stuck in ice, so half power at most.
-      const cap = st.effects[st.current]?.frozen ? FREEZE_CAP : 1;
-      const power = Math.min(cap, pull / (DRAG_FOR_FULL_POWER * Math.min(rect.width, rect.height)));
-
-      // Direction: from the finger's spot on the ground back through the ball.
+      if (Math.hypot(e.clientX - bs.x, e.clientY - bs.y) < 14) return;
       ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       plane.constant = -(ball.y - BALL_RADIUS);
-      let dx: number;
-      let dz: number;
-      if (raycaster.ray.intersectPlane(plane, hit)) {
-        dx = ball.x - hit.x;
-        dz = ball.z - hit.z;
-      } else {
-        // Finger is above the horizon: fall back to the camera's facing.
-        const fwd = new THREE.Vector3();
-        camera.getWorldDirection(fwd);
-        dx = fwd.x;
-        dz = fwd.z;
-      }
+      if (!raycaster.ray.intersectPlane(plane, hit)) return;
+      const dx = hit.x - ball.x;
+      const dz = hit.z - ball.z;
       const len = Math.hypot(dx, dz);
-      if (len < 1e-4 || pull < 8) {
-        gameRefs.aim = null;
-        useGame.getState().setPower(0);
-        return;
-      }
-      gameRefs.aim = { x: dx / len, z: dz / len, power };
-      useGame.getState().setPower(power);
-    };
-
-    const endAim = (fire: boolean) => {
-      const aim = gameRefs.aim;
-      aimingId = null;
-      gameRefs.aim = null;
-      const g = useGame.getState();
-      g.setPower(0);
-      if (controlsRef.current) controlsRef.current.enabled = true;
-      const hit = gameRefs.swing ?? gameRefs.shoot;
-      if (fire && aim && aim.power > 0.04 && hit && g.phase === "aiming") {
-        hit(aim.x, aim.z, aim.power);
-      } else if (g.phase === "aiming") {
-        g.setPhase("ready");
-      }
+      if (len > 1e-3) gameRefs.aimLock = { x: dx / len, z: dz / len };
     };
 
     const onDown = (e: PointerEvent) => {
-      pointers.add(e.pointerId);
-      if (aimingId !== null && pointers.size > 1) {
-        // Second finger arrived: cancel the shot, let the camera have it.
-        endAim(false);
-        return;
-      }
       const g = useGame.getState();
       if (g.phase !== "ready" || g.overview || g.players[g.current]?.cpu) return;
       const ball = ballWorld();
       if (!ball) return;
       const bs = toScreen(ball);
       if (Math.hypot(e.clientX - bs.x, e.clientY - bs.y) > GRAB_RADIUS_PX) return;
-      aimingId = e.pointerId;
+      dragId = e.pointerId;
       if (controlsRef.current) controlsRef.current.enabled = false;
-      g.setPhase("aiming");
       e.stopPropagation();
-      update(e);
     };
-
     const onMove = (e: PointerEvent) => {
-      if (e.pointerId === aimingId) update(e);
+      if (e.pointerId === dragId) update(e);
     };
-
     const onUp = (e: PointerEvent) => {
-      pointers.delete(e.pointerId);
-      if (e.pointerId === aimingId) endAim(e.type === "pointerup");
+      if (e.pointerId !== dragId) return;
+      dragId = null;
+      if (controlsRef.current) controlsRef.current.enabled = true;
     };
 
     gameRefs.ballScreen = () => {
@@ -168,10 +151,15 @@ export function AimArrow() {
 
   useFrame(() => {
     const g = group.current;
-    const aim = gameRefs.aim;
     const b = gameRefs.ball;
     if (!g) return;
     const st = useGame.getState();
+    // Before the shot, show where it will go (players only: CPUs show their own aim).
+    const aim =
+      gameRefs.aim ??
+      (st.phase === "ready" && !st.overview && !st.players[st.current]?.cpu
+        ? { ...gameRefs.aimDir, power: 0 }
+        : null);
     if (!aim || !b || st.effects[st.current]?.fogged) {
       g.visible = false;
       return;
