@@ -82,8 +82,22 @@ export default function CameraRig() {
   const goalCam = useMemo(() => new THREE.Vector3(), []);
   const goalTarget = useMemo(() => new THREE.Vector3(), []);
 
+  // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera.
+  const freecam = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search).get("freecam");
+    const v = q?.split(",").map(Number);
+    return v && v.length === 6 && v.every(Number.isFinite) ? v : null;
+  }, []);
+
   useFrame((_, dtRaw) => {
     if (!controls) return;
+    if (freecam) {
+      camera.position.set(freecam[0], freecam[1], freecam[2]);
+      controls.target.set(freecam[3], freecam[4], freecam[5]);
+      controls.update();
+      return;
+    }
     const dt = Math.min(dtRaw, 1 / 20);
     const g = useGame.getState();
 

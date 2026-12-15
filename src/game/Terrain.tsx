@@ -1,0 +1,111 @@
+"use client";
+
+// The ground the course is set into: level desert all round (a ball that rolls
+// off the course onto it is out of bounds), with ravines cut into it wherever
+// a hole wants a drop. Holes in an open-pit mine float over the pit instead.
+import { useMemo } from "react";
+import * as THREE from "three";
+import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
+import type { HoleDef, Vec2 } from "./holes/types";
+import { DESERT_Y, GROUND_Y } from "./constants";
+import { PALETTE, SANDSTONE, toon } from "./materials";
+import { bandTexture, desertTexture, repeated, riverbedTexture } from "./textures";
+import { hasGround } from "./ballRules";
+import { holeBox } from "./Course";
+
+const SIZE = 420;
+
+function gradientOf() {
+  return (toon("#ffffff") as THREE.MeshToonMaterial).gradientMap;
+}
+
+/** Inward-facing rock walls round a ravine, from the desert down to its floor. */
+function pitWalls(pit: Vec2[]) {
+  const v: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  let run = 0;
+  for (let i = 0; i < pit.length; i++) {
+    const [x1, z1] = pit[i];
+    const [x2, z2] = pit[(i + 1) % pit.length];
+    const l = Math.hypot(x2 - x1, z2 - z1);
+    const base = v.length / 3;
+    v.push(x1, GROUND_Y + 0.001, z1, x2, GROUND_Y + 0.001, z2, x2, DESERT_Y, z2, x1, DESERT_Y, z1);
+    uv.push(run, 1.3, run + l, 1.3, run + l, 0, run, 0);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    run += l;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+export default function Terrain({ hole }: { hole: HoleDef }) {
+  const ground = hasGround(hole);
+  const box = useMemo(() => holeBox(hole), [hole]);
+  const cx = Number.isFinite(box.x1) ? (box.x1 + box.x2) / 2 : 0;
+  const cz = Number.isFinite(box.z1) ? (box.z1 + box.z2) / 2 : 0;
+
+  const { geom, arrays } = useMemo(() => {
+    const h = SIZE / 2;
+    const shape = new THREE.Shape([
+      new THREE.Vector2(cx - h, -(cz - h)),
+      new THREE.Vector2(cx + h, -(cz - h)),
+      new THREE.Vector2(cx + h, -(cz + h)),
+      new THREE.Vector2(cx - h, -(cz + h)),
+    ]);
+    for (const pit of hole.pits ?? []) shape.holes.push(new THREE.Path(pit.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const g = new THREE.ShapeGeometry(shape);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, GROUND_Y, 0);
+    const pos = g.attributes.position.array as ArrayLike<number>;
+    const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
+    return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
+  }, [hole.pits, cx, cz]);
+
+  const mats = useMemo(() => {
+    const gm = gradientOf();
+    const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 6, 1 / 6), gradientMap: gm });
+    const bed = new THREE.MeshToonMaterial({ map: repeated(riverbedTexture(), 1 / 3, 1 / 3), gradientMap: gm });
+    const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
+    return { sand, bed, rock };
+  }, []);
+  const walls = useMemo(() => (hole.pits ?? []).map(pitWalls), [hole.pits]);
+
+  if (!ground) {
+    // Open-pit mine (or anything else that floats): the old deep desert floor.
+    return (
+      <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
+        <CuboidCollider args={[200, 0.5, 200]} />
+        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
+          <planeGeometry args={[400, 400]} />
+        </mesh>
+      </RigidBody>
+    );
+  }
+
+  return (
+    <>
+      {/* Ravine floors: anything that drops in is out of bounds. */}
+      <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
+        <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} />
+        {(hole.pits?.length ?? 0) > 0 && (
+          <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
+            <planeGeometry args={[SIZE, SIZE]} />
+          </mesh>
+        )}
+      </RigidBody>
+      {/* The desert, level with the course. */}
+      <RigidBody type="fixed" colliders={false} friction={1} restitution={0.1}>
+        <TrimeshCollider args={[arrays.vertices, arrays.indices] as [Float32Array, Uint32Array]} />
+        <mesh geometry={geom} material={mats.sand} receiveShadow />
+      </RigidBody>
+      {walls.map((g, i) => (
+        <mesh key={i} geometry={g} material={mats.rock} receiveShadow />
+      ))}
+    </>
+  );
+}

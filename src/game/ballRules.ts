@@ -12,6 +12,7 @@ import {
   CUP_PULL_RADIUS,
   CUP_RADIUS,
   DESERT_Y,
+  GROUND_Y,
   ROLLING_RESISTANCE,
   SAND_DRAG,
   SAND_RESISTANCE,
@@ -133,11 +134,65 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
 /** Highest playing surface at (x, z) that isn't above `maxY` (the desert if none). */
 export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
   let g = DESERT_Y;
+  let floorTop = false;
   for (const p of hole.pieces) {
     const y = surfaceOf(p, x, z);
-    if (y !== null && y <= maxY && y > g) g = y;
+    if (y !== null && y <= maxY && y > g) {
+      g = y;
+      floorTop = p.kind === "floor";
+    }
   }
+  // Bunkers are dug into the floor.
+  if (floorTop)
+    for (const p of hole.pieces) {
+      if (p.kind !== "sand" || Math.abs(p.at[1] - g) > 0.02) continue;
+      const d = bunkerDip(p, x, z);
+      if (d > 0) {
+        g -= d;
+        break;
+      }
+    }
   return g;
+}
+
+/** Is there any course surface at all under (x, z)? */
+export function onCourse(hole: HoleDef, x: number, z: number) {
+  for (const p of hole.pieces) if (surfaceOf(p, x, z) !== null) return true;
+  return false;
+}
+
+/** Does this hole sit in level desert (rather than floating over an open-pit mine)? */
+export const hasGround = (hole: HoleDef) => hole.setting !== "mine";
+
+/** Is (x, z) over one of the hole's ravines? */
+export function inPit(hole: HoleDef, x: number, z: number) {
+  for (const p of hole.pits ?? []) if (pointInPoly(p, x, z)) return true;
+  return false;
+}
+
+/** Height of the bare desert (not the course) at (x, z). */
+export function terrainY(hole: HoleDef, x: number, z: number) {
+  return hasGround(hole) && !inPit(hole, x, z) ? GROUND_Y : DESERT_Y;
+}
+
+/** How far a bunker dips below its floor at (x, z) (0 outside it). */
+export function bunkerDip(p: Extract<Piece, { kind: "sand" }>, x: number, z: number) {
+  const depth = sandDepth(p);
+  if (depth <= 0) return 0;
+  const c = Math.cos(-(p.rotation ?? 0));
+  const s = Math.sin(-(p.rotation ?? 0));
+  const lx = (x - p.at[0]) * c - (z - p.at[2]) * s;
+  const lz = (x - p.at[0]) * s + (z - p.at[2]) * c;
+  const q = (lx / p.radii[0]) ** 2 + (lz / p.radii[1]) ** 2;
+  if (q >= 1) return 0;
+  const u = 1 - q;
+  return depth * u * u;
+}
+
+/** Bunker depth (bowls are shallower on small bunkers). */
+export function sandDepth(p: Extract<Piece, { kind: "sand" }>) {
+  const want = p.depth ?? 0.14;
+  return Math.max(0, Math.min(want, Math.min(p.radii[0], p.radii[1]) * 0.28));
 }
 
 /** Is (x, z) on top of a plank or path (e.g. a log across a river)? */
@@ -197,7 +252,7 @@ export interface RuleCtx {
   time: number;
 }
 
-export type RuleEvent = "tunnel" | "washed" | "pad" | null;
+export type RuleEvent = "tunnel" | "washed" | "pad" | "desert" | null;
 
 /**
  * One physics step of ball rules for a moving ball. Returns an event the
@@ -221,7 +276,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     let damp = 1;
     if (onGround) {
       for (const p of hole.pieces) {
-        if (p.kind !== "sand" || Math.abs(p.at[1] - ground) > 0.05) continue;
+        if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
         const s = Math.sin(-(p.rotation ?? 0));
         const lx = (pos.x - p.at[0]) * c - (pos.z - p.at[2]) * s;
@@ -368,6 +423,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const allowed = Math.max(expected, 0) + 0.35;
     if (v.y > allowed) b.setLinvel({ x: v.x, y: allowed, z: v.z }, true);
   }
+  // Off the course and onto the desert: out of bounds.
+  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourse(hole, pos.x, pos.z) && !inPit(hole, pos.x, pos.z)) return "desert";
   return event;
 }
 

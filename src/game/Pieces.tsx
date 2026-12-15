@@ -29,7 +29,7 @@ import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, signTexture } from "./textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS } from "./groups";
-import { devilAt, pathSamples, pointInPoly } from "./ballRules";
+import { devilAt, pathSamples, pointInPoly, sandDepth } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 
@@ -72,12 +72,92 @@ function containsCup(piece: FloorPiece, cup: [number, number, number]) {
   return Math.abs(cup[0] - cx) < w / 2 - CUP_RADIUS - 0.05 && Math.abs(cup[2] - cz) < d / 2 - CUP_RADIUS - 0.05;
 }
 
+const BUNKER_SEG = 40;
+const BUNKER_RINGS = 7;
+
+/** Points round a bunker's rim (world x, z). */
+function bunkerRim(b: SandPiece): Vec2[] {
+  const c = Math.cos(b.rotation ?? 0);
+  const s = Math.sin(b.rotation ?? 0);
+  return Array.from({ length: BUNKER_SEG }, (_, i) => {
+    const a = (i / BUNKER_SEG) * Math.PI * 2;
+    const lx = Math.cos(a) * b.radii[0];
+    const lz = Math.sin(a) * b.radii[1];
+    return [b.at[0] + lx * c + lz * s, b.at[2] - lx * s + lz * c] as Vec2;
+  });
+}
+
+/** Is this bunker dug into this floor (whole rim on it, clear of the cup)? */
+export function bunkerOnFloor(b: SandPiece, f: FloorPiece, cup: [number, number, number]) {
+  if (sandDepth(b) <= 0 || Math.abs(b.at[1] - f.center[1]) > 0.01) return false;
+  const o = floorOutline(f);
+  const rim = bunkerRim(b);
+  if (!rim.every(([x, z]) => pointInPoly(o, x, z))) return false;
+  if (Math.abs(cup[1] - f.center[1]) < 0.01) {
+    const c = Math.cos(-(b.rotation ?? 0));
+    const s2 = Math.sin(-(b.rotation ?? 0));
+    const lx = (cup[0] - b.at[0]) * c - (cup[2] - b.at[2]) * s2;
+    const lz = (cup[0] - b.at[0]) * s2 + (cup[2] - b.at[2]) * c;
+    const grow = CUP_RADIUS + 0.1;
+    if ((lx / (b.radii[0] + grow)) ** 2 + (lz / (b.radii[1] + grow)) ** 2 < 1) return false;
+  }
+  return true;
+}
+
+/** A bunker's bowl (in floor-local coordinates: origin at the floor centre top). */
+function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number) {
+  const depth = sandDepth(b);
+  const c = Math.cos(b.rotation ?? 0);
+  const s = Math.sin(b.rotation ?? 0);
+  const v: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  // Centre vertex, then rings from the middle outwards; the last ring is the rim.
+  v.push(b.at[0] - cx, b.at[1] - cy - depth, b.at[2] - cz);
+  uv.push(0.5, 0.5);
+  for (let r = 1; r <= BUNKER_RINGS; r++) {
+    const t = r / BUNKER_RINGS;
+    const u = 1 - t * t;
+    const y = -depth * u * u;
+    for (let i = 0; i < BUNKER_SEG; i++) {
+      const a = (i / BUNKER_SEG) * Math.PI * 2;
+      const lx = Math.cos(a) * b.radii[0] * t;
+      const lz = Math.sin(a) * b.radii[1] * t;
+      v.push(b.at[0] + lx * c + lz * s - cx, b.at[1] - cy + y, b.at[2] - lx * s + lz * c - cz);
+      uv.push(0.5 + (Math.cos(a) * t) / 2, 0.5 + (Math.sin(a) * t) / 2);
+    }
+  }
+  const ring = (r: number, i: number) => 1 + (r - 1) * BUNKER_SEG + (i % BUNKER_SEG);
+  for (let i = 0; i < BUNKER_SEG; i++) idx.push(0, ring(1, i + 1), ring(1, i));
+  for (let r = 1; r < BUNKER_RINGS; r++)
+    for (let i = 0; i < BUNKER_SEG; i++) {
+      const a = ring(r, i);
+      const b2 = ring(r, i + 1);
+      const c2 = ring(r + 1, i);
+      const d = ring(r + 1, i + 1);
+      idx.push(a, b2, d, a, d, c2);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  // Face up whichever way the ellipse was wound.
+  g.computeVertexNormals();
+  const n = g.attributes.normal;
+  if (n.getY(0) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
 /**
  * A floor: the playing surface on a solid sandstone plinth that runs right
  * down to the desert, so the course sits in the landscape instead of floating
  * over it. Any outline; a green gets a real hole cut for the cup.
  */
-export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number, number] }) {
+export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [number, number, number]; bunkers?: SandPiece[] }) {
   const [cx, cy, cz] = piece.center;
   const side = useSandstone();
   const hasCup = containsCup(piece, cup);
@@ -87,31 +167,44 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
 
-  const { geom, top, wall } = useMemo(() => {
+  const { geom, top, wall, bowls } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
     if (hasCup) {
       const hole = new THREE.Path();
       hole.absarc(hx, -hz, CUP_RADIUS, 0, Math.PI * 2, true);
       shape.holes.push(hole);
     }
+    for (const b of bunkers) shape.holes.push(new THREE.Path(bunkerRim(b).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
     const depth = cy - DESERT_Y + 0.02;
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
     let top: ReturnType<typeof meshArrays> | null = null;
     let wall: ReturnType<typeof meshArrays> | null = null;
-    if (hasCup || piece.shape) {
+    const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
+    if (hasCup || piece.shape || bunkers.length) {
       const flat = new THREE.ShapeGeometry(shape, 48);
       flat.rotateX(-Math.PI / 2);
       top = meshArrays(flat);
+      // Bunker bowls join the top surface.
+      if (bowls.length) {
+        const vs = [...top.vertices];
+        const is = [...top.indices];
+        for (const g of bowls) {
+          const base = vs.length / 3;
+          vs.push(...Array.from(g.attributes.position.array as ArrayLike<number>));
+          for (const i of Array.from(g.index!.array as ArrayLike<number>)) is.push(i + base);
+        }
+        top = { vertices: Float32Array.from(vs), indices: Uint32Array.from(is) };
+      }
     }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
-    return { geom, top, wall };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape]);
+    return { geom, top, wall, bowls };
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -127,6 +220,10 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
     [side],
   );
   const friction = surface === "water" ? 0.3 : FELT.friction;
+  const bunkerMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: repeated(sandTexture(), 2, 2), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
+    [side],
+  );
 
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
@@ -142,6 +239,9 @@ export function Floor({ piece, cup }: { piece: FloorPiece; cup: [number, number,
         </>
       )}
       <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {bowls.map((g, i) => (
+        <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
+      ))}
       {hasCup && (
         <>
           <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
@@ -297,7 +397,7 @@ export function Path({ piece }: { piece: PathPiece }) {
 }
 
 /** Sand bunker: a raked sand ellipse with a darker lip. */
-export function Sand({ piece }: { piece: SandPiece }) {
+export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   const mat = useMemo(
     () =>
       new THREE.MeshToonMaterial({
@@ -308,6 +408,7 @@ export function Sand({ piece }: { piece: SandPiece }) {
     [piece.radii],
   );
   const rim = useMemo(() => new THREE.MeshBasicMaterial({ color: "#b98b4e", polygonOffset: true, polygonOffsetFactor: -1 }), []);
+  if (dug) return null;
   return (
     <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[piece.radii[0] + 0.06, piece.radii[1] + 0.06, 1]} material={rim}>

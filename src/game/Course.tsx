@@ -12,6 +12,9 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import type {
+  FloorPiece,
+  Piece,
+  SandPiece,
   DecorPiece,
   CurrentPiece,
   HoleDef,
@@ -25,9 +28,10 @@ import type {
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, repeated, signTexture, waterTexture } from "./textures";
-import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, floorOutline } from "./Pieces";
-import { pathSamples } from "./ballRules";
+import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
+import { pathSamples, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import Terrain from "./Terrain";
 import { OBSTACLE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
@@ -994,24 +998,38 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   return out;
 }
 
+/** Scenery placed "on the desert" (at the old desert depth) stands on whatever ground is there. */
+function grounded<T extends { at: [number, number, number] }>(hole: HoleDef, p: T): T {
+  if (p.at[1] > DESERT_Y + 0.05) return p;
+  return { ...p, at: [p.at[0], terrainY(hole, p.at[0], p.at[2]) + (p.at[1] - DESERT_Y), p.at[2]] };
+}
+
 export default function Course({ hole }: { hole: HoleDef }) {
   const rects = useMemo(() => footprint(hole), [hole]);
   const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
+  // Bunkers dug into the floor they sit on.
+  const { bunkersOn, dug } = useMemo(() => {
+    const bunkersOn = new Map<Piece, SandPiece[]>();
+    const dug = new Set<Piece>();
+    const floors = hole.pieces.filter((p): p is FloorPiece => p.kind === "floor");
+    for (const p of hole.pieces) {
+      if (p.kind !== "sand") continue;
+      const f = floors.find((f) => bunkerOnFloor(p, f, hole.cup));
+      if (!f) continue;
+      bunkersOn.set(f, [...(bunkersOn.get(f) ?? []), p]);
+      dug.add(p);
+    }
+    return { bunkersOn, dug };
+  }, [hole]);
   return (
     <group>
-      {/* Desert floor: catches balls that fall off (they are reset as out of bounds). */}
-      <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
-        <CuboidCollider args={[200, 0.5, 200]} />
-        <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
-          <planeGeometry args={[400, 400]} />
-        </mesh>
-      </RigidBody>
+      <Terrain hole={hole} />
 
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
           case "floor":
-            return <Floor key={i} piece={p} cup={hole.cup} />;
+            return <Floor key={i} piece={p} cup={hole.cup} bunkers={bunkersOn.get(p)} />;
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":
@@ -1029,11 +1047,11 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "current":
             return <Current key={i} piece={p} />;
           case "decor":
-            return <Decor key={i} piece={p} />;
+            return <Decor key={i} piece={grounded(hole, p)} />;
           case "path":
             return <Path key={i} piece={p} />;
           case "sand":
-            return <Sand key={i} piece={p} />;
+            return <Sand key={i} piece={p} dug={dug.has(p)} />;
           case "jumppad":
             return <JumpPad key={i} piece={p} />;
           case "dustdevil":
@@ -1041,14 +1059,14 @@ export default function Course({ hole }: { hole: HoleDef }) {
           case "door":
             return <Door key={i} piece={p} />;
           case "building":
-            return <Building key={i} piece={p} />;
+            return <Building key={i} piece={grounded(hole, p)} />;
         }
       })}
 
       {scenery.map((p, i) => (
-        <Decor key={`s${i}`} piece={p} />
+        <Decor key={`s${i}`} piece={grounded(hole, p)} />
       ))}
-      {parSign && <Signpost at={parSign.at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
+      {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
       <TeeMat at={hole.tee} />
       <Cup at={hole.cup} />
     </group>

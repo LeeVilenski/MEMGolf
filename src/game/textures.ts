@@ -146,3 +146,116 @@ export function sandTexture() {
     }
   });
 }
+
+/** Desert ground: warm sand with wind ripples, pebbles and dry scrub. */
+export function desertTexture() {
+  return canvasTexture("desert", 256, 256, (ctx) => {
+    ctx.fillStyle = "#e0b47a";
+    ctx.fillRect(0, 0, 256, 256);
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // soft blotches
+    for (let i = 0; i < 40; i++) {
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      const tone = rnd() > 0.5 ? "rgba(214,160,100,0.35)" : "rgba(238,200,140,0.35)";
+      g.addColorStop(0, tone);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.save();
+      ctx.translate(rnd() * 256, rnd() * 256);
+      ctx.scale(20 + rnd() * 40, 10 + rnd() * 25);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // wind ripples
+    ctx.strokeStyle = "rgba(170,120,70,0.25)";
+    ctx.lineWidth = 2;
+    for (let y = 8; y < 256; y += 14 + rnd() * 6) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= 256; x += 16) ctx.lineTo(x, y + Math.sin(x / 30 + y) * 3);
+      ctx.stroke();
+    }
+    // pebbles
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = ["#a07850", "#c39a6a", "#8d6b4b", "#f1d6a6"][i % 4];
+      const r = 1 + rnd() * 2.2;
+      ctx.beginPath();
+      ctx.ellipse(rnd() * 256, rnd() * 256, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // dry scrub tufts
+    ctx.strokeStyle = "rgba(120,110,50,0.7)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * 256;
+      const y = rnd() * 256;
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI / 2 + (k - 3) * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7);
+        ctx.stroke();
+      }
+    }
+  });
+}
+
+/** Dark, stony riverbed at the bottom of a ravine. */
+export function riverbedTexture() {
+  return canvasTexture("riverbed", 128, 128, (ctx) => {
+    ctx.fillStyle = "#7a5638";
+    ctx.fillRect(0, 0, 128, 128);
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = ["#8f6a48", "#5e3f27", "#a3805a", "#6b4a30"][i % 4];
+      const r = 2 + rnd() * 6;
+      ctx.beginPath();
+      ctx.ellipse(rnd() * 128, rnd() * 128, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/**
+ * Golf-ball dimples, for an equirectangular sphere map: rows of round dimples
+ * (fewer towards the poles). `bump` gives the height map, otherwise a soft
+ * shading map for the colour.
+ */
+export function dimpleTexture(bump: boolean) {
+  return canvasTexture(`dimples:${bump}`, 512, 256, (ctx) => {
+    ctx.fillStyle = bump ? "#ffffff" : "#fffdf6";
+    ctx.fillRect(0, 0, 512, 256);
+    const rows = 18;
+    for (let r = 0; r < rows; r++) {
+      const v = (r + 0.5) / rows; // 0..1 top to bottom
+      const lat = (v - 0.5) * Math.PI;
+      const n = Math.max(3, Math.round(38 * Math.cos(lat)));
+      const y = v * 256;
+      const ry = 256 / rows / 2 - 1.2;
+      const rx = Math.min(512 / n / 2 - 1.2, ry / Math.max(0.2, Math.cos(lat)));
+      for (let i = 0; i < n; i++) {
+        const x = ((i + (r % 2) * 0.5) / n) * 512;
+        for (const xx of [x, x - 512, x + 512]) {
+          const g = ctx.createRadialGradient(xx, y, 0, xx, y, rx);
+          if (bump) {
+            g.addColorStop(0, "#606060");
+            g.addColorStop(0.75, "#b0b0b0");
+            g.addColorStop(1, "#ffffff");
+          } else {
+            g.addColorStop(0, "rgba(200,196,186,0.55)");
+            g.addColorStop(0.7, "rgba(225,222,214,0.35)");
+            g.addColorStop(1, "rgba(255,255,255,0)");
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(xx, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  });
+}

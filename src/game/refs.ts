@@ -1,5 +1,6 @@
 import type { RapierRigidBody } from "@react-three/rapier";
 import type { RuleState } from "./ballRules";
+import { BALL_RADIUS } from "./constants";
 
 /** Per-ball runtime bookkeeping (changes every physics step, so kept out of React state). */
 export interface BallRuntime extends RuleState {
@@ -66,7 +67,7 @@ export function ballInCart(player: number) {
 export function runtime(player: number): BallRuntime {
   let r = gameRefs.balls.get(player);
   if (!r) {
-    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, radius: 0.09 };
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, radius: BALL_RADIUS };
     gameRefs.balls.set(player, r);
   }
   return r;

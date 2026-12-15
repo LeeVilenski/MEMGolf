@@ -1,6 +1,6 @@
 // Tuning knobs for the putting feel. Keep them all here so they're easy to tweak.
 
-export const BALL_RADIUS = 0.09;
+export const BALL_RADIUS = 0.072;
 export const GRAVITY = -32;
 export const PHYSICS_STEP = 1 / 120;
 
@@ -52,7 +52,10 @@ export const DRAG_FOR_FULL_POWER = 0.38;
 /** Start aiming if the touch lands within this many pixels of the ball. */
 export const GRAB_RADIUS_PX = 70;
 
+/** Floor of ravines, canyons and pits (and the open-pit mine). */
 export const DESERT_Y = -1.2;
+/** The desert around the course: just below the felt, so the course is set into the ground. */
+export const GROUND_Y = -0.07;
 
 /** Frozen balls are stuck in ice: their next putt can't go above this power. */
 export const FREEZE_CAP = 0.35;
