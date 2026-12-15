@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import {
   BallCollider,
   CuboidCollider,
+  TrimeshCollider,
   CylinderCollider,
   RigidBody,
   useBeforePhysicsStep,
@@ -29,7 +30,7 @@ import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, repeated, signTexture, waterTexture } from "./textures";
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
-import { pathSamples, terrainY } from "./ballRules";
+import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
 import Terrain from "./Terrain";
 import { OBSTACLE_GROUPS } from "./groups";
@@ -53,7 +54,92 @@ function useSandstone() {
   return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
 }
 
+/** A ramp as a smooth surface (rounded where it meets the flat), plus its sides. */
+function SlopedStrip({ piece }: { piece: StripPiece }) {
+  const { top, visual } = useMemo(() => {
+    const [fx, fy, fz] = piece.from;
+    const dx = piece.to[0] - fx;
+    const dy = piece.to[1] - fy;
+    const dz = piece.to[2] - fz;
+    const l = Math.hypot(dx, dz) || 1;
+    const rx = -dz / l;
+    const rz = dx / l;
+    const hw = piece.width / 2;
+    const tb = Math.tan(piece.bank ?? 0) * hw;
+    const n = Math.max(8, Math.ceil(l / 0.12));
+    const tv: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = fx + dx * t;
+      const z = fz + dz * t;
+      const y = fy + dy * stripRise(piece, t);
+      tv.push(x - rx * hw, y - tb, z - rz * hw, x + rx * hw, y + tb, z + rz * hw);
+    }
+    // Face up: (L0, L1, R0) must wind counter-clockwise seen from above.
+    const ti: number[] = [];
+    const L0 = new THREE.Vector3(tv[0], tv[1], tv[2]);
+    const R0 = new THREE.Vector3(tv[3], tv[4], tv[5]);
+    const L1 = new THREE.Vector3(tv[6], tv[7], tv[8]);
+    const up = L1.sub(L0).cross(R0.sub(L0)).y > 0;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2;
+      if (up) ti.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      else ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const topGeom = new THREE.BufferGeometry();
+    topGeom.setAttribute("position", new THREE.Float32BufferAttribute(tv, 3));
+    topGeom.setIndex(ti);
+    topGeom.computeVertexNormals();
+    // Thick sides and ends.
+    const sv: number[] = [];
+    const si: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const k = i * 6;
+      sv.push(tv[k], tv[k + 1], tv[k + 2], tv[k], tv[k + 1] - 0.2, tv[k + 2]);
+      sv.push(tv[k + 3], tv[k + 4], tv[k + 5], tv[k + 3], tv[k + 4] - 0.2, tv[k + 5]);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = i * 4;
+      si.push(a, a + 1, a + 4, a + 1, a + 5, a + 4);
+      si.push(a + 2, a + 6, a + 3, a + 3, a + 6, a + 7);
+    }
+    const last = n * 4;
+    si.push(0, 2, 1, 1, 2, 3, last, last + 1, last + 2, last + 1, last + 3, last + 2);
+    const sideGeom = new THREE.BufferGeometry();
+    sideGeom.setAttribute("position", new THREE.Float32BufferAttribute(sv, 3));
+    sideGeom.setIndex(si);
+    sideGeom.computeVertexNormals();
+    return { top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) }, visual: { topGeom, sideGeom } };
+  }, [piece]);
+  const colour = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
+  const topMat = useMemo(() => {
+    const m = toon(colour).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [colour]);
+  const sideMat = useMemo(() => {
+    const m = toon(PALETTE.woodDark).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  return (
+    <>
+      {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
+      <RigidBody type="fixed" colliders={false} {...FELT}>
+        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} />
+        <mesh geometry={visual.topGeom} material={topMat} receiveShadow castShadow />
+        <mesh geometry={visual.sideGeom} material={sideMat} castShadow />
+      </RigidBody>
+    </>
+  );
+}
+
 function Strip({ piece }: { piece: StripPiece }) {
+  if (stripSloped(piece)) return <SlopedStrip piece={piece} />;
+  return <FlatStrip piece={piece} />;
+}
+
+function FlatStrip({ piece }: { piece: StripPiece }) {
   const { position, quaternion, length } = useMemo(() => {
     const from = new THREE.Vector3(...piece.from);
     const to = new THREE.Vector3(...piece.to);

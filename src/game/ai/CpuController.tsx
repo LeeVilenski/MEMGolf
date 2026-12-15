@@ -230,14 +230,21 @@ function preShotTactics(me: number, level: CpuLevel, keen: number, nav: NavField
   const straight = Math.hypot(cup[0] - myPos[0], cup[2] - myPos[2]);
   const use = (kind: PowerUpId, target?: number) => g.usePowerUp(inv.indexOf(kind), target);
 
-  // Blast whoever's parked next to us right now.
-  for (const kind of ["bomb", "lightning"] as PowerUpId[]) {
-    if (!inv.includes(kind) || Math.random() > keen) continue;
-    const range = kind === "bomb" ? BOMB_RANGE * 0.85 : LIGHTNING_RANGE * 0.85;
-    if (victimsNear(me, myPos[0], myPos[2], range).length) {
-      use(kind);
+  // Lightning charges the whole shot: worth it if anyone is near our line to the cup.
+  if (inv.includes("lightning") && Math.random() < keen) {
+    const near = others.some((p) => {
+      const q = ballPos(p);
+      return !!q && !g.effects[p].shield && segDist(q[0], q[2], myPos[0], myPos[2], cup[0], cup[2]) < LIGHTNING_RANGE * 0.8;
+    });
+    if (near) {
+      use("lightning");
       return;
     }
+  }
+  // A bomb goes off where we stop: arm it when someone is waiting near the cup.
+  if (inv.includes("bomb") && Math.random() < keen && straight < 9 && victimsNear(me, cup[0], cup[2], BOMB_RANGE + 0.8).length) {
+    use("bomb");
+    return;
   }
 
   // Swap with someone much closer to the cup.
@@ -344,13 +351,14 @@ function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField, s
     }
   }
 
-  for (const kind of ["bomb", "lightning"] as PowerUpId[]) {
-    if (!inv.includes(kind)) continue;
-    const range = kind === "bomb" ? BOMB_RANGE * 0.75 : LIGHTNING_RANGE * 0.75;
-    if (victimsNear(me, p.x, p.z, range).length && now()) {
-      use(kind);
-      return;
-    }
+  if (inv.includes("lightning") && victimsNear(me, p.x, p.z, LIGHTNING_RANGE * 1.6).length && now()) {
+    use("lightning");
+    return;
+  }
+  // Slowing down next to someone: arm the bomb so it goes off when we stop.
+  if (inv.includes("bomb") && h < 2.2 && victimsNear(me, p.x, p.z, BOMB_RANGE * 1.1).length && now()) {
+    use("bomb");
+    return;
   }
 
   // Spring: hop over a cactus / barrel / rock / bunker coming up fast.

@@ -896,3 +896,84 @@ body {
 .new-best {
   color: #c0392b;
 }
+
+/* Power bar: press, slide up/down to set power, let go to putt. Slide off it to cancel. */
+.power-bar {
+  position: absolute;
+  right: calc(max(10px, env(safe-area-inset-right)) + 30px);
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 132px);
+  width: 58px;
+  height: min(42vh, 320px);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ns-resize;
+}
+.power-bar .track {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 0;
+  bottom: 0;
+  border-radius: 17px;
+  border: 3px solid #5c3515;
+  background: linear-gradient(to top, #46c94b 0%, #c5e03a 35%, #ffb020 65%, #f0412f 100%);
+  box-shadow: 0 4px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.power-bar .shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: rgba(30, 20, 12, 0.72);
+}
+.power-bar .cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: repeating-linear-gradient(45deg, #bfefff 0 6px, #8fd6f0 6px 12px);
+  opacity: 0.9;
+}
+.power-bar .knob {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 14px;
+  margin-bottom: -7px;
+  border-radius: 7px;
+  background: #fff8ec;
+  border: 3px solid #5c3515;
+  box-shadow: 0 2px 0 #3b220c;
+}
+.power-bar .label {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-weight: 900;
+  font-size: 14px;
+  color: #fff8ec;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.power-bar.cancel .track {
+  filter: grayscale(1) brightness(0.7);
+}
+.power-bar .cancel-tip {
+  position: absolute;
+  right: 66px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(40, 20, 10, 0.85);
+  font-weight: 800;
+  font-size: 13px;
+}
+.power-bar .cancel-tip.live {
+  background: #c0392b;
+}

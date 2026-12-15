@@ -144,7 +144,6 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
   }, []);
 
   const tmp = useMemo(() => new THREE.Vector3(), []);
-  const fwd = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 1 / 20);
@@ -169,12 +168,8 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
         dx = gameRefs.aim.x;
         dz = gameRefs.aim.z;
       } else {
-        camera.getWorldDirection(fwd);
-        dx = fwd.x;
-        dz = fwd.z;
-        const l = Math.hypot(dx, dz) || 1;
-        dx /= l;
-        dz /= l;
+        dx = gameRefs.aimDir.x;
+        dz = gameRefs.aimDir.z;
       }
       // Local +x (target side) must point along the aim.
       const want = Math.atan2(-dz, dx);
@@ -275,7 +270,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
   const hands: THREE.Vector3Tuple = [0, -0.6, 0.21];
 
   return (
-    <group ref={root} scale={SCALE}>
+    <group ref={root} userData={{ noCam: true }} scale={SCALE}>
       {/* Legs */}
       <Limb a={[0.11, 0.95, -0.02]} b={[0.14, 0.5, 0.07]} r={0.062} r2={0.072} mat={m.trousers} />
       <Limb a={[0.14, 0.5, 0.07]} b={[0.16, 0.1, 0]} r={0.055} r2={0.062} mat={m.trousers} />

@@ -3,7 +3,7 @@
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
-import type { HoleDef, PathPiece, Piece, RideCartPiece, Vec2 } from "./holes/types";
+import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import {
   CUP_DEPTH,
   CUP_LIP_ACCEL,
@@ -90,6 +90,30 @@ export function pointInPoly(poly: Vec2[], x: number, z: number) {
   return inside;
 }
 
+/** A strip that climbs or drops (rather than a flat plank or felt bridge). */
+export function stripSloped(p: StripPiece) {
+  return Math.abs(p.to[1] - p.from[1]) > 0.02;
+}
+
+/**
+ * How far up a sloped strip (0..1) at fraction t of its length. The ends are
+ * rounded off so the ball rolls onto it smoothly instead of hitting a crease
+ * (a kicker keeps its sharp lip at the top so it still launches).
+ */
+export function stripRise(p: StripPiece, t: number) {
+  if (!stripSloped(p)) return t;
+  const len = Math.hypot(p.to[0] - p.from[0], p.to[2] - p.from[2]) || 1;
+  const b = Math.min(0.3, 1.1 / len);
+  if (p.launch) {
+    const m = 1 / (1 - b / 2);
+    return t < b ? (m * t * t) / (2 * b) : m * (b / 2 + t - b);
+  }
+  const m = 1 / (1 - b);
+  if (t < b) return (m * t * t) / (2 * b);
+  if (t > 1 - b) return 1 - (m * (1 - t) * (1 - t)) / (2 * b);
+  return m * (b / 2 + t - b);
+}
+
 /** Height of the playing surface of one piece at (x, z), or null if not over it. */
 export function surfaceOf(p: Piece, x: number, z: number): number | null {
   if (p.kind === "floor") {
@@ -108,7 +132,7 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     // Offset to the right of the centre line.
     const off = ((x - p.from[0]) * -dz + (z - p.from[2]) * dx) / l;
     if (Math.abs(off) > p.width / 2) return null;
-    return p.from[1] + (p.to[1] - p.from[1]) * t + Math.tan(p.bank ?? 0) * off;
+    return p.from[1] + (p.to[1] - p.from[1]) * stripRise(p, t) + Math.tan(p.bank ?? 0) * off;
   }
   if (p.kind === "path") {
     const { pts, right, slope } = pathSamples(p);

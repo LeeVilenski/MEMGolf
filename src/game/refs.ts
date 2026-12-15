@@ -36,6 +36,10 @@ export const gameRefs: {
   swing: ((dirX: number, dirZ: number, power: number) => void) | null;
   /** Current aim for the arrow: direction (x, z) and power 0..1. */
   aim: { x: number; z: number; power: number } | null;
+  /** Direction the player set by dragging from the ball (cleared when they turn the camera). */
+  aimLock: { x: number; z: number } | null;
+  /** Where the next shot goes (the lock, or wherever the camera faces). */
+  aimDir: { x: number; z: number };
   /** Ball position in page pixels (used by tests / tutorials). */
   ballScreen: (() => { x: number; y: number } | null) | null;
   /** Ride-on minecarts report which ball they're holding (-1 = none). */
@@ -57,6 +61,8 @@ export const gameRefs: {
   shoot: null,
   swing: null,
   aim: null,
+  aimLock: null,
+  aimDir: { x: 0, z: -1 },
 };
 
 export function ballInCart(player: number) {

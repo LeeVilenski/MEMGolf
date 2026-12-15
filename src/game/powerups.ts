@@ -29,12 +29,12 @@ export interface PowerUpDef {
 }
 
 export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
-  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Blast balls near yours sky-high", attack: true, needsTarget: false, weight: 18 },
+  bomb: { id: "bomb", name: "Bomb", icon: "💣", blurb: "Arm it: when your shot stops, anyone close is blown back to the tee", attack: true, needsTarget: false, weight: 18 },
   lightning: {
     id: "lightning",
     name: "Lightning",
     icon: "⚡",
-    blurb: "Zap every ball within range away from yours",
+    blurb: "Charge your ball: it zaps every ball it gets near until your shot stops",
     attack: true,
     needsTarget: false,
     weight: 18,
@@ -43,7 +43,7 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent is lost in thick fog (no aim line) next turn", attack: true, needsTarget: true, weight: 8 },
   swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with an opponent's ball", attack: true, needsTarget: true, weight: 6 },
   shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 4 },
-  spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Hop! Use it while rolling (or arm it before)", attack: false, needsTarget: false, weight: 8 },
+  spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Big hop! Use it while rolling (or arm it before)", attack: false, needsTarget: false, weight: 8 },
   ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball for the rest of this shot", attack: false, needsTarget: false, weight: 8 },
   magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard", attack: false, needsTarget: false, weight: 10 },
   ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls", attack: false, needsTarget: false, weight: 8 },
@@ -51,14 +51,32 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
 };
 
 export const MAX_CARRIED = 2;
-export const LIGHTNING_RANGE = 6.5;
-export const BOMB_RANGE = 2.6;
+/** A charged (lightning) ball zaps anything that comes this close. */
+export const LIGHTNING_RANGE = 3.2;
+/** Balls this close to a bomb when it goes off are blown back to the tee. */
+export const BOMB_RANGE = 1.6;
 
-/** Random power-up from a crate. Solo games never roll attacks (nobody to hit). */
-export function rollPowerUp(solo: boolean): PowerUpId {
-  const pool = Object.values(POWER_UPS).filter((p) => !(solo && p.attack));
+/** In a solo game there's nobody to attack, so attack crates hold these instead. */
+const SOLO_SWAP: Partial<Record<PowerUpId, PowerUpId>> = {
+  bomb: "spring",
+  lightning: "magnet",
+  freeze: "ghost",
+  fog: "ballgrow",
+  swap: "rewind",
+};
+
+/** What a crate gives in this game (fixed per crate, never random). */
+export function crateKind(kind: PowerUpId, solo: boolean): PowerUpId {
+  return (solo && SOLO_SWAP[kind]) || kind;
+}
+
+/** A fixed power-up for crate `i` of a hole: the same every time you play it. */
+function fixedKind(hole: HoleDef, i: number): PowerUpId {
+  const pool = Object.values(POWER_UPS);
   const total = pool.reduce((a, p) => a + p.weight, 0);
-  let r = Math.random() * total;
+  let seed = (hole.number * 92821 + i * 7177 + 11) % 2147483647;
+  for (let k = 0; k < 3; k++) seed = (seed * 16807) % 2147483647;
+  let r = (seed / 2147483647) * total;
   for (const p of pool) {
     r -= p.weight;
     if (r <= 0) return p.id;
@@ -69,8 +87,8 @@ export function rollPowerUp(solo: boolean): PowerUpId {
 export interface Crate {
   at: Vec3;
   available: boolean;
-  /** Always holds this power-up (otherwise random). */
-  kind?: PowerUpId;
+  /** The power-up inside (shown on the crate). */
+  kind: PowerUpId;
   /** Turn number when it reappears after being collected. */
   respawnTurn: number;
 }
@@ -82,7 +100,8 @@ export interface Crate {
  */
 export function cratesFor(hole: HoleDef): Crate[] {
   const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0 }));
-  if (hole.powerups) return [...fixed, ...hole.powerups.map((at) => ({ at, available: true, respawnTurn: 0 }))];
+  if (hole.powerups)
+    return [...fixed, ...hole.powerups.map((at, i) => ({ at, kind: fixedKind(hole, i), available: true, respawnTurn: 0 }))];
 
   // Only plain felt floors you can actually roll onto from the tee (at tee or
   // cup height, so never on a ledge you can't reach).
@@ -148,7 +167,7 @@ export function cratesFor(hole: HoleDef): Crate[] {
     if (blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r)) continue;
     if (segs.some((sg) => segDist(x, z, sg) < sg[4])) continue;
     if (out.some((c) => Math.hypot(c.at[0] - x, c.at[2] - z) < 2.5)) continue;
-    out.push({ at: [x, f.center[1], z], available: true, respawnTurn: 0 });
+    out.push({ at: [x, f.center[1], z], kind: fixedKind(hole, out.length), available: true, respawnTurn: 0 });
   }
   return out;
 }

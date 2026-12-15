@@ -2,7 +2,8 @@
 
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { gameRefs } from "./refs";
 import { POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { canTarget, springJump } from "./powerFx";
@@ -454,6 +455,89 @@ function HoleSummary() {
   );
 }
 
+/**
+ * Power bar: press anywhere on it and slide to set the power, let go to putt.
+ * Slide off the side (or right down to the bottom) and let go to cancel.
+ */
+function PowerBar({ cap }: { cap: number }) {
+  const phase = useGame((s) => s.phase);
+  const cpu = useGame((s) => !!s.players[s.current]?.cpu);
+  const overview = useGame((s) => s.overview);
+  const power = useGame((s) => s.power);
+  const bar = useRef<HTMLDivElement>(null);
+  const active = useRef<number | null>(null);
+  const cancelRef = useRef(false);
+  const [cancel, setCancel] = useState(false);
+
+  const stop = (fire: boolean) => {
+    active.current = null;
+    const g = useGame.getState();
+    const aim = gameRefs.aim;
+    gameRefs.aim = null;
+    g.setPower(0);
+    setCancel(false);
+    const hit = gameRefs.swing ?? gameRefs.shoot;
+    if (fire && aim && aim.power > 0.03 && hit && g.phase === "aiming") hit(aim.x, aim.z, aim.power);
+    else if (g.phase === "aiming") g.setPhase("ready");
+  };
+
+  // Escape cancels too.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && active.current !== null) stop(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  if (cpu || overview || !(phase === "ready" || phase === "aiming")) return null;
+
+  const update = (e: React.PointerEvent) => {
+    const r = bar.current!.getBoundingClientRect();
+    const p = Math.max(0, Math.min(cap, (r.bottom - e.clientY) / r.height));
+    const off = e.clientX < r.left - 45 || e.clientX > r.right + 45;
+    cancelRef.current = off || p < 0.03;
+    setCancel(cancelRef.current);
+    const d = gameRefs.aimDir;
+    gameRefs.aim = { x: d.x, z: d.z, power: cancelRef.current ? 0 : p };
+    useGame.getState().setPower(cancelRef.current ? 0 : p);
+  };
+
+  return (
+    <div
+      ref={bar}
+      className={`power-bar ${cancel ? "cancel" : ""}`}
+      onPointerDown={(e) => {
+        const g = useGame.getState();
+        if (g.phase !== "ready" || active.current !== null) return;
+        active.current = e.pointerId;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        g.setPhase("aiming");
+        update(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerId === active.current) update(e);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId === active.current) stop(!cancelRef.current);
+      }}
+      onPointerCancel={(e) => {
+        if (e.pointerId === active.current) stop(false);
+      }}
+    >
+      <div className="label">{phase === "aiming" && !cancel ? `${Math.round(power * 100)}%` : "POWER"}</div>
+      <div className="track">
+        {cap < 1 && <div className="cap" style={{ height: `${(1 - cap) * 100}%` }} />}
+        <div className="shade" style={{ height: `${(1 - Math.max(power, 0)) * 100}%` }} />
+        {phase === "aiming" && <div className="knob" style={{ bottom: `${power * 100}%` }} />}
+      </div>
+      {phase === "aiming" && (
+        <div className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</div>
+      )}
+    </div>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
@@ -515,6 +599,7 @@ export default function Hud() {
         </div>
       )}
       <StrokeDial strokes={strokes} power={power} cap={frozen ? FREEZE_CAP : 1} />
+      <PowerBar cap={frozen ? FREEZE_CAP : 1} />
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
@@ -525,7 +610,7 @@ export default function Hud() {
 
       {phase === "ready" && !overview && strokes === 0 && !player.cpu && (
         <div className="hint">
-          Drag back from the ball to aim · let go to putt
+          Turn the view (or drag out from the ball) to aim · press the power bar, slide, let go to putt
         </div>
       )}
 

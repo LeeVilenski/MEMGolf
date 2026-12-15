@@ -2,10 +2,10 @@ import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
-import { MAX_CARRIED, POWER_UPS, cratesFor, rollPowerUp, type Crate, type PowerUpId } from "./powerups";
+import { MAX_CARRIED, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { gameRefs } from "./refs";
 import { FREEZE_CAP } from "./constants";
-import { applyBombAt, applyLightning, applyRewind, applySwap, canTarget, springJump } from "./powerFx";
+import { applyRewind, applySwap, bombVictims, canTarget, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
 /**
  * menu      – setup screen
@@ -33,6 +33,10 @@ export interface Effects {
   magnet: boolean;
   /** This shot: one JUMP available mid-roll. */
   spring: boolean;
+  /** This shot: lightning-charged, zapping any ball that comes near. */
+  charged: boolean;
+  /** This shot: a bomb that goes off where the ball stops. */
+  bomb: boolean;
 }
 
 const NO_EFFECTS: Effects = {
@@ -43,6 +47,8 @@ const NO_EFFECTS: Effects = {
   big: false,
   magnet: false,
   spring: false,
+  charged: false,
+  bomb: false,
 };
 
 /** A visual effect in progress (bomb falling, lightning strike...). */
@@ -130,6 +136,8 @@ interface GameState {
   /** Use a carried power-up (current player only). Returns false if it can't be used now. */
   usePowerUp: (slot: number, target?: number) => boolean;
   setEffect: (player: number, patch: Partial<Effects>) => void;
+  /** A charged ball zaps anything that's come within range. */
+  zapNearby: () => void;
   /** Remember where the ball was before this shot. */
   setPrevShot: (player: number, pos: Vec3) => void;
 }
@@ -308,6 +316,21 @@ export const useGame = create<GameState>((set, get) => {
       const scores = s.scores.map((r) => r.slice());
       let toast = s.toast;
 
+      // An armed bomb goes off where the shot finished: anyone caught goes back to the tee.
+      let fx = s.fx;
+      if (s.effects[s.current]?.bomb) {
+        const b = gameRefs.balls.get(s.current)?.body;
+        const at = b && b.isEnabled() ? b.translation() : { x: s.hole.cup[0], y: s.hole.cup[1] + 0.07, z: s.hole.cup[2] };
+        const hit = bombVictims(s.current, at, s.effects);
+        for (const p of hit) {
+          sendToTee(p, s.hole.tee);
+          balls[p] = { ...balls[p], lastRest: s.hole.tee };
+        }
+        const names = hit.map((p) => s.players[p].name).join(" & ");
+        toast = { id: ++toastCounter, text: hit.length ? `💣 BOOM! ${names} blown back to the tee!` : "💣 BOOM! (nobody close enough)" };
+        fx = { id: ++fxCounter, kind: "bomb", from: s.current, targets: hit, at: [at.x, at.y, at.z] };
+      }
+
       // Out of strokes? Pick the ball up.
       const cur = balls[s.current];
       const limit = maxStrokes(s.hole);
@@ -319,7 +342,7 @@ export const useGame = create<GameState>((set, get) => {
 
       const playing = (p: number) => !balls[p].holed && !balls[p].pickedUp;
       if (!s.order.some(playing)) {
-        set({ balls, scores, toast, phase: "holeDone", effects: s.players.map(() => ({ ...NO_EFFECTS })) });
+        set({ balls, scores, toast, fx, phase: "holeDone", effects: s.players.map(() => ({ ...NO_EFFECTS })) });
         return;
       }
       // Next in tee order after the current player who's still playing.
@@ -335,7 +358,7 @@ export const useGame = create<GameState>((set, get) => {
       if (!balls[next].teed) balls[next] = { ...balls[next], teed: true };
       const effects = s.effects.slice();
       // This shot's boosts wear off; the next player's shield drops as their turn starts.
-      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false, fogged: false };
+      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false, fogged: false, charged: false, bomb: false };
       effects[next] = { ...effects[next], shield: false };
       const cupPull = s.cupPull.slice();
       cupPull[s.current] = 1;
@@ -346,6 +369,7 @@ export const useGame = create<GameState>((set, get) => {
         balls,
         scores,
         toast,
+        fx,
         effects,
         cupPull,
         crates,
@@ -396,7 +420,7 @@ export const useGame = create<GameState>((set, get) => {
       const c = s.crates[index];
       if (!c || !c.available) return;
       if (s.inventory[player].length >= MAX_CARRIED) return; // pockets full: leave it for someone else
-      const kind = c.kind ?? rollPowerUp(s.players.length === 1);
+      const kind = crateKind(c.kind, s.players.length === 1);
       const inventory = s.inventory.map((r) => r.slice());
       inventory[player].push(kind);
       const crates = s.crates.slice();
@@ -423,6 +447,19 @@ export const useGame = create<GameState>((set, get) => {
         prevShot[player] = { pos, strokes: s.balls[player].strokes };
         return { prevShot };
       }),
+
+    zapNearby: () => {
+      const s = get();
+      const me = s.current;
+      if (!s.effects[me]?.charged) return;
+      const hit = zapInRange(me, s.effects);
+      if (!hit.length) return;
+      set({
+        phase: s.phase === "ready" ? "effect" : s.phase,
+        toast: { id: ++toastCounter, text: `⚡ Zapped ${hit.map((p) => s.players[p].name).join(" & ")}!` },
+        fx: { id: ++fxCounter, kind: "lightning", from: me, targets: hit },
+      });
+    },
 
     usePowerUp: (slot, target) => {
       const s = get();
@@ -512,24 +549,17 @@ export const useGame = create<GameState>((set, get) => {
           return true;
         }
         case "lightning": {
-          const hit = applyLightning(me, s.effects);
-          set({
-            ...base,
-            phase: hit.length && !rolling ? "effect" : s.phase,
-            toast: toast(hit.length ? `⚡ Zapped ${hit.map(name).join(" & ")}!` : "⚡ Nobody in range!"),
-            fx: { id: ++fxCounter, kind: "lightning", from: me, targets: hit },
-          });
+          const effects = s.effects.slice();
+          effects[me] = { ...effects[me], charged: true };
+          resetCharge();
+          set({ ...base, effects, toast: toast("⚡ Charged! Your ball zaps anyone it gets near this shot") });
+          get().zapNearby();
           return true;
         }
         case "bomb": {
-          const at = gameRefs.balls.get(me)?.body?.translation();
-          const hit = applyBombAt(me, s.effects);
-          set({
-            ...base,
-            phase: hit.length && !rolling ? "effect" : s.phase,
-            toast: toast(hit.length ? `💣 BOOM! ${hit.map(name).join(" & ")} blasted!` : "💣 BOOM! (nobody close enough)"),
-            fx: { id: ++fxCounter, kind: "bomb", from: me, targets: hit, at: at ? [at.x, at.y, at.z] : undefined },
-          });
+          const effects = s.effects.slice();
+          effects[me] = { ...effects[me], bomb: true };
+          set({ ...base, effects, toast: toast("💣 Bomb armed: it goes off where your ball stops") });
           return true;
         }
       }

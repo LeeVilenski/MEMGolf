@@ -31,21 +31,27 @@ function wake(p: number, air = 0) {
   rt.air = Math.max(rt.air, air);
 }
 
-/** Fling every unshielded opponent ball within range directly away from mine. */
-export function applyLightning(me: number, effects: Effects[]): number[] {
+/** Balls already zapped by the current charge (each is zapped once). */
+const zapped = new Set<number>();
+export function resetCharge() {
+  zapped.clear();
+}
+
+/** A charged ball zaps any unshielded ball that comes within range, flinging it away. */
+export function zapInRange(me: number, effects: Effects[]): number[] {
   const mine = body(me);
   if (!mine) return [];
   const m = mine.translation();
   const hit: number[] = [];
   for (const [p] of gameRefs.balls) {
-    if (p === me || effects[p]?.shield) continue;
+    if (p === me || zapped.has(p) || effects[p]?.shield) continue;
     const b = body(p);
     if (!b) continue;
     const t = b.translation();
     let dx = t.x - m.x;
     let dz = t.z - m.z;
     const d = Math.hypot(dx, dz);
-    if (d > LIGHTNING_RANGE) continue;
+    if (d > LIGHTNING_RANGE || Math.abs(t.y - m.y) > 2) continue;
     if (d < 1e-3) {
       dx = 1;
       dz = 0;
@@ -53,45 +59,39 @@ export function applyLightning(me: number, effects: Effects[]): number[] {
       dx /= d;
       dz /= d;
     }
-    // Closer = stronger zap. It's a lightning bolt: it should hurt.
-    const speed = 13 + (1 - d / LIGHTNING_RANGE) * 9;
+    const speed = 12 + (1 - d / LIGHTNING_RANGE) * 8;
     b.setLinvel({ x: dx * speed, y: 4.5, z: dz * speed }, true);
     b.setAngvel({ x: (dz * speed) / BALL_RADIUS, y: 0, z: (-dx * speed) / BALL_RADIUS }, true);
     wake(p, 1.2);
+    zapped.add(p);
     hit.push(p);
   }
   return hit;
 }
 
-/** The bomb goes off on your ball: anything close by gets launched up and away. */
-export function applyBombAt(me: number, effects: Effects[]): number[] {
-  const mine = body(me);
-  if (!mine) return [];
-  const c = mine.translation();
+/** Who a bomb at `c` catches: unshielded balls on the course within range. */
+export function bombVictims(me: number, c: { x: number; y: number; z: number }, effects: Effects[]): number[] {
   const hit: number[] = [];
   for (const [p] of gameRefs.balls) {
     if (p === me || effects[p]?.shield) continue;
     const b = body(p);
     if (!b) continue;
     const t = b.translation();
-    let dx = t.x - c.x;
-    let dz = t.z - c.z;
-    const d = Math.hypot(dx, dz);
-    if (d > BOMB_RANGE) continue;
-    if (d < 1e-3) {
-      const a = Math.random() * Math.PI * 2;
-      dx = Math.cos(a);
-      dz = Math.sin(a);
-    } else {
-      dx /= d;
-      dz /= d;
-    }
-    const k = 6 + (1 - d / BOMB_RANGE) * 6;
-    b.setLinvel({ x: dx * k, y: 7 + (1 - d / BOMB_RANGE) * 3, z: dz * k }, true);
-    wake(p, 2.5);
-    hit.push(p);
+    if (Math.hypot(t.x - c.x, t.z - c.z) <= BOMB_RANGE && Math.abs(t.y - c.y) < 1.5) hit.push(p);
   }
   return hit;
+}
+
+/** Blown up: back to the tee. */
+export function sendToTee(p: number, tee: Vec3) {
+  const b = body(p);
+  if (!b) return;
+  b.setTranslation({ x: tee[0], y: tee[1] + BALL_RADIUS + 0.02, z: tee[2] }, true);
+  b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  const rt = runtime(p);
+  rt.moving = false;
+  rt.air = 0;
 }
 
 export function applySwap(me: number, target: number) {
@@ -124,6 +124,6 @@ export function springJump(me: number) {
   const b = body(me);
   if (!b) return;
   const v = b.linvel();
-  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 6.5, z: v.z }, true);
+  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2, z: v.z }, true);
   wake(me, 2);
 }

@@ -30,6 +30,30 @@ function holeBounds(hole: HoleDef) {
 const BEHIND = 5.6;
 const HEIGHT = 2.5;
 const LOOK_AHEAD = 1.4;
+/** Fallback poses when a wall is in the way: closer in and higher up, same heading. */
+const POSES: [number, number][] = [
+  [BEHIND, HEIGHT],
+  [4.6, 3.0],
+  [3.6, 3.5],
+  [2.7, 3.9],
+  [1.9, 4.3],
+  [1.2, 4.8],
+];
+
+/** Does this object block the view? (Ignores glass, smoke, the golfer and small props.) */
+function solid(o: THREE.Object3D) {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || !m.geometry) return false;
+  const mats = Array.isArray(m.material) ? m.material : [m.material];
+  if (mats.every((x) => x.transparent && x.opacity < 0.8)) return false;
+  if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+  const s = m.getWorldScale(new THREE.Vector3());
+  if ((m.geometry.boundingSphere?.radius ?? 0) * Math.max(s.x, s.y, s.z) < 0.3) return false;
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+    if (!p.visible || p.userData.noCam) return false;
+  }
+  return true;
+}
 
 /**
  * Camera director:
@@ -81,6 +105,19 @@ export default function CameraRig() {
   const delta = useMemo(() => new THREE.Vector3(), []);
   const goalCam = useMemo(() => new THREE.Vector3(), []);
   const goalTarget = useMemo(() => new THREE.Vector3(), []);
+  const scene = useThree((s) => s.scene);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
+
+  /** Is there anything solid on the line between the ball and a camera spot? */
+  const blocked = (from: THREE.Vector3, to: THREE.Vector3) => {
+    const dir = to.clone().sub(from);
+    const len = dir.length();
+    raycaster.set(from, dir.divideScalar(len));
+    raycaster.near = 0.25;
+    raycaster.far = len + 0.3;
+    return raycaster.intersectObjects(scene.children, true).some((h) => solid(h.object));
+  };
 
   // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera.
   const freecam = useMemo(() => {
@@ -143,7 +180,23 @@ export default function CameraRig() {
       dx /= l;
       dz /= l;
       goalTarget.set(ballPos.x + dx * LOOK_AHEAD, ballPos.y + 0.9, ballPos.z + dz * LOOK_AHEAD);
-      goalCam.set(ballPos.x - dx * BEHIND, ballPos.y + HEIGHT, ballPos.z - dz * BEHIND);
+      // Keep a wall from filling the screen: move in closer and higher until the ball is in view.
+      const key = `${ballPos.x.toFixed(1)},${ballPos.y.toFixed(1)},${ballPos.z.toFixed(1)},${look[0]},${look[2]}`;
+      if (plan.current.key !== key) {
+        const eye = ballPos.clone().add(new THREE.Vector3(0, 0.12, 0));
+        let pick = POSES.length - 1;
+        for (let i = 0; i < POSES.length; i++) {
+          const [d, h] = POSES[i];
+          const spot = new THREE.Vector3(ballPos.x - dx * d, ballPos.y + h, ballPos.z - dz * d);
+          if (!blocked(eye, spot)) {
+            pick = i;
+            break;
+          }
+        }
+        plan.current = { key, pose: pick };
+      }
+      const [dist, height] = POSES[plan.current.pose];
+      goalCam.set(ballPos.x - dx * dist, ballPos.y + height, ballPos.z - dz * dist);
       const k = 1 - Math.exp(-dt * 2.6);
       controls.target.lerp(goalTarget, k);
       camera.position.lerp(goalCam, k);
