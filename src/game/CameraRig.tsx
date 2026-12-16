@@ -316,62 +316,68 @@ export function SeeThrough() {
   const scene = useThree((s) => s.scene);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const faded_ = useRef(new Map<THREE.Mesh, THREE.Material | THREE.Material[]>());
+  /** When each faded mesh was last in the way (so it doesn't flicker as the view moves). */
+  const lastHit = useRef(new Map<THREE.Mesh, number>());
   const frame = useRef(0);
   const ball = useMemo(() => new THREE.Vector3(), []);
   const dir = useMemo(() => new THREE.Vector3(), []);
   const aimAt = useMemo(() => new THREE.Vector3(), []);
+  const normal = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (++frame.current % 3) return;
+    const t = clock.elapsedTime;
     const g = useGame.getState();
     const now = new Set<THREE.Mesh>();
     const focus = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
       ball.set(focus.x, focus.y, focus.z);
-      const cast = (to: THREE.Vector3, far: number) => {
+      const cast = (to: THREE.Vector3) => {
         dir.subVectors(to, camera.position);
         const len = dir.length();
         if (len < 0.3) return;
         raycaster.set(camera.position, dir.divideScalar(len));
         raycaster.near = 0.05;
-        raycaster.far = Math.min(far, len - 0.12);
+        raycaster.far = len - 0.12;
         for (const h of raycaster.intersectObjects(scene.children, true)) {
           const m = h.object as THREE.Mesh;
           if (now.has(m) || !fadeable(m)) continue;
+          // Only things standing up between us and the ball: never the floor,
+          // ramps or planks the ball is rolling on.
+          if (h.point.y < ball.y + 0.1) continue;
+          if (h.face) {
+            normal.copy(h.face.normal).transformDirection(m.matrixWorld);
+            if (Math.abs(normal.y) > 0.6) continue;
+          }
           now.add(m);
         }
       };
-      // Rays to the ball, and above and either side of it...
+      // Rays to the ball, and just above and either side of it.
       dir.subVectors(ball, camera.position).setY(0).normalize();
       const sx = -dir.z;
       const sz = dir.x;
       for (const [ox, oy] of [
         [0, 0],
         [0, 0.3],
-        [0, 0.7],
-        [0.35, 0.1],
-        [-0.35, 0.1],
-        [0.6, 0.45],
-        [-0.6, 0.45],
+        [0.3, 0.15],
+        [-0.3, 0.15],
       ]) {
         aimAt.set(ball.x + sx * ox, ball.y + oy, ball.z + sz * ox);
-        cast(aimAt, Infinity);
+        cast(aimAt);
       }
-      // ...and anything filling the view right in front of the lens.
-      const reach = Math.min(5, camera.position.distanceTo(ball) * 0.8);
-      for (const nx of [-0.7, 0, 0.7])
-        for (const ny of [-0.2, 0.3, 0.75]) {
-          aimAt.set(nx, ny, 0.5).unproject(camera);
-          cast(aimAt.sub(camera.position).normalize().multiplyScalar(50).add(camera.position), reach);
-        }
     }
+    for (const m of now) lastHit.current.set(m, t);
     const was = faded_.current;
-    // Put back anything no longer in the way.
+    // Put back anything that's been out of the way for a moment.
     for (const [m, orig] of was) {
-      if (!now.has(m)) {
-        m.material = orig;
-        was.delete(m);
+      if (now.has(m)) continue;
+      if (t - (lastHit.current.get(m) ?? 0) < 0.6 && focus) {
+        now.add(m);
+        continue;
       }
+      m.material = orig;
+      was.delete(m);
+      lastHit.current.delete(m);
     }
     for (const m of now) {
       if (was.has(m)) continue;

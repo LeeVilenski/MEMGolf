@@ -378,8 +378,12 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // The low lips of a plank or gully are a gutter: glance off them and run on,
   // rather than ricocheting from side to side.
   const lipped = onLippedPath(ctx.hole, p.x, p.z);
-  const out = Math.max(Math.min(outNow, lipped ? -vn * 0.3 : Infinity), -vn * (lipped ? 0.3 : WALL_RESTITUTION));
-  const keep = lipped ? 1 : 0.96;
+  // Like a football off a wall: it comes back at about half pace, and loses a
+  // little along the wall too. (Something that kicked it harder than it came
+  // in, a bumper or a swinging door, keeps its kick.)
+  const e = lipped ? 0.3 : WALL_RESTITUTION;
+  const out = outNow > -vn * 1.05 ? outNow : -vn * e;
+  const keep = lipped ? 1 : 0.9;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
   // The wall decides the hop, not the spin scraping up it: a really hard hit
@@ -388,7 +392,7 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   const smack = -vn - WALL_POP_SPEED;
   // (Not off the low lips of a plank: that would pop it straight out.)
   if (smack > 0 && !lipped) {
-    oy = Math.max(oy, Math.min(2.3, 0.8 + smack * 0.12));
+    oy = Math.max(oy, Math.min(1.6, 0.6 + smack * 0.1));
     st.air = Math.max(st.air, 0.3);
   }
   b.setLinvel({ x: ox, y: oy, z: oz }, true);

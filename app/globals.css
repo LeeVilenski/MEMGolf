@@ -69,6 +69,7 @@ body {
   pointer-events: auto;
 }
 
+
 .dial {
   position: absolute;
   right: max(10px, env(safe-area-inset-right));
@@ -1071,5 +1072,35 @@ body {
 @keyframes rec-blink {
   to {
     opacity: 0.25;
+  }
+}
+
+/* Narrow phones: the buttons stack two to a row on the right so they never cover the hole name. */
+@media (max-width: 640px) {
+  .hole-title {
+    max-width: 44vw;
+  }
+  .hole-name {
+    font-size: 17px;
+    line-height: 1.15;
+  }
+  .hud-buttons {
+    max-width: 52vw;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .hud-buttons .btn {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  /* The hint wraps in the gap between the compass and the dial. */
+  .hint {
+    left: 62px;
+    transform: none;
+    white-space: normal;
+    text-align: left;
+    max-width: calc(100vw - 62px - 140px);
+    font-size: 12px;
   }
 }
