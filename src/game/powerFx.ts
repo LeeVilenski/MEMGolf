@@ -1,7 +1,8 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
 import { gameRefs, runtime } from "./refs";
-import { BALL_RADIUS } from "./constants";
+import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
+import { clearImpact } from "./ballRules";
 import { BOMB_RANGE, LIGHTNING_RANGE, type PowerUpId } from "./powerups";
 import type { Vec3 } from "./holes/types";
 import type { Effects } from "./store";
@@ -29,6 +30,7 @@ function wake(p: number, air = 0) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = Math.max(rt.air, air);
+  clearImpact(rt);
 }
 
 /** Balls already zapped by the current charge (each is zapped once). */
@@ -60,7 +62,7 @@ export function zapInRange(me: number, effects: Effects[]): number[] {
       dz /= d;
     }
     const speed = 12 + (1 - d / LIGHTNING_RANGE) * 8;
-    b.setLinvel({ x: dx * speed, y: 4.5, z: dz * speed }, true);
+    b.setLinvel({ x: dx * speed, y: 4.5 * Math.sqrt(GRAVITY_SCALE), z: dz * speed }, true);
     b.setAngvel({ x: (dz * speed) / BALL_RADIUS, y: 0, z: (-dx * speed) / BALL_RADIUS }, true);
     wake(p, 1.2);
     zapped.add(p);
@@ -124,6 +126,6 @@ export function springJump(me: number) {
   const b = body(me);
   if (!b) return;
   const v = b.linvel();
-  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2, z: v.z }, true);
+  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2 * Math.sqrt(GRAVITY_SCALE), z: v.z }, true);
   wake(me, 2);
 }

@@ -82,7 +82,7 @@ export default function CpuController() {
     // --- While our ball rolls: look for a chance to use a power-up. ---
     if (g.phase === "rolling") {
       s.rolled = true;
-      if (!g.usedThisTurn) rollTactics(me, level, keen, nav, s.startDist);
+      if (g.usedThisTurn === 0) rollTactics(me, level, keen, nav, s.startDist);
       return;
     }
     if (g.phase !== "ready" && g.phase !== "aiming") return;
@@ -102,7 +102,7 @@ export default function CpuController() {
         }
         break;
       case "tactics": {
-        if (!g.usedThisTurn) preShotTactics(me, level, keen, nav);
+        if (g.usedThisTurn === 0) preShotTactics(me, level, keen, nav);
         // A blast (bomb/lightning) moves to the "effect" phase; we resume once back to ready.
         // Give a boost (ghost, ballgrow) a moment to change the ball before practising.
         s.stage = "boosted";

@@ -10,11 +10,12 @@ import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
 import { CPU_PLAYERS, DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
-import CameraRig from "./CameraRig";
+import CameraRig, { SeeThrough } from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
+import { ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP } from "./constants";
@@ -136,6 +137,8 @@ export default function Game() {
 
         <Golfer look={look} />
         <AimArrow />
+        <ReplayRecorder />
+        <ReplayBalls />
         <OrbitControls
           makeDefault
           enablePan={false}
@@ -145,6 +148,7 @@ export default function Game() {
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
         <CameraRig />
+        <SeeThrough />
         <AimControls />
       </Canvas>
       <Hud />

@@ -1,7 +1,9 @@
 // Tuning knobs for the putting feel. Keep them all here so they're easy to tweak.
 
 export const BALL_RADIUS = 0.072;
-export const GRAVITY = -32;
+export const GRAVITY = -22;
+/** Gravity relative to what the launch speeds (pads, springs, zaps) were first tuned for. */
+export const GRAVITY_SCALE = GRAVITY / -32;
 export const PHYSICS_STEP = 1 / 120;
 
 /** Ball speed (units/s) at 100% power. */
@@ -40,6 +42,13 @@ export const CUP_LIP_ACCEL = 14;
 /** Sand bunkers: extra rolling resistance (units/s²) and drag (per second). */
 export const SAND_RESISTANCE = 7;
 export const SAND_DRAG = 2.5;
+/** A ball slower than this in sand stops dead (no creeping round the bowl). */
+export const SAND_GRAB_SPEED = 0.9;
+
+/** How much of its into-the-wall speed a ball keeps when it bounces off a wall, post or door. */
+export const WALL_RESTITUTION = 0.72;
+/** Hitting a wall harder than this (units/s, straight on) pops the ball up a little. */
+export const WALL_POP_SPEED = 7;
 
 /** Failsafe: a ball still moving after this long (not in water or a cart) is stopped where it is. */
 export const MAX_ROLL_TIME = 18;

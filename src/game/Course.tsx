@@ -88,7 +88,7 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
-import { OBSTACLE_GROUPS } from "./groups";
+import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
@@ -181,7 +181,7 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
     <>
       {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} {...FELT}>
-        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} />
+        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         <mesh geometry={visual.topGeom} material={topMat} receiveShadow castShadow />
         <mesh geometry={visual.sideGeom} material={sideMat} castShadow />
       </RigidBody>
@@ -231,7 +231,7 @@ function FlatStrip({ piece }: { piece: StripPiece }) {
     <>
       {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} position={position} quaternion={quaternion} {...FELT}>
-        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} />
+        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} collisionGroups={SURFACE_GROUPS} />
         <mesh material={mats} receiveShadow castShadow>
           <boxGeometry args={[piece.width, 0.2, length]} />
         </mesh>

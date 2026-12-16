@@ -73,8 +73,48 @@ export function ballInCart(player: number) {
 export function runtime(player: number): BallRuntime {
   let r = gameRefs.balls.get(player);
   if (!r) {
-    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, radius: BALL_RADIUS };
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, pv: null, pp: null, climb: 0, inSand: false, radius: BALL_RADIUS };
     gameRefs.balls.set(player, r);
   }
   return r;
+}
+
+/** One recorded moment of a shot: every ball on the course (player, x, y, z). */
+export interface ReplayFrame {
+  t: number;
+  balls: [number, number, number, number][];
+}
+
+/**
+ * The last shot, recorded for the replay, and the playback head. Kept out of
+ * React state (it's written every frame).
+ */
+export const replayState: {
+  /** Frames of the shot being recorded right now. */
+  recording: ReplayFrame[];
+  /** Frames of the last finished shot. */
+  frames: ReplayFrame[];
+  shooter: number;
+  /** Playback time (seconds) and speed. */
+  t: number;
+  speed: number;
+} = { recording: [], frames: [], shooter: -1, t: 0, speed: 1 };
+
+/** Where each ball is at time t in the replay. */
+export function replayPose(t: number): Map<number, { x: number; y: number; z: number }> {
+  const out = new Map<number, { x: number; y: number; z: number }>();
+  const f = replayState.frames;
+  if (!f.length) return out;
+  let i = 0;
+  while (i + 1 < f.length && f[i + 1].t <= t) i++;
+  const a = f[i];
+  const b = f[Math.min(i + 1, f.length - 1)];
+  const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+  for (const [p, x, y, z] of a.balls) {
+    const q = b.balls.find((e) => e[0] === p);
+    // A jump of more than a couple of units between frames is a teleport (shaft, reset): don't smear it.
+    if (q && Math.hypot(q[1] - x, q[2] - y, q[3] - z) < 2) out.set(p, { x: x + (q[1] - x) * k, y: y + (q[2] - y) * k, z: z + (q[3] - z) * k });
+    else out.set(p, { x, y, z });
+  }
+  return out;
 }

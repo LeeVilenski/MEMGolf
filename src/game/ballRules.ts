@@ -12,10 +12,14 @@ import {
   CUP_PULL_RADIUS,
   CUP_RADIUS,
   DESERT_Y,
+  GRAVITY_SCALE,
   GROUND_Y,
   ROLLING_RESISTANCE,
   SAND_DRAG,
+  SAND_GRAB_SPEED,
   SAND_RESISTANCE,
+  WALL_POP_SPEED,
+  WALL_RESTITUTION,
 } from "./constants";
 
 /** The bits of a Rapier rigid body the rules need. */
@@ -38,9 +42,26 @@ export interface RuleState {
   padCooldown: number;
   /** Seconds spent pinned in flowing water. */
   stuckInWater: number;
+  /** Velocity and position at the end of the previous step (for spotting knocks off walls). */
+  pv: { x: number; y: number; z: number } | null;
+  pp: { x: number; y: number; z: number } | null;
+  /** Climb rate recently given by the slope under the ball (so it can fly off the top of a rise). */
+  climb: number;
+  /** Held fast by a bunker this step (counts as stopped). */
+  inSand: boolean;
 }
 
-export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0 });
+export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false });
+
+/** Is the ball slow enough to count as stopped? (A ball held by a bunker always is.) */
+export const restingSpeed = (st: RuleState, speed: number, restSpeed: number) => speed < restSpeed || st.inSand;
+
+/** Forget the last step's velocity (after a teleport, a reset or a power-up shove). */
+export function clearImpact(st: RuleState) {
+  st.pv = null;
+  st.pp = null;
+  st.climb = 0;
+}
 
 // ---------------------------------------------------------------- geometry
 
@@ -274,9 +295,70 @@ export interface RuleCtx {
   riding: boolean;
   /** Physics clock (for dust devils). */
   time: number;
+  /** Is there a wall, post, door or other obstacle touching a ball of radius r at p? */
+  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => boolean;
+  /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
+  nearBall?: boolean;
 }
 
 export type RuleEvent = "tunnel" | "washed" | "pad" | "desert" | null;
+
+/**
+ * Lively knocks. Compares the ball's velocity with the end of the last step:
+ * a sudden sideways change means it hit something.
+ * - Off a wall, post, door or cart: bounce off it properly (Rapier alone lets a
+ *   rolling ball's spin drive it back into the wall, so it dies or slides along),
+ *   re-spin it to match, and pop it up a little off a really hard hit.
+ * - Off nothing but the floor (a seam between two floor pieces, the edge of a
+ *   plank): that's not a real knock, so carry on as before.
+ */
+function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
+  const pv = st.pv;
+  const pp = st.pp;
+  if (!pv || !pp) return;
+  const v = b.linvel();
+  const p = b.translation();
+  // Teleported (shaft, reset, swap)? Not a knock.
+  const moved = Math.hypot(p.x - pp.x, p.y - pp.y, p.z - pp.z);
+  if (moved > (Math.hypot(v.x, v.y, v.z) + Math.hypot(pv.x, pv.y, pv.z)) * dt * 1.5 + 0.03) return;
+  const dvx = v.x - pv.x;
+  const dvz = v.z - pv.z;
+  const dh = Math.hypot(dvx, dvz);
+  const oldH = Math.hypot(pv.x, pv.z);
+  if (dh < 0.35 || dh < oldH * 0.12) return;
+  // A landing (mostly vertical change) is the floor's business.
+  if (Math.abs(v.y - pv.y) > dh) return;
+  const nx = dvx / dh;
+  const nz = dvz / dh;
+  const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
+  if (vn > -0.25) return;
+  const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : true;
+  if (!hit) {
+    // Floor seam: keep going the way it was.
+    b.setLinvel({ x: pv.x, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z }, true);
+    rollWith(b, pv.x, pv.z, ctx.radius);
+    return;
+  }
+  if (ctx.nearBall) return;
+  // Bounce: keep the along-the-wall speed, send the into-the-wall speed back out.
+  const tx = pv.x - vn * nx;
+  const tz = pv.z - vn * nz;
+  const outNow = v.x * nx + v.z * nz;
+  const out = Math.max(outNow, -vn * WALL_RESTITUTION);
+  const keep = 0.96;
+  const ox = tx * keep + nx * out;
+  const oz = tz * keep + nz * out;
+  // The wall decides the hop, not the spin scraping up it: a really hard hit
+  // pops the ball up a little, anything else stays on the ground.
+  let oy = Math.min(v.y, Math.max(pv.y, 0));
+  const smack = -vn - WALL_POP_SPEED;
+  if (smack > 0) {
+    oy = Math.max(oy, Math.min(2.3, 0.8 + smack * 0.12));
+    st.air = Math.max(st.air, 0.3);
+  }
+  b.setLinvel({ x: ox, y: oy, z: oz }, true);
+  rollWith(b, ox, oz, ctx.radius);
+}
 
 /**
  * One physics step of ball rules for a moving ball. Returns an event the
@@ -284,6 +366,8 @@ export type RuleEvent = "tunnel" | "washed" | "pad" | "desert" | null;
  */
 export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
   const { hole, radius: r } = ctx;
+  if (!ctx.riding) knockResponse(b, st, ctx, dt);
+  else clearImpact(st);
   let pos = b.translation();
   let v = b.linvel();
   st.air = Math.max(0, st.air - dt);
@@ -293,11 +377,13 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   const onGround = bottom < ground + 0.04;
   let event: RuleEvent = null;
 
+  st.inSand = false;
   // Rolling resistance (and sand) on the horizontal velocity.
   const hSpeed = Math.hypot(v.x, v.z);
   if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5 && !ctx.riding) {
     let resist = ROLLING_RESISTANCE;
     let damp = 1;
+    let grabbed = false;
     if (onGround) {
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
@@ -308,14 +394,18 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         if ((lx / p.radii[0]) ** 2 + (lz / p.radii[1]) ** 2 <= 1) {
           resist += SAND_RESISTANCE;
           damp = Math.exp(-SAND_DRAG * dt);
+          // Sand swallows a slow ball: no creeping back and forth in the bowl.
+          grabbed = hSpeed < SAND_GRAB_SPEED;
           break;
         }
       }
     }
-    const newH = Math.max(0, hSpeed * damp - resist * dt);
+    const newH = grabbed ? 0 : Math.max(0, hSpeed * damp - resist * dt);
     const k = newH / hSpeed;
-    b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
-    scaleSpin(b, k);
+    b.setLinvel({ x: v.x * k, y: grabbed ? Math.min(v.y, 0) : v.y, z: v.z * k }, true);
+    if (grabbed) b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    else scaleSpin(b, k);
+    st.inSand = grabbed;
   }
 
   for (const p of hole.pieces) {
@@ -371,7 +461,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         hz /= h;
         h = Math.max(h, push);
       }
-      b.setLinvel({ x: hx * h, y: p.lift, z: hz * h }, true);
+      b.setLinvel({ x: hx * h, y: p.lift * Math.sqrt(GRAVITY_SCALE), z: hz * h }, true);
       st.air = 2;
       st.padCooldown = 0.6;
       event = "pad";
@@ -444,8 +534,29 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // Only trust the slope when both samples are on the same surface (not off an edge).
       if (Math.abs(g1 - g0) < e * 0.8) expected = ((g1 - g0) / e) * h;
     }
-    const allowed = Math.max(expected, 0) + 0.35;
+    // Just come over a crest? It may keep the climb it had and take off.
+    const allowed = Math.max(expected, st.climb, 0) + 0.35;
     if (v.y > allowed) b.setLinvel({ x: v.x, y: allowed, z: v.z }, true);
+  }
+  // How fast has the slope just behind a rolling ball been lifting it? (Fades
+  // over a moment, so a ball can sail off the top of a rise.)
+  st.climb *= Math.exp(-dt / 0.15);
+  {
+    const h = Math.hypot(v.x, v.z);
+    if (onGround && h > 1e-3 && !ctx.riding) {
+      const e = 0.08;
+      const maxY = pos.y - r + 0.35;
+      const g0 = groundAt(hole, pos.x - (v.x / h) * e, pos.z - (v.z / h) * e, maxY);
+      const g1 = groundAt(hole, pos.x, pos.z, maxY);
+      if (Math.abs(g1 - g0) < e * 0.8) st.climb = Math.max(st.climb, ((g1 - g0) / e) * h);
+    }
+  }
+  // Remember this step's motion, to spot a knock off a wall next step.
+  {
+    const vv = b.linvel();
+    const pp = b.translation();
+    st.pv = { x: vv.x, y: vv.y, z: vv.z };
+    st.pp = { x: pp.x, y: pp.y, z: pp.z };
   }
   // Off the course and onto the desert: out of bounds.
   if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourse(hole, pos.x, pos.z) && !inPit(hole, pos.x, pos.z)) return "desert";

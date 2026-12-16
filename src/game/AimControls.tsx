@@ -92,7 +92,7 @@ export function AimControls() {
 
     const onDown = (e: PointerEvent) => {
       const g = useGame.getState();
-      if (g.phase !== "ready" || g.overview || g.players[g.current]?.cpu) return;
+      if (g.phase !== "ready" || g.overview || g.replaying || g.players[g.current]?.cpu) return;
       const ball = ballWorld();
       if (!ball) return;
       const bs = toScreen(ball);
@@ -160,7 +160,7 @@ export function AimArrow() {
       (st.phase === "ready" && !st.overview && !st.players[st.current]?.cpu
         ? { ...gameRefs.aimDir, power: 0 }
         : null);
-    if (!aim || !b || st.effects[st.current]?.fogged) {
+    if (!aim || !b || st.effects[st.current]?.fogged || st.replaying) {
       g.visible = false;
       return;
     }
@@ -183,7 +183,7 @@ export function AimArrow() {
   });
 
   return (
-    <group ref={group} visible={false}>
+    <group ref={group} visible={false} userData={{ noFade: true }}>
       <mesh ref={glow} material={glowMat}>
         <boxGeometry args={[0.5, 0.01, 1]} />
       </mesh>

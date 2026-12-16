@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame, type Phase } from "./store";
 import { gameRefs } from "./refs";
+import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
 
 type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
@@ -56,6 +57,25 @@ function solid(o: THREE.Object3D) {
 }
 
 /**
+ * Default view for a new shot: towards the cup (or the hole's intended line),
+ * but turned a little off it so the camera never lines the shot up for you.
+ * Fixed for the turn (the same turn always gets the same offset).
+ */
+function offsetLook(dx: number, dz: number, turnId: number, player: number) {
+  let seed = (turnId * 7919 + player * 104729 + 13) % 2147483647;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  rnd();
+  const deg = 7 + rnd() * 11; // 7° – 18°
+  const a = ((rnd() < 0.5 ? -1 : 1) * deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [dx * c - dz * s, dx * s + dz * c] as const;
+}
+
+/** How long after the player last touched the camera we leave it alone at the start of a turn. */
+const HANDS_OFF = 1.2;
+
+/**
  * Camera director:
  * - "intro": starts high over the hole, then swoops down behind the ball.
  * - "frame": glides behind the ball, facing the cup, ready for the next shot.
@@ -91,15 +111,28 @@ export default function CameraRig() {
     savedOffset.current = null;
   }, [controls, camera, overviewPose, resetId]);
 
-  // Player grabbed the camera: stop any automatic move.
+  // Player grabbed the camera: stop any automatic move (and remember they did,
+  // so a turn that starts while they're turning it doesn't snap it back).
+  const touch = useRef({ down: false, last: -Infinity });
   useEffect(() => {
-    if (!controls) return;
-    const stop = () => {
+    const c = controls as unknown as (THREE.EventDispatcher<{ start: object; end: object }> & { target: THREE.Vector3 }) | null;
+    if (!c) return;
+    const start = () => {
       if (mode.current !== "track") mode.current = "track";
+      touch.current = { down: true, last: performance.now() / 1000 };
     };
-    controls.addEventListener("start", stop);
-    return () => controls.removeEventListener("start", stop);
+    const end = () => {
+      touch.current = { down: false, last: performance.now() / 1000 };
+    };
+    c.addEventListener("start", start);
+    c.addEventListener("end", end);
+    return () => {
+      c.removeEventListener("start", start);
+      c.removeEventListener("end", end);
+    };
   }, [controls]);
+  const handsOn = () => touch.current.down || performance.now() / 1000 - touch.current.last < HANDS_OFF;
+  const wasReplaying = useRef(false);
 
   const ballPos = useMemo(() => new THREE.Vector3(), []);
   const delta = useMemo(() => new THREE.Vector3(), []);
@@ -138,11 +171,37 @@ export default function CameraRig() {
     const dt = Math.min(dtRaw, 1 / 20);
     const g = useGame.getState();
 
-    // Phase changes drive the camera.
+    // Phase changes drive the camera — unless the player is already turning it.
     if (g.phase !== prevPhase.current) {
-      if ((g.phase === "ready" || g.phase === "handover") && prevPhase.current !== "aiming") mode.current = "frame";
+      if ((g.phase === "ready" || g.phase === "handover") && prevPhase.current !== "aiming" && !handsOn()) mode.current = "frame";
       if (g.phase === "rolling") mode.current = "track";
       prevPhase.current = g.phase;
+    }
+
+    // Replay: follow the shooter's replay ball; the player can look around freely.
+    if (g.replaying) {
+      const f = replayFocus();
+      if (f) {
+        ballPos.set(f.x, Math.max(f.y, -0.2), f.z);
+        if (!wasReplaying.current) {
+          // Jump to the start of the shot, keeping the current viewing angle.
+          delta.copy(ballPos).sub(controls.target);
+          controls.target.add(delta);
+          camera.position.add(delta);
+        } else {
+          delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 6));
+          controls.target.add(delta);
+          camera.position.add(delta);
+        }
+      }
+      wasReplaying.current = true;
+      mode.current = "track";
+      controls.update();
+      return;
+    }
+    if (wasReplaying.current) {
+      wasReplaying.current = false;
+      mode.current = "frame";
     }
 
     if (g.overview) {
@@ -177,8 +236,7 @@ export default function CameraRig() {
       let dx = look[0] - ballPos.x;
       let dz = look[2] - ballPos.z;
       const l = Math.hypot(dx, dz) || 1;
-      dx /= l;
-      dz /= l;
+      [dx, dz] = offsetLook(dx / l, dz / l, g.turnId, g.current);
       goalTarget.set(ballPos.x + dx * LOOK_AHEAD, ballPos.y + 0.9, ballPos.z + dz * LOOK_AHEAD);
       // Keep a wall from filling the screen: move in closer and higher until the ball is in view.
       const key = `${ballPos.x.toFixed(1)},${ballPos.y.toFixed(1)},${ballPos.z.toFixed(1)},${look[0]},${look[2]}`;
@@ -216,5 +274,112 @@ export default function CameraRig() {
     controls.update();
   });
 
+  return null;
+}
+
+/** See-through copies of materials (one per original), for things standing between the camera and the ball. */
+const fadedCache = new WeakMap<THREE.Material, THREE.Material>();
+function faded(m: THREE.Material) {
+  let f = fadedCache.get(m);
+  if (!f) {
+    f = m.clone();
+    f.transparent = true;
+    f.opacity = 0.22;
+    f.depthWrite = false;
+    fadedCache.set(m, f);
+  }
+  return f;
+}
+
+/** Should this mesh fade when it's in the way? (Not the golfer, balls, glass or the ground under the ball.) */
+function fadeable(o: THREE.Object3D) {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || !m.geometry || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return false;
+  const mats = Array.isArray(m.material) ? m.material : [m.material];
+  if (mats.some((x) => x.transparent && !x.userData.fadedFrom)) return false;
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+    if (!p.visible || p.userData.noCam || p.userData.noFade) return false;
+  }
+  return true;
+}
+
+/**
+ * Anything between the camera and the ball (a wall, a building, a roof beam)
+ * turns see-through, so the camera can never be stuck looking at the inside
+ * of a saloon.
+ */
+export function SeeThrough() {
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const faded_ = useRef(new Map<THREE.Mesh, THREE.Material | THREE.Material[]>());
+  const frame = useRef(0);
+  const ball = useMemo(() => new THREE.Vector3(), []);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  const aimAt = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame(() => {
+    if (++frame.current % 3) return;
+    const g = useGame.getState();
+    const now = new Set<THREE.Mesh>();
+    const focus = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
+    if (focus && !g.overview && g.phase !== "menu") {
+      ball.set(focus.x, focus.y, focus.z);
+      const cast = (to: THREE.Vector3, far: number) => {
+        dir.subVectors(to, camera.position);
+        const len = dir.length();
+        if (len < 0.3) return;
+        raycaster.set(camera.position, dir.divideScalar(len));
+        raycaster.near = 0.05;
+        raycaster.far = Math.min(far, len - 0.12);
+        for (const h of raycaster.intersectObjects(scene.children, true)) {
+          const m = h.object as THREE.Mesh;
+          if (now.has(m) || !fadeable(m)) continue;
+          now.add(m);
+        }
+      };
+      // Rays to the ball, and above and either side of it...
+      dir.subVectors(ball, camera.position).setY(0).normalize();
+      const sx = -dir.z;
+      const sz = dir.x;
+      for (const [ox, oy] of [
+        [0, 0],
+        [0, 0.3],
+        [0, 0.7],
+        [0.35, 0.1],
+        [-0.35, 0.1],
+        [0.6, 0.45],
+        [-0.6, 0.45],
+      ]) {
+        aimAt.set(ball.x + sx * ox, ball.y + oy, ball.z + sz * ox);
+        cast(aimAt, Infinity);
+      }
+      // ...and anything filling the view right in front of the lens.
+      const reach = Math.min(5, camera.position.distanceTo(ball) * 0.8);
+      for (const nx of [-0.7, 0, 0.7])
+        for (const ny of [-0.2, 0.3, 0.75]) {
+          aimAt.set(nx, ny, 0.5).unproject(camera);
+          cast(aimAt.sub(camera.position).normalize().multiplyScalar(50).add(camera.position), reach);
+        }
+    }
+    const was = faded_.current;
+    // Put back anything no longer in the way.
+    for (const [m, orig] of was) {
+      if (!now.has(m)) {
+        m.material = orig;
+        was.delete(m);
+      }
+    }
+    for (const m of now) {
+      if (was.has(m)) continue;
+      was.set(m, m.material);
+      const f = (x: THREE.Material) => {
+        const c = faded(x);
+        c.userData.fadedFrom = true;
+        return c;
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material);
+    }
+  });
   return null;
 }

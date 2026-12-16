@@ -28,7 +28,7 @@ import type {
 import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
 import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, shingleTexture, sidingTexture, signTexture } from "./textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
-import { OBSTACLE_GROUPS } from "./groups";
+import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
@@ -228,14 +228,14 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
       {top ? (
-        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
+        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
       ) : (
-        <CuboidCollider args={[piece.size[0] / 2, FLOOR_THICKNESS / 2, piece.size[1] / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} />
+        <CuboidCollider args={[piece.size[0] / 2, FLOOR_THICKNESS / 2, piece.size[1] / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} collisionGroups={SURFACE_GROUPS} />
       )}
       {wall && (
         <>
-          <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.1} friction={0.4} />
-          <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} />
+          <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.1} friction={0.4} collisionGroups={SURFACE_GROUPS} />
+          <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
         </>
       )}
       <mesh geometry={geom} material={mats} receiveShadow castShadow />
@@ -372,7 +372,7 @@ export function Path({ piece }: { piece: PathPiece }) {
   return (
     <>
       <RigidBody type="fixed" colliders={false} {...FELT}>
-        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} />
+        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         {lips && (
           <TrimeshCollider
             args={[lips.vertices, lips.indices] as [Float32Array, Uint32Array]}

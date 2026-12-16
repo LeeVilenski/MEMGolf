@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
+import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS } from "./groups";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, isObstacleCollider } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -22,7 +22,7 @@ import {
   REST_TIME,
   PHYSICS_STEP,
 } from "./constants";
-import { ballCollisions, onBridge, stepBallRules } from "./ballRules";
+import { ballCollisions, clearImpact, onBridge, restingSpeed, stepBallRules } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
@@ -99,6 +99,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = 0;
+  clearImpact(rt);
   g.shotTaken();
 }
 
@@ -123,6 +124,16 @@ export default function Ball({ player }: { player: number }) {
   const big = !!fx?.big;
   const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
+  const { world, rapier } = useRapier();
+  /** Is the ball touching a wall, post, door or cart (rather than just the floor)? */
+  const nearObstacle = useMemo(() => {
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    return (p: { x: number; y: number; z: number }, r: number) => {
+      const shape = new rapier.Ball(r + 0.05);
+      const own = body.current ?? undefined;
+      return !!world.intersectionWithShape(p, rot, shape, undefined, undefined, undefined, own as never, isObstacleCollider as never);
+    };
+  }, [world, rapier]);
 
   // Register this ball.
   useEffect(() => {
@@ -217,6 +228,13 @@ export default function Ball({ player }: { player: number }) {
 
     // Woken up by another ball (or a spinner / minecart)?
     if (!rt.moving) {
+      clearImpact(rt);
+      // A ball that stopped in a bunker stays put (sand doesn't let it slide down the bowl).
+      if (rt.inSand && speed < 0.8 && !ballInCart(player)) {
+        b.setLinvel({ x: 0, y: Math.min(v.y, 0), z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        return;
+      }
       if (speed > WAKE_SPEED || ballInCart(player)) {
         rt.moving = true;
         rt.restTimer = 0;
@@ -236,13 +254,21 @@ export default function Ball({ player }: { player: number }) {
       rt.moving = false;
       rt.stuckInWater = 0;
       rt.air = 0;
+      clearImpact(rt);
     };
 
     const riding = ballInCart(player);
+    // Another ball close by? Then a sudden change of direction may be a ball-on-ball knock.
+    let nearBall = false;
+    for (const [other, ort] of gameRefs.balls) {
+      if (other === player || !ort.body || !ort.body.isEnabled()) continue;
+      const o = ort.body.translation();
+      if (Math.hypot(o.x - pos.x, o.y - pos.y, o.z - pos.z) < (radius + ort.radius) * 1.8 + 0.05) nearBall = true;
+    }
     const event = stepBallRules(
       b,
       rt,
-      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime },
+      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime, nearObstacle, nearBall },
       delta,
     );
     if (event === "washed") {
@@ -273,7 +299,7 @@ export default function Ball({ player }: { player: number }) {
     // Come to rest (not while riding in a minecart). A ball that somehow never
     // settles (pinned against something that keeps moving) is stopped where it is.
     const stuck = rt.rollTime > MAX_ROLL_TIME && !riding;
-    if ((speed < REST_SPEED && rt.rollTime > 0.2 && !riding) || stuck) {
+    if ((restingSpeed(rt, speed, REST_SPEED) && rt.rollTime > 0.2 && !riding) || stuck) {
       rt.restTimer += delta;
       if (rt.restTimer > REST_TIME || stuck) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -308,12 +334,15 @@ export default function Ball({ player }: { player: number }) {
 
   // Little colour marker floating over other players' balls so you can tell them apart.
   const markerMat = useMemo(() => toon(colour), [colour]);
+  const look = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
+    // The real ball steps aside while a replay plays.
+    if (look.current) look.current.visible = !useGame.getState().replaying;
     const m = marker.current;
     const b = body.current;
     if (!m || !b) return;
     const g = useGame.getState();
-    const show = b.isEnabled() && g.players.length > 1 && player !== g.current && !g.balls[player]?.holed;
+    const show = b.isEnabled() && g.players.length > 1 && player !== g.current && !g.balls[player]?.holed && !g.replaying;
     m.visible = show;
     if (!show) return;
     const t = b.translation();
@@ -343,7 +372,7 @@ export default function Ball({ player }: { player: number }) {
           density={2}
           collisionGroups={fx?.ghost ? GHOST_BALL_GROUPS : BALL_GROUPS}
         />
-        <group scale={radius / BALL_RADIUS}>
+        <group ref={look} scale={radius / BALL_RADIUS}>
           <mesh material={fx?.ghost ? ghostMat : ballMat} castShadow={!fx?.ghost}>
             <sphereGeometry args={[BALL_RADIUS, 32, 20]} />
           </mesh>
