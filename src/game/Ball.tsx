@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
+import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS } from "./groups";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, isObstacleCollider } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -17,12 +17,11 @@ import {
   MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
   POWER_CURVE,
-  OUT_OF_BOUNDS_Y,
   REST_SPEED,
   REST_TIME,
   PHYSICS_STEP,
 } from "./constants";
-import { ballCollisions, onBridge, stepBallRules } from "./ballRules";
+import { ballCollisions, clearImpact, fellOff, onBridge, restingSpeed, stepBallRules } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
@@ -36,6 +35,77 @@ function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number },
     return true;
   }
   return false;
+}
+
+/** Seconds the giant gun takes to load before it fires, and the flight to the cup. */
+const CANNON_LOAD = 1.0;
+const CANNON_FLIGHT = 2.3;
+/** How high over the straight line the gun lobs the ball. */
+const CANNON_ARC = 7;
+
+/** Giant gun: hold the ball in the breech, then fly it along an arc that ends in the cup. */
+function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: HoleDef, radius: number, dt: number) {
+  const c = rt.cannon!;
+  c.t += dt;
+  if (c.t < 0) {
+    // Loading: sit in the breech.
+    b.setTranslation(c.breech, true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    return;
+  }
+  if (c.t === dt || c.t - dt < 0) {
+    useGame.getState().showToast("💥 BANG!");
+    gameRefs.cannonFired = gameRefs.physTime;
+  }
+  const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
+  const u = Math.min(1, c.t / CANNON_FLIGHT);
+  const at = (k: number) => ({
+    x: c.from.x + (end.x - c.from.x) * k,
+    y: c.from.y + (end.y - c.from.y) * k + CANNON_ARC * 4 * k * (1 - k),
+    z: c.from.z + (end.z - c.from.z) * k,
+  });
+  const p = at(u);
+  const q = at(Math.min(1, u + 0.01));
+  const k = 1 / (0.01 * CANNON_FLIGHT);
+  b.setTranslation(p, true);
+  b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
+  if (u >= 1) {
+    // Straight down the hole.
+    rt.cannon = undefined;
+    b.setTranslation({ x: hole.cup[0], y: hole.cup[1] - radius * 1.2, z: hole.cup[2] }, true);
+    b.setLinvel({ x: 0, y: -1.5, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    clearImpact(rt);
+  }
+}
+
+/** Seconds a ball takes to hop out over a tipping minecart's rim. */
+const POUR_TIME = 0.42;
+
+/** Tipped out of a minecart: hop up out of the cart and over the rim, then roll away. */
+function pourOut(b: RapierRigidBody, rt: ReturnType<typeof runtime>, radius: number, dt: number) {
+  const c = rt.pour!;
+  c.t += dt;
+  const u = Math.min(1, c.t / POUR_TIME);
+  const h = 0.32 + Math.max(0, c.to.y - c.from.y);
+  const at = (k: number) => ({
+    x: c.from.x + (c.to.x - c.from.x) * k,
+    y: c.from.y + (c.to.y - c.from.y) * k + h * 4 * k * (1 - k),
+    z: c.from.z + (c.to.z - c.from.z) * k,
+  });
+  const p = at(u);
+  const q = at(Math.min(1, u + 0.02));
+  const k = 1 / (0.02 * POUR_TIME);
+  b.setTranslation(p, true);
+  b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
+  b.setAngvel({ x: c.vel.z / radius, y: 0, z: -c.vel.x / radius }, true);
+  if (u >= 1) {
+    rt.pour = undefined;
+    b.setTranslation(c.to, true);
+    b.setLinvel(c.vel, true);
+    clearImpact(rt);
+  }
 }
 
 /** A ball counts as "set moving" (e.g. knocked by another ball) above this speed. */
@@ -99,6 +169,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = 0;
+  clearImpact(rt);
   g.shotTaken();
 }
 
@@ -123,6 +194,16 @@ export default function Ball({ player }: { player: number }) {
   const big = !!fx?.big;
   const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
+  const { world, rapier } = useRapier();
+  /** Is the ball touching a wall, post, door or cart (rather than just the floor)? */
+  const nearObstacle = useMemo(() => {
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    return (p: { x: number; y: number; z: number }, r: number) => {
+      const shape = new rapier.Ball(r + 0.05);
+      const own = body.current ?? undefined;
+      return !!world.intersectionWithShape(p, rot, shape, undefined, undefined, undefined, own as never, isObstacleCollider as never);
+    };
+  }, [world, rapier]);
 
   // Register this ball.
   useEffect(() => {
@@ -142,6 +223,8 @@ export default function Ball({ player }: { player: number }) {
     if (!b) return;
     const rt = runtime(player);
     rt.moving = false;
+    rt.cannon = undefined;
+    rt.pour = undefined;
     holedAt.current = null;
     placeAt(b, PARKED);
     b.setEnabled(false);
@@ -217,6 +300,13 @@ export default function Ball({ player }: { player: number }) {
 
     // Woken up by another ball (or a spinner / minecart)?
     if (!rt.moving) {
+      clearImpact(rt);
+      // A ball that stopped in a bunker stays put (sand doesn't let it slide down the bowl).
+      if (rt.inSand && speed < 0.8 && !ballInCart(player)) {
+        b.setLinvel({ x: 0, y: Math.min(v.y, 0), z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        return;
+      }
       if (speed > WAKE_SPEED || ballInCart(player)) {
         rt.moving = true;
         rt.restTimer = 0;
@@ -236,13 +326,37 @@ export default function Ball({ player }: { player: number }) {
       rt.moving = false;
       rt.stuckInWater = 0;
       rt.air = 0;
+      rt.cannon = undefined;
+      rt.pour = undefined;
+      clearImpact(rt);
     };
 
+    // Inside the giant gun: loading, then flying in a huge arc into the cup.
+    if (rt.pour) {
+      pourOut(b, rt, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      return;
+    }
+    if (rt.cannon) {
+      flyCannon(b, rt, hole, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      return;
+    }
+
     const riding = ballInCart(player);
+    // Another ball close by? Then a sudden change of direction may be a ball-on-ball knock.
+    let nearBall = false;
+    for (const [other, ort] of gameRefs.balls) {
+      if (other === player || !ort.body || !ort.body.isEnabled()) continue;
+      const o = ort.body.translation();
+      if (Math.hypot(o.x - pos.x, o.y - pos.y, o.z - pos.z) < (radius + ort.radius) * 1.8 + 0.05) nearBall = true;
+    }
     const event = stepBallRules(
       b,
       rt,
-      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime },
+      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime, nearObstacle, nearBall },
       delta,
     );
     if (event === "washed") {
@@ -254,6 +368,17 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
     if (event === "tunnel") g.showToast("Down the mine shaft!");
+    if (event === "tunnelBack") g.showToast("Wrong way! Back up the shaft");
+    if (event === "shot") g.showToast("💥 Shot down!");
+    if (event === "cannon") {
+      const gun = hole.pieces.find((p) => p.kind === "cannon");
+      if (gun && gun.kind === "cannon") {
+        const t = b.translation();
+        rt.cannon = { t: -CANNON_LOAD, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
+        g.showToast("🔫 Loaded...");
+        return;
+      }
+    }
     if (event === "pad") g.showToast("🦘 Boing!");
     if (event === "tunnel" || stuckInCurrent(hole, b.translation(), radius)) {
       rt.restTimer = 0;
@@ -265,7 +390,7 @@ export default function Ball({ player }: { player: number }) {
     speed = Math.hypot(v.x, v.y, v.z);
 
     // Out of bounds: fell off the course.
-    if (pos.y < OUT_OF_BOUNDS_Y) {
+    if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) {
       sendBack("Out of bounds");
       return;
     }
@@ -273,7 +398,7 @@ export default function Ball({ player }: { player: number }) {
     // Come to rest (not while riding in a minecart). A ball that somehow never
     // settles (pinned against something that keeps moving) is stopped where it is.
     const stuck = rt.rollTime > MAX_ROLL_TIME && !riding;
-    if ((speed < REST_SPEED && rt.rollTime > 0.2 && !riding) || stuck) {
+    if ((restingSpeed(rt, speed, REST_SPEED) && rt.rollTime > 0.2 && !riding) || stuck) {
       rt.restTimer += delta;
       if (rt.restTimer > REST_TIME || stuck) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -308,12 +433,15 @@ export default function Ball({ player }: { player: number }) {
 
   // Little colour marker floating over other players' balls so you can tell them apart.
   const markerMat = useMemo(() => toon(colour), [colour]);
+  const look = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
+    // The real ball steps aside while a replay plays.
+    if (look.current) look.current.visible = !useGame.getState().replaying;
     const m = marker.current;
     const b = body.current;
     if (!m || !b) return;
     const g = useGame.getState();
-    const show = b.isEnabled() && g.players.length > 1 && player !== g.current && !g.balls[player]?.holed;
+    const show = b.isEnabled() && g.players.length > 1 && player !== g.current && !g.balls[player]?.holed && !g.replaying;
     m.visible = show;
     if (!show) return;
     const t = b.translation();
@@ -343,7 +471,7 @@ export default function Ball({ player }: { player: number }) {
           density={2}
           collisionGroups={fx?.ghost ? GHOST_BALL_GROUPS : BALL_GROUPS}
         />
-        <group scale={radius / BALL_RADIUS}>
+        <group ref={look} scale={radius / BALL_RADIUS}>
           <mesh material={fx?.ghost ? ghostMat : ballMat} castShadow={!fx?.ghost}>
             <sphereGeometry args={[BALL_RADIUS, 32, 20]} />
           </mesh>

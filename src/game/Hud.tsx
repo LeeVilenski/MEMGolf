@@ -3,14 +3,14 @@
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
-import { gameRefs } from "./refs";
-import { POWER_UPS } from "./powerups";
+import { gameRefs, replayState } from "./refs";
+import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
-const TURN_BANNER_MS = 1500;
+const TURN_BANNER_MS = 750;
 
 const COURSE_NAMES = {
   "wild-west": "Wild West",
@@ -274,7 +274,7 @@ function PowerTray() {
   const phase = useGame((s) => s.phase);
   const current = useGame((s) => s.current);
   const inv = useGame((s) => s.inventory[s.current] ?? []);
-  const used = useGame((s) => s.usedThisTurn);
+  const used = useGame((s) => s.usedThisTurn >= MAX_PER_TURN);
   const players = useGame((s) => s.players);
   const fx = useGame((s) => s.effects[s.current]);
   const usePowerUp = useGame((s) => s.usePowerUp);
@@ -297,7 +297,8 @@ function PowerTray() {
         🦘 JUMP!
       </button>
     ) : null;
-  if (players[current]?.cpu) return null;
+  const replaying = useGame((s) => s.replaying);
+  if (players[current]?.cpu || replaying) return null;
   if (!(phase === "ready" || rolling) || holed || (inv.length === 0 && !jump)) return jump;
 
   const tap = (slot: number) => {
@@ -455,85 +456,164 @@ function HoleSummary() {
   );
 }
 
+/** Seconds for the power to climb from nothing to full while the button is held (then it falls back). */
+const POWER_RISE = 1.3;
+
 /**
- * Power bar: press anywhere on it and slide to set the power, let go to putt.
- * Slide off the side (or right down to the bottom) and let go to cancel.
+ * Power: hold the button and the meter climbs to full, then falls back and
+ * climbs again; let go to putt at whatever it shows. Slide off the button and
+ * let go to cancel (or press Esc).
  */
 function PowerBar({ cap }: { cap: number }) {
   const phase = useGame((s) => s.phase);
   const cpu = useGame((s) => !!s.players[s.current]?.cpu);
   const overview = useGame((s) => s.overview);
+  const replaying = useGame((s) => s.replaying);
   const power = useGame((s) => s.power);
-  const bar = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
   const active = useRef<number | null>(null);
+  const started = useRef(0);
+  const raf = useRef(0);
   const cancelRef = useRef(false);
   const [cancel, setCancel] = useState(false);
 
   const stop = (fire: boolean) => {
     active.current = null;
+    cancelAnimationFrame(raf.current);
     const g = useGame.getState();
     const aim = gameRefs.aim;
     gameRefs.aim = null;
     g.setPower(0);
     setCancel(false);
+    cancelRef.current = false;
     const hit = gameRefs.swing ?? gameRefs.shoot;
     if (fire && aim && aim.power > 0.03 && hit && g.phase === "aiming") hit(aim.x, aim.z, aim.power);
     else if (g.phase === "aiming") g.setPhase("ready");
   };
 
-  // Escape cancels too.
+  // Escape cancels too; never leave the meter running if we go away.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && active.current !== null) stop(false);
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      cancelAnimationFrame(raf.current);
+    };
   }, []);
 
-  if (cpu || overview || !(phase === "ready" || phase === "aiming")) return null;
+  if (cpu || overview || replaying || !(phase === "ready" || phase === "aiming")) return null;
 
-  const update = (e: React.PointerEvent) => {
-    const r = bar.current!.getBoundingClientRect();
-    const p = Math.max(0, Math.min(cap, (r.bottom - e.clientY) / r.height));
-    const off = e.clientX < r.left - 45 || e.clientX > r.right + 45;
-    cancelRef.current = off || p < 0.03;
-    setCancel(cancelRef.current);
+  /** The meter while held: up to full, back down, up again... */
+  const tick = () => {
+    if (active.current === null) return;
+    const t = (performance.now() - started.current) / 1000 / POWER_RISE;
+    const wave = t % 2 < 1 ? t % 2 : 2 - (t % 2);
+    const p = Math.max(0.02, wave) * cap;
     const d = gameRefs.aimDir;
     gameRefs.aim = { x: d.x, z: d.z, power: cancelRef.current ? 0 : p };
     useGame.getState().setPower(cancelRef.current ? 0 : p);
+    raf.current = requestAnimationFrame(tick);
+  };
+
+  const offButton = (e: React.PointerEvent) => {
+    const r = btn.current!.getBoundingClientRect();
+    const m = 40;
+    return e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m;
   };
 
   return (
-    <div
-      ref={bar}
-      className={`power-bar ${cancel ? "cancel" : ""}`}
-      onPointerDown={(e) => {
-        const g = useGame.getState();
-        if (g.phase !== "ready" || active.current !== null) return;
-        active.current = e.pointerId;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        g.setPhase("aiming");
-        update(e);
-      }}
-      onPointerMove={(e) => {
-        if (e.pointerId === active.current) update(e);
-      }}
-      onPointerUp={(e) => {
-        if (e.pointerId === active.current) stop(!cancelRef.current);
-      }}
-      onPointerCancel={(e) => {
-        if (e.pointerId === active.current) stop(false);
-      }}
-    >
-      <div className="label">{phase === "aiming" && !cancel ? `${Math.round(power * 100)}%` : "POWER"}</div>
-      <div className="track">
-        {cap < 1 && <div className="cap" style={{ height: `${(1 - cap) * 100}%` }} />}
-        <div className="shade" style={{ height: `${(1 - Math.max(power, 0)) * 100}%` }} />
-        {phase === "aiming" && <div className="knob" style={{ bottom: `${power * 100}%` }} />}
+    <>
+      <div className={`power-bar ${cancel ? "cancel" : ""}`}>
+        <div className="label">{phase === "aiming" && !cancel ? `${Math.round(power * 100)}%` : "POWER"}</div>
+        <div className="track">
+          {cap < 1 && <div className="cap" style={{ height: `${(1 - cap) * 100}%` }} />}
+          <div className="shade" style={{ height: `${(1 - Math.max(power, 0)) * 100}%` }} />
+          {phase === "aiming" && <div className="knob" style={{ bottom: `${power * 100}%` }} />}
+        </div>
       </div>
-      {phase === "aiming" && (
-        <div className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</div>
-      )}
+      <button
+        ref={btn}
+        className={`power-hold ${phase === "aiming" ? "held" : ""} ${cancel ? "cancel" : ""}`}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          const g = useGame.getState();
+          if (g.phase !== "ready" || active.current !== null) return;
+          active.current = e.pointerId;
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          started.current = performance.now();
+          cancelRef.current = false;
+          g.setPhase("aiming");
+          tick();
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerId !== active.current) return;
+          const off = offButton(e);
+          if (off !== cancelRef.current) {
+            cancelRef.current = off;
+            setCancel(off);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerId === active.current) stop(!cancelRef.current);
+        }}
+        onPointerCancel={(e) => {
+          if (e.pointerId === active.current) stop(false);
+        }}
+      >
+        <span className="power-hold-label">{phase === "aiming" ? (cancel ? "CANCEL" : "LET GO") : "HOLD"}</span>
+        <span className="power-hold-sub">{phase === "aiming" ? "" : "to putt"}</span>
+        {phase === "aiming" && (
+          <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>
+        )}
+      </button>
+    </>
+  );
+}
+
+/** Watch your last shot again, from any angle. */
+function ReplayButton() {
+  const phase = useGame((s) => s.phase);
+  const replaying = useGame((s) => s.replaying);
+  const has = useGame((s) => s.replayId > 0);
+  const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
+  const setReplaying = useGame((s) => s.setReplaying);
+  if (replaying || !has || cpuTurn || !(phase === "ready" || phase === "holeDone")) return null;
+  return (
+    <button className="btn replay-btn" onClick={() => setReplaying(true)} aria-label="Replay last shot">
+      ⟲ Replay
+    </button>
+  );
+}
+
+/** While a replay runs: what's playing, slow motion, and the way out. */
+function ReplayBar() {
+  const replaying = useGame((s) => s.replaying);
+  const setReplaying = useGame((s) => s.setReplaying);
+  const players = useGame((s) => s.players);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    replayState.speed = slow ? 0.35 : 1;
+  }, [slow]);
+  useEffect(() => {
+    if (!replaying) setSlow(false);
+  }, [replaying]);
+  if (!replaying) return null;
+  const who = replayState.shooter >= 0 && players.length > 1 ? `${players[replayState.shooter]?.name}'s shot` : "Last shot";
+  return (
+    <div className="replay-bar">
+      <span className="replay-rec">● REPLAY</span>
+      <span className="replay-who">{who} · drag to look around</span>
+      <button className="btn" onClick={() => (replayState.t = 0)}>
+        Restart
+      </button>
+      <button className={`btn ${slow ? "primary" : ""}`} onClick={() => setSlow((v) => !v)}>
+        Slow-mo
+      </button>
+      <button className="btn primary" onClick={() => setReplaying(false)}>
+        Done
+      </button>
     </div>
   );
 }
@@ -554,6 +634,7 @@ export default function Hud() {
   const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
   const frozen = useGame((s) => !!s.effects[s.current]?.frozen);
   const totals = useTotals();
+  const replaying = useGame((s) => s.replaying);
 
   if (phase === "menu") return <Menu />;
 
@@ -575,6 +656,7 @@ export default function Hud() {
       </div>
 
       <div className="hud-buttons">
+        <ReplayButton />
         <button className="btn" onClick={toggleOverview} aria-label="Overview">
           {overview ? "Back" : "Overview"}
         </button>
@@ -607,10 +689,11 @@ export default function Hud() {
         </div>
       )}
       <PowerTray />
+      <ReplayBar />
 
       {phase === "ready" && !overview && strokes === 0 && !player.cpu && (
         <div className="hint">
-          Turn the view (or drag out from the ball) to aim · press the power bar, slide, let go to putt
+          Turn the view (or drag out from the ball) to aim · hold HOLD to build power, let go to putt
         </div>
       )}
 
@@ -621,7 +704,7 @@ export default function Hud() {
       )}
 
       {phase === "handover" && !showScorecard && <Handover />}
-      {phase === "holeDone" && !showScorecard && <HoleSummary />}
+      {phase === "holeDone" && !showScorecard && !replaying && <HoleSummary />}
       {showScorecard && <Scorecard />}
     </div>
   );

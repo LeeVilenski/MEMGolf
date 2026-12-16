@@ -53,6 +53,8 @@ export interface PathPiece {
   style?: "felt" | "plank";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
+  /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
+  slick?: boolean;
 }
 
 /** Sand bunker: an ellipse on a floor that grabs the ball. */
@@ -190,6 +192,8 @@ export interface TunnelPiece {
   exit: Vec3;
   exitDir: Vec2;
   speedFactor?: number; // default 0.8
+  /** Roll into the exit by mistake and it takes you back out of the entrance. */
+  twoWay?: boolean;
 }
 
 /** Round obstacle (cactus, barrel, post). */
@@ -210,6 +214,40 @@ export interface SpinnerPiece {
   speed: number; // radians per second, negative = clockwise
 }
 
+/**
+ * A big six-shooter beside a gully. Every `period` seconds it fans the hammer
+ * for `volley` seconds, spraying bullets across the gully along `dir`: a ball
+ * caught in the line of fire is knocked up and off.
+ */
+export interface RevolverPiece {
+  kind: "revolver";
+  /** Muzzle, at ball height. */
+  at: Vec3;
+  /** Which way it fires (x, z). */
+  dir: Vec2;
+  /** How far the bullets reach across the gully. */
+  reach: number;
+  period: number;
+  phase?: number;
+  /** How long each volley lasts (seconds). */
+  volley?: number;
+}
+
+/**
+ * A giant gun at the end of a gully. A ball that rolls into its breech (`at`)
+ * is loaded, then fired from the muzzle in a huge arc that always drops it in
+ * the cup.
+ */
+export interface CannonPiece {
+  kind: "cannon";
+  /** Breech opening, on the surface the ball arrives on. */
+  at: Vec3;
+  /** Direction (x, z) the ball rolls in. */
+  inDir: Vec2;
+  /** End of the barrel. */
+  muzzle: Vec3;
+}
+
 /** Purely decorative (no collision). */
 export interface DecorPiece {
   kind: "decor";
@@ -225,6 +263,8 @@ export interface DecorPiece {
     | "pitfloor"
     | "lantern"
     | "timber"
+    | "minearch"
+    | "rockwall"
     | "tombstone"
     | "cross"
     | "skull"
@@ -250,7 +290,8 @@ export interface DecorPiece {
     | "minecartdecor"
     | "pickaxe"
     | "goldpan"
-    | "crates";
+    | "crates"
+    | "waterfall";
   scale?: number;
   rotation?: number;
   text?: string;
@@ -276,6 +317,8 @@ export type Piece =
   | DustDevilPiece
   | DoorPiece
   | BuildingPiece
+  | RevolverPiece
+  | CannonPiece
   | DecorPiece;
 
 export interface HoleDef {

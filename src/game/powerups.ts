@@ -51,6 +51,8 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
 };
 
 export const MAX_CARRIED = 2;
+/** How many power-ups you can use in one turn (both, if you're carrying two). */
+export const MAX_PER_TURN = MAX_CARRIED;
 /** A charged (lightning) ball zaps anything that comes this close. */
 export const LIGHTNING_RANGE = 3.2;
 /** Balls this close to a bomb when it goes off are blown back to the tee. */

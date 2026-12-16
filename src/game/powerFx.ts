@@ -1,7 +1,8 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
 import { gameRefs, runtime } from "./refs";
-import { BALL_RADIUS } from "./constants";
+import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
+import { clearImpact } from "./ballRules";
 import { BOMB_RANGE, LIGHTNING_RANGE, type PowerUpId } from "./powerups";
 import type { Vec3 } from "./holes/types";
 import type { Effects } from "./store";
@@ -29,6 +30,9 @@ function wake(p: number, air = 0) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = Math.max(rt.air, air);
+  rt.cannon = undefined;
+  rt.pour = undefined;
+  clearImpact(rt);
 }
 
 /** Balls already zapped by the current charge (each is zapped once). */
@@ -60,7 +64,7 @@ export function zapInRange(me: number, effects: Effects[]): number[] {
       dz /= d;
     }
     const speed = 12 + (1 - d / LIGHTNING_RANGE) * 8;
-    b.setLinvel({ x: dx * speed, y: 4.5, z: dz * speed }, true);
+    b.setLinvel({ x: dx * speed, y: 4.5 * Math.sqrt(GRAVITY_SCALE), z: dz * speed }, true);
     b.setAngvel({ x: (dz * speed) / BALL_RADIUS, y: 0, z: (-dx * speed) / BALL_RADIUS }, true);
     wake(p, 1.2);
     zapped.add(p);
@@ -92,6 +96,8 @@ export function sendToTee(p: number, tee: Vec3) {
   const rt = runtime(p);
   rt.moving = false;
   rt.air = 0;
+  rt.cannon = undefined;
+  rt.pour = undefined;
 }
 
 export function applySwap(me: number, target: number) {
@@ -101,6 +107,8 @@ export function applySwap(me: number, target: number) {
   const pa = a.translation();
   const pb = b.translation();
   const s = useGame.getState();
+  runtime(me).cannon = runtime(me).pour = undefined;
+  runtime(target).cannon = runtime(target).pour = undefined;
   a.setTranslation({ x: pb.x, y: pb.y + 0.02, z: pb.z }, true);
   b.setTranslation({ x: pa.x, y: pa.y + 0.02, z: pa.z }, true);
   for (const x of [a, b]) {
@@ -114,6 +122,7 @@ export function applySwap(me: number, target: number) {
 export function applyRewind(me: number, pos: Vec3) {
   const a = body(me);
   if (!a) return;
+  runtime(me).cannon = runtime(me).pour = undefined;
   a.setTranslation({ x: pos[0], y: pos[1] + BALL_RADIUS + 0.02, z: pos[2] }, true);
   a.setLinvel({ x: 0, y: 0, z: 0 }, true);
   a.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -124,6 +133,6 @@ export function springJump(me: number) {
   const b = body(me);
   if (!b) return;
   const v = b.linvel();
-  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2, z: v.z }, true);
+  b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2 * Math.sqrt(GRAVITY_SCALE), z: v.z }, true);
   wake(me, 2);
 }

@@ -75,7 +75,8 @@ export function Crates() {
     refs.current.forEach((g, i) => {
       if (!g) return;
       g.rotation.y = clock.elapsedTime * 1.6 + i;
-      g.position.y = crates[i].at[1] + 0.34 + Math.sin(clock.elapsedTime * 2.5 + i) * 0.06;
+      // Local to the crate's spot (which already sits at floor height).
+      g.position.y = 0.34 + Math.sin(clock.elapsedTime * 2.5 + i) * 0.06;
     });
   });
   return (

@@ -1,7 +1,21 @@
 import { interactionGroups } from "@react-three/rapier";
 
-// Collision groups. Floors keep the default (collide with everything).
+// Collision groups.
+// 0 = surfaces you roll on (floors, ramps, planks, the desert, the cup),
 // 1 = walls & obstacles, 2 = balls. A Ghost ball skips group 1.
+// Anything left on the default groups (e.g. a ride-on cart) counts as an obstacle.
+export const SURFACE_GROUPS = interactionGroups(0);
 export const OBSTACLE_GROUPS = interactionGroups(1);
 export const BALL_GROUPS = interactionGroups(2);
 export const GHOST_BALL_GROUPS = interactionGroups(2, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+
+/** Membership bits (the top 16 bits of a collider's groups). */
+const SURFACE_MEMBER = 1 << 0;
+const BALL_MEMBER = 1 << 2;
+
+/** Is this collider something a ball should bounce off (a wall, post, door, cart...), not a floor or another ball? */
+export function isObstacleCollider(c: { collisionGroups(): number; isSensor(): boolean }) {
+  if (c.isSensor()) return false;
+  const member = c.collisionGroups() >>> 16;
+  return member !== SURFACE_MEMBER && member !== BALL_MEMBER;
+}

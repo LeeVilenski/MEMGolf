@@ -977,3 +977,99 @@ body {
 .power-bar .cancel-tip.live {
   background: #c0392b;
 }
+
+/* Hold-to-putt button beside the power meter. */
+.power-bar {
+  pointer-events: none;
+}
+.power-hold {
+  position: absolute;
+  right: calc(max(10px, env(safe-area-inset-right)) + 96px);
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 132px);
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 4px solid #5c3515;
+  background: radial-gradient(circle at 35% 30%, #ffd36b, #f0a020 60%, #c8741a);
+  box-shadow: 0 5px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+  color: #3b1d08;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+.power-hold.held {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+  background: radial-gradient(circle at 35% 30%, #ff9a6b, #f0412f 60%, #b02a1a);
+  color: #fff8ec;
+}
+.power-hold.cancel {
+  filter: grayscale(1) brightness(0.8);
+}
+.power-hold-label {
+  font-weight: 900;
+  font-size: 19px;
+  letter-spacing: 0.5px;
+}
+.power-hold-sub {
+  font-weight: 700;
+  font-size: 11px;
+}
+.power-hold .cancel-tip {
+  position: absolute;
+  right: 96px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(40, 20, 10, 0.85);
+  color: #fff8ec;
+  font-weight: 800;
+  font-size: 13px;
+}
+.power-hold .cancel-tip.live {
+  background: #c0392b;
+}
+
+/* Replay */
+.replay-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(20, 12, 6, 0.78);
+  color: #fff8ec;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.replay-rec {
+  color: #ff5a48;
+  font-weight: 900;
+  font-size: 13px;
+  animation: rec-blink 1s steps(2, start) infinite;
+}
+.replay-who {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+@keyframes rec-blink {
+  to {
+    opacity: 0.25;
+  }
+}

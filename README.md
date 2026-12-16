@@ -21,7 +21,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Power-ups
 
-Roll over a crate to collect what's painted on it (carry up to 2, kept between holes; a collected crate comes back after the next shot). Every crate always holds the same power-up, so you can plan for it. Use **one per turn** from the tray by the dial — before you putt, or **while your ball is still rolling**.
+Roll over a crate to collect what's painted on it (carry up to 2, kept between holes; a collected crate comes back after the next shot). Every crate always holds the same power-up, so you can plan for it. Use them from the tray by the dial — **both in the same turn** if you like — before you putt, or **while your ball is still rolling**.
 
 | | Power-up | What it does |
 |---|---|---|
@@ -42,8 +42,9 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 ## Controls
 
 - **Aim** by turning the view (one finger anywhere): the arrow shows where the ball goes. For an exact line, **drag out from the ball** towards where you want it to go.
-- **Power bar** (right-hand side): press it, slide up or down to set the power, let go to putt. To cancel, slide off the side of the bar (or right down to the bottom) and let go — or press Esc.
-- **Two fingers** zoom. The camera starts behind the ball and moves in and up if a wall is in the way.
+- **HOLD to putt** (right-hand side): press and hold the button — the power meter climbs to full and falls back again — and let go to putt at the power shown. To cancel, slide your finger off the button and let go, or press Esc.
+- **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
+- **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
 - **Overview** flies up for a top-down look at the hole.
 
 ## Plan
@@ -64,7 +65,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 - **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
-- **Physics:** balls only leave the ground when something launches them (kickers, jump pads, springs, bombs, lightning); ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
+- **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
 - **Ground:** the courses are set into the desert floor; rolling off onto the sand is out of bounds, and the risky lines cross ravines.
 - **Players:** up to 4 for now.
@@ -80,18 +81,18 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off a side wall |
 | 3 | Up the Mesa | 3 | Three-tier switchback climb; a guarded goat trail round the cliff face skips the second ramp |
 | 4 | Rattlesnake Pass | 3 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
-| 5 | Minecart Express | 3 | Ride-on minecart across an open-pit mine — you roll out with the speed and line you came in with |
-| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through a swinging vault door (or the dynamite hole) |
-| 7 | Canyon Leap | 3 | Kicker onto a small ledge across the canyon, green ringed by bunkers; a long safe way round |
+| 5 | Minecart Express | 3 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
+| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks (or the dynamite hole) |
+| 7 | Canyon Leap | 3 | Kicker onto a small ledge across the canyon, then a plank to a green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. A long safe way round |
 | 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; overshoot and it runs down the back past a tumbleweed |
-| 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, or a plank two balls wide over the canyon |
-| 10 | The Mine Shaft | 3 | U-shaped hole; a long, narrow, tilted chute over a ravine into the mine shaft needs a perfect line |
+| 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a plank two balls wide over the canyon — or down the gully behind the tee, past three six-shooters (get the timing wrong and they shoot you off), into a giant gun that fires you across town into the cup |
+| 10 | The Mine Shaft | 3 | U-shaped hole; bank it off the timber behind the tee and down a long, narrow, tilted chute into the mine shaft — it needs a perfect line and plenty of pace |
 | 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a scorpion |
 | 12 | Boot Hill | 3 | Jump the open grave and climb to the summit: too soft rolls back, the summit drops away behind |
-| 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both off the edge into a gorge |
-| 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the gate between the heels |
+| 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both over waterfalls into a gorge |
+| 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the fast-swinging gate between the heels |
 | 15 | Saloon Brawl | 3 | Through the swinging batwing doors, off the tables, past the bar |
-| 16 | Ghost Town | 4 | Deserted town with the stagecoach still running; a long thin plank over the gulch to the old mine |
+| 16 | Ghost Town | 4 | Deserted town with the stagecoach still running; a long thin plank over the gulch to the old mine (roll into its far end and it takes you back) |
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill, then judge the pace down to the cup with a drop behind it |
 

@@ -132,7 +132,7 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
         tip = 1;
         if (s.t >= HOLD_TIME) {
           // Safety net: if the ball somehow didn't pour out, put it on the next section.
-          if (inside && ball) release(insidePlayer, ball);
+          if (inside && ball && !runtime(insidePlayer).pour) release(insidePlayer, ball);
           s.released = false;
           next("tipBack");
         }
@@ -167,10 +167,10 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     function release(player: number, b: RapierRigidBody) {
       const r = cartRelease(piece, entry.current.get(player), runtime(player).radius ?? BALL_RADIUS);
       entry.current.delete(player);
-      b.setTranslation(r.pos, true);
-      b.setLinvel(r.vel, true);
-      b.setAngvel({ x: r.vel.z / BALL_RADIUS, y: 0, z: -r.vel.x / BALL_RADIUS }, true);
       const rt = runtime(player);
+      // Hop it up out of the cart and over the rim (visibly), then away.
+      const from = b.translation();
+      rt.pour = { t: 0, from: { x: from.x, y: from.y, z: from.z }, to: r.pos, vel: r.vel };
       rt.moving = true;
       rt.restTimer = 0;
       rt.rollTime = 0;

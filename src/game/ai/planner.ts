@@ -15,16 +15,16 @@ import {
   BALL_RADIUS,
   CUP_RADIUS,
   MAX_SHOT_SPEED,
-  OUT_OF_BOUNDS_Y,
   PHYSICS_STEP,
   POWER_CURVE,
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, inCart, newRuleState, overCart, stepBallRules } from "../ballRules";
+import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { isObstacleCollider } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
-type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World } };
+type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World }; Ball: new (r: number) => unknown };
 type Body = ReturnType<World["getRigidBody"]>;
 
 export interface Candidate {
@@ -130,6 +130,9 @@ function simulate(
     b.setLinvel({ x: c.dx * speed0, y: 0, z: c.dz * speed0 }, true);
     b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
     const st = newRuleState();
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const nearObstacle = (p: { x: number; y: number; z: number }, r: number) =>
+      !!w.intersectionWithShape(p, rot, new rapier.Ball(r + 0.05) as never, undefined, undefined, undefined, b as never, isObstacleCollider as never);
     let rollTime = 0;
     let rest = 0;
     let crate = false;
@@ -140,18 +143,24 @@ function simulate(
 
       if (Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS && pos.y < hole.cup[1] - BALL_RADIUS * 0.6)
         return { outcome: "holed", end: [pos.x, pos.y, pos.z], crate };
-      if (pos.y < OUT_OF_BOUNDS_Y) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       if (!crate)
         for (const cr of extras.crates)
           if (Math.hypot(pos.x - cr[0], pos.z - cr[2]) < 0.42 && Math.abs(pos.y - cr[1]) < 0.6) crate = true;
 
+      const nearBall = others.some((o) => {
+        const q = o.translation();
+        return Math.hypot(q.x - pos.x, q.y - pos.y, q.z - pos.z) < (extras.radius + BALL_RADIUS) * 1.8 + 0.05;
+      });
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall },
         PHYSICS_STEP,
       );
       if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      // The giant gun always drops it in the cup.
+      if (ev === "cannon") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();
@@ -188,7 +197,7 @@ function simulate(
       }
       const v = b.linvel();
       const speed = Math.hypot(v.x, v.y, v.z);
-      if (speed < REST_SPEED && rollTime > 0.2) {
+      if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
         if (rest > REST_TIME) return { outcome: "rest", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;

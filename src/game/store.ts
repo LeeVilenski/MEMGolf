@@ -2,8 +2,8 @@ import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
-import { MAX_CARRIED, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
-import { gameRefs } from "./refs";
+import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
+import { gameRefs, replayState } from "./refs";
 import { FREEZE_CAP } from "./constants";
 import { applyRewind, applySwap, bombVictims, canTarget, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
@@ -104,11 +104,15 @@ interface GameState {
   inventory: PowerUpId[][];
   effects: Effects[];
   crates: Crate[];
-  /** One power-up per turn. */
-  usedThisTurn: boolean;
+  /** Power-ups used this turn (you can use everything you're carrying in one go). */
+  usedThisTurn: number;
   /** Where each ball was before its last shot (for Rewind). */
   prevShot: ({ pos: Vec3; strokes: number } | null)[];
   fx: FxEvent | null;
+  /** Watching the last shot again. */
+  replaying: boolean;
+  /** Bumped whenever a new shot has been recorded (0 = nothing to replay yet). */
+  replayId: number;
 
   // ----- actions -----
   startGame: (players: Player[]) => void;
@@ -140,6 +144,9 @@ interface GameState {
   zapNearby: () => void;
   /** Remember where the ball was before this shot. */
   setPrevShot: (player: number, pos: Vec3) => void;
+  setReplaying: (on: boolean) => void;
+  /** A shot has finished recording. */
+  shotRecorded: () => void;
 }
 
 let toastCounter = 0;
@@ -209,9 +216,11 @@ export const useGame = create<GameState>((set, get) => {
       crates: cratesFor(hole),
       effects: s.players.map(() => ({ ...NO_EFFECTS })),
       cupPull: s.players.map(() => 1),
-      usedThisTurn: false,
+      usedThisTurn: 0,
       prevShot: s.players.map(() => null),
       fx: null,
+      replaying: false,
+      replayId: 0,
     };
   };
 
@@ -236,9 +245,11 @@ export const useGame = create<GameState>((set, get) => {
     inventory: [[]],
     effects: [{ ...NO_EFFECTS }],
     crates: [],
-    usedThisTurn: false,
+    usedThisTurn: 0,
     prevShot: [null],
     fx: null,
+    replaying: false,
+    replayId: 0,
 
     startGame: (players) => {
       set({
@@ -373,7 +384,7 @@ export const useGame = create<GameState>((set, get) => {
         effects,
         cupPull,
         crates,
-        usedThisTurn: false,
+        usedThisTurn: 0,
         current: next,
         phase: turnPhase(s.players, next),
         turnId,
@@ -441,6 +452,12 @@ export const useGame = create<GameState>((set, get) => {
         return { effects };
       }),
 
+    setReplaying: (replaying) => {
+      replayState.t = 0;
+      set((s) => ({ replaying: replaying && s.replayId > 0, overview: false }));
+    },
+    shotRecorded: () => set((s) => ({ replayId: s.replayId + 1 })),
+
     setPrevShot: (player, pos) =>
       set((s) => {
         const prevShot = s.prevShot.slice();
@@ -467,7 +484,7 @@ export const useGame = create<GameState>((set, get) => {
       const kind = s.inventory[me]?.[slot];
       // Usable on your turn: before you putt, or while your shot is still rolling.
       const rolling = s.phase === "rolling";
-      if (!kind || s.usedThisTurn || !(s.phase === "ready" || rolling)) return false;
+      if (!kind || s.usedThisTurn >= MAX_PER_TURN || !(s.phase === "ready" || rolling)) return false;
       if (s.balls[me].holed) return false;
       const def = POWER_UPS[kind];
       if (def.needsTarget && (target === undefined || !canTarget(kind, me, target))) return false;
@@ -475,7 +492,7 @@ export const useGame = create<GameState>((set, get) => {
 
       const inventory = s.inventory.map((r) => r.slice());
       inventory[me].splice(slot, 1);
-      const base = { inventory, usedThisTurn: true };
+      const base = { inventory, usedThisTurn: s.usedThisTurn + 1 };
       const name = (p: number) => s.players[p].name;
       const toast = (text: string) => ({ id: ++toastCounter, text });
 

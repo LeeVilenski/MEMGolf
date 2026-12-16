@@ -45,6 +45,7 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
 
 const PROP_ITEMS = new Set<string>([
@@ -88,7 +89,7 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
-import { OBSTACLE_GROUPS } from "./groups";
+import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
@@ -181,7 +182,7 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
     <>
       {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} {...FELT}>
-        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} />
+        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         <mesh geometry={visual.topGeom} material={topMat} receiveShadow castShadow />
         <mesh geometry={visual.sideGeom} material={sideMat} castShadow />
       </RigidBody>
@@ -231,7 +232,7 @@ function FlatStrip({ piece }: { piece: StripPiece }) {
     <>
       {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} position={position} quaternion={quaternion} {...FELT}>
-        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} />
+        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} collisionGroups={SURFACE_GROUPS} />
         <mesh material={mats} receiveShadow castShadow>
           <boxGeometry args={[piece.width, 0.2, length]} />
         </mesh>
@@ -1009,6 +1010,42 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   );
 }
 
+/**
+ * Water pouring off the end of a stream and down into a gorge: a falling
+ * sheet (width = size[0], drop = height) with foam at the foot. Faces +z
+ * before rotation (the water falls away from the course towards +z).
+ */
+function Waterfall({ piece }: { piece: DecorPiece }) {
+  const [w] = piece.size ?? [4, 0];
+  const drop = piece.height ?? 1.2;
+  const mat = useMemo(() => {
+    const map = repeated(waterTexture(), w / 1.5, drop / 0.8);
+    return new THREE.MeshBasicMaterial({ map, color: "#bfe8ff", transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  }, [w, drop]);
+  const foam = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.75 }), []);
+  const foamRef = useRef<THREE.Group>(null);
+  useFrame(({ clock }, dt) => {
+    if (mat.map) mat.map.offset.y += dt * 1.6;
+    const f = foamRef.current;
+    if (f) f.children.forEach((c, i) => c.scale.setScalar(0.8 + 0.25 * Math.sin(clock.elapsedTime * 5 + i * 1.7)));
+  });
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      {/* the sheet curls over the lip, then falls */}
+      <mesh position={[0, -drop / 2, 0.12]} rotation={[0.12, 0, 0]} material={mat}>
+        <planeGeometry args={[w, drop]} />
+      </mesh>
+      <group ref={foamRef} position={[0, -drop, 0.35]}>
+        {Array.from({ length: Math.max(3, Math.round(w / 0.5)) }, (_, i) => (
+          <mesh key={i} position={[-w / 2 + (w * (i + 0.5)) / Math.max(3, Math.round(w / 0.5)), 0.05, (i % 2) * 0.15]} material={foam}>
+            <sphereGeometry args={[0.22, 8, 6]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 function Decor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
@@ -1053,6 +1090,7 @@ function Decor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
+  if (piece.item === "waterfall") return <Waterfall piece={piece} />;
   if (piece.item === "cliff") {
     const [w, d] = piece.size ?? [4, 3];
     const h = piece.height ?? 6;
@@ -1084,6 +1122,52 @@ function Decor({ piece }: { piece: DecorPiece }) {
           <meshBasicMaterial color="#ffd36b" />
         </mesh>
         <pointLight position={[0.45, 2.05, 0]} color="#ffb84a" intensity={4} distance={5} decay={2} />
+      </group>
+    );
+  }
+  if (piece.item === "rockwall") {
+    // Dark, rough rock: a mine tunnel's wall.
+    const [w, d] = piece.size ?? [4, 3];
+    const h = piece.height ?? 6;
+    return (
+      <mesh position={[piece.at[0], piece.at[1] + h / 2, piece.at[2]]} rotation={[0, rot, 0.04 * Math.sin(piece.at[0] * 3 + piece.at[2])]} material={toon("#4a3426")} receiveShadow>
+        <boxGeometry args={[w, h, d]} />
+      </mesh>
+    );
+  }
+  if (piece.item === "minearch") {
+    // A mine's support set over the course: posts, cap beam, and (sometimes) a lamp hung from it.
+    const span = (piece.size ?? [6, 0])[0];
+    const h = piece.height ?? 4.4;
+    const beam = toon("#4b2c14");
+    const lamp = piece.text === "lamp";
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]} userData={{ noCam: true, fade: true }}>
+        {[-span / 2, span / 2].map((x) => (
+          <mesh key={x} position={[x, h / 2, 0]} material={beam} castShadow>
+            <boxGeometry args={[0.3, h, 0.3]} />
+          </mesh>
+        ))}
+        <mesh position={[0, h, 0]} material={beam}>
+          <boxGeometry args={[span + 0.5, 0.3, 0.34]} />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * (span / 2 - 0.45), h - 0.45, 0]} rotation={[0, 0, sx * 0.8]} material={beam}>
+            <boxGeometry args={[0.18, 1.2, 0.18]} />
+          </mesh>
+        ))}
+        {lamp && (
+          <group position={[0, h - 0.15, 0]}>
+            <mesh position={[0, -0.35, 0]} material={toon("#222")}>
+              <boxGeometry args={[0.03, 0.7, 0.03]} />
+            </mesh>
+            <mesh position={[0, -0.8, 0]}>
+              <boxGeometry args={[0.2, 0.28, 0.2]} />
+              <meshBasicMaterial color="#ffd36b" />
+            </mesh>
+            <pointLight position={[0, -0.95, 0]} color="#ffb05a" intensity={14} distance={9} decay={1.6} />
+          </group>
+        )}
       </group>
     );
   }
@@ -1287,22 +1371,29 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out: DecorPiece[] = [];
   if (hole.setting === "mine") {
-    // Open-pit mine: dark pit floor, banded rock walls all round, timbers and lanterns.
+    // Underground: a dark rock floor, rough rock walls close in all round, and
+    // timber support sets marching over the course with lamps hung from them.
     const w = box.x2 - box.x1 + 10;
     const d = box.z2 - box.z1 + 10;
     out.push({ kind: "decor", item: "pitfloor", at: [cx, DESERT_Y, cz], size: [w + 30, d + 30] });
     const ring = (x: number, z: number, rot: number, len: number) =>
-      out.push({ kind: "decor", item: "cliff", at: [x, DESERT_Y, z], size: [len, 3 + rnd() * 2], height: 4 + rnd() * 5, rotation: rot });
-    for (let x = box.x1 - 5; x < box.x2 + 5; x += 3.5) {
-      ring(x + 1.75, box.z1 - 6.5 - rnd(), 0, 3.8);
-      ring(x + 1.75, box.z2 + 9 + rnd() * 2, 0, 3.8);
+      out.push({ kind: "decor", item: "rockwall", at: [x, DESERT_Y, z], size: [len, 2.5 + rnd() * 2], height: 7 + rnd() * 3, rotation: rot });
+    for (let x = box.x1 - 4; x < box.x2 + 4; x += 2.6) {
+      ring(x + 1.3, box.z1 - 4.5 - rnd() * 0.8, 0, 3);
+      ring(x + 1.3, box.z2 + 6 + rnd() * 0.8, 0, 3);
     }
-    for (let z = box.z1 - 5; z < box.z2 + 5; z += 3.5) {
-      ring(box.x1 - 6.5 - rnd(), z + 1.75, Math.PI / 2, 3.8);
-      ring(box.x2 + 6.5 + rnd(), z + 1.75, Math.PI / 2, 3.8);
+    for (let z = box.z1 - 4; z < box.z2 + 4; z += 2.6) {
+      ring(box.x1 - 4.5 - rnd() * 0.8, z + 1.3, Math.PI / 2, 3);
+      ring(box.x2 + 4.5 + rnd() * 0.8, z + 1.3, Math.PI / 2, 3);
+    }
+    const span = box.x2 - box.x1 + 3.4;
+    let n = 0;
+    for (let z = box.z1 - 1; z <= box.z2 + 1.5; z += 3.2) {
+      out.push({ kind: "decor", item: "minearch", at: [cx, DESERT_Y, z], size: [span, 0], height: 4.8, text: n % 2 ? undefined : "lamp" });
+      n++;
     }
     let placed = 0;
-    for (let i = 0; i < 80 && placed < 8; i++) {
+    for (let i = 0; i < 80 && placed < 4; i++) {
       const x = box.x1 - 2 + rnd() * (w - 6);
       const z = box.z1 - 2 + rnd() * (d - 6);
       if (!clear(rects, x, z, 0.9)) continue;
@@ -1448,6 +1539,10 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Door key={i} piece={p} />;
           case "building":
             return <Building key={i} piece={grounded(hole, p)} />;
+          case "revolver":
+            return <Revolver key={i} piece={p} />;
+          case "cannon":
+            return <Cannon key={i} piece={p} />;
         }
       })}
 

@@ -11,6 +11,7 @@ import { DESERT_Y, GROUND_Y } from "./constants";
 import { PALETTE, SANDSTONE, toon } from "./materials";
 import { bandTexture, desertTexture, repeated, riverbedTexture } from "./textures";
 import { hasGround } from "./ballRules";
+import { SURFACE_GROUPS } from "./groups";
 import { holeBox } from "./Course";
 import { bunkerOnFloor, bunkerRim } from "./Pieces";
 import type { FloorPiece } from "./holes/types";
@@ -106,7 +107,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
     // Open-pit mine (or anything else that floats): the old deep desert floor.
     return (
       <RigidBody type="fixed" colliders={false} position={[0, DESERT_Y - 0.5, 0]} friction={1}>
-        <CuboidCollider args={[200, 0.5, 200]} />
+        <CuboidCollider args={[200, 0.5, 200]} collisionGroups={SURFACE_GROUPS} />
         <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.desert)} receiveShadow>
           <planeGeometry args={[400, 400]} />
         </mesh>
@@ -118,7 +119,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
     <>
       {/* Ravine floors: anything that drops in is out of bounds. */}
       <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
-        <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} />
+        <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} collisionGroups={SURFACE_GROUPS} />
         {(hole.pits?.length ?? 0) > 0 && (
           <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
             <planeGeometry args={[SIZE, SIZE]} />
@@ -127,7 +128,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
       </RigidBody>
       {/* The desert, level with the course. */}
       <RigidBody type="fixed" colliders={false} friction={1} restitution={0.1}>
-        <TrimeshCollider args={[arrays.vertices, arrays.indices] as [Float32Array, Uint32Array]} />
+        <TrimeshCollider args={[arrays.vertices, arrays.indices] as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         <mesh geometry={geom} material={mats.sand} receiveShadow />
       </RigidBody>
       {walls.map((g, i) => (
