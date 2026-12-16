@@ -763,7 +763,7 @@ function mineShaftHole(): HoleDef {
       ),
       ...wall([-3, 9], [-3, -6], { cut: [chute] }),
       // The bank.
-      ...wall([-5.26, 7.79], [-6.35, 6.92], { height: 0.3 }),
+      ...wall([-5.22, 7.76], [-6.36, 6.96], { height: 0.3 }),
       ...wall([-3, -6], [3, -6]),
       ...wall([3, -6], [3, 9]),
       spinner(0, -8, 1.6, 1.2),
