@@ -1129,7 +1129,7 @@ function showdown(): HoleDef {
     wallStyle: "stone",
     par: 4,
     tee: [0, 0, 15],
-    cup: [0.2, 0, -10.8],
+    cup: [0.05, 0, -11.1],
     shortcutHint: "Kicker onto the knife-edge ledge, springboard onto the hill — and judge the pace down to the cup",
     // A Spring on the ledge, for the brave.
     fixedPowerups: [{ at: [0, 0, 3.4], kind: "spring" }],

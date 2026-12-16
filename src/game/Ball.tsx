@@ -6,7 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { BallCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
-import { PALETTE, toon } from "./materials";
+import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
 import { BALL_GROUPS, GHOST_BALL_GROUPS } from "./groups";
 import {
@@ -286,20 +286,20 @@ export default function Ball({ player }: { player: number }) {
     }
   });
 
-  // A real golf ball: white with hundreds of dimples.
+  // A golf ball with hundreds of dimples, in the player's colour.
   const ballMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: PALETTE.ball,
+        color: colour,
         map: dimpleTexture(false),
         bumpMap: dimpleTexture(true),
         bumpScale: 2.2,
         roughness: 0.38,
         metalness: 0,
-        emissive: "#ffffff",
+        emissive: colour,
         emissiveIntensity: 0.12,
       }),
-    [],
+    [colour],
   );
   const ghostMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#dff6ff", transparent: true, opacity: 0.45, depthWrite: false }),
@@ -327,7 +327,10 @@ export default function Ball({ player }: { player: number }) {
         ref={body}
         colliders={false}
         position={PARKED}
-        ccd
+        // Soft (predictive) CCD rather than full CCD: full CCD clamps a fast
+        // ball at its "impact" with the ground it is rolling on, so quick putts
+        // lost half their pace in a step and stuttered up slopes.
+        softCcdPrediction={0.3}
         linearDamping={BALL_LINEAR_DAMPING}
         angularDamping={0.4}
         canSleep={false}
@@ -343,13 +346,6 @@ export default function Ball({ player }: { player: number }) {
         <group scale={radius / BALL_RADIUS}>
           <mesh material={fx?.ghost ? ghostMat : ballMat} castShadow={!fx?.ghost}>
             <sphereGeometry args={[BALL_RADIUS, 32, 20]} />
-          </mesh>
-          {/* Player-coloured alignment line (also shows the ball rolling). */}
-          <mesh material={toon(colour)} rotation={[0, 0, Math.PI / 2]}>
-            <torusGeometry args={[BALL_RADIUS * 1.0, BALL_RADIUS * 0.09, 6, 32, Math.PI * 0.7]} />
-          </mesh>
-          <mesh material={toon(colour)} rotation={[0, Math.PI, Math.PI / 2]}>
-            <torusGeometry args={[BALL_RADIUS * 1.0, BALL_RADIUS * 0.09, 6, 32, Math.PI * 0.7]} />
           </mesh>
         </group>
       </RigidBody>
