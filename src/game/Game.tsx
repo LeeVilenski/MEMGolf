@@ -21,7 +21,7 @@ import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP } from "./constants";
 
 /** Sun that keeps the current hole inside its shadow camera. */
-function SunLight() {
+function SunLight({ dim = false }: { dim?: boolean }) {
   const hole = useGame((s) => s.hole);
   const light = useRef<THREE.DirectionalLight>(null);
   const box = useMemo(() => holeBox(hole), [hole]);
@@ -44,7 +44,7 @@ function SunLight() {
     <directionalLight
       ref={light}
       position={[cx + 18, 26, cz + 10]}
-      intensity={2.1}
+      intensity={dim ? 0.9 : 2.1}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-near={1}
@@ -60,13 +60,16 @@ function SunLight() {
  */
 function SceneFog() {
   const scene = useThree((s) => s.scene);
-  const clear = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color("#cfe9f7") }), []);
+  const open = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color("#cfe9f7") }), []);
+  // Underground: the dark closes in a little way off.
+  const mine = useMemo(() => ({ near: 14, far: 48, colour: new THREE.Color(MINE_DARK) }), []);
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
   const k = useRef(0);
   useFrame((_, dt) => {
     const fog = scene.fog as THREE.Fog | null;
     if (!fog) return;
     const g = useGame.getState();
+    const clear = g.hole.setting === "mine" ? mine : open;
     const want = g.effects[g.current]?.fogged && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
     k.current += (want - k.current) * (1 - Math.exp(-dt * 3));
     const e = k.current;
@@ -78,8 +81,11 @@ function SceneFog() {
   return null;
 }
 
+const MINE_DARK = "#1d140e";
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
+  const mine = hole.setting === "mine";
 
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
@@ -114,13 +120,13 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={["#bfe6ff"]} />
+        <color attach="background" args={[mine ? MINE_DARK : "#bfe6ff"]} />
         <fog attach="fog" args={["#cfe9f7", 70, 220]} />
         <SceneFog />
-        <SkyDome />
-        <Clouds />
-        <hemisphereLight args={["#ffffff", "#d9a96a", 1.0]} />
-        <SunLight />
+        {!mine && <SkyDome />}
+        {!mine && <Clouds />}
+        <hemisphereLight args={mine ? ["#ffd9a8", "#3a2516", 0.55] : ["#ffffff", "#d9a96a", 1.0]} />
+        <SunLight dim={mine} />
 
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>

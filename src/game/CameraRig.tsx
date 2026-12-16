@@ -297,8 +297,11 @@ function fadeable(o: THREE.Object3D) {
   if (!m.isMesh || !m.geometry || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return false;
   const mats = Array.isArray(m.material) ? m.material : [m.material];
   if (mats.some((x) => x.transparent && !x.userData.fadedFrom)) return false;
+  let fade = false;
   for (let p: THREE.Object3D | null = o; p; p = p.parent) {
-    if (!p.visible || p.userData.noCam || p.userData.noFade) return false;
+    if (!p.visible || p.userData.noFade) return false;
+    if (p.userData.fade) fade = true;
+    if (p.userData.noCam && !fade) return false;
   }
   return true;
 }

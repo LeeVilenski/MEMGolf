@@ -30,6 +30,8 @@ function wake(p: number, air = 0) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = Math.max(rt.air, air);
+  rt.cannon = undefined;
+  rt.pour = undefined;
   clearImpact(rt);
 }
 
@@ -94,6 +96,8 @@ export function sendToTee(p: number, tee: Vec3) {
   const rt = runtime(p);
   rt.moving = false;
   rt.air = 0;
+  rt.cannon = undefined;
+  rt.pour = undefined;
 }
 
 export function applySwap(me: number, target: number) {
@@ -103,6 +107,8 @@ export function applySwap(me: number, target: number) {
   const pa = a.translation();
   const pb = b.translation();
   const s = useGame.getState();
+  runtime(me).cannon = runtime(me).pour = undefined;
+  runtime(target).cannon = runtime(target).pour = undefined;
   a.setTranslation({ x: pb.x, y: pb.y + 0.02, z: pb.z }, true);
   b.setTranslation({ x: pa.x, y: pa.y + 0.02, z: pa.z }, true);
   for (const x of [a, b]) {
@@ -116,6 +122,7 @@ export function applySwap(me: number, target: number) {
 export function applyRewind(me: number, pos: Vec3) {
   const a = body(me);
   if (!a) return;
+  runtime(me).cannon = runtime(me).pour = undefined;
   a.setTranslation({ x: pos[0], y: pos[1] + BALL_RADIUS + 0.02, z: pos[2] }, true);
   a.setLinvel({ x: 0, y: 0, z: 0 }, true);
   a.setAngvel({ x: 0, y: 0, z: 0 }, true);

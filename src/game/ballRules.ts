@@ -14,6 +14,7 @@ import {
   DESERT_Y,
   GRAVITY_SCALE,
   GROUND_Y,
+  OUT_OF_BOUNDS_Y,
   ROLLING_RESISTANCE,
   SAND_DRAG,
   SAND_GRAB_SPEED,
@@ -49,9 +50,11 @@ export interface RuleState {
   climb: number;
   /** Held fast by a bunker this step (counts as stopped). */
   inSand: boolean;
+  /** Seconds before a revolver can knock this ball again. */
+  shotCooldown: number;
 }
 
-export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false });
+export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
 /** Is the ball slow enough to count as stopped? (A ball held by a bunker always is.) */
 export const restingSpeed = (st: RuleState, speed: number, restSpeed: number) => speed < restSpeed || st.inSand;
@@ -200,6 +203,15 @@ export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
   return g;
 }
 
+/**
+ * Fallen off the course: below the out-of-bounds line with no course surface
+ * just underneath (a sunken gully still counts as course).
+ */
+export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
+  if (y >= OUT_OF_BOUNDS_Y) return false;
+  return groundAt(hole, x, z, y) < y - r - 0.25;
+}
+
 /** Is there any course surface at all under (x, z)? */
 export function onCourse(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) if (surfaceOf(p, x, z) !== null) return true;
@@ -247,6 +259,12 @@ export function onBridge(pieces: Piece[], x: number, z: number) {
       if (surfaceOf(p, x, z) !== null) return true;
     }
   }
+  return false;
+}
+
+/** On a curved plank or trail with lips along its edges? */
+function onLippedPath(hole: HoleDef, x: number, z: number) {
+  for (const p of hole.pieces) if (p.kind === "path" && (p.lip ?? 0) > 0 && surfaceOf(p, x, z) !== null) return true;
   return false;
 }
 
@@ -301,7 +319,20 @@ export interface RuleCtx {
   nearBall?: boolean;
 }
 
-export type RuleEvent = "tunnel" | "washed" | "pad" | "desert" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "cannon" | null;
+
+/** Is this revolver mid-volley at physics time t? */
+export function revolverFiring(p: Extract<Piece, { kind: "revolver" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  return u * p.period < (p.volley ?? 0.75);
+}
+
+/** Seconds into the current volley (or -1 when it isn't firing). */
+export function revolverVolleyTime(p: Extract<Piece, { kind: "revolver" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const s = u * p.period;
+  return s < (p.volley ?? 0.75) ? s : -1;
+}
 
 /**
  * Lively knocks. Compares the ball's velocity with the end of the last step:
@@ -344,15 +375,19 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   const tx = pv.x - vn * nx;
   const tz = pv.z - vn * nz;
   const outNow = v.x * nx + v.z * nz;
-  const out = Math.max(outNow, -vn * WALL_RESTITUTION);
-  const keep = 0.96;
+  // The low lips of a plank or gully are a gutter: glance off them and run on,
+  // rather than ricocheting from side to side.
+  const lipped = onLippedPath(ctx.hole, p.x, p.z);
+  const out = Math.max(Math.min(outNow, lipped ? -vn * 0.3 : Infinity), -vn * (lipped ? 0.3 : WALL_RESTITUTION));
+  const keep = lipped ? 1 : 0.96;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
   // The wall decides the hop, not the spin scraping up it: a really hard hit
   // pops the ball up a little, anything else stays on the ground.
   let oy = Math.min(v.y, Math.max(pv.y, 0));
   const smack = -vn - WALL_POP_SPEED;
-  if (smack > 0) {
+  // (Not off the low lips of a plank: that would pop it straight out.)
+  if (smack > 0 && !lipped) {
     oy = Math.max(oy, Math.min(2.3, 0.8 + smack * 0.12));
     st.air = Math.max(st.air, 0.3);
   }
@@ -372,6 +407,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   let v = b.linvel();
   st.air = Math.max(0, st.air - dt);
   st.padCooldown = Math.max(0, st.padCooldown - dt);
+  st.shotCooldown = Math.max(0, st.shotCooldown - dt);
   const bottom = pos.y - r;
   const ground = groundAt(hole, pos.x, pos.z, bottom + 0.2);
   const onGround = bottom < ground + 0.04;
@@ -385,6 +421,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     let damp = 1;
     let grabbed = false;
     if (onGround) {
+      for (const p of hole.pieces) {
+        if (p.kind !== "path" || !p.slick) continue;
+        const y = surfaceOf(p, pos.x, pos.z);
+        if (y !== null && Math.abs(y - ground) < 0.03) resist *= 0.2;
+        break;
+      }
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
@@ -438,8 +480,52 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         b.setLinvel({ x: dx * sp, y: 0, z: dz * sp }, true);
         rollWith(b, dx * sp, dz * sp, r);
         st.air = 0.3;
+        clearImpact(st);
         return "tunnel";
       }
+      // Into the exit the wrong way: back out of the entrance you came in by.
+      if (p.twoWay) {
+        const [dx, dz] = p.exitDir;
+        const hx = p.exit[0] - dx * 0.05;
+        const hz = p.exit[2] - dz * 0.05;
+        const vv = b.linvel();
+        const heading = vv.x * dx + vv.z * dz;
+        if (Math.hypot(pos.x - hx, pos.z - hz) < 0.3 && Math.abs(pos.y - (p.exit[1] + r)) < 0.3 && heading < 0) {
+          const sp = Math.max(1.2, Math.hypot(vv.x, vv.z) * (p.speedFactor ?? 0.8));
+          const [ix, iz] = p.entranceDir;
+          const l = Math.hypot(ix, iz) || 1;
+          const ox = -ix / l;
+          const oz = -iz / l;
+          b.setTranslation({ x: p.entrance[0] + ox * 0.45, y: p.entrance[1] + r + 0.02, z: p.entrance[2] + oz * 0.45 }, true);
+          b.setLinvel({ x: ox * sp, y: 0, z: oz * sp }, true);
+          rollWith(b, ox * sp, oz * sp, r);
+          st.air = 0.3;
+          clearImpact(st);
+          return "tunnelBack";
+        }
+      }
+      continue;
+    }
+    // Six-shooters: a ball in the line of fire mid-volley is knocked up and away.
+    if (p.kind === "revolver") {
+      if (st.shotCooldown > 0 || !revolverFiring(p, ctx.time)) continue;
+      const along = (pos.x - p.at[0]) * p.dir[0] + (pos.z - p.at[2]) * p.dir[1];
+      const side = -(pos.x - p.at[0]) * p.dir[1] + (pos.z - p.at[2]) * p.dir[0];
+      if (along < -0.1 || along > p.reach || Math.abs(side) > 0.17 + r || Math.abs(pos.y - (p.at[1] + r)) > 0.35) continue;
+      const vv = b.linvel();
+      const nx = vv.x * 0.35 + p.dir[0] * 5;
+      const nz = vv.z * 0.35 + p.dir[1] * 5;
+      b.setLinvel({ x: nx, y: 5 * Math.sqrt(GRAVITY_SCALE), z: nz }, true);
+      rollWith(b, nx, nz, r);
+      st.air = 0.6;
+      st.shotCooldown = 0.6;
+      clearImpact(st);
+      event = "shot";
+      continue;
+    }
+    // The giant gun: roll into its breech and it'll do the rest.
+    if (p.kind === "cannon") {
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) return "cannon";
       continue;
     }
     // Springboards.

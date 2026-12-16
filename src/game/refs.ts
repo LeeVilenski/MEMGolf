@@ -11,6 +11,10 @@ export interface BallRuntime extends RuleState {
   rollTime: number;
   /** Current collider radius (Ballgrow makes it bigger). */
   radius: number;
+  /** Loaded into (t < 0) or flying out of (t >= 0) a giant gun. */
+  cannon?: { t: number; from: { x: number; y: number; z: number }; breech: { x: number; y: number; z: number } };
+  /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
+  pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
 }
 
 /** A moving obstacle that the CPU's practice simulations can replay. */
@@ -50,7 +54,10 @@ export const gameRefs: {
   kinematics: Map<number, KinematicTrack>;
   /** Physics time in seconds (fixed steps). */
   physTime: number;
+  /** Physics time the giant gun last went off (for its flash and recoil). */
+  cannonFired: number;
 } = {
+  cannonFired: -100,
   kinematics: new Map(),
   physTime: 0,
   fxBusy: false,
@@ -73,7 +80,7 @@ export function ballInCart(player: number) {
 export function runtime(player: number): BallRuntime {
   let r = gameRefs.balls.get(player);
   if (!r) {
-    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, pv: null, pp: null, climb: 0, inSand: false, radius: BALL_RADIUS };
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0, radius: BALL_RADIUS };
     gameRefs.balls.set(player, r);
   }
   return r;

@@ -1,6 +1,8 @@
 // Little helpers that make hole layouts readable.
 import type {
   BuildingPiece,
+  CannonPiece,
+  RevolverPiece,
   CurrentPiece,
   DecorPiece,
   DoorPiece,
@@ -63,8 +65,8 @@ export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: num
 }
 
 /** Curved plank / ribbon through points (top-surface centre line). */
-export function path(points: Vec3[], width: number, opts: { bank?: number; lip?: number; style?: "felt" | "plank" } = {}): PathPiece {
-  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank" };
+export function path(points: Vec3[], width: number, opts: { bank?: number; lip?: number; style?: "felt" | "plank"; slick?: boolean } = {}): PathPiece {
+  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick };
 }
 
 export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
@@ -352,4 +354,14 @@ export function channel(centre: Vec2[], width: number): Vec2[] {
     left.push([c[0] - mx * k, c[1] - mz * k]);
   }
   return [...left, ...right.reverse()];
+}
+
+export function revolver(at: Vec3, dir: Vec2, reach: number, period: number, phase = 0, volley = 0.75): RevolverPiece {
+  const l = Math.hypot(dir[0], dir[1]) || 1;
+  return { kind: "revolver", at, dir: [dir[0] / l, dir[1] / l], reach, period, phase, volley };
+}
+
+export function cannon(at: Vec3, inDir: Vec2, muzzle: Vec3): CannonPiece {
+  const l = Math.hypot(inDir[0], inDir[1]) || 1;
+  return { kind: "cannon", at, inDir: [inDir[0] / l, inDir[1] / l], muzzle };
 }

@@ -15,13 +15,12 @@ import {
   BALL_RADIUS,
   CUP_RADIUS,
   MAX_SHOT_SPEED,
-  OUT_OF_BOUNDS_Y,
   PHYSICS_STEP,
   POWER_CURVE,
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, inCart, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { isObstacleCollider } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
@@ -144,7 +143,7 @@ function simulate(
 
       if (Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS && pos.y < hole.cup[1] - BALL_RADIUS * 0.6)
         return { outcome: "holed", end: [pos.x, pos.y, pos.z], crate };
-      if (pos.y < OUT_OF_BOUNDS_Y) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       if (!crate)
         for (const cr of extras.crates)
           if (Math.hypot(pos.x - cr[0], pos.z - cr[2]) < 0.42 && Math.abs(pos.y - cr[1]) < 0.6) crate = true;
@@ -160,6 +159,8 @@ function simulate(
         PHYSICS_STEP,
       );
       if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      // The giant gun always drops it in the cup.
+      if (ev === "cannon") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();
