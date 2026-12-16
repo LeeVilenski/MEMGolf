@@ -363,6 +363,8 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   const nz = dvz / dh;
   const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
   if (vn > -0.25) return;
+  // Another ball right there: a ball-on-ball knock, which ballCollisions has already dealt with.
+  if (ctx.nearBall) return;
   const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : true;
   if (!hit) {
     // Floor seam: keep going the way it was.
@@ -370,7 +372,6 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
     rollWith(b, pv.x, pv.z, ctx.radius);
     return;
   }
-  if (ctx.nearBall) return;
   // Bounce: keep the along-the-wall speed, send the into-the-wall speed back out.
   const tx = pv.x - vn * nx;
   const tz = pv.z - vn * nz;
@@ -400,11 +401,29 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
 }
 
 /**
+ * Safety net: a ball whose centre has sunk well into the surface under it
+ * (the physics engine can occasionally let one slip into a floor's mesh) is
+ * lifted back on top. Not at the cup, where dropping in is the point.
+ */
+export function unsink(b: RuleBody, hole: HoleDef, r: number) {
+  const p = b.translation();
+  if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) < CUP_RADIUS + r) return false;
+  if (!onCourse(hole, p.x, p.z)) return false;
+  const g = groundAt(hole, p.x, p.z, p.y + r * 0.5);
+  if (g <= p.y - r * 0.6) return false;
+  b.setTranslation({ x: p.x, y: g + r + 0.004, z: p.z }, true);
+  const v = b.linvel();
+  if (v.y < 0) b.setLinvel({ x: v.x, y: 0, z: v.z }, true);
+  return true;
+}
+
+/**
  * One physics step of ball rules for a moving ball. Returns an event the
  * caller may want to react to (toast, penalty).
  */
 export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
   const { hole, radius: r } = ctx;
+  if (!ctx.riding && unsink(b, hole, r)) clearImpact(st);
   if (!ctx.riding) knockResponse(b, st, ctx, dt);
   else clearImpact(st);
   let pos = b.translation();
@@ -688,8 +707,16 @@ export function ballCollisions(balls: { body: RuleBody; radius: number }[], dt: 
       const bz = vb.z + (jImp / mb) * nz;
       A.body.setLinvel({ x: ax, y: va.y, z: az }, true);
       B.body.setLinvel({ x: bx, y: vb.y, z: bz }, true);
-      rollWith(A.body, ax, az, A.radius);
-      rollWith(B.body, bx, bz, B.radius);
+      // Mostly rolling with its new velocity, but a ball keeps a little of the
+      // spin it had: a striker that stops dead creeps on a touch after the
+      // hit, and a ball knocked from rest skids a moment before it rolls.
+      const spin = (body: RuleBody, vx: number, vz: number, r: number) => {
+        const w = body.angvel();
+        const k = 0.3;
+        body.setAngvel({ x: vz / r + k * (w.x - vz / r), y: w.y * k, z: -vx / r + k * (w.z + vx / r) }, true);
+      };
+      spin(A.body, ax, az, A.radius);
+      spin(B.body, bx, bz, B.radius);
     }
   }
 }

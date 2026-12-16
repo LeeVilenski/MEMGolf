@@ -152,6 +152,119 @@ function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number) {
   return g;
 }
 
+/** Clip polygon `poly` to the axis-aligned box (Sutherland–Hodgman: the box is the convex clipper). */
+function clipToBox(poly: THREE.Vector2[], x1: number, y1: number, x2: number, y2: number) {
+  let out = poly;
+  const edges: [(p: THREE.Vector2) => boolean, (a: THREE.Vector2, b: THREE.Vector2) => THREE.Vector2][] = [
+    [(p) => p.x >= x1, (a, b) => new THREE.Vector2(x1, a.y + ((b.y - a.y) * (x1 - a.x)) / (b.x - a.x))],
+    [(p) => p.x <= x2, (a, b) => new THREE.Vector2(x2, a.y + ((b.y - a.y) * (x2 - a.x)) / (b.x - a.x))],
+    [(p) => p.y >= y1, (a, b) => new THREE.Vector2(a.x + ((b.x - a.x) * (y1 - a.y)) / (b.y - a.y), y1)],
+    [(p) => p.y <= y2, (a, b) => new THREE.Vector2(a.x + ((b.x - a.x) * (y2 - a.y)) / (b.y - a.y), y2)],
+  ];
+  for (const [inside, cut] of edges) {
+    const src = out;
+    out = [];
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i];
+      const b = src[(i + 1) % src.length];
+      const ia = inside(a);
+      const ib = inside(b);
+      if (ia) out.push(a);
+      if (ia !== ib) out.push(cut(a, b));
+    }
+    if (out.length < 3) return [];
+  }
+  return out;
+}
+
+/**
+ * The collider for a flat floor top with holes in it (cup, bunkers), built
+ * from a grid of small, well-shaped triangles. One big triangulation of the
+ * outline round the holes is all long slivers, and the physics engine
+ * mishandles a ball rolling over those: it could stop dead and sink into the
+ * floor. Each hole sits in its own little grid-aligned box, triangulated round
+ * it. Shape space in (x, y); out in floor-local (x, 0, -y).
+ */
+function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of outline) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x);
+    maxY = Math.max(maxY, p.y);
+  }
+  const nx = Math.max(1, Math.ceil((maxX - minX) / cell));
+  const ny = Math.max(1, Math.ceil((maxY - minY) / cell));
+  const gx = (i: number) => minX + ((maxX - minX) * i) / nx;
+  const gy = (j: number) => minY + ((maxY - minY) * j) / ny;
+  // Each hole's box, snapped out to grid lines with a cell of margin; overlapping boxes merge.
+  type Box = { i1: number; j1: number; i2: number; j2: number; holes: THREE.Vector2[][] };
+  let boxes: Box[] = holes.map((h) => {
+    let a = Infinity;
+    let b = Infinity;
+    let c = -Infinity;
+    let d = -Infinity;
+    for (const p of h) {
+      a = Math.min(a, p.x);
+      b = Math.min(b, p.y);
+      c = Math.max(c, p.x);
+      d = Math.max(d, p.y);
+    }
+    const ci = (x: number) => ((x - minX) / (maxX - minX)) * nx;
+    const cj = (y: number) => ((y - minY) / (maxY - minY)) * ny;
+    return {
+      i1: Math.max(0, Math.floor(ci(a)) - 1),
+      j1: Math.max(0, Math.floor(cj(b)) - 1),
+      i2: Math.min(nx, Math.ceil(ci(c)) + 1),
+      j2: Math.min(ny, Math.ceil(cj(d)) + 1),
+      holes: [h],
+    };
+  });
+  for (let merged = true; merged; ) {
+    merged = false;
+    outer: for (let a = 0; a < boxes.length; a++)
+      for (let b = a + 1; b < boxes.length; b++) {
+        const A = boxes[a];
+        const B = boxes[b];
+        if (A.i1 < B.i2 && B.i1 < A.i2 && A.j1 < B.j2 && B.j1 < A.j2) {
+          boxes[a] = { i1: Math.min(A.i1, B.i1), j1: Math.min(A.j1, B.j1), i2: Math.max(A.i2, B.i2), j2: Math.max(A.j2, B.j2), holes: [...A.holes, ...B.holes] };
+          boxes = boxes.filter((_, k) => k !== b);
+          merged = true;
+          break outer;
+        }
+      }
+  }
+  const inBox = (i: number, j: number) => boxes.some((b) => i >= b.i1 && i < b.i2 && j >= b.j1 && j < b.j2);
+  const vs: number[] = [];
+  const is: number[] = [];
+  const add = (poly: THREE.Vector2[], hs: THREE.Vector2[][] = []) => {
+    if (poly.length < 3) return;
+    const tris = THREE.ShapeUtils.triangulateShape(poly, hs);
+    const pts = [...poly, ...hs.flat()];
+    const base = vs.length / 3;
+    for (const p of pts) vs.push(p.x, 0, -p.y);
+    // Wind them to face up (+y) once mapped to (x, 0, -y).
+    for (const [a, b, c] of tris) {
+      const A = pts[a];
+      const B = pts[b];
+      const C = pts[c];
+      const ccw = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) > 0;
+      if (ccw) is.push(base + a, base + b, base + c);
+      else is.push(base + a, base + c, base + b);
+    }
+  };
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++) {
+      if (inBox(i, j)) continue;
+      add(clipToBox(outline, gx(i), gy(j), gx(i + 1), gy(j + 1)));
+    }
+  for (const b of boxes) add(clipToBox(outline, gx(b.i1), gy(b.j1), gx(b.i2), gy(b.j2)), b.holes);
+  return { vertices: Float32Array.from(vs), indices: Uint32Array.from(is) };
+}
+
 /**
  * A floor: the playing surface on a solid sandstone plinth that runs right
  * down to the desert, so the course sits in the landscape instead of floating
@@ -167,7 +280,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
 
-  const { geom, top, wall, bowls } = useMemo(() => {
+  const { geom, top, wall, bowls, bowlMeshes } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
     if (hasCup) {
       const hole = new THREE.Path();
@@ -183,27 +296,18 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     let wall: ReturnType<typeof meshArrays> | null = null;
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
     if (hasCup || piece.shape || bunkers.length) {
-      const flat = new THREE.ShapeGeometry(shape, 48);
-      flat.rotateX(-Math.PI / 2);
-      top = meshArrays(flat);
-      // Bunker bowls join the top surface.
-      if (bowls.length) {
-        const vs = [...top.vertices];
-        const is = [...top.indices];
-        for (const g of bowls) {
-          const base = vs.length / 3;
-          vs.push(...Array.from(g.attributes.position.array as ArrayLike<number>));
-          for (const i of Array.from(g.index!.array as ArrayLike<number>)) is.push(i + base);
-        }
-        top = { vertices: Float32Array.from(vs), indices: Uint32Array.from(is) };
-      }
+      top = gridTop(
+        shape.getPoints(48),
+        shape.holes.map((h) => h.getPoints(48)),
+      );
     }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
-    return { geom, top, wall, bowls };
+    const bowlMeshes = bowls.map((g) => meshArrays(g));
+    return { geom, top, wall, bowls, bowlMeshes };
   }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, bunkers]);
 
   const mats = useMemo(() => {
@@ -227,6 +331,12 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
 
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
+      {/* Bunker bowls are colliders of their own: merged into the flat top, the
+          seam made a mesh the physics engine couldn't make sense of (balls got
+          dragged into the floor, and the engine could crash). */}
+      {bowlMeshes.map((m, i) => (
+        <TrimeshCollider key={i} args={[m.vertices, m.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
+      ))}
       {top ? (
         <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
       ) : (
