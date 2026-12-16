@@ -21,7 +21,7 @@ import {
   REST_TIME,
   PHYSICS_STEP,
 } from "./constants";
-import { ballCollisions, clearImpact, fellOff, onBridge, restingSpeed, stepBallRules } from "./ballRules";
+import { ballCollisions, clearImpact, fellOff, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
@@ -301,6 +301,7 @@ export default function Ball({ player }: { player: number }) {
     // Woken up by another ball (or a spinner / minecart)?
     if (!rt.moving) {
       clearImpact(rt);
+      if (!ballInCart(player)) unsink(b, hole, radius);
       // A ball that stopped in a bunker stays put (sand doesn't let it slide down the bowl).
       if (rt.inSand && speed < 0.8 && !ballInCart(player)) {
         b.setLinvel({ x: 0, y: Math.min(v.y, 0), z: 0 }, true);
@@ -322,7 +323,9 @@ export default function Ball({ player }: { player: number }) {
     const sendBack = (text: string) => {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
       g.penalty(player, 1, `${who}${text}  +1`);
-      placeAt(b, state.lastRest, radius);
+      // (Never back onto a spot that's off the course itself: that would loop.)
+      const back = onCourse(hole, state.lastRest[0], state.lastRest[2]) ? state.lastRest : hole.tee;
+      placeAt(b, back, radius);
       rt.moving = false;
       rt.stuckInWater = 0;
       rt.air = 0;
@@ -404,7 +407,8 @@ export default function Ball({ player }: { player: number }) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
-        g.setRest(player, [pos.x, pos.y - radius, pos.z]);
+        // Only somewhere on the course counts as a spot to come back to.
+        if (onCourse(hole, pos.x, pos.z)) g.setRest(player, [pos.x, pos.y - radius, pos.z]);
       }
     } else {
       rt.restTimer = 0;
