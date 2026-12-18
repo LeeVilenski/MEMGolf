@@ -268,7 +268,7 @@ export function stepTrails(dt: number) {
       b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true);
       if (Math.hypot(v.x, v.z) > 0.6 && !stuckToast.has(p)) {
         stuckToast.add(p);
-        g.showToast(`🍯 ${g.players[p]?.name ?? "Ball"} is stuck in the glue!`);
+        g.showToast(`🧴 ${g.players[p]?.name ?? "Ball"} is stuck in the glue!`);
       }
     }
     if (onFire && cool <= 0) {

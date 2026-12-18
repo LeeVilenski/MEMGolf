@@ -261,7 +261,7 @@ function StatusBadges({ player }: { player: number }) {
       {fx.frozen && <span title="Frozen">🧊</span>}
       {fx.fogged && <span title="Fogged">🌫️</span>}
       {fx.fire && <span title="Leaving a fire trail">🔥</span>}
-      {fx.glue && <span title="Leaving a glue trail">🍯</span>}
+      {fx.glue && <span title="Leaving a glue trail">🧴</span>}
       {inv?.map((k, i) => (
         <span key={i} className="carried" title={POWER_UPS[k].name}>
           {POWER_UPS[k].icon}
