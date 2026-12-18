@@ -6,9 +6,9 @@ import "./globals.css";
 const menuFont = Nunito({ subsets: ["latin"], variable: "--font-menu", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "MEMGolf",
+  title: "MEM Mini-Golf",
   description: "Arcade 3D minigolf with power-ups — solo, pass-and-play and online.",
-  appleWebApp: { capable: true, title: "MEMGolf", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "MEM Mini-Golf", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

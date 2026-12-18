@@ -332,7 +332,7 @@ export default function Menu() {
       <div className="mcol">
         <div className="mbrand">
           <span className="mbrand-mem">MEM</span>
-          <span className="mbrand-tag">GOLF</span>
+          <span className="mbrand-tag">MINI-GOLF</span>
         </div>
 
         {screen === "home" && (
