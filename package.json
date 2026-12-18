@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "audit:terrain": "npx --yes tsx scripts/terrain-audit.ts"
+    "audit:terrain": "npx --yes tsx scripts/terrain-audit.ts",
+    "audit:oob": "npx --yes tsx scripts/oob-audit.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

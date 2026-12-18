@@ -21,7 +21,7 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 
@@ -455,11 +455,17 @@ export default function Ball({ player }: { player: number }) {
     if ((restingSpeed(rt, speed, REST_SPEED) && rt.rollTime > 0.2 && !riding) || stuck) {
       rt.restTimer += delta;
       if (rt.restTimer > REST_TIME || stuck) {
+        // Stopped somewhere that isn't the course (inside a raised floor's
+        // plinth, on top of a wall or a building...): out of bounds, not a lie.
+        if (!onCourseSurface(hole, pos, radius)) {
+          play("thud", 0.6);
+          sendBack("Out of bounds");
+          return;
+        }
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
-        // Only somewhere on the course counts as a spot to come back to.
-        if (onCourse(hole, pos.x, pos.z)) g.setRest(player, [pos.x, pos.y - radius, pos.z]);
+        g.setRest(player, [pos.x, pos.y - radius, pos.z]);
       }
     } else {
       rt.restTimer = 0;
