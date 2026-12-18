@@ -84,6 +84,7 @@ const HANDS_OFF = 1.2;
  */
 export default function CameraRig() {
   const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as Orbit;
   const hole = useGame((s) => s.hole);
   const resetId = useGame((s) => s.resetId);
@@ -133,6 +134,9 @@ export default function CameraRig() {
   }, [controls]);
   const handsOn = () => touch.current.down || performance.now() / 1000 - touch.current.last < HANDS_OFF;
   const wasReplaying = useRef(false);
+  const menuAngle = useRef(0.6);
+  const inMenu = useRef(false);
+  const menuHole = useRef<HoleDef | null>(null);
 
   const ballPos = useMemo(() => new THREE.Vector3(), []);
   const delta = useMemo(() => new THREE.Vector3(), []);
@@ -170,6 +174,39 @@ export default function CameraRig() {
     }
     const dt = Math.min(dtRaw, 1 / 20);
     const g = useGame.getState();
+
+    // Menu backdrop: drift slowly round the hole, framed to the right of the menu.
+    const cam = camera as THREE.PerspectiveCamera;
+    if (g.phase === "menu") {
+      menuAngle.current += dt * 0.09;
+      const box = holeBounds(hole);
+      const c = box.getCenter(new THREE.Vector3());
+      const sz = box.getSize(new THREE.Vector3());
+      const r = Math.max(sz.x, sz.z) * 0.62 + 6;
+      const a = menuAngle.current;
+      goalCam.set(c.x + Math.sin(a) * r, c.y + r * 0.62, c.z + Math.cos(a) * r);
+      goalTarget.set(c.x, c.y, c.z);
+      if (!inMenu.current || menuHole.current !== hole) {
+        menuHole.current = hole;
+        camera.position.copy(goalCam);
+        controls.target.copy(goalTarget);
+      } else {
+        const k = 1 - Math.exp(-dt * 1.5);
+        camera.position.lerp(goalCam, k);
+        controls.target.lerp(goalTarget, k);
+      }
+      inMenu.current = true;
+      // Wide screens: the menu sits on the left, so push the view's centre right.
+      const wide = size.width / size.height > 1.2;
+      if (wide) cam.setViewOffset(size.width, size.height, -size.width * 0.24, 0, size.width, size.height);
+      else if (cam.view?.enabled) cam.clearViewOffset();
+      controls.update();
+      return;
+    }
+    if (inMenu.current) {
+      inMenu.current = false;
+      if (cam.view?.enabled) cam.clearViewOffset();
+    }
 
     // Phase changes drive the camera — unless the player is already turning it.
     if (g.phase !== prevPhase.current) {
