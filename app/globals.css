@@ -70,29 +70,162 @@ body {
 }
 
 
+/* The dial: strokes in the middle, power round the rim, and hold it to putt. */
 .dial {
   position: absolute;
   right: max(10px, env(safe-area-inset-right));
-  bottom: max(6px, env(safe-area-inset-bottom));
-  width: 118px;
-  height: 118px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  width: 128px;
+  height: 128px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.08s;
 }
-
+.dial svg {
+  display: block;
+}
+.dial.live {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dial.live::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 211, 107, 0.85);
+  animation: dial-ready 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.dial.held {
+  transform: scale(0.96);
+}
+.dial.held::before {
+  animation: none;
+  border-color: #fff8ec;
+}
+.dial.cancel::before {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+@keyframes dial-ready {
+  50% {
+    opacity: 0.35;
+  }
+}
 .dial-label {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -4px;
-  text-align: center;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: rgba(20, 30, 60, 0.85);
   font-weight: 900;
-  font-size: 17px;
+  font-size: 13px;
+  letter-spacing: 0.3px;
   color: #b8ff5a;
-  text-shadow: -1.5px -1.5px 0 #14361a, 1.5px -1.5px 0 #14361a, -1.5px 1.5px 0 #14361a, 1.5px 1.5px 0 #14361a;
+}
+.dial.held .dial-label {
+  color: #fff8ec;
+  background: #c0392b;
+}
+.dial.cancel .dial-label {
+  background: rgba(40, 20, 10, 0.9);
+}
+.dial .cancel-tip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(40, 20, 10, 0.85);
+  color: #fff8ec;
+  font-weight: 800;
+  font-size: 13px;
+}
+.dial .cancel-tip.live {
+  background: #c0392b;
 }
 
-.hint-sub {
-  opacity: 0.8;
-  font-size: 12px;
+/* Options: one button top-right, everything else in a drop-down. */
+.menu-btn {
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.menu-btn.open {
+  background: #c0392b;
+}
+.menu-icon {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.menu-icon i {
+  display: block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff8ec;
+}
+.options-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+.options-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 14px;
+  border: 2px solid #e0a458;
+  background: rgba(58, 28, 8, 0.96);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  z-index: 1;
+}
+.options-menu button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: #fff8ec;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.options-menu button:hover,
+.options-menu button:active {
+  background: rgba(224, 164, 88, 0.22);
+}
+.options-menu button span {
+  width: 22px;
+  text-align: center;
 }
 
 .btn {
@@ -116,18 +249,6 @@ body {
 
 .btn.primary {
   background: #c0392b;
-}
-
-.hint {
-  position: absolute;
-  left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  font-size: 13px;
-  font-weight: 600;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  text-align: center;
-  white-space: nowrap;
 }
 
 .banner {
@@ -1203,7 +1324,7 @@ body {
 
 .power-tray {
   position: absolute;
-  right: calc(max(10px, env(safe-area-inset-right)) + 126px);
+  right: calc(max(10px, env(safe-area-inset-right)) + 140px);
   bottom: max(10px, env(safe-area-inset-bottom));
   display: flex;
   gap: 8px;
@@ -1444,150 +1565,6 @@ body {
   color: #c0392b;
 }
 
-/* Power bar: press, slide up/down to set power, let go to putt. Slide off it to cancel. */
-.power-bar {
-  position: absolute;
-  right: calc(max(10px, env(safe-area-inset-right)) + 30px);
-  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 132px);
-  width: 58px;
-  height: min(42vh, 320px);
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: ns-resize;
-}
-.power-bar .track {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  top: 0;
-  bottom: 0;
-  border-radius: 17px;
-  border: 3px solid #5c3515;
-  background: linear-gradient(to top, #46c94b 0%, #c5e03a 35%, #ffb020 65%, #f0412f 100%);
-  box-shadow: 0 4px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-.power-bar .shade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  background: rgba(30, 20, 12, 0.72);
-}
-.power-bar .cap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  background: repeating-linear-gradient(45deg, #bfefff 0 6px, #8fd6f0 6px 12px);
-  opacity: 0.9;
-}
-.power-bar .knob {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  height: 14px;
-  margin-bottom: -7px;
-  border-radius: 7px;
-  background: #fff8ec;
-  border: 3px solid #5c3515;
-  box-shadow: 0 2px 0 #3b220c;
-}
-.power-bar .label {
-  position: absolute;
-  left: 50%;
-  top: -26px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-weight: 900;
-  font-size: 14px;
-  color: #fff8ec;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-.power-bar.cancel .track {
-  filter: grayscale(1) brightness(0.7);
-}
-.power-bar .cancel-tip {
-  position: absolute;
-  right: 66px;
-  top: 50%;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(40, 20, 10, 0.85);
-  font-weight: 800;
-  font-size: 13px;
-}
-.power-bar .cancel-tip.live {
-  background: #c0392b;
-}
-
-/* Hold-to-putt button beside the power meter. */
-.power-bar {
-  pointer-events: none;
-}
-.power-hold {
-  position: absolute;
-  right: calc(max(10px, env(safe-area-inset-right)) + 96px);
-  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 132px);
-  width: 86px;
-  height: 86px;
-  border-radius: 50%;
-  border: 4px solid #5c3515;
-  background: radial-gradient(circle at 35% 30%, #ffd36b, #f0a020 60%, #c8741a);
-  box-shadow: 0 5px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.35);
-  color: #3b1d08;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-}
-.power-hold.held {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 #3b220c, inset 0 0 0 3px rgba(255, 255, 255, 0.35);
-  background: radial-gradient(circle at 35% 30%, #ff9a6b, #f0412f 60%, #b02a1a);
-  color: #fff8ec;
-}
-.power-hold.cancel {
-  filter: grayscale(1) brightness(0.8);
-}
-.power-hold-label {
-  font-weight: 900;
-  font-size: 19px;
-  letter-spacing: 0.5px;
-}
-.power-hold-sub {
-  font-weight: 700;
-  font-size: 11px;
-}
-.power-hold .cancel-tip {
-  position: absolute;
-  right: 96px;
-  top: 50%;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(40, 20, 10, 0.85);
-  color: #fff8ec;
-  font-weight: 800;
-  font-size: 13px;
-}
-.power-hold .cancel-tip.live {
-  background: #c0392b;
-}
-
 /* Replay */
 .replay-bar {
   position: absolute;
@@ -1639,14 +1616,5 @@ body {
   .hud-buttons .btn {
     font-size: 13px;
     padding: 6px 10px;
-  }
-  /* The hint wraps in the gap between the compass and the dial. */
-  .hint {
-    left: 62px;
-    transform: none;
-    white-space: normal;
-    text-align: left;
-    max-width: calc(100vw - 62px - 140px);
-    font-size: 12px;
   }
 }

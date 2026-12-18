@@ -32,8 +32,8 @@ function arc(cx: number, cy: number, r: number, from: number, to: number) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
 }
 
-/** Power + strokes dial: the needle sweeps green → red as you pull back. */
-function StrokeDial({ strokes, power, cap = 1 }: { strokes: number; power: number; cap?: number }) {
+/** Power + strokes dial: the needle sweeps green → red as you build power. */
+function DialFace({ strokes, power, cap = 1, dim = false }: { strokes: number; power: number; cap?: number; dim?: boolean }) {
   const start = -135;
   const end = 135;
   const needle = start + (end - start) * power;
@@ -46,36 +46,32 @@ function StrokeDial({ strokes, power, cap = 1 }: { strokes: number; power: numbe
     { from: 75, to: 135, c: "#f0412f" },
   ];
   return (
-    <div className="dial">
-      <svg viewBox="0 0 120 120" width="100%" height="100%">
-        <circle cx="60" cy="60" r="57" fill="rgba(20,30,60,0.55)" />
-        {segs.map((s) => (
-          <path key={s.from} d={arc(60, 60, 48, s.from, s.to)} stroke={s.c} strokeWidth="10" fill="none" />
-        ))}
-        {cap < 1 && <path d={arc(60, 60, 48, capAngle, end)} stroke="#bfefff" strokeWidth="12" fill="none" />}
-        {power > 0 && (
-          <path d={arc(60, 60, 48, start, needle)} stroke="#ffffff" strokeOpacity="0.55" strokeWidth="4" fill="none" />
-        )}
-        <circle cx="60" cy="60" r="30" fill="#fbfaf4" stroke="#d6d2c4" strokeWidth="2" />
-        {/* dimples */}
-        {[
-          [48, 48],
-          [60, 44],
-          [72, 48],
-          [46, 62],
-          [74, 62],
-          [52, 74],
-          [68, 74],
-        ].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="2.4" fill="#e6e2d6" />
-        ))}
-        <line x1="60" y1="60" x2={nx} y2={ny} stroke="#3a6fd8" strokeWidth="4" strokeLinecap="round" />
-        <text x="60" y="70" textAnchor="middle" fontSize="28" fontWeight="900" fill="#2e8b3a">
-          {strokes}
-        </text>
-      </svg>
-      <div className="dial-label">Strokes</div>
-    </div>
+    <svg viewBox="0 0 120 120" width="100%" height="100%" style={dim ? { filter: "grayscale(1) brightness(0.75)" } : undefined}>
+      <circle cx="60" cy="60" r="57" fill="rgba(20,30,60,0.55)" />
+      {segs.map((s) => (
+        <path key={s.from} d={arc(60, 60, 48, s.from, s.to)} stroke={s.c} strokeWidth="10" fill="none" />
+      ))}
+      {cap < 1 && <path d={arc(60, 60, 48, capAngle, end)} stroke="#bfefff" strokeWidth="12" fill="none" />}
+      {power > 0 && (
+        <path d={arc(60, 60, 48, start, needle)} stroke="#ffffff" strokeOpacity="0.55" strokeWidth="4" fill="none" />
+      )}
+      <circle cx="60" cy="60" r="30" fill="#fbfaf4" stroke="#d6d2c4" strokeWidth="2" />
+      {[
+        [48, 48],
+        [60, 44],
+        [72, 48],
+        [46, 62],
+        [74, 62],
+        [52, 74],
+        [68, 74],
+      ].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="2.4" fill="#e6e2d6" />
+      ))}
+      <line x1="60" y1="60" x2={nx} y2={ny} stroke="#3a6fd8" strokeWidth="4" strokeLinecap="round" />
+      <text x="60" y="70" textAnchor="middle" fontSize="28" fontWeight="900" fill="#2e8b3a">
+        {strokes}
+      </text>
+    </svg>
   );
 }
 
@@ -464,16 +460,17 @@ function HoleSummary() {
 const POWER_RISE = 1.3;
 
 /**
- * Power: hold the button and the meter climbs to full, then falls back and
- * climbs again; let go to putt at whatever it shows. Slide off the button and
- * let go to cancel (or press Esc).
+ * The one shot control: the dial shows strokes in the middle and power round
+ * the rim. Hold it and the power climbs to full, falls back and climbs again;
+ * let go to putt at whatever it shows. Slide off and let go to cancel (or Esc).
  */
-function PowerBar({ cap }: { cap: number }) {
+function PowerDial({ cap }: { cap: number }) {
   const phase = useGame((s) => s.phase);
   const cpu = useGame((s) => !!s.players[s.current]?.cpu);
   const overview = useGame((s) => s.overview);
   const replaying = useGame((s) => s.replaying);
   const power = useGame((s) => s.power);
+  const strokes = useGame((s) => s.balls[s.current]?.strokes ?? 0);
   const btn = useRef<HTMLButtonElement>(null);
   const active = useRef<number | null>(null);
   const started = useRef(0);
@@ -507,7 +504,8 @@ function PowerBar({ cap }: { cap: number }) {
     };
   }, []);
 
-  if (cpu || overview || replaying || !(phase === "ready" || phase === "aiming")) return null;
+  const canHold = !cpu && !overview && !replaying && (phase === "ready" || phase === "aiming");
+  const aiming = phase === "aiming";
 
   /** The meter while held: up to full, back down, up again... */
   const tick = () => {
@@ -527,66 +525,43 @@ function PowerBar({ cap }: { cap: number }) {
     return e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m;
   };
 
-  return (
-    <>
-      <div className={`power-bar ${cancel ? "cancel" : ""}`}>
-        <div className="label">{phase === "aiming" && !cancel ? `${Math.round(power * 100)}%` : "POWER"}</div>
-        <div className="track">
-          {cap < 1 && <div className="cap" style={{ height: `${(1 - cap) * 100}%` }} />}
-          <div className="shade" style={{ height: `${(1 - Math.max(power, 0)) * 100}%` }} />
-          {phase === "aiming" && <div className="knob" style={{ bottom: `${power * 100}%` }} />}
-        </div>
-      </div>
-      <button
-        ref={btn}
-        className={`power-hold ${phase === "aiming" ? "held" : ""} ${cancel ? "cancel" : ""}`}
-        onContextMenu={(e) => e.preventDefault()}
-        onPointerDown={(e) => {
-          const g = useGame.getState();
-          if (g.phase !== "ready" || active.current !== null) return;
-          active.current = e.pointerId;
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-          started.current = performance.now();
-          cancelRef.current = false;
-          g.setPhase("aiming");
-          tick();
-        }}
-        onPointerMove={(e) => {
-          if (e.pointerId !== active.current) return;
-          const off = offButton(e);
-          if (off !== cancelRef.current) {
-            cancelRef.current = off;
-            setCancel(off);
-          }
-        }}
-        onPointerUp={(e) => {
-          if (e.pointerId === active.current) stop(!cancelRef.current);
-        }}
-        onPointerCancel={(e) => {
-          if (e.pointerId === active.current) stop(false);
-        }}
-      >
-        <span className="power-hold-label">{phase === "aiming" ? (cancel ? "CANCEL" : "LET GO") : "HOLD"}</span>
-        <span className="power-hold-sub">{phase === "aiming" ? "" : "to putt"}</span>
-        {phase === "aiming" && (
-          <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>
-        )}
-      </button>
-    </>
-  );
-}
+  const label = !canHold ? "Strokes" : aiming ? (cancel ? "Cancel" : `${Math.round(power * 100)}%`) : "Hold to putt";
 
-/** Watch your last shot again, from any angle. */
-function ReplayButton() {
-  const phase = useGame((s) => s.phase);
-  const replaying = useGame((s) => s.replaying);
-  const has = useGame((s) => s.replayId > 0);
-  const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
-  const setReplaying = useGame((s) => s.setReplaying);
-  if (replaying || !has || cpuTurn || !(phase === "ready" || phase === "holeDone")) return null;
   return (
-    <button className="btn replay-btn" onClick={() => setReplaying(true)} aria-label="Replay last shot">
-      ⟲ Replay
+    <button
+      ref={btn}
+      className={`dial ${canHold ? "live" : ""} ${aiming ? "held" : ""} ${cancel ? "cancel" : ""}`}
+      disabled={!canHold}
+      aria-label={canHold ? "Hold to build power, let go to putt" : `Strokes: ${strokes}`}
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        const g = useGame.getState();
+        if (!canHold || g.phase !== "ready" || active.current !== null) return;
+        active.current = e.pointerId;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        started.current = performance.now();
+        cancelRef.current = false;
+        g.setPhase("aiming");
+        tick();
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerId !== active.current) return;
+        const off = offButton(e);
+        if (off !== cancelRef.current) {
+          cancelRef.current = off;
+          setCancel(off);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId === active.current) stop(!cancelRef.current);
+      }}
+      onPointerCancel={(e) => {
+        if (e.pointerId === active.current) stop(false);
+      }}
+    >
+      <DialFace strokes={strokes} power={power} cap={cap} dim={cancel} />
+      <span className="dial-label">{label}</span>
+      {aiming && <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>}
     </button>
   );
 }
@@ -622,38 +597,88 @@ function ReplayBar() {
   );
 }
 
-/** Sound (and buzz) on or off; remembered on the device. */
-function SoundButton() {
+/** Everything that isn't the shot itself, tucked behind one button. */
+function OptionsMenu() {
+  const [open, setOpen] = useState(false);
   const [muted, setM] = useState(false);
+  const phase = useGame((s) => s.phase);
+  const overview = useGame((s) => s.overview);
+  const replaying = useGame((s) => s.replaying);
+  const hasReplay = useGame((s) => s.replayId > 0);
+  const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
+  const toggleOverview = useGame((s) => s.toggleOverview);
+  const restartHole = useGame((s) => s.restartHole);
+  const setScorecard = useGame((s) => s.setScorecard);
+  const setReplaying = useGame((s) => s.setReplaying);
   useEffect(() => {
     setM(isMuted());
     return onMuteChange(setM);
   }, []);
+  // Close if a putt starts or a replay takes over.
+  useEffect(() => {
+    if (phase === "aiming" || replaying) setOpen(false);
+  }, [phase, replaying]);
+  if (replaying) return null;
+
+  const canReplay = hasReplay && !cpuTurn && (phase === "ready" || phase === "holeDone");
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+
   return (
-    <button
-      className="btn"
-      onClick={() => {
-        unlockAudio();
-        setMuted(!muted);
-      }}
-      aria-label={muted ? "Sound on" : "Sound off"}
-    >
-      {muted ? "🔇" : "🔊"}
-    </button>
+    <div className="hud-buttons">
+      {overview && (
+        <button className="btn" onClick={toggleOverview}>
+          Back
+        </button>
+      )}
+      <button className={`btn menu-btn ${open ? "open" : ""}`} onClick={() => setOpen((v) => !v)} aria-label="Options" aria-expanded={open}>
+        <span className="menu-icon" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      </button>
+      {open && (
+        <>
+          <div className="options-backdrop" onPointerDown={() => setOpen(false)} />
+          <div className="options-menu" role="menu">
+            {canReplay && (
+              <button role="menuitem" onClick={pick(() => setReplaying(true))}>
+                <span>⟲</span> Replay last shot
+              </button>
+            )}
+            <button role="menuitem" onClick={pick(toggleOverview)}>
+              <span>🗺️</span> {overview ? "Back to ball" : "Overview"}
+            </button>
+            <button role="menuitem" onClick={pick(() => setScorecard(true))}>
+              <span>📋</span> Scorecard
+            </button>
+            <button role="menuitem" onClick={pick(restartHole)}>
+              <span>↺</span> Restart hole
+            </button>
+            <button
+              role="menuitem"
+              onClick={() => {
+                unlockAudio();
+                setMuted(!muted);
+              }}
+            >
+              <span>{muted ? "🔇" : "🔊"}</span> Sound {muted ? "off" : "on"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
-  const power = useGame((s) => s.power);
   const toast = useGame((s) => s.toast);
-  const overview = useGame((s) => s.overview);
-  const toggleOverview = useGame((s) => s.toggleOverview);
-  const restartHole = useGame((s) => s.restartHole);
   const showScorecard = useGame((s) => s.showScorecard);
-  const setScorecard = useGame((s) => s.setScorecard);
-  const strokes = useGame((s) => s.balls[s.current]?.strokes ?? 0);
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
   const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
@@ -682,19 +707,7 @@ export default function Hud() {
         )}
       </div>
 
-      <div className="hud-buttons">
-        <ReplayButton />
-        <button className="btn" onClick={toggleOverview} aria-label="Overview">
-          {overview ? "Back" : "Overview"}
-        </button>
-        <button className="btn" onClick={restartHole} aria-label="Restart hole">
-          Restart
-        </button>
-        <button className="btn" onClick={() => setScorecard(true)} aria-label="Scorecard">
-          Card
-        </button>
-        <SoundButton />
-      </div>
+      <OptionsMenu />
 
       {fogged && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (
         <div className="fog-overlay">
@@ -708,8 +721,7 @@ export default function Hud() {
           <span>🧊 FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
-      <StrokeDial strokes={strokes} power={power} cap={frozen ? FREEZE_CAP : 1} />
-      <PowerBar cap={frozen ? FREEZE_CAP : 1} />
+      <PowerDial cap={frozen ? FREEZE_CAP : 1} />
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
@@ -718,12 +730,6 @@ export default function Hud() {
       )}
       <PowerTray />
       <ReplayBar />
-
-      {phase === "ready" && !overview && strokes === 0 && !player.cpu && (
-        <div className="hint">
-          Turn the view (or drag out from the ball) to aim · hold HOLD to build power, let go to putt
-        </div>
-      )}
 
       {toast && phase !== "holeDone" && (
         <div key={toast.id} className="toast">
