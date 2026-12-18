@@ -21,6 +21,7 @@ import {
   REST_TIME,
   PHYSICS_STEP,
 } from "./constants";
+import { stepTrails } from "./powerFx";
 import { ballCollisions, clearImpact, fellOff, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 
@@ -571,6 +572,8 @@ export function TurnReferee() {
     if (all.length > 1) ballCollisions(all, PHYSICS_STEP);
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
+    // Fire and glue trails: lay new patches, scorch / stick anyone who rolls into one.
+    if (g.phase !== "menu") stepTrails(PHYSICS_STEP);
     if (g.phase !== "rolling" && g.phase !== "effect") {
       quiet.current = 0;
       return;
