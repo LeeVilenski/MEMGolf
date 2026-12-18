@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import { useGame } from "./store";
-import { ballInCart, gameRefs, runtime } from "./refs";
+import { KEG_GONE, ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, isObstacleCollider } from "./groups";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleNormal } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -56,23 +56,25 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     return;
   }
+  const flight = c.flight ?? CANNON_FLIGHT;
+  const arc = c.arc ?? CANNON_ARC;
   if (c.t === dt || c.t - dt < 0) {
-    useGame.getState().showToast("💥 BANG!");
-    gameRefs.cannonFired = gameRefs.physTime;
+    useGame.getState().showToast(c.keg ? "💥 KABOOM!" : "💥 BANG!");
+    if (!c.keg) gameRefs.cannonFired = gameRefs.physTime;
     play("bang");
-    addShake(0.3);
+    addShake(c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
   const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
-  const u = Math.min(1, c.t / CANNON_FLIGHT);
+  const u = Math.min(1, c.t / flight);
   const at = (k: number) => ({
     x: c.from.x + (end.x - c.from.x) * k,
-    y: c.from.y + (end.y - c.from.y) * k + CANNON_ARC * 4 * k * (1 - k),
+    y: c.from.y + (end.y - c.from.y) * k + arc * 4 * k * (1 - k),
     z: c.from.z + (end.z - c.from.z) * k,
   });
   const p = at(u);
   const q = at(Math.min(1, u + 0.01));
-  const k = 1 / (0.01 * CANNON_FLIGHT);
+  const k = 1 / (0.01 * flight);
   b.setTranslation(p, true);
   b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
   if (u >= 1) {
@@ -201,16 +203,12 @@ export default function Ball({ player }: { player: number }) {
   const big = !!fx?.big;
   const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
-  const { world, rapier } = useRapier();
-  /** Is the ball touching a wall, post, door or cart (rather than just the floor)? */
-  const nearObstacle = useMemo(() => {
-    const rot = { x: 0, y: 0, z: 0, w: 1 };
-    return (p: { x: number; y: number; z: number }, r: number) => {
-      const shape = new rapier.Ball(r + 0.05);
-      const own = body.current ?? undefined;
-      return !!world.intersectionWithShape(p, rot, shape, undefined, undefined, undefined, own as never, isObstacleCollider as never);
-    };
-  }, [world, rapier]);
+  const { world } = useRapier();
+  /** Is the ball touching a wall, post, door or cart (rather than just the floor)? Which way does its face point? */
+  const nearObstacle = useMemo(
+    () => (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(world as never, p, r, body.current ?? undefined),
+    [world],
+  );
 
   /** Clack off walls, posts and doors: louder the harder it hits. */
   const onWall = (speed: number) => {
@@ -378,7 +376,17 @@ export default function Ball({ player }: { player: number }) {
     const event = stepBallRules(
       b,
       rt,
-      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime, nearObstacle, nearBall, onWall },
+      {
+        hole,
+        radius,
+        cupPull: g.cupPull[player] ?? 1,
+        riding,
+        time: gameRefs.physTime,
+        nearObstacle,
+        nearBall,
+        onWall,
+        kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
+      },
       delta,
     );
     if (event === "washed") {
@@ -404,6 +412,11 @@ export default function Ball({ player }: { player: number }) {
       addShake(0.15);
       buzz(40);
     }
+    if (event === "grazed") {
+      g.showToast("💨 Took a bullet — still rolling!");
+      play("bang", 0.4);
+      buzz(20);
+    }
     if (event === "cannon") {
       const gun = hole.pieces.find((p) => p.kind === "cannon");
       if (gun && gun.kind === "cannon") {
@@ -412,6 +425,13 @@ export default function Ball({ player }: { player: number }) {
         g.showToast("🔫 Loaded...");
         return;
       }
+    }
+    if (event === "keg") {
+      // Up goes the keg, and the ball with it: a short, high lob into the cup.
+      const t = b.translation();
+      gameRefs.kegBlown = gameRefs.physTime;
+      rt.cannon = { t: -0.06, from: { x: t.x, y: t.y + 0.1, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.5, arc: 3.4, keg: true };
+      return;
     }
     if (event === "pad") {
       g.showToast("🦘 Boing!");

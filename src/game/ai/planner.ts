@@ -20,8 +20,8 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
-import { isObstacleCollider } from "../groups";
+import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, keepEntry, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
 type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World }; Ball: new (r: number) => unknown };
@@ -74,10 +74,12 @@ export interface SimExtras {
   time0: number;
   /** Crates still on the course that this CPU has room to pick up. */
   crates: [number, number, number][];
+  /** Testing aid: if given, the ball's path is written here (every 20 ms). */
+  trace?: [number, number, number][];
 }
 
 /** Run one putt in a fresh copy of the world. Uses the same ball rules as the game. */
-function simulate(
+export function simulate(
   rapier: RapierNS,
   snapshot: Uint8Array,
   handle: number,
@@ -130,9 +132,7 @@ function simulate(
     b.setLinvel({ x: c.dx * speed0, y: 0, z: c.dz * speed0 }, true);
     b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
     const st = newRuleState();
-    const rot = { x: 0, y: 0, z: 0, w: 1 };
-    const nearObstacle = (p: { x: number; y: number; z: number }, r: number) =>
-      !!w.intersectionWithShape(p, rot, new rapier.Ball(r + 0.05) as never, undefined, undefined, undefined, b as never, isObstacleCollider as never);
+    const nearObstacle = (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(w as never, p, r, b);
     let rollTime = 0;
     let rest = 0;
     let crate = false;
@@ -160,14 +160,14 @@ function simulate(
       );
       if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
-      if (ev === "cannon") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      if (ev === "cannon" || ev === "keg") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();
         const loc = cartLocal(c.piece, cp, pos);
         if (overCart(loc)) {
           const v = b.linvel();
-          if (Math.hypot(v.x, v.z) > 0.4) c.entry = { x: v.x, z: v.z };
+          if (keepEntry(c.entry, v)) c.entry = { x: v.x, z: v.z };
         }
         if (inCart(loc)) {
           rollTime = 0.1;
@@ -203,6 +203,7 @@ function simulate(
       } else rest = 0;
 
       simT += PHYSICS_STEP;
+      if (extras.trace && s % 2 === 0) extras.trace.push([pos.x, pos.y, pos.z]);
       if (kb.length) placeKin(simT, false);
       w.step();
     }

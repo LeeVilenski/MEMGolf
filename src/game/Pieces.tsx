@@ -7,6 +7,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
+  CoefficientCombineRule,
   CuboidCollider,
   CylinderCollider,
   RigidBody,
@@ -420,12 +421,12 @@ export function RampBase({ piece }: { piece: StripPiece }) {
 /** A curved (optionally banked) plank or felt ribbon, with optional lips along the edges. */
 export function Path({ piece }: { piece: PathPiece }) {
   const { top, lips, visual, skirt, legs } = useMemo(() => {
-    const { pts, right, slope } = pathSamples(piece);
-    const hw = piece.width / 2;
+    const { pts, right, slope, half } = pathSamples(piece);
     const lip = piece.lip ?? 0;
     const L: THREE.Vector3[] = [];
     const R: THREE.Vector3[] = [];
     pts.forEach((c, i) => {
+      const hw = half[i];
       const tb = slope[i] * hw;
       L.push(new THREE.Vector3(c.x - right[i].x * hw, c.y - tb, c.z - right[i].y * hw));
       R.push(new THREE.Vector3(c.x + right[i].x * hw, c.y + tb, c.z + right[i].y * hw));
@@ -466,7 +467,7 @@ export function Path({ piece }: { piece: PathPiece }) {
       if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
       vv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
       if (piece.style === "felt") uv.push(L[i].x, -L[i].z, R[i].x, -R[i].z);
-      else uv.push(-hw, run, hw, run);
+      else uv.push(-half[i], run, half[i], run);
     }
     vis.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
     vis.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -524,8 +525,10 @@ export function Path({ piece }: { piece: PathPiece }) {
         {lips && (
           <TrimeshCollider
             args={[lips.vertices, lips.indices] as [Float32Array, Uint32Array]}
-            restitution={0.5}
-            friction={0.2}
+            restitution={0.3}
+            // Polished guides: a ball runs along them without scrubbing off pace.
+            friction={0}
+            frictionCombineRule={CoefficientCombineRule.Min}
             collisionGroups={OBSTACLE_GROUPS}
           />
         )}

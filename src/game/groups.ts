@@ -21,3 +21,32 @@ export function isObstacleCollider(c: { collisionGroups(): number; isSensor(): b
   const member = c.collisionGroups() >>> 16;
   return member !== SURFACE_MEMBER && member !== BALL_MEMBER;
 }
+
+/** The bits of a Rapier world an obstacle probe needs. */
+interface ProbeWorld {
+  projectPoint(
+    point: { x: number; y: number; z: number },
+    solid: boolean,
+    filterFlags?: number,
+    filterGroups?: number,
+    filterExcludeCollider?: never,
+    filterExcludeRigidBody?: never,
+    filterPredicate?: never,
+  ): { point: { x: number; y: number; z: number } } | null;
+}
+
+/**
+ * Is a wall, post, door or cart touching a ball of radius r at p? Returns the
+ * face's normal on the ground plane (towards the ball), {0, 0} if the ball's
+ * centre is inside it, or null if nothing is touching.
+ */
+export function obstacleNormal(world: ProbeWorld, p: { x: number; y: number; z: number }, r: number, own?: unknown) {
+  const hit = world.projectPoint(p, true, undefined, undefined, undefined, own as never, isObstacleCollider as never);
+  if (!hit) return null;
+  const dx = p.x - hit.point.x;
+  const dy = p.y - hit.point.y;
+  const dz = p.z - hit.point.z;
+  if (Math.hypot(dx, dy, dz) > r + 0.05) return null;
+  const h = Math.hypot(dx, dz);
+  return h > 1e-4 ? { x: dx / h, z: dz / h } : { x: 0, z: 0 };
+}

@@ -6,7 +6,8 @@ import { useRapier } from "@react-three/rapier";
 import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
-import { ShotPlanner, type Result } from "./planner";
+import { ShotPlanner, simulate, type Result } from "./planner";
+import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
 import { BALL_RADIUS, FREEZE_CAP } from "../constants";
@@ -41,6 +42,28 @@ export default function CpuController() {
   const { world, rapier } = useRapier();
   const hole = useGame((s) => s.hole);
   const nav = useMemo<NavField>(() => buildNavField(hole), [hole]);
+  // Testing aid: window.__memgolf.sim(dx, dz, power, trace?) plays a practice
+  // putt for the current ball in a copy of the world, as the CPUs do.
+  useEffect(() => {
+    const w = window as unknown as { __memgolf?: Record<string, unknown> };
+    w.__memgolf = w.__memgolf ?? {};
+    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number } = {}) => {
+      const g = useGame.getState();
+      const rb = gameRefs.balls.get(g.current)?.body;
+      if (!rb) return null;
+      const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
+      const trace: [number, number, number][] | undefined = opts.trace ? [] : undefined;
+      const l = Math.hypot(dx, dz) || 1;
+      const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, {
+        others: [],
+        radius: BALL_RADIUS,
+        time0: gameRefs.physTime + (opts.lead ?? 0),
+        crates: [],
+        trace,
+      });
+      return { ...r, trace };
+    };
+  }, [world, rapier, hole]);
   const st = useRef({
     stage: "idle" as Stage,
     t: 0,

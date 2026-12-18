@@ -509,3 +509,54 @@ export function shingleTexture() {
     }
   });
 }
+
+/** Barrel staves: vertical boards (u round the barrel, 12 staves per repeat) with grain and dark joins. */
+export function staveTexture() {
+  return canvasTexture("staves", 384, 128, (ctx) => {
+    const tones = ["#93542a", "#86491f", "#9c5c2e", "#7f4520", "#8d5026", "#985a2b"];
+    const w = 384 / 12;
+    for (let i = 0; i < 12; i++) {
+      const x = i * w;
+      ctx.fillStyle = tones[(i * 5) % tones.length];
+      ctx.fillRect(x, 0, w, 128);
+      // Grain running up the stave.
+      ctx.strokeStyle = "rgba(60, 28, 10, 0.25)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g < 3; g++) {
+        const gx = x + 6 + g * 9 + ((i * 7 + g * 3) % 5);
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        for (let y = 0; y <= 128; y += 16) ctx.lineTo(gx + Math.sin(y / 23 + i + g) * 1.5, y);
+        ctx.stroke();
+      }
+      // Lighter worn edge and a dark join to the next stave.
+      ctx.fillStyle = "rgba(255, 220, 170, 0.12)";
+      ctx.fillRect(x + 2, 0, 3, 128);
+      ctx.fillStyle = "#3d1f0c";
+      ctx.fillRect(x + w - 2, 0, 2, 128);
+    }
+  });
+}
+
+/** Barrel head: boards across a disc, with a dark ring for the chime. */
+export function barrelHeadTexture() {
+  return canvasTexture("barrelhead", 128, 128, (ctx) => {
+    const tones = ["#a0602f", "#93552a", "#a96834", "#8e5226"];
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = tones[i];
+      ctx.fillRect(i * 32, 0, 32, 128);
+      ctx.fillStyle = "#4a2610";
+      ctx.fillRect(i * 32 + 30, 0, 2, 128);
+    }
+    // Bung hole.
+    ctx.fillStyle = "#2a1508";
+    ctx.beginPath();
+    ctx.arc(84, 64, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#3a1d0b";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(64, 64, 59, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}

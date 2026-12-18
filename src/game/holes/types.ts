@@ -52,7 +52,10 @@ export interface StripPiece {
 export interface PathPiece {
   kind: "path";
   points: Vec3[];
+  /** Width (the widest it gets, if `widths` is given). */
   width: number;
+  /** Optional width at each point (eases between them), for a path that flares out. */
+  widths?: number[];
   /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
   bank?: number;
   style?: "felt" | "plank";
@@ -259,6 +262,37 @@ export interface CannonPiece {
   muzzle: Vec3;
 }
 
+/**
+ * A powder keg: touch it and it blows, lobbing the ball that set it off in a
+ * high arc straight into the cup. It's gone for a few seconds afterwards.
+ */
+export interface KegPiece {
+  kind: "keg";
+  at: Vec3;
+  radius: number;
+}
+
+/**
+ * A gusty lane: big fans at each end take turns blowing along it, in step with
+ * the tumbleweed that rolls along the same lane (same from/to/period/phase as
+ * its mover). A rolling ball in the lane is pushed the way the wind blows.
+ */
+export interface WindPiece {
+  kind: "wind";
+  from: Vec3;
+  to: Vec3;
+  /** Width of the windy strip across the lane. */
+  width: number;
+  /** How far past each end of the lane the wind still reaches. */
+  overhang?: number;
+  period: number;
+  phase?: number;
+  /** Push on the ball (units/s²) at the height of a gust. */
+  strength: number;
+  /** Where the fans stand (one beyond each end), on the ground. */
+  fans: [Vec3, Vec3];
+}
+
 /** Purely decorative (no collision). */
 export interface DecorPiece {
   kind: "decor";
@@ -330,6 +364,8 @@ export type Piece =
   | BuildingPiece
   | RevolverPiece
   | CannonPiece
+  | KegPiece
+  | WindPiece
   | DecorPiece;
 
 export interface HoleDef {

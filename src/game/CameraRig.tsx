@@ -143,6 +143,7 @@ export default function CameraRig() {
   const delta = useMemo(() => new THREE.Vector3(), []);
   const goalCam = useMemo(() => new THREE.Vector3(), []);
   const goalTarget = useMemo(() => new THREE.Vector3(), []);
+  const fwd = useMemo(() => new THREE.Vector3(), []);
   const scene = useThree((s) => s.scene);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
@@ -308,6 +309,20 @@ export default function CameraRig() {
       delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
       controls.target.add(delta);
       camera.position.add(delta);
+    } else if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
+      // Lining up a shot: however the player turns the view, it turns about the
+      // ball. The point it orbits is kept just ahead of the ball along the line
+      // the camera faces, so the ball stays dead centre-bottom and the shot
+      // (which goes the way the camera faces) runs straight up the screen
+      // from it, with the golfer facing the same way.
+      camera.getWorldDirection(fwd);
+      const l = Math.hypot(fwd.x, fwd.z);
+      if (l > 1e-3) {
+        goalTarget.set(ballPos.x + (fwd.x / l) * LOOK_AHEAD, ballPos.y + 0.9, ballPos.z + (fwd.z / l) * LOOK_AHEAD);
+        delta.copy(goalTarget).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 10));
+        controls.target.add(delta);
+        camera.position.add(delta);
+      }
     }
     controls.update();
   });

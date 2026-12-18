@@ -10,7 +10,7 @@ import { PALETTE, toon } from "./materials";
 import { gameRefs, runtime } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
-import { CART, cartRelease } from "./ballRules";
+import { CART, cartRelease, keepEntry } from "./ballRules";
 
 // Cart dimensions (local: x along the track, z across it, origin at the top-centre / rim).
 const { L, W, H, T } = CART;
@@ -91,8 +91,8 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
       // Arriving over the rim: remember how it was travelling.
       if (over && tmp.y > -0.05 && tmp.y < 0.45) {
         const v = bb.linvel();
-        if (Math.hypot(v.x, v.z) > 0.4) entry.current.set(p, { x: v.x, z: v.z });
-      }
+        if (keepEntry(entry.current.get(p), v)) entry.current.set(p, { x: v.x, z: v.z });
+      } else if (!over) entry.current.delete(p);
       if (Math.abs(tmp.x) < L / 2 - T && Math.abs(tmp.z) < W / 2 - T && tmp.y < 0.02 && tmp.y > -H - 0.05) {
         insidePlayer = p;
         ball = bb;

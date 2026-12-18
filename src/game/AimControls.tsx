@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { BALL_RADIUS, GRAB_RADIUS_PX } from "./constants";
+import { groundAt } from "./ballRules";
 
 type Controls = { enabled: boolean } | null;
 
@@ -162,13 +163,31 @@ export function AimArrow() {
         : null);
     if (!aim || !b || st.effects[st.current]?.fogged || st.replaying) {
       g.visible = false;
+      if (dots.current) dots.current.visible = false;
       return;
     }
     g.visible = true;
     const p = b.translation();
-    g.position.set(p.x, p.y - BALL_RADIUS + 0.03, p.z);
-    g.rotation.set(0, Math.atan2(aim.x, aim.z), 0);
     const len = 0.5 + aim.power * 3.2;
+    // Lie along the ground ahead: tilt up a slope (or down one) so the arrow
+    // never disappears into a rising ramp, and drop each dot onto the surface.
+    const hole = st.hole;
+    const base = p.y - BALL_RADIUS;
+    const g0 = groundAt(hole, p.x, p.z, base + 0.15);
+    const ground0 = Math.abs(g0 - base) < 0.2 ? g0 : base;
+    const reach = BALL_RADIUS + len + 0.4;
+    let pitch = -Infinity;
+    for (let i = 1; i <= 8; i++) {
+      const d = (reach * i) / 8;
+      const gy = groundAt(hole, p.x + aim.x * d, p.z + aim.z * d, ground0 + 0.25 + d * 0.9);
+      // Ignore drops off an edge: only the slope it's actually lying on.
+      if (gy < ground0 - d * 0.9) continue;
+      pitch = Math.max(pitch, Math.atan2(gy - ground0, d));
+    }
+    if (!Number.isFinite(pitch)) pitch = 0;
+    pitch = Math.max(-0.45, Math.min(0.75, pitch));
+    g.position.set(p.x, ground0 + 0.03, p.z);
+    g.rotation.set(-pitch, Math.atan2(aim.x, aim.z), 0, "YXZ");
     mat.color.copy(low).lerp(high, aim.power);
     if (shaft.current) {
       shaft.current.scale.set(1, 1, len);
@@ -179,10 +198,35 @@ export function AimArrow() {
       glow.current.scale.set(1, 1, len + 0.4);
       glow.current.position.set(0, -0.005, BALL_RADIUS + (len + 0.4) / 2);
     }
-    if (dots.current) dots.current.position.set(0, 0, BALL_RADIUS + len + 0.45);
+    const ds = dots.current;
+    if (ds) {
+      ds.visible = true;
+      let prev = ground0 + Math.tan(pitch) * (BALL_RADIUS + len + 0.2);
+      let stop = false;
+      ds.children.forEach((dot, i) => {
+        const d = BALL_RADIUS + len + 0.45 + i * 0.35;
+        const x = p.x + aim.x * d;
+        const z = p.z + aim.z * d;
+        const gy = groundAt(hole, x, z, prev + 0.5);
+        // Off the edge of the course: the guide stops there.
+        if (gy < prev - 0.5) stop = true;
+        dot.visible = !stop;
+        if (stop) return;
+        prev = gy;
+        dot.position.set(x, gy + 0.035, z);
+      });
+    }
   });
 
   return (
+    <>
+    <group ref={dots} visible={false} userData={{ noFade: true }}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={i} material={dotMat} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.05, 8]} />
+        </mesh>
+      ))}
+    </group>
     <group ref={group} visible={false} userData={{ noFade: true }}>
       <mesh ref={glow} material={glowMat}>
         <boxGeometry args={[0.5, 0.01, 1]} />
@@ -193,13 +237,7 @@ export function AimArrow() {
       <mesh ref={head} material={mat} rotation={[Math.PI / 2, 0, 0]}>
         <coneGeometry args={[0.26, 0.4, 3]} />
       </mesh>
-      <group ref={dots}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <mesh key={i} position={[0, 0, i * 0.35]} material={dotMat} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[0.05, 8]} />
-          </mesh>
-        ))}
-      </group>
     </group>
+    </>
   );
 }
