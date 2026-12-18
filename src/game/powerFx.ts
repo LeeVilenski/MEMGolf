@@ -154,11 +154,11 @@ export interface TrailPatch {
   born: number;
 }
 
-/** A new patch every this many units the ball rolls. */
-const TRAIL_SPACING = 0.13;
-/** How far from a patch's centre it reaches (plus the ball's own radius). */
-export const TRAIL_RADIUS = 0.13;
-const MAX_PATCHES = 900;
+/** How far from a patch's centre it reaches (plus the ball's own radius). Glue is a thinner line. */
+export const TRAIL_RADIUS: Record<TrailKind, number> = { fire: 0.13, glue: 0.075 };
+/** A new patch every this many units the ball rolls (close enough that the line never breaks). */
+const TRAIL_SPACING: Record<TrailKind, number> = { fire: 0.13, glue: 0.07 };
+const MAX_PATCHES = 1600;
 /** After a ball is blasted out of the fire, it can't be blasted again for this long. */
 const FIRE_COOLDOWN = 0.8;
 /** Glue drag (per second): a fast ball stops in a few hand-widths. */
@@ -216,11 +216,12 @@ export function stepTrails(dt: number) {
         continue;
       }
       const d = Math.hypot(ground.x - last.x, ground.z - last.z);
-      if (d < TRAIL_SPACING) continue;
+      const step = TRAIL_SPACING[kind];
+      if (d < step) continue;
       // Fill the gap evenly, so a fast ball still leaves an unbroken trail.
-      const n = Math.floor(d / TRAIL_SPACING);
+      const n = Math.floor(d / step);
       for (let i = 1; i <= n; i++) {
-        const k = (i * TRAIL_SPACING) / d;
+        const k = (i * step) / d;
         trails.push({
           kind,
           owner: p,
@@ -230,7 +231,7 @@ export function stepTrails(dt: number) {
           born: now,
         });
       }
-      const k = (n * TRAIL_SPACING) / d;
+      const k = (n * step) / d;
       lastDrop.set(key, { x: last.x + (ground.x - last.x) * k, y: last.y + (ground.y - last.y) * k, z: last.z + (ground.z - last.z) * k });
     }
   }
@@ -244,11 +245,11 @@ export function stepTrails(dt: number) {
     const cool = (fireCooldown.get(p) ?? 0) - dt;
     fireCooldown.set(p, cool);
     const t = b.translation();
-    const reach = TRAIL_RADIUS + rt.radius;
     let onFire = false;
     let onGlue = false;
     for (const q of trails) {
       if (q.owner === p) continue;
+      const reach = TRAIL_RADIUS[q.kind] + rt.radius;
       if (Math.abs(t.x - q.x) > reach || Math.abs(t.z - q.z) > reach) continue;
       const above = t.y - rt.radius - q.y;
       if (above < -0.15 || above > 0.12) continue;

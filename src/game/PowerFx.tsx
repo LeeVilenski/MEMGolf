@@ -300,7 +300,7 @@ function Auras() {
   );
 }
 
-const MAX_DRAWN = 900;
+const MAX_DRAWN = 1200;
 
 /**
  * Fire and glue trails left on the ground: flickering flames over a scorched
@@ -313,9 +313,9 @@ function Trails() {
   const glue = useRef<THREE.InstancedMesh>(null);
   const flameGeo = useMemo(() => new THREE.ConeGeometry(0.075, 0.3, 6, 1, true).translate(0, 0.15, 0), []);
   const coreGeo = useMemo(() => new THREE.ConeGeometry(0.04, 0.17, 5, 1, true).translate(0, 0.085, 0), []);
-  const discGeo = useMemo(() => new THREE.CircleGeometry(TRAIL_RADIUS, 14).rotateX(-Math.PI / 2), []);
+  const discGeo = useMemo(() => new THREE.CircleGeometry(TRAIL_RADIUS.fire, 14).rotateX(-Math.PI / 2), []);
   /** A squashed dome: a glossy blob of glue. */
-  const blobGeo = useMemo(() => new THREE.SphereGeometry(TRAIL_RADIUS * 1.15, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1), []);
+  const blobGeo = useMemo(() => new THREE.SphereGeometry(TRAIL_RADIUS.glue * 1.1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.3, 1), []);
   const flameMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     [],
@@ -331,13 +331,13 @@ function Trails() {
   const glueMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#f2a90f",
-        emissive: "#8a4f00",
-        emissiveIntensity: 0.45,
-        roughness: 0.08,
-        metalness: 0.15,
+        color: "#ffffff",
+        emissive: "#d8dde2",
+        emissiveIntensity: 0.25,
+        roughness: 0.12,
+        metalness: 0,
         transparent: true,
-        opacity: 0.93,
+        opacity: 0.95,
       }),
     [],
   );
@@ -382,7 +382,7 @@ function Trails() {
         q.setFromEuler(e);
         pos.set(p.x, p.y - 0.004, p.z);
         const wobble = 1 + 0.05 * Math.sin(t * 3 + seed * 4);
-        scl.set(life * wobble * (0.9 + 0.25 * Math.abs(Math.sin(seed * 3))), 1, life * wobble);
+        scl.set(life * wobble * (0.9 + 0.2 * Math.abs(Math.sin(seed * 3))), 1, life * wobble);
         m.compose(pos, q, scl);
         glue.current?.setMatrixAt(ng, m);
         ng++;
