@@ -70,6 +70,38 @@ export function clearImpact(st: RuleState) {
 
 const pathCache = new WeakMap<PathPiece, { pts: THREE.Vector3[]; right: THREE.Vector2[]; slope: number[] }>();
 
+/** Monotone cubic interpolation (Fritsch–Carlson) through (xs, ys): no overshoot. */
+function monotoneCurve(xs: number[], ys: number[]) {
+  const n = xs.length;
+  const d: number[] = [];
+  for (let k = 0; k + 1 < n; k++) d.push((ys[k + 1] - ys[k]) / Math.max(1e-6, xs[k + 1] - xs[k]));
+  const m = ys.map((_, k) => (k === 0 ? d[0] : k === n - 1 ? d[n - 2] : d[k - 1] * d[k] <= 0 ? 0 : (d[k - 1] + d[k]) / 2));
+  for (let k = 0; k + 1 < n; k++) {
+    if (Math.abs(d[k]) < 1e-9) {
+      m[k] = 0;
+      m[k + 1] = 0;
+      continue;
+    }
+    const a = m[k] / d[k];
+    const b = m[k + 1] / d[k];
+    const h = a * a + b * b;
+    if (h > 9) {
+      const t = 3 / Math.sqrt(h);
+      m[k] = t * a * d[k];
+      m[k + 1] = t * b * d[k];
+    }
+  }
+  return (x: number) => {
+    let k = 0;
+    while (k < n - 2 && x > xs[k + 1]) k++;
+    const h = Math.max(1e-6, xs[k + 1] - xs[k]);
+    const t = Math.max(0, Math.min(1, (x - xs[k]) / h));
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[k] + (t3 - 2 * t2 + t) * h * m[k] + (-2 * t3 + 3 * t2) * ys[k + 1] + (t3 - t2) * h * m[k + 1];
+  };
+}
+
 /**
  * Evenly spaced samples along a curved path, with the right-hand vector and
  * cross-slope (tan of the bank) at each. The bank fades in and out over the
@@ -78,13 +110,29 @@ const pathCache = new WeakMap<PathPiece, { pts: THREE.Vector3[]; right: THREE.Ve
 export function pathSamples(p: PathPiece) {
   let hit = pathCache.get(p);
   if (hit) return hit;
+  // The line on the ground is a smooth curve through the points; the height
+  // along it is a monotone curve (it never dips below or rises above the
+  // heights it's given), so a path laid level on a floor stays level right up
+  // to where it starts to climb, instead of sagging under the felt or lifting off it.
   const curve = new THREE.CatmullRomCurve3(
-    p.points.map((q) => new THREE.Vector3(...q)),
+    p.points.map((q) => new THREE.Vector3(q[0], 0, q[2])),
     false,
     "centripetal",
   );
   const n = Math.max(8, Math.ceil(curve.getLength() / 0.12));
   const pts = curve.getSpacedPoints(n);
+  const total = curve.getLength();
+  let from = 0;
+  const knots = p.points.map((q, j) => {
+    if (j === 0) return 0;
+    if (j === p.points.length - 1) return total;
+    let best = from;
+    for (let i = from; i <= n; i++) if ((pts[i].x - q[0]) ** 2 + (pts[i].z - q[2]) ** 2 < (pts[best].x - q[0]) ** 2 + (pts[best].z - q[2]) ** 2) best = i;
+    from = best;
+    return (best / n) * total;
+  });
+  const height = monotoneCurve(knots, p.points.map((q) => q[1]));
+  pts.forEach((q, i) => (q.y = height((i / n) * total)));
   const right = pts.map((_, i) => {
     const a = pts[Math.max(0, i - 1)];
     const b = pts[Math.min(pts.length - 1, i + 1)];
@@ -94,9 +142,14 @@ export function pathSamples(p: PathPiece) {
     return new THREE.Vector2(-dz / l, dx / l);
   });
   const tb = Math.tan(p.bank ?? 0);
+  // The bank eases in from each end (over a fifth of the path by default), after
+  // any untilted run where the path lies on a floor.
+  const L = curve.getLength();
+  const [u0, u1] = p.unbanked ?? [0, 0];
+  const ease = p.unbanked ? Math.min(1, 0.2 * L) : 0.2 * L;
   const slope = pts.map((_, i) => {
-    const t = i / (pts.length - 1);
-    const e = Math.min(1, t / 0.2, (1 - t) / 0.2);
+    const s = (i / (pts.length - 1)) * L;
+    const e = Math.max(0, Math.min(1, (s - u0) / ease, (L - s - u1) / ease));
     return tb * e * e * (3 - 2 * e);
   });
   hit = { pts, right, slope };
@@ -126,7 +179,11 @@ export function stripSloped(p: StripPiece) {
  */
 export function stripRise(p: StripPiece, t: number) {
   if (!stripSloped(p)) return t;
-  const len = Math.hypot(p.to[0] - p.from[0], p.to[2] - p.from[2]) || 1;
+  const full = Math.hypot(p.to[0] - p.from[0], p.to[2] - p.from[2]) || 1;
+  // Level run-outs at the ends (see StripPiece.flat): the climb happens in between.
+  const f = Math.min(p.flat ?? 0, full * 0.45);
+  const len = full - 2 * f;
+  if (f > 0) t = Math.max(0, Math.min(1, (t * full - f) / len));
   const b = Math.min(0.3, 1.1 / len);
   if (p.launch) {
     const m = 1 / (1 - b / 2);

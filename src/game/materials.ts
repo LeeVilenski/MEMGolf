@@ -57,3 +57,19 @@ export const PALETTE = {
   flag: "#c0392b",
   ball: "#fffdf6",
 };
+
+const surfaceCache = new Map<string, THREE.MeshToonMaterial>();
+
+/**
+ * Shared, two-sided toon material for a playing surface whose UVs are in
+ * world units (felt: u = x, v = -z, so the chequers line up across every
+ * floor and ramp; planks: u across the walk, v along it).
+ */
+export function surfaceMaterial(key: string, map: () => THREE.Texture) {
+  let m = surfaceCache.get(key);
+  if (!m) {
+    m = new THREE.MeshToonMaterial({ map: map(), gradientMap: toonGradient(), side: THREE.DoubleSide });
+    surfaceCache.set(key, m);
+  }
+  return m;
+}

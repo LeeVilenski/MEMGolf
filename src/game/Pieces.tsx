@@ -15,6 +15,7 @@ import {
   type RapierRigidBody,
 } from "@react-three/rapier";
 import type {
+  HoleDef,
   BuildingPiece,
   DoorPiece,
   DustDevilPiece,
@@ -25,15 +26,27 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
-import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
-import { bandTexture, boardsTexture, checkerTexture, repeated, sandTexture, shingleTexture, sidingTexture, signTexture } from "./textures";
+import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
+import {
+  bandTexture,
+  boardsTexture,
+  checkerTexture,
+  plankTexture,
+  repeated,
+  sandTexture,
+  shingleTexture,
+  sidingTexture,
+  signTexture,
+  wearTexture,
+} from "./textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { devilAt, pathSamples, pointInPoly, sandDepth } from "./ballRules";
+import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 
-const FLOOR_THICKNESS = 0.5;
+/** Planks are drawn this far above their collider, so they never flicker against felt they lie on. */
+export const PLANK_LIFT = 0.004;
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 /** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
@@ -292,15 +305,15 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
-    let top: ReturnType<typeof meshArrays> | null = null;
+    let top: ReturnType<typeof meshArrays>;
     let wall: ReturnType<typeof meshArrays> | null = null;
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
-    if (hasCup || piece.shape || bunkers.length) {
-      top = gridTop(
-        shape.getPoints(48),
-        shape.holes.map((h) => h.getPoints(48)),
-      );
-    }
+    // Always a surface mesh, never a box: where two boxes meet, the corner of
+    // the next one catches a rolling ball and kicks it up.
+    top = gridTop(
+      shape.getPoints(48),
+      shape.holes.map((h) => h.getPoints(48)),
+    );
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
@@ -313,11 +326,17 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
     let topMat: THREE.Material;
-    if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: repeated(boardsTexture(), 0.5, 0.5), gradientMap });
+    // Texture coordinates are relative to the floor's centre: shift them back to
+    // world units so chequers and boards line up across neighbouring floors and ramps.
+    const worldAligned = (t: THREE.Texture, r: number) => {
+      t.offset.set(cx * r, -cz * r);
+      return t;
+    };
+    if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
-    else topMat = new THREE.MeshToonMaterial({ map: repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), gradientMap });
+    else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     return [topMat, side];
-  }, [piece.color, side, surface]);
+  }, [piece.color, side, surface, cx, cz]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
@@ -337,11 +356,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       {bowlMeshes.map((m, i) => (
         <TrimeshCollider key={i} args={[m.vertices, m.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
       ))}
-      {top ? (
-        <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
-      ) : (
-        <CuboidCollider args={[piece.size[0] / 2, FLOOR_THICKNESS / 2, piece.size[1] / 2]} position={[0, -FLOOR_THICKNESS / 2, 0]} collisionGroups={SURFACE_GROUPS} />
-      )}
+      <TrimeshCollider args={[top.vertices, top.indices, FIX_INTERNAL_EDGES] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
       {wall && (
         <>
           <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.1} friction={0.4} collisionGroups={SURFACE_GROUPS} />
@@ -402,7 +417,7 @@ export function RampBase({ piece }: { piece: StripPiece }) {
 
 /** A curved (optionally banked) plank or felt ribbon, with optional lips along the edges. */
 export function Path({ piece }: { piece: PathPiece }) {
-  const { top, lips, visual, legs } = useMemo(() => {
+  const { top, lips, visual, skirt, legs } = useMemo(() => {
     const { pts, right, slope } = pathSamples(piece);
     const hw = piece.width / 2;
     const lip = piece.lip ?? 0;
@@ -438,21 +453,42 @@ export function Path({ piece }: { piece: PathPiece }) {
         }
       }
     }
-    // Visual: top plus a thick underside skirt.
+    // Visual: the top (a hair above the collider, textured: boards across a
+    // plank walk, world-aligned chequers on felt), plus a thick underside skirt.
+    const lift = piece.style === "felt" ? 0 : PLANK_LIFT;
     const vis = new THREE.BufferGeometry();
-    const vv: number[] = [...tv];
-    const vi: number[] = [...ti];
-    const off = vv.length / 3;
-    for (let i = 0; i < n; i++) vv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
-    for (let i = 0; i + 1 < n; i++) {
-      const a = i * 2;
-      const b = off + i * 2;
-      vi.push(a, b, a + 2, a + 2, b, b + 2); // left side
-      vi.push(a + 1, a + 3, b + 1, a + 3, b + 3, b + 1); // right side
+    const vv: number[] = [];
+    const uv: number[] = [];
+    let run = 0;
+    for (let i = 0; i < n; i++) {
+      if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
+      vv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
+      if (piece.style === "felt") uv.push(L[i].x, -L[i].z, R[i].x, -R[i].z);
+      else uv.push(-hw, run, hw, run);
     }
     vis.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
-    vis.setIndex(vi);
+    vis.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    vis.setIndex(ti);
     vis.computeVertexNormals();
+    const skirt = new THREE.BufferGeometry();
+    const kv: number[] = [];
+    const ki: number[] = [];
+    for (let i = 0; i < n; i++) {
+      kv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
+      kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      const a = i * 4;
+      const b = a + 4;
+      ki.push(a, a + 2, b, b, a + 2, b + 2); // left side
+      ki.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3); // right side
+    }
+    // End caps.
+    const e = (n - 1) * 4;
+    ki.push(0, 1, 2, 1, 3, 2, e, e + 2, e + 1, e + 1, e + 2, e + 3);
+    skirt.setAttribute("position", new THREE.Float32BufferAttribute(kv, 3));
+    skirt.setIndex(ki);
+    skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
     for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
@@ -466,14 +502,14 @@ export function Path({ piece }: { piece: PathPiece }) {
         return g;
       })() } : null,
       visual: vis,
+      skirt,
       legs,
     };
   }, [piece]);
-  const mat = useMemo(() => {
-    const m = toon(piece.style === "felt" ? PALETTE.felt : PALETTE.plank).clone();
-    m.side = THREE.DoubleSide;
-    return m;
-  }, [piece.style]);
+  const mat =
+    piece.style === "felt"
+      ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
+      : surfaceMaterial("plank", plankTexture);
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
@@ -492,6 +528,7 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
+        <mesh geometry={skirt} material={lipMat} castShadow receiveShadow />
         {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {
@@ -980,5 +1017,233 @@ function Windmill({ at, rotation, scale }: { at: [number, number, number]; rotat
         <boxGeometry args={[0.04, 0.6, 1.0]} />
       </mesh>
     </group>
+  );
+}
+
+// ---------------------------------------------------------------- joins
+
+/** Where a plank or walk comes off a floor: the floor-edge point, which way it heads out, and how much lies on the felt. */
+interface Landing {
+  edge: THREE.Vector3;
+  out: THREE.Vector2;
+  width: number;
+  onFloor: number;
+}
+/** Where two level floors of different surfaces (felt, boards, water) meet. */
+interface Seam {
+  a: Vec2;
+  b: Vec2;
+  y: number;
+  kind: "threshold" | "bank";
+  /** Unit normal (x, z) pointing into the felt side, for a bank. */
+  felt: Vec2;
+}
+
+/** Centre line of a plank or walk, finely sampled from one end to the other. */
+function walkLine(p: Extract<HoleDef["pieces"][number], { kind: "strip" | "path" }>): THREE.Vector3[] {
+  if (p.kind === "strip") {
+    const l = Math.hypot(p.to[0] - p.from[0], p.to[2] - p.from[2]);
+    const n = Math.max(2, Math.ceil(l / 0.03));
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      return new THREE.Vector3(
+        p.from[0] + (p.to[0] - p.from[0]) * t,
+        p.from[1] + (p.to[1] - p.from[1]) * stripRise(p, t),
+        p.from[2] + (p.to[2] - p.from[2]) * t,
+      );
+    });
+  }
+  const { pts } = pathSamples(p);
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i + 1 < pts.length; i++)
+    for (let k = 0; k < 4; k++) out.push(pts[i].clone().lerp(pts[i + 1], k / 4));
+  out.push(pts[pts.length - 1].clone());
+  return out;
+}
+
+function findJoins(hole: HoleDef) {
+  const floors = hole.pieces.filter((p): p is FloorPiece => p.kind === "floor");
+  const floorAt = (x: number, z: number, y: number) =>
+    floors.some((f) => {
+      const h = surfaceOf(f, x, z);
+      return h !== null && Math.abs(h - y) < 0.03;
+    });
+  const landings: Landing[] = [];
+  for (const p of hole.pieces) {
+    const walk = (p.kind === "strip" && p.style === "plank") || (p.kind === "path" && p.style !== "felt");
+    if (!walk) continue;
+    const line = walkLine(p);
+    for (const ends of [line, [...line].reverse()]) {
+      const e = ends[0];
+      if (!floorAt(e.x, e.z, e.y)) continue;
+      let k = 0;
+      while (k + 1 < ends.length && floorAt(ends[k + 1].x, ends[k + 1].z, ends[k + 1].y)) k++;
+      if (k + 1 >= ends.length) continue; // lies on the floor the whole way
+      const edge = ends[k];
+      const next = ends[Math.min(ends.length - 1, k + 3)];
+      const out = new THREE.Vector2(next.x - edge.x, next.z - edge.z).normalize();
+      landings.push({ edge, out, width: p.width, onFloor: edge.distanceTo(e) });
+    }
+  }
+  // Level floors of different surfaces sharing an edge (rectangles only).
+  const seams: Seam[] = [];
+  const rect = (f: FloorPiece) => ({
+    x1: f.center[0] - f.size[0] / 2,
+    x2: f.center[0] + f.size[0] / 2,
+    z1: f.center[2] - f.size[1] / 2,
+    z2: f.center[2] + f.size[1] / 2,
+  });
+  const look = (f: FloorPiece) => f.surface ?? "felt";
+  for (let i = 0; i < floors.length; i++)
+    for (let j = 0; j < floors.length; j++) {
+      const A = floors[i];
+      const B = floors[j];
+      if (i === j || A.shape || B.shape || Math.abs(A.center[1] - B.center[1]) > 1e-3) continue;
+      const kinds = [look(A), look(B)].sort().join("/");
+      const kind = kinds === "boards/felt" ? "threshold" : kinds === "felt/water" ? "bank" : null;
+      // Each pair once (from the felt side).
+      if (!kind || look(A) !== "felt") continue;
+      const a = rect(A);
+      const b = rect(B);
+      const y = A.center[1];
+      const ox1 = Math.max(a.x1, b.x1);
+      const ox2 = Math.min(a.x2, b.x2);
+      const oz1 = Math.max(a.z1, b.z1);
+      const oz2 = Math.min(a.z2, b.z2);
+      if (Math.abs(a.z1 - b.z2) < 1e-3 && ox2 - ox1 > 0.05) seams.push({ a: [ox1, a.z1], b: [ox2, a.z1], y, kind, felt: [0, 1] });
+      if (Math.abs(a.z2 - b.z1) < 1e-3 && ox2 - ox1 > 0.05) seams.push({ a: [ox1, a.z2], b: [ox2, a.z2], y, kind, felt: [0, -1] });
+      if (Math.abs(a.x1 - b.x2) < 1e-3 && oz2 - oz1 > 0.05) seams.push({ a: [a.x1, oz1], b: [a.x1, oz2], y, kind, felt: [1, 0] });
+      if (Math.abs(a.x2 - b.x1) < 1e-3 && oz2 - oz1 > 0.05) seams.push({ a: [a.x2, oz1], b: [a.x2, oz2], y, kind, felt: [-1, 0] });
+    }
+  return { landings, seams, floorAt };
+}
+
+/**
+ * A patch of grass worn through to dirt where a plank comes onto the felt,
+ * strongest at the floor edge and fading out past the end of the plank.
+ * Clipped to the floor, so it never hangs out over a drop.
+ */
+function wearPatch(l: Landing, floorAt: (x: number, z: number, y: number) => boolean) {
+  const len = l.onFloor + 0.5;
+  const half = l.width / 2 + 0.3;
+  const nu = 8;
+  const nv = 10;
+  const rx = -l.out.y;
+  const rz = l.out.x;
+  const v: number[] = [];
+  const uv: number[] = [];
+  const ok: boolean[] = [];
+  for (let j = 0; j <= nv; j++)
+    for (let i = 0; i <= nu; i++) {
+      const u = i / nu;
+      const t = j / nv;
+      // Start a touch inside the edge, then run back across the felt.
+      const d = 0.02 + t * len;
+      const x = l.edge.x - l.out.x * d + rx * (u - 0.5) * 2 * half;
+      const z = l.edge.z - l.out.y * d + rz * (u - 0.5) * 2 * half;
+      v.push(x, l.edge.y + 0.0015, z);
+      uv.push(u, 1 - t);
+      ok.push(floorAt(x, z, l.edge.y));
+    }
+  const idx: number[] = [];
+  const at = (i: number, j: number) => j * (nu + 1) + i;
+  for (let j = 0; j < nv; j++)
+    for (let i = 0; i < nu; i++) {
+      const q = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+      if (!q.every((k) => ok[k])) continue;
+      idx.push(q[0], q[2], q[1], q[1], q[2], q[3]);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * The little bits of carpentry that make one surface meet another believably:
+ * a timber bearer under each plank where it leaves a floor, worn grass where
+ * it lands, door sills where felt meets floorboards and sandy banks along
+ * streams. All purely visual.
+ */
+export function Joins({ hole }: { hole: HoleDef }) {
+  const { landings, seams, patches } = useMemo(() => {
+    const { landings, seams, floorAt } = findJoins(hole);
+    return { landings, seams, patches: landings.map((l) => wearPatch(l, floorAt)) };
+  }, [hole]);
+  const wear = useMemo(
+    () =>
+      new THREE.MeshToonMaterial({
+        map: wearTexture(),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        gradientMap: (toon("#ffffff") as THREE.MeshToonMaterial).gradientMap,
+      }),
+    [],
+  );
+  const bank = useMemo(
+    () =>
+      new THREE.MeshToonMaterial({
+        map: repeated(sandTexture(), 1, 0.25),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        gradientMap: (toon("#ffffff") as THREE.MeshToonMaterial).gradientMap,
+      }),
+    [],
+  );
+  return (
+    <>
+      {patches.map((g, i) => (
+        <mesh key={`w${i}`} geometry={g} material={wear} receiveShadow />
+      ))}
+      {landings.map((l, i) => {
+        // The bearer: a beam across under the plank, against the floor's face.
+        const yaw = Math.atan2(l.out.x, l.out.y);
+        return (
+          <group key={`b${i}`} position={[l.edge.x + l.out.x * 0.07, l.edge.y - 0.24, l.edge.z + l.out.y * 0.07]} rotation={[0, yaw, 0]}>
+            <mesh material={toon(PALETTE.woodDark)} castShadow receiveShadow>
+              <boxGeometry args={[l.width + 0.3, 0.13, 0.13]} />
+            </mesh>
+            {[-1, 1].map((s) => (
+              <mesh key={s} position={[s * (l.width / 2 + 0.06), 0, 0.068]} rotation={[Math.PI / 2, 0, 0]} material={toon("#3b3b42")}>
+                <cylinderGeometry args={[0.025, 0.025, 0.012, 8]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+      {seams.map((s, i) => {
+        const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+        const cx = (s.a[0] + s.b[0]) / 2;
+        const cz = (s.a[1] + s.b[1]) / 2;
+        const yaw = Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+        if (s.kind === "threshold")
+          // A door sill: a worn board along the join, just proud of both floors.
+          return (
+            <mesh key={`s${i}`} position={[cx, s.y + 0.002 - 0.01, cz]} rotation={[0, yaw, 0]} material={toon("#7a4a24")} receiveShadow>
+              <boxGeometry args={[0.2, 0.02, len]} />
+            </mesh>
+          );
+        // A sandy bank along the felt side of a stream.
+        const w = 0.18;
+        return (
+          <mesh
+            key={`s${i}`}
+            position={[cx + (s.felt[0] * w) / 2, s.y + 0.0015, cz + (s.felt[1] * w) / 2]}
+            rotation={[-Math.PI / 2, 0, yaw - Math.PI / 2]}
+            material={bank}
+            receiveShadow
+          >
+            <planeGeometry args={[len, w]} />
+          </mesh>
+        );
+      })}
+    </>
   );
 }

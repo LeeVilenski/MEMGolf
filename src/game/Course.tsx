@@ -28,13 +28,15 @@ import type {
   WallStyle,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
-import { PALETTE, SANDSTONE, toon, toonMap } from "./materials";
+import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
   adobeTexture,
   bandTexture,
   barkTexture,
+  checkerTexture,
   ironTexture,
   logEndTexture,
+  plankTexture,
   repeated,
   signTexture,
   sleeperTexture,
@@ -42,7 +44,7 @@ import {
   wallPlanksTexture,
   waterTexture,
 } from "./textures";
-import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
+import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
 import { Cannon, Revolver } from "./Guns";
@@ -98,21 +100,18 @@ import { useGame } from "./store";
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 
-/** Box material: felt (or plank) on top, wood on the sides. */
-function topSideMaterials(top: string, side: string) {
-  const t = toon(top);
-  const s = toon(side);
-  // BoxGeometry face order: +x, -x, +y, -y, +z, -z
-  return [s, s, t, s, s, s];
-}
-
 function useSandstone() {
   return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
 }
 
-/** A ramp as a smooth surface (rounded where it meets the flat), plus its sides. */
-function SlopedStrip({ piece }: { piece: StripPiece }) {
-  const { top, visual } = useMemo(() => {
+/**
+ * A straight strip (felt ramp, kicker or plank) as a thin surface mesh plus
+ * its sides. The collider is the top surface only, never a box: the corner of
+ * a box where it meets the next floor catches a rolling ball and kicks it up.
+ */
+function Strip({ piece }: { piece: StripPiece }) {
+  const plank = piece.style === "plank" || piece.style === "rail";
+  const { top, topGeom, sideGeom, kickerSides, supports } = useMemo(() => {
     const [fx, fy, fz] = piece.from;
     const dx = piece.to[0] - fx;
     const dy = piece.to[1] - fy;
@@ -122,14 +121,25 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
     const rz = dx / l;
     const hw = piece.width / 2;
     const tb = Math.tan(piece.bank ?? 0) * hw;
-    const n = Math.max(8, Math.ceil(l / 0.12));
+    const sloped = stripSloped(piece);
+    // Short segments: long thin triangles are what the physics engine trips over.
+    const n = sloped ? Math.max(8, Math.ceil(l / 0.12)) : Math.max(2, Math.ceil(l / 0.3));
+    // Planks are drawn a hair above their collider, so they never flicker against felt they lie on.
+    const lift = plank ? PLANK_LIFT : 0;
     const tv: number[] = [];
+    const vv: number[] = [];
+    const uv: number[] = [];
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const x = fx + dx * t;
       const z = fz + dz * t;
       const y = fy + dy * stripRise(piece, t);
-      tv.push(x - rx * hw, y - tb, z - rz * hw, x + rx * hw, y + tb, z + rz * hw);
+      const L = [x - rx * hw, y - tb, z - rz * hw];
+      const R = [x + rx * hw, y + tb, z + rz * hw];
+      tv.push(...L, ...R);
+      vv.push(L[0], L[1] + lift, L[2], R[0], R[1] + lift, R[2]);
+      if (plank) uv.push(-hw, t * l, hw, t * l);
+      else uv.push(L[0], -L[2], R[0], -R[2]);
     }
     // Face up: (L0, L1, R0) must wind counter-clockwise seen from above.
     const ti: number[] = [];
@@ -143,7 +153,8 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
       else ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
     const topGeom = new THREE.BufferGeometry();
-    topGeom.setAttribute("position", new THREE.Float32BufferAttribute(tv, 3));
+    topGeom.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
+    topGeom.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     topGeom.setIndex(ti);
     topGeom.computeVertexNormals();
     // Thick sides and ends.
@@ -151,8 +162,8 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
     const si: number[] = [];
     for (let i = 0; i <= n; i++) {
       const k = i * 6;
-      sv.push(tv[k], tv[k + 1], tv[k + 2], tv[k], tv[k + 1] - 0.2, tv[k + 2]);
-      sv.push(tv[k + 3], tv[k + 4], tv[k + 5], tv[k + 3], tv[k + 4] - 0.2, tv[k + 5]);
+      sv.push(vv[k], vv[k + 1], vv[k + 2], vv[k], vv[k + 1] - 0.2, vv[k + 2]);
+      sv.push(vv[k + 3], vv[k + 4], vv[k + 5], vv[k + 3], vv[k + 4] - 0.2, vv[k + 5]);
     }
     for (let i = 0; i < n; i++) {
       const a = i * 4;
@@ -165,14 +176,43 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
     sideGeom.setAttribute("position", new THREE.Float32BufferAttribute(sv, 3));
     sideGeom.setIndex(si);
     sideGeom.computeVertexNormals();
-    return { top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) }, visual: { topGeom, sideGeom } };
-  }, [piece]);
-  const colour = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
-  const topMat = useMemo(() => {
-    const m = toon(colour).clone();
-    m.side = THREE.DoubleSide;
-    return m;
-  }, [colour]);
+    // A kicker stands up off the floor with nothing walling its sides: make
+    // them walls, from just under its top edge down to the floor, so a ball
+    // that runs into the side bounces off like any other wall rather than
+    // slipping under the ramp or climbing up its side onto it.
+    let kickerSides: { vertices: Float32Array; indices: Uint32Array } | null = null;
+    if (piece.launch) {
+      const base = Math.min(fy, piece.to[1]) - 0.05;
+      const kv: number[] = [];
+      const ki: number[] = [];
+      for (let i = 0; i <= n; i++) {
+        const k = i * 6;
+        kv.push(tv[k], tv[k + 1] - 0.004, tv[k + 2], tv[k], base, tv[k + 2]);
+        kv.push(tv[k + 3], tv[k + 4] - 0.004, tv[k + 5], tv[k + 3], base, tv[k + 5]);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = i * 4;
+        ki.push(a, a + 1, a + 4, a + 1, a + 5, a + 4);
+        ki.push(a + 2, a + 6, a + 3, a + 3, a + 6, a + 7);
+      }
+      kickerSides = { vertices: Float32Array.from(kv), indices: Uint32Array.from(ki) };
+    }
+    // Wooden supports down to the desert floor, purely visual.
+    const supports: THREE.Vector3[] = [];
+    if (piece.style === "plank") {
+      const m = Math.max(2, Math.floor(l / 2.2));
+      for (let i = 1; i < m; i++) {
+        const t = i / m;
+        supports.push(new THREE.Vector3(fx + dx * t, fy + dy * stripRise(piece, t), fz + dz * t));
+      }
+    }
+    return { top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) }, topGeom, sideGeom, kickerSides, supports };
+  }, [piece, plank]);
+  const topMat = plank
+    ? piece.style === "rail"
+      ? toon(PALETTE.rail)
+      : surfaceMaterial("plank", plankTexture)
+    : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
@@ -180,68 +220,14 @@ function SlopedStrip({ piece }: { piece: StripPiece }) {
   }, []);
   return (
     <>
-      {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
+      {!plank && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} {...FELT}>
         <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
-        <mesh geometry={visual.topGeom} material={topMat} receiveShadow castShadow />
-        <mesh geometry={visual.sideGeom} material={sideMat} castShadow />
-      </RigidBody>
-    </>
-  );
-}
-
-function Strip({ piece }: { piece: StripPiece }) {
-  if (stripSloped(piece)) return <SlopedStrip piece={piece} />;
-  return <FlatStrip piece={piece} />;
-}
-
-function FlatStrip({ piece }: { piece: StripPiece }) {
-  const { position, quaternion, length } = useMemo(() => {
-    const from = new THREE.Vector3(...piece.from);
-    const to = new THREE.Vector3(...piece.to);
-    const dir = to.clone().sub(from);
-    const length = dir.length();
-    dir.normalize();
-    // Yaw then pitch (never roll), so the strip's top always faces up.
-    const yaw = Math.atan2(dir.x, dir.z);
-    const pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
-    // Positive bank raises the right-hand edge (local -x).
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, -(piece.bank ?? 0), "YXZ"));
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    const thickness = 0.2;
-    const position = from.clone().add(to).multiplyScalar(0.5).addScaledVector(up, -thickness / 2);
-    return { position, quaternion: q, length };
-  }, [piece.from, piece.to, piece.bank]);
-
-  const top = piece.style === "plank" ? PALETTE.plank : piece.style === "rail" ? PALETTE.rail : PALETTE.felt;
-  const mats = useMemo(() => topSideMaterials(top, PALETTE.woodDark), [top]);
-
-  // Wooden supports down to the desert floor, purely visual.
-  const supports = useMemo(() => {
-    if (piece.style !== "plank") return [];
-    const out: THREE.Vector3[] = [];
-    const n = Math.max(2, Math.floor(length / 2.2));
-    for (let i = 1; i < n; i++) {
-      const t = i / n;
-      out.push(new THREE.Vector3(...piece.from).lerp(new THREE.Vector3(...piece.to), t));
-    }
-    return out;
-  }, [piece.style, piece.from, piece.to, length]);
-
-  return (
-    <>
-      {piece.style !== "plank" && piece.style !== "rail" && <RampBase piece={piece} />}
-      <RigidBody type="fixed" colliders={false} position={position} quaternion={quaternion} {...FELT}>
-        <CuboidCollider args={[piece.width / 2, 0.1, length / 2]} collisionGroups={SURFACE_GROUPS} />
-        <mesh material={mats} receiveShadow castShadow>
-          <boxGeometry args={[piece.width, 0.2, length]} />
-        </mesh>
-        {piece.style === "plank" &&
-          Array.from({ length: Math.floor(length / 0.6) }, (_, i) => (
-            <mesh key={i} position={[0, 0.101, -length / 2 + 0.3 + i * 0.6]} material={toon(PALETTE.woodDark)}>
-              <boxGeometry args={[piece.width, 0.002, 0.04]} />
-            </mesh>
-          ))}
+        {kickerSides && (
+          <TrimeshCollider args={[kickerSides.vertices, kickerSides.indices] as [Float32Array, Uint32Array]} friction={0.1} restitution={0.5} collisionGroups={OBSTACLE_GROUPS} />
+        )}
+        <mesh geometry={topGeom} material={topMat} receiveShadow castShadow />
+        <mesh geometry={sideGeom} material={sideMat} castShadow />
       </RigidBody>
       {supports.map((p, i) => {
         const h = p.y - 0.2 - DESERT_Y;
@@ -1545,6 +1531,8 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Cannon key={i} piece={p} />;
         }
       })}
+
+      <Joins hole={hole} />
 
       {scenery.map((p, i) => (
         <Decor key={`s${i}`} piece={grounded(hole, p)} />
