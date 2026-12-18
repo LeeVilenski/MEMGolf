@@ -20,7 +20,7 @@ const SWING_TIME = 0.12;
 
 type Stage = "idle" | "settle" | "tactics" | "boosted" | "planning" | "aiming" | "shot";
 
-const ATTACKS: PowerUpId[] = ["bomb", "lightning", "freeze", "fog", "swap"];
+const ATTACKS: PowerUpId[] = ["bomb", "lightning", "freeze", "fog", "swap", "fire", "glue"];
 
 /** How keen each level is to use power-ups. */
 const KEEN: Record<CpuLevel, number> = { easy: 0.35, medium: 0.7, hard: 0.95 };
@@ -247,6 +247,20 @@ function preShotTactics(me: number, level: CpuLevel, keen: number, nav: NavField
     return;
   }
 
+  // Fire / glue trail: worth it when someone sits right on our line (we'll clip them,
+  // or roll over their spot), fire to send them flying, glue to pin them down.
+  for (const kind of ["fire", "glue"] as PowerUpId[]) {
+    if (!inv.includes(kind) || Math.random() > keen) continue;
+    const onLine = others.some((p) => {
+      const q = ballPos(p);
+      return !!q && !g.effects[p].shield && Math.hypot(q[0] - myPos[0], q[2] - myPos[2]) > 0.5 && segDist(q[0], q[2], myPos[0], myPos[2], cup[0], cup[2]) < 0.7;
+    });
+    if (onLine) {
+      use(kind);
+      return;
+    }
+  }
+
   // Swap with someone much closer to the cup.
   if (inv.includes("swap") && Math.random() < keen) {
     let best = -1;
@@ -354,6 +368,13 @@ function rollTactics(me: number, level: CpuLevel, keen: number, nav: NavField, s
   if (inv.includes("lightning") && victimsNear(me, p.x, p.z, LIGHTNING_RANGE * 1.6).length && now()) {
     use("lightning");
     return;
+  }
+  // About to roll right past (or into) someone: light the trail.
+  for (const kind of ["fire", "glue"] as PowerUpId[]) {
+    if (inv.includes(kind) && h > 1 && victimsNear(me, p.x, p.z, 0.9).length && now()) {
+      use(kind);
+      return;
+    }
   }
   // Slowing down next to someone: arm the bomb so it goes off when we stop.
   if (inv.includes("bomb") && h < 2.2 && victimsNear(me, p.x, p.z, BOMB_RANGE * 1.1).length && now()) {

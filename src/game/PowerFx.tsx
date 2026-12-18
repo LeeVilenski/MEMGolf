@@ -6,7 +6,8 @@ import { useFrame } from "@react-three/fiber";
 import { useGame, type FxEvent } from "./store";
 import { gameRefs } from "./refs";
 import { toon } from "./materials";
-import { BOMB_RANGE, LIGHTNING_RANGE, POWER_UPS, crateKind, type PowerUpId } from "./powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE, POWER_UPS, TRAIL_LIFE, crateKind, type PowerUpId } from "./powerups";
+import { TRAIL_RADIUS, trails } from "./powerFx";
 
 // ---------------------------------------------------------------- crates
 
@@ -299,6 +300,116 @@ function Auras() {
   );
 }
 
+const MAX_DRAWN = 900;
+
+/**
+ * Fire and glue trails left on the ground: flickering flames over a scorched
+ * patch, or glossy amber puddles. Both shrink away as they run out.
+ */
+function Trails() {
+  const flames = useRef<THREE.InstancedMesh>(null);
+  const cores = useRef<THREE.InstancedMesh>(null);
+  const scorch = useRef<THREE.InstancedMesh>(null);
+  const glue = useRef<THREE.InstancedMesh>(null);
+  const flameGeo = useMemo(() => new THREE.ConeGeometry(0.075, 0.3, 6, 1, true).translate(0, 0.15, 0), []);
+  const coreGeo = useMemo(() => new THREE.ConeGeometry(0.04, 0.17, 5, 1, true).translate(0, 0.085, 0), []);
+  const discGeo = useMemo(() => new THREE.CircleGeometry(TRAIL_RADIUS, 14).rotateX(-Math.PI / 2), []);
+  /** A squashed dome: a glossy blob of glue. */
+  const blobGeo = useMemo(() => new THREE.SphereGeometry(TRAIL_RADIUS * 1.15, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1), []);
+  const flameMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    [],
+  );
+  const coreMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ffe27a", transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    [],
+  );
+  const scorchMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#2a1306", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    [],
+  );
+  const glueMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#f2a90f",
+        emissive: "#8a4f00",
+        emissiveIntensity: 0.45,
+        roughness: 0.08,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.93,
+      }),
+    [],
+  );
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const e = useMemo(() => new THREE.Euler(), []);
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const scl = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame(({ clock }) => {
+    const now = gameRefs.physTime;
+    const t = clock.elapsedTime;
+    let nf = 0;
+    let ng = 0;
+    for (let i = 0; i < trails.length; i++) {
+      const p = trails[i];
+      const age = now - p.born;
+      if (age < 0 || age > TRAIL_LIFE) continue;
+      // Pop in, hold, then shrink away over the last half second.
+      const life = Math.min(1, age / 0.12, (TRAIL_LIFE - age) / 0.5);
+      const seed = (p.x * 13.7 + p.z * 7.3) % 6.283;
+      if (p.kind === "fire" && nf < MAX_DRAWN) {
+        const flick = 0.75 + 0.35 * Math.sin(t * 22 + seed * 5) + 0.15 * Math.sin(t * 37 + seed * 11);
+        e.set(Math.sin(t * 9 + seed) * 0.18, seed, Math.cos(t * 11 + seed) * 0.18);
+        q.setFromEuler(e);
+        pos.set(p.x, p.y + 0.004, p.z);
+        scl.set(life, life * flick, life);
+        m.compose(pos, q, scl);
+        flames.current?.setMatrixAt(nf, m);
+        scl.set(life, life * (0.8 + 0.4 * Math.sin(t * 29 + seed * 3)), life);
+        m.compose(pos, q, scl);
+        cores.current?.setMatrixAt(nf, m);
+        e.set(0, seed, 0);
+        q.setFromEuler(e);
+        pos.set(p.x, p.y + 0.003, p.z);
+        scl.setScalar(Math.max(0.01, life * 1.1));
+        m.compose(pos, q, scl);
+        scorch.current?.setMatrixAt(nf, m);
+        nf++;
+      } else if (p.kind === "glue" && ng < MAX_DRAWN) {
+        e.set(0, seed, 0);
+        q.setFromEuler(e);
+        pos.set(p.x, p.y - 0.004, p.z);
+        const wobble = 1 + 0.05 * Math.sin(t * 3 + seed * 4);
+        scl.set(life * wobble * (0.9 + 0.25 * Math.abs(Math.sin(seed * 3))), 1, life * wobble);
+        m.compose(pos, q, scl);
+        glue.current?.setMatrixAt(ng, m);
+        ng++;
+      }
+    }
+    for (const [mesh, n] of [
+      [flames.current, nf],
+      [cores.current, nf],
+      [scorch.current, nf],
+      [glue.current, ng],
+    ] as const) {
+      if (!mesh) continue;
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  return (
+    <>
+      <instancedMesh ref={scorch} args={[discGeo, scorchMat, MAX_DRAWN]} count={0} frustumCulled={false} renderOrder={1} />
+      <instancedMesh ref={glue} args={[blobGeo, glueMat, MAX_DRAWN]} count={0} frustumCulled={false} renderOrder={1} />
+      <instancedMesh ref={flames} args={[flameGeo, flameMat, MAX_DRAWN]} count={0} frustumCulled={false} renderOrder={2} />
+      <instancedMesh ref={cores} args={[coreGeo, coreMat, MAX_DRAWN]} count={0} frustumCulled={false} renderOrder={3} />
+    </>
+  );
+}
+
 export function PowerFx() {
   const fx = useGame((s) => s.fx);
   const [active, setActive] = useState<FxEvent[]>([]);
@@ -314,6 +425,7 @@ export function PowerFx() {
   return (
     <>
       <Auras />
+      <Trails />
       {active.map((f) => {
         if (f.kind === "lightning") return <Lightning key={f.id} fx={f} onDone={() => done(f.id)} />;
         if (f.kind === "bomb") return <Bomb key={f.id} fx={f} onDone={() => done(f.id)} />;

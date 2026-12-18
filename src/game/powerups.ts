@@ -13,7 +13,9 @@ export type PowerUpId =
   | "ballgrow"
   | "magnet"
   | "ghost"
-  | "rewind";
+  | "rewind"
+  | "fire"
+  | "glue";
 
 export interface PowerUpDef {
   id: PowerUpId;
@@ -47,6 +49,8 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball for the rest of this shot", attack: false, needsTarget: false, weight: 8 },
   magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard", attack: false, needsTarget: false, weight: 10 },
   ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls", attack: false, needsTarget: false, weight: 8 },
+  fire: { id: "fire", name: "Fire", icon: "🔥", blurb: "Your ball leaves a trail of flames: anyone who rolls into it is blasted into the air", attack: true, needsTarget: false, weight: 9 },
+  glue: { id: "glue", name: "Glue", icon: "🍯", blurb: "Your ball leaves a sticky trail: anyone who rolls into it is stopped dead", attack: true, needsTarget: false, weight: 9 },
   rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo the shot (even mid-roll)", attack: false, needsTarget: false, weight: 8 },
 };
 
@@ -57,6 +61,8 @@ export const MAX_PER_TURN = MAX_CARRIED;
 export const LIGHTNING_RANGE = 3.2;
 /** Balls this close to a bomb when it goes off are blown back to the tee. */
 export const BOMB_RANGE = 1.6;
+/** Fire and glue trails stay on the ground this long (seconds). */
+export const TRAIL_LIFE = 3;
 
 /** In a solo game there's nobody to attack, so attack crates hold these instead. */
 const SOLO_SWAP: Partial<Record<PowerUpId, PowerUpId>> = {
@@ -65,6 +71,8 @@ const SOLO_SWAP: Partial<Record<PowerUpId, PowerUpId>> = {
   freeze: "ghost",
   fog: "ballgrow",
   swap: "rewind",
+  fire: "spring",
+  glue: "ghost",
 };
 
 /** What a crate gives in this game (fixed per crate, never random). */

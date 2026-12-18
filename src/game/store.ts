@@ -5,7 +5,7 @@ import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { gameRefs, replayState } from "./refs";
 import { FREEZE_CAP } from "./constants";
-import { applyRewind, applySwap, bombVictims, canTarget, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
+import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
 /**
  * menu      – setup screen
@@ -37,6 +37,10 @@ export interface Effects {
   charged: boolean;
   /** This shot: a bomb that goes off where the ball stops. */
   bomb: boolean;
+  /** This shot: the ball leaves a trail of flames behind it. */
+  fire: boolean;
+  /** This shot: the ball leaves a trail of glue behind it. */
+  glue: boolean;
 }
 
 const NO_EFFECTS: Effects = {
@@ -49,6 +53,8 @@ const NO_EFFECTS: Effects = {
   spring: false,
   charged: false,
   bomb: false,
+  fire: false,
+  glue: false,
 };
 
 /** A visual effect in progress (bomb falling, lightning strike...). */
@@ -197,6 +203,7 @@ export const useGame = create<GameState>((set, get) => {
     const s = get();
     const hole = s.course[index];
     const balls = freshBalls(hole, s.players.length);
+    clearTrails();
     const first = order[0];
     balls[first].teed = true;
     return {
@@ -369,7 +376,7 @@ export const useGame = create<GameState>((set, get) => {
       if (!balls[next].teed) balls[next] = { ...balls[next], teed: true };
       const effects = s.effects.slice();
       // This shot's boosts wear off; the next player's shield drops as their turn starts.
-      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false, fogged: false, charged: false, bomb: false };
+      effects[s.current] = { ...effects[s.current], ghost: false, big: false, magnet: false, spring: false, fogged: false, charged: false, bomb: false, fire: false, glue: false };
       effects[next] = { ...effects[next], shield: false };
       const cupPull = s.cupPull.slice();
       cupPull[s.current] = 1;
@@ -571,6 +578,17 @@ export const useGame = create<GameState>((set, get) => {
           resetCharge();
           set({ ...base, effects, toast: toast("⚡ Charged! Your ball zaps anyone it gets near this shot") });
           get().zapNearby();
+          return true;
+        }
+        case "fire":
+        case "glue": {
+          const effects = s.effects.slice();
+          effects[me] = { ...effects[me], [kind]: true };
+          set({
+            ...base,
+            effects,
+            toast: toast(kind === "fire" ? "🔥 On fire! Your ball leaves a trail of flames" : "🍯 Sticky! Your ball leaves a trail of glue"),
+          });
           return true;
         }
         case "bomb": {
