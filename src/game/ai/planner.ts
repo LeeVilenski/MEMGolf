@@ -19,7 +19,7 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
@@ -198,7 +198,7 @@ export function simulate(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
-        if (rest > REST_TIME) return { outcome: "rest", end: [pos.x, pos.y, pos.z], crate };
+        if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 
       simT += PHYSICS_STEP;
