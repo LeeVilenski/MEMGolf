@@ -12,7 +12,6 @@ import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleNormal } fro
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
-  CUP_RADIUS,
   FREEZE_CAP,
   MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
@@ -22,7 +21,7 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 
@@ -125,10 +124,6 @@ function placeAt(body: RapierRigidBody, p: Vec3, radius = BALL_RADIUS) {
   body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-}
-
-function inCup(hole: HoleDef, p: { x: number; y: number; z: number }) {
-  return Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) < CUP_RADIUS && p.y < hole.cup[1] - BALL_RADIUS * 0.6;
 }
 
 /**

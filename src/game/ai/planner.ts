@@ -13,14 +13,13 @@ export interface KinSnap {
 }
 import {
   BALL_RADIUS,
-  CUP_RADIUS,
   MAX_SHOT_SPEED,
   PHYSICS_STEP,
   POWER_CURVE,
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, keepEntry, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
@@ -141,7 +140,7 @@ export function simulate(
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
 
-      if (Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS && pos.y < hole.cup[1] - BALL_RADIUS * 0.6)
+      if (inCup(hole, pos))
         return { outcome: "holed", end: [pos.x, pos.y, pos.z], crate };
       if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       if (!crate)

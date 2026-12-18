@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import {
   BALL_LINEAR_DAMPING,
+  BALL_RADIUS,
   CUP_DEPTH,
   CUP_LIP_ACCEL,
   CUP_PULL_ACCEL,
@@ -277,6 +278,16 @@ export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
  * Fallen off the course: below the out-of-bounds line with no course surface
  * just underneath (a sunken gully still counts as course).
  */
+/**
+ * Has the ball dropped into the cup? Inside the cup's circle, below the rim and
+ * no deeper than the cup's floor — so a ball rolling underneath a raised green
+ * doesn't count as holed.
+ */
+export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r = BALL_RADIUS) {
+  if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) >= CUP_RADIUS) return false;
+  return p.y < hole.cup[1] - r * 0.6 && p.y > hole.cup[1] - CUP_DEPTH - r * 2;
+}
+
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
   if (y >= OUT_OF_BOUNDS_Y) return false;
   return groundAt(hole, x, z, y) < y - r - 0.25;
