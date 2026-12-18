@@ -59,7 +59,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 4 | Solo mode: CPU opponents (Easy/Medium/Hard) that use power-ups, medals, best round | ✅ |
 | 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
 | 6 | The Pub and Space Station courses (18 holes each) | |
-| 7 | Sound, music, menus, polish | |
+| 7 | Sound (synth effects ✅), music, menus, polish | |
 
 ### Design notes
 
@@ -68,6 +68,9 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
 - **Ground:** the courses are set into the desert floor; rolling off onto the sand is out of bounds, and the risky lines cross ravines.
+- **Time of day:** the sun moves across the round — a crisp morning for holes 1–6, dusty high noon for 7–12, and sunset for 13–18 (windows lit). The off-course desert is a muted ochre so the felt always reads at a glance.
+- **Landing spot:** every ball has a dark spot straight under it on whatever it would land on, so you can judge where a ball in the air off a kicker or spring will come down.
+- **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, wall and ball knocks, cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
@@ -82,7 +85,7 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 3 | Up the Mesa | 3 | Three-tier switchback climb; a guarded goat trail round the cliff face skips the second ramp |
 | 4 | Rattlesnake Pass | 3 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
 | 5 | Minecart Express | 3 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
-| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks (or the dynamite hole) |
+| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks — a lamp on each hinge post shows green while it's open, blinks red as it swings (or the dynamite hole) |
 | 7 | Canyon Leap | 3 | Kicker onto a small ledge across the canyon, then a plank to a green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. A long safe way round |
 | 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; overshoot and it runs down the back past a tumbleweed |
 | 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a plank two balls wide over the canyon — or down the gully behind the tee, past three six-shooters (get the timing wrong and they shoot you off), into a giant gun that fires you across town into the cup |
@@ -90,10 +93,10 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a scorpion |
 | 12 | Boot Hill | 3 | Jump the open grave and climb to the summit: too soft rolls back, the summit drops away behind |
 | 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both over waterfalls into a gorge |
-| 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the fast-swinging gate between the heels |
+| 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the swinging ranch gate between the heels (time it: it's wide open for under a second) |
 | 15 | Saloon Brawl | 3 | Through the swinging batwing doors, off the tables, past the bar |
 | 16 | Ghost Town | 4 | Deserted town with the stagecoach still running; a long thin plank over the gulch to the old mine (roll into its far end and it takes you back) |
-| 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about |
+| 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about (the dashed ring round each one shows its reach, turning the way it swirls you) |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill, then judge the pace down to the cup with a drop behind it |
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.

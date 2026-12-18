@@ -1,0 +1,200 @@
+// Sound effects, haptics and camera shake, all made on the spot: every sound
+// is synthesised with the Web Audio API (no audio files to load), haptics use
+// navigator.vibrate where the phone supports it (Android; iOS ignores it).
+//
+// Only the real game calls these, never the CPU's practice simulations.
+
+export type Sfx =
+  | "putt"
+  | "wall"
+  | "knock"
+  | "cup"
+  | "splash"
+  | "thud"
+  | "boing"
+  | "bang"
+  | "zap"
+  | "pickup"
+  | "whoosh"
+  | "chime";
+
+const MUTE_KEY = "memgolf.muted";
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let noiseBuf: AudioBuffer | null = null;
+let muted = typeof window !== "undefined" && window.localStorage?.getItem(MUTE_KEY) === "1";
+const listeners = new Set<(m: boolean) => void>();
+
+export function isMuted() {
+  return muted;
+}
+
+export function setMuted(m: boolean) {
+  muted = m;
+  try {
+    window.localStorage.setItem(MUTE_KEY, m ? "1" : "0");
+  } catch {}
+  if (master) master.gain.value = m ? 0 : 0.7;
+  listeners.forEach((f) => f(m));
+}
+
+export function onMuteChange(f: (m: boolean) => void) {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+}
+
+/** Browsers only start audio from a tap, so make (or wake) the context on the first one. */
+export function unlockAudio() {
+  if (typeof window === "undefined") return;
+  if (!ctx) {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.7;
+    master.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    let seed = 12345;
+    for (let i = 0; i < d.length; i++) {
+      seed = (seed * 16807) % 2147483647;
+      d[i] = (seed / 2147483647) * 2 - 1;
+    }
+  }
+  if (ctx.state === "suspended") void ctx.resume();
+}
+
+if (typeof window !== "undefined") {
+  const unlock = () => unlockAudio();
+  window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("keydown", unlock);
+}
+
+// ---------------------------------------------------------------- building blocks
+
+function env(g: GainNode, t: number, peak: number, attack: number, decay: number) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+
+function tone(type: OscillatorType, f0: number, f1: number, t: number, dur: number, vol: number, attack = 0.003) {
+  const a = ctx!;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  env(g, t, vol, attack, dur);
+  o.connect(g).connect(master!);
+  o.start(t);
+  o.stop(t + attack + dur + 0.05);
+}
+
+function noise(t: number, dur: number, vol: number, filter: BiquadFilterType, f0: number, f1 = f0, q = 1, attack = 0.002) {
+  const a = ctx!;
+  const s = a.createBufferSource();
+  s.buffer = noiseBuf;
+  s.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const bq = a.createBiquadFilter();
+  bq.type = filter;
+  bq.Q.value = q;
+  bq.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) bq.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  const g = a.createGain();
+  env(g, t, vol, attack, dur);
+  s.connect(bq).connect(g).connect(master!);
+  s.start(t, Math.random() * 0.5);
+  s.stop(t + attack + dur + 0.05);
+}
+
+// ---------------------------------------------------------------- the sounds
+
+/** Last time each sound played, so a burst of contacts doesn't machine-gun. */
+const lastPlayed = new Map<Sfx, number>();
+const MIN_GAP: Partial<Record<Sfx, number>> = { wall: 0.06, knock: 0.05, thud: 0.15, boing: 0.12 };
+
+/** Play a sound. `k` (0..1) scales how hard it was: putt power, impact speed... */
+export function play(s: Sfx, k = 1) {
+  if (muted || !ctx || !master || ctx.state !== "running") return;
+  const t = ctx.currentTime;
+  const gap = MIN_GAP[s];
+  if (gap && t - (lastPlayed.get(s) ?? -1) < gap) return;
+  lastPlayed.set(s, t);
+  k = Math.max(0, Math.min(1, k));
+  switch (s) {
+    case "putt":
+      // Putter face on the ball: a woody click with a little ring.
+      noise(t, 0.04, 0.25 + 0.45 * k, "bandpass", 2600, 1800, 2.5);
+      tone("triangle", 1250, 900, t, 0.06, 0.12 + 0.2 * k);
+      break;
+    case "wall":
+      noise(t, 0.07, 0.12 + 0.4 * k, "bandpass", 900, 500, 1.5);
+      tone("sine", 220, 140, t, 0.08, 0.1 + 0.25 * k);
+      break;
+    case "knock":
+      // Ball on ball: a sharp, high clack.
+      tone("triangle", 2300, 1900, t, 0.035, 0.18 + 0.35 * k, 0.001);
+      noise(t, 0.025, 0.2 + 0.3 * k, "highpass", 3500, 3500, 0.7, 0.001);
+      break;
+    case "cup":
+      // Rattle round the rim, then the plonk at the bottom.
+      noise(t, 0.05, 0.25, "bandpass", 1800, 1400, 3);
+      noise(t + 0.07, 0.05, 0.2, "bandpass", 1500, 1200, 3);
+      tone("sine", 420, 260, t + 0.16, 0.18, 0.4);
+      noise(t + 0.16, 0.08, 0.2, "lowpass", 700, 300, 1);
+      break;
+    case "splash":
+      noise(t, 0.45, 0.5, "lowpass", 3000, 400, 0.8, 0.01);
+      noise(t + 0.05, 0.3, 0.2, "bandpass", 1200, 2400, 4, 0.02);
+      break;
+    case "thud":
+      // Landing in the sand off the course.
+      noise(t, 0.18, 0.4, "lowpass", 500, 120, 1, 0.004);
+      tone("sine", 120, 60, t, 0.15, 0.3);
+      break;
+    case "boing":
+      tone("square", 180, 640, t, 0.22, 0.08, 0.005);
+      tone("sine", 200, 700, t, 0.24, 0.22, 0.005);
+      break;
+    case "bang":
+      noise(t, 0.6, 0.9, "lowpass", 1800, 90, 0.8, 0.003);
+      tone("sine", 110, 35, t, 0.5, 0.6);
+      break;
+    case "zap":
+      for (let i = 0; i < 4; i++) noise(t + i * 0.045, 0.04, 0.35, "highpass", 2000 + i * 700, 2000 + i * 700, 1, 0.001);
+      tone("sawtooth", 900, 120, t, 0.25, 0.12);
+      break;
+    case "pickup":
+      tone("triangle", 660, 660, t, 0.08, 0.2);
+      tone("triangle", 990, 990, t + 0.08, 0.12, 0.2);
+      break;
+    case "whoosh":
+      noise(t, 0.35, 0.3, "bandpass", 400, 2200, 2, 0.08);
+      break;
+    case "chime":
+      // A hole-in-one / good score jingle.
+      [784, 988, 1175, 1568].forEach((f, i) => tone("triangle", f, f, t + i * 0.09, 0.25, 0.16));
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- haptics
+
+/** A short buzz (ms, or a pattern) where the phone can. */
+export function buzz(pattern: number | number[]) {
+  if (muted || typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {}
+}
+
+// ---------------------------------------------------------------- camera shake
+
+/** Current shake strength (world units), decaying; read by the camera rig. */
+export const shake = { amount: 0 };
+
+export function addShake(amount: number) {
+  shake.amount = Math.min(0.5, Math.max(shake.amount, amount));
+}

@@ -8,6 +8,7 @@ import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
+import { isMuted, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
 const TURN_BANNER_MS = 750;
@@ -621,6 +622,27 @@ function ReplayBar() {
   );
 }
 
+/** Sound (and buzz) on or off; remembered on the device. */
+function SoundButton() {
+  const [muted, setM] = useState(false);
+  useEffect(() => {
+    setM(isMuted());
+    return onMuteChange(setM);
+  }, []);
+  return (
+    <button
+      className="btn"
+      onClick={() => {
+        unlockAudio();
+        setMuted(!muted);
+      }}
+      aria-label={muted ? "Sound on" : "Sound off"}
+    >
+      {muted ? "🔇" : "🔊"}
+    </button>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
@@ -671,6 +693,7 @@ export default function Hud() {
         <button className="btn" onClick={() => setScorecard(true)} aria-label="Scorecard">
           Card
         </button>
+        <SoundButton />
       </div>
 
       {fogged && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (

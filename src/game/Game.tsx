@@ -10,7 +10,7 @@ import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
 import { CPU_PLAYERS, DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
-import CameraRig, { SeeThrough } from "./CameraRig";
+import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
@@ -19,9 +19,11 @@ import { ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP } from "./constants";
+import { skyLook, type SkyLook } from "./timeOfDay";
+import { addShake, buzz, play } from "./sfx";
 
 /** Sun that keeps the current hole inside its shadow camera. */
-function SunLight({ dim = false }: { dim?: boolean }) {
+function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
   const hole = useGame((s) => s.hole);
   const light = useRef<THREE.DirectionalLight>(null);
   const box = useMemo(() => holeBox(hole), [hole]);
@@ -43,8 +45,9 @@ function SunLight({ dim = false }: { dim?: boolean }) {
   return (
     <directionalLight
       ref={light}
-      position={[cx + 18, 26, cz + 10]}
-      intensity={dim ? 0.9 : 2.1}
+      position={dim ? [cx + 18, 26, cz + 10] : [cx + look.sunOffset[0], look.sunOffset[1], cz + look.sunOffset[2]]}
+      color={dim ? "#ffffff" : look.sun}
+      intensity={dim ? 0.9 : look.sunIntensity}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-near={1}
@@ -58,9 +61,9 @@ function SunLight({ dim = false }: { dim?: boolean }) {
  * Thick fog rolls in around a fogged player's ball: the course a few steps
  * away disappears, so they have to remember the line.
  */
-function SceneFog() {
+function SceneFog({ colour }: { colour: string }) {
   const scene = useThree((s) => s.scene);
-  const open = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color("#cfe9f7") }), []);
+  const open = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color(colour) }), [colour]);
   // Underground: the dark closes in a little way off.
   const mine = useMemo(() => ({ near: 14, far: 48, colour: new THREE.Color(MINE_DARK) }), []);
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
@@ -83,12 +86,49 @@ function SceneFog() {
 
 const MINE_DARK = "#1d140e";
 
+/** Sounds, buzzes and shakes for the power-ups (the store announces each one as an `fx`). */
+function SfxEvents() {
+  useEffect(
+    () =>
+      useGame.subscribe((s, prev) => {
+        const f = s.fx;
+        if (!f || f === prev.fx) return;
+        switch (f.kind) {
+          case "bomb":
+            play("bang");
+            addShake(0.35);
+            buzz([60, 40, 90]);
+            break;
+          case "lightning":
+            play("zap");
+            addShake(0.12);
+            buzz([20, 30, 20]);
+            break;
+          case "pickup":
+            play("pickup");
+            buzz(15);
+            break;
+          case "blocked":
+            play("knock", 0.6);
+            break;
+          default:
+            // Swap, rewind, freeze, fog.
+            play("whoosh");
+            buzz(12);
+        }
+      }),
+    [],
+  );
+  return null;
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
   const mine = hole.setting === "mine";
 
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
+  const sky = skyLook(hole.number);
 
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players.
   useEffect(() => {
@@ -120,13 +160,17 @@ export default function Game() {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >
-        <color attach="background" args={[mine ? MINE_DARK : "#bfe6ff"]} />
-        <fog attach="fog" args={["#cfe9f7", 70, 220]} />
-        <SceneFog />
-        {!mine && <SkyDome />}
-        {!mine && <Clouds />}
-        <hemisphereLight args={mine ? ["#ffd9a8", "#3a2516", 0.55] : ["#ffffff", "#d9a96a", 1.0]} />
-        <SunLight dim={mine} />
+        <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
+        <fog attach="fog" args={[sky.fog, 70, 220]} />
+        <SceneFog colour={sky.fog} />
+        {!mine && <SkyDome top={sky.top} horizon={sky.horizon} />}
+        {!mine && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        <hemisphereLight
+          key={mine ? "mine" : sky.time}
+          args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
+        />
+        <SunLight dim={mine} look={sky} />
+        <SfxEvents />
 
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>
@@ -154,6 +198,7 @@ export default function Game() {
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
         <CameraRig />
+        <CameraShake />
         <SeeThrough />
         <AimControls />
       </Canvas>

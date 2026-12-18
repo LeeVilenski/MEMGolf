@@ -970,7 +970,8 @@ function horseshoe(): HoleDef {
   const cup: Vec3 = [mid * Math.cos(47 * deg), 0, mid * Math.sin(47 * deg)];
   // A plank across the gap between the heels, with a ranch gate that swings open and shut.
   const bridge = bridgeLine(shoe, tee, cup, 0.5);
-  const gate = door([0, 0, tee[2] + 0.32], 0.66, [0, -1], (Math.PI / 2) * 0.95, 1.7, { style: "batwing", height: 0.45 });
+  // A slow enough cycle (about 0.8 s wide open) that timing the putt is skill, not luck.
+  const gate = door([0, 0, tee[2] + 0.32], 0.66, [0, -1], (Math.PI / 2) * 0.95, 2.6, { style: "batwing", height: 0.45 });
   // Nail heads round the shoe.
   const nails = [165, 200, 235, 270, 305, 340, 15].map((a) => rock(mid * Math.cos(a * deg), mid * Math.sin(a * deg), 0, 0.3));
   return {

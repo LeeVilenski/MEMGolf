@@ -204,15 +204,17 @@ export function sandTexture() {
 
 /** Desert ground: warm sand with wind ripples, pebbles and dry scrub. */
 export function desertTexture() {
+  // A muted, slightly darker ochre than the felt and walls, so the playing
+  // surface reads at a glance against the off-course sand.
   return canvasTexture("desert", 256, 256, (ctx) => {
-    ctx.fillStyle = "#e0b47a";
+    ctx.fillStyle = "#c99a6e";
     ctx.fillRect(0, 0, 256, 256);
     let seed = 11;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     // soft blotches
     for (let i = 0; i < 40; i++) {
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      const tone = rnd() > 0.5 ? "rgba(214,160,100,0.35)" : "rgba(238,200,140,0.35)";
+      const tone = rnd() > 0.5 ? "rgba(184,134,96,0.35)" : "rgba(214,178,140,0.35)";
       g.addColorStop(0, tone);
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.save();
