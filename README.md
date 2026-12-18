@@ -1,4 +1,4 @@
-# MEMGolf
+# MEM Mini-Golf
 
 Arcade 3D minigolf for mobile, inspired by *3D Ultra Minigolf Adventures*: themed courses, risky hole-in-one shortcuts, and power-ups for messing with your mates.
 

@@ -119,10 +119,14 @@ interface GameState {
   replaying: boolean;
   /** Bumped whenever a new shot has been recorded (0 = nothing to replay yet). */
   replayId: number;
+  /** Practice: play any hole on your own; nothing counts towards your best. */
+  practice: boolean;
 
   // ----- actions -----
-  startGame: (players: Player[]) => void;
+  startGame: (players: Player[], opts?: { practice?: boolean; hole?: number }) => void;
   backToMenu: () => void;
+  /** Menu backdrop: show another hole behind the menu (stays on the menu). */
+  previewHole: (index: number) => void;
   setPhase: (p: Phase) => void;
   setPower: (p: number) => void;
   showToast: (text: string) => void;
@@ -257,19 +261,29 @@ export const useGame = create<GameState>((set, get) => {
     fx: null,
     replaying: false,
     replayId: 0,
+    practice: false,
 
-    startGame: (players) => {
+    startGame: (players, opts) => {
       set({
         players,
         scores: players.map(() => WILD_WEST.map(() => null)),
         cupPull: players.map(() => 1),
         inventory: players.map(() => []),
         course: WILD_WEST,
+        practice: !!opts?.practice,
       });
-      set(holeStart(0, players.map((_, i) => i), get().resetId));
+      const first = Math.max(0, Math.min(WILD_WEST.length - 1, opts?.hole ?? 0));
+      set(holeStart(first, players.map((_, i) => i), get().resetId));
     },
 
-    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false }),
+    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, replaying: false }),
+
+    previewHole: (index) => {
+      const s = get();
+      if (s.phase !== "menu") return;
+      const i = ((index % s.course.length) + s.course.length) % s.course.length;
+      set({ ...holeStart(i, s.players.map((_, k) => k), s.resetId), phase: "menu" });
+    },
 
     setPhase: (phase) => set({ phase }),
     setPower: (power) => set({ power }),

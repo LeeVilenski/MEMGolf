@@ -204,9 +204,10 @@ function Scorecard() {
 function RoundMedal() {
   const players = useGame((s) => s.players);
   const totals = useTotals();
+  const practice = useGame((s) => s.practice);
   const humans = players.map((p, i) => ({ p, i })).filter((x) => !x.p.cpu);
   const [isBest] = useState(() => {
-    if (humans.length !== 1) return false;
+    if (humans.length !== 1 || practice) return false;
     const t = totals[humans[0].i];
     return saveBest("wild-west", t.total, t.diff);
   });
@@ -637,6 +638,7 @@ export default function Hud() {
   const frozen = useGame((s) => !!s.effects[s.current]?.frozen);
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
+  const practice = useGame((s) => s.practice);
 
   if (phase === "menu") return <Menu />;
 
@@ -647,8 +649,9 @@ export default function Hud() {
           Hole {hole.number}: {hole.name}
         </div>
         <div className="hole-course">
+          {practice ? "Practice · " : ""}
           {COURSE_NAMES[hole.course]} · Par {hole.par}
-          {solo ? ` · Round ${vsPar(totals[0].diff)}` : ""}
+          {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}
         </div>
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>

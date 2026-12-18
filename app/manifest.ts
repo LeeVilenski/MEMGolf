@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MEMGolf",
-    short_name: "MEMGolf",
+    name: "MEM Mini-Golf",
+    short_name: "MEM Mini-Golf",
     description: "Arcade 3D minigolf with power-ups.",
     start_url: "/",
     display: "fullscreen",

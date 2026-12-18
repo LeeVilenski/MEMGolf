@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useGame } from "./store";
 import {
   CPU_PLAYERS,
@@ -17,6 +17,132 @@ import {
 } from "./players";
 
 const HAIR_LABEL = { quiff: "Quiff", spiky: "Spiky", bun: "Bun" } as const;
+const SHIRTS = ["#e23b3b", "#2f7fd6", "#f2b81f", "#8e44c9", "#2bb673", "#ff7a2f", "#222831", "#f4f1e8"];
+const TRAINERS = ["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81f"];
+
+/** How long each hole shows behind the menu before the next one. */
+const PREVIEW_SECONDS = 12;
+
+type Screen = "home" | "single" | "pass" | "practice" | "golfer" | "howto";
+
+/* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
+
+const icon = (d: ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    {d}
+  </svg>
+);
+const ICONS = {
+  play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />),
+  flag: icon(
+    <>
+      <path d="M7 21V3.5" />
+      <path d="M7 4h10l-2.5 3.5L17 11H7" fill="currentColor" stroke="none" />
+      <ellipse cx="9.5" cy="21" rx="5" ry="1.2" />
+    </>,
+  ),
+  target: icon(
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+    </>,
+  ),
+  people: icon(
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19.5c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M16.5 14c2.6.1 4.1 2 4.5 4.5" />
+    </>,
+  ),
+  lock: icon(
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>,
+  ),
+  person: icon(
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 21c.8-4.2 3.8-6.8 7.5-6.8s6.7 2.6 7.5 6.8" />
+    </>,
+  ),
+  help: icon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 4" />
+      <circle cx="12" cy="17.6" r="0.6" fill="currentColor" />
+    </>,
+  ),
+  back: icon(<path d="M15 5l-7 7 7 7" />),
+};
+
+/* ---------- Building blocks ---------- */
+
+function Tile({
+  colour,
+  ic,
+  title,
+  sub,
+  onClick,
+  wide,
+  hero,
+  locked,
+}: {
+  colour: string;
+  ic: ReactNode;
+  title: string;
+  sub: string;
+  onClick?: () => void;
+  wide?: boolean;
+  hero?: boolean;
+  locked?: boolean;
+}) {
+  return (
+    <button
+      className={`mtile ${colour} ${wide ? "wide" : ""} ${hero ? "hero" : ""} ${locked ? "locked" : ""}`}
+      onClick={onClick}
+      disabled={locked}
+      aria-disabled={locked}
+    >
+      <span className="mtile-icon">{ic}</span>
+      <span className="mtile-text">
+        <span className="mtile-title">{title}</span>
+        <span className="mtile-sub">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+function Choice<T extends string | number>({
+  options,
+  value,
+  onPick,
+  label,
+}: {
+  options: { v: T; label: string }[];
+  value: T;
+  onPick: (v: T) => void;
+  label: (v: T) => string;
+}) {
+  return (
+    <div className="mchoice" role="radiogroup">
+      {options.map((o) => (
+        <button
+          key={String(o.v)}
+          role="radio"
+          aria-checked={o.v === value}
+          aria-label={label(o.v)}
+          className={`mchoice-opt ${o.v === value ? "on" : ""}`}
+          onClick={() => onPick(o.v)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Swatches({ colours, value, onPick }: { colours: string[]; value: string; onPick: (c: string) => void }) {
   return (
@@ -34,10 +160,107 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
   );
 }
 
-/** Setup screen: solo or pass-and-play, players, names and golfer looks. */
+function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Player) => Player) => void }) {
+  const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
+  return (
+    <div className="look-editor">
+      <div className="look-row">
+        <span>Shirt</span>
+        <Swatches colours={SHIRTS} value={player.look.shirt} onPick={(c) => look({ shirt: c })} />
+      </div>
+      <div className="look-row">
+        <span>Skin</span>
+        <Swatches colours={SKIN_TONES} value={player.look.skin} onPick={(c) => look({ skin: c })} />
+      </div>
+      <div className="look-row">
+        <span>Hair</span>
+        <Swatches colours={HAIR_COLOURS} value={player.look.hair} onPick={(c) => look({ hair: c })} />
+      </div>
+      <div className="look-row">
+        <span>Style</span>
+        <div className="mchoice small">
+          {HAIR_STYLES.map((h) => (
+            <button
+              key={h}
+              className={`mchoice-opt ${player.look.hairStyle === h ? "on" : ""}`}
+              onClick={() => look({ hairStyle: h })}
+            >
+              {HAIR_LABEL[h]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="look-row">
+        <span>Trainers</span>
+        <Swatches colours={TRAINERS} value={player.look.shoes} onPick={(c) => look({ shoes: c })} />
+      </div>
+    </div>
+  );
+}
+
+function Sheet({ title, colour, onBack, children }: { title: string; colour: string; onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="msheet">
+      <div className={`msheet-head ${colour}`}>
+        <button className="msheet-back" onClick={onBack} aria-label="Back">
+          {ICONS.back}
+        </button>
+        <span className="msheet-title">{title}</span>
+      </div>
+      <div className="msheet-body">{children}</div>
+    </div>
+  );
+}
+
+/* ---------- Backdrop: cycle the course's holes behind the menu ---------- */
+
+function HolePreview() {
+  const course = useGame((s) => s.course);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const hole = useGame((s) => s.hole);
+  const previewHole = useGame((s) => s.previewHole);
+  const [fading, setFading] = useState(false);
+  const idx = useRef(holeIndex);
+  idx.current = holeIndex;
+
+  useEffect(() => {
+    let swap: ReturnType<typeof setTimeout> | undefined;
+    const tick = setInterval(() => {
+      setFading(true);
+      swap = setTimeout(() => {
+        previewHole(idx.current + 1);
+        setTimeout(() => setFading(false), 120);
+      }, 450);
+    }, PREVIEW_SECONDS * 1000);
+    return () => {
+      clearInterval(tick);
+      if (swap) clearTimeout(swap);
+    };
+  }, [previewHole]);
+
+  return (
+    <>
+      <div className={`mfade ${fading ? "on" : ""}`} />
+      <div className={`mhole-chip ${fading ? "hide" : ""}`}>
+        <span className="mhole-num">{hole.number}</span>
+        <span>
+          <b>{hole.name}</b>
+          <small>
+            Par {hole.par} · {holeIndex + 1}/{course.length}
+          </small>
+        </span>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Menu ---------- */
+
+/** Main menu: single player, practice, pass and play (online coming soon), over a flyby of the course. */
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
-  const [mode, setMode] = useState<"solo" | "local">("solo");
+  const course = useGame((s) => s.course);
+  const [screen, setScreen] = useState<Screen>("home");
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
   const [editing, setEditing] = useState<number | null>(null);
@@ -58,165 +281,236 @@ export default function Menu() {
     }
     const saved = loadSavedPlayers();
     if (saved) {
-      const merged = DEFAULT_PLAYERS.map((d, i) => saved[i] ?? d);
-      setRoster(merged);
-      if (saved.length > 1) {
-        setMode("local");
-        setCount(saved.length);
-      }
+      setRoster(DEFAULT_PLAYERS.map((d, i) => saved[i] ?? d));
+      if (saved.length > 1) setCount(saved.length);
     }
   }, []);
 
-  const n = mode === "solo" ? 1 : count;
-  const active = roster.slice(0, n);
+  const me = roster[0];
+  const update = (i: number, f: (p: Player) => Player) => setRoster((r) => r.map((p, k) => (k === i ? f(p) : p)));
+  const named = (list: Player[]) => list.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
+  /** Keep the saved roster in step (so the pass-and-play line-up survives a solo round). */
+  const remember = (n: number) => savePlayers(named(roster.slice(0, Math.max(1, n))));
 
-  const update = (i: number, patch: Partial<Player> | ((p: Player) => Player)) =>
-    setRoster((r) => r.map((p, k) => (k === i ? (typeof patch === "function" ? patch(p) : { ...p, ...patch }) : p)));
+  const go = (to: Screen) => {
+    setEditing(null);
+    setScreen(to);
+  };
 
-  const start = () => {
-    const players = active.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
-    savePlayers(players);
-    if (mode === "solo") {
-      for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: level });
-      try {
-        localStorage.setItem("memgolf.cpu.v1", JSON.stringify({ cpus, level }));
-      } catch {
-        /* ignore */
-      }
+  const startSingle = () => {
+    const players = named([me]);
+    remember(count);
+    for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: level });
+    try {
+      localStorage.setItem("memgolf.cpu.v1", JSON.stringify({ cpus, level }));
+    } catch {
+      /* ignore */
     }
     startGame(players);
   };
+  const startPass = () => {
+    const players = named(roster.slice(0, count));
+    savePlayers(players);
+    startGame(players);
+  };
+  const startPractice = (hole: number) => {
+    remember(count);
+    startGame(named([me]), { practice: true, hole });
+  };
+
+  const levelName = level[0].toUpperCase() + level.slice(1);
+  const singleSub =
+    cpus === 0 ? "Just you · 18 holes" : `vs ${cpus} ${levelName} CPU${cpus > 1 ? "s" : ""} · 18 holes`;
+  const bestText = best
+    ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) ${medalFor(best.diff).icon}`
+    : "No round yet";
+  const totalPar = course.reduce((a, h) => a + h.par, 0);
 
   return (
-    <div className="menu">
-      <div className="menu-panel">
-        <div className="menu-title">
-          MEM<span>Golf</span>
-        </div>
-        <div className="menu-sub">
-          Wild West · 18 holes · Par 55
-          {best && (
-            <span className="menu-best">
-              {" "}
-              · Best {best.total} ({best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) {medalFor(best.diff).icon}
-            </span>
-          )}
+    <div className="mmenu">
+      <HolePreview />
+      <div className="mcol">
+        <div className="mbrand">
+          <span className="mbrand-mem">MEM</span>
+          <span className="mbrand-tag">MINI-GOLF</span>
         </div>
 
-        <div className="menu-row">
-          <button className={`seg ${mode === "solo" ? "on" : ""}`} onClick={() => setMode("solo")}>
-            Solo
-          </button>
-          <button className={`seg ${mode === "local" ? "on" : ""}`} onClick={() => setMode("local")}>
-            Pass &amp; Play
-          </button>
-          <button className="seg" disabled title="Coming soon">
-            Online <small>soon</small>
-          </button>
-        </div>
-
-        {mode === "solo" && (
+        {screen === "home" && (
           <>
-            <div className="menu-row">
-              <span className="menu-label">CPU opponents</span>
-              {[0, 1, 2, 3].map((k) => (
-                <button key={k} className={`seg small ${cpus === k ? "on" : ""}`} onClick={() => setCpus(k)}>
-                  {k === 0 ? "None" : k}
-                </button>
-              ))}
+            <button className="mplayer" onClick={() => go("golfer")}>
+              <span className="mplayer-av" style={{ background: me.colour }}>
+                {(me.name.trim()[0] ?? "P").toUpperCase()}
+              </span>
+              <span className="mplayer-text">
+                <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
+                <span className="mplayer-sub">Wild West · {bestText}</span>
+              </span>
+              <span className="mplayer-change">Change ›</span>
+            </button>
+
+            <div className="mgrid">
+              <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub={singleSub} onClick={() => go("single")} />
+              <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
+              <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
+              <Tile colour="purple" wide locked ic={ICONS.lock} title="Online" sub="Coming soon" />
             </div>
-            {cpus > 0 && (
-              <div className="menu-row">
-                <span className="menu-label">Difficulty</span>
-                {(["easy", "medium", "hard"] as CpuLevel[]).map((l) => (
-                  <button key={l} className={`seg small ${level === l ? "on" : ""}`} onClick={() => setLevel(l)}>
-                    {l[0].toUpperCase() + l.slice(1)}
-                  </button>
-                ))}
-                <span className="menu-cpus">vs {CPU_PLAYERS.slice(0, cpus).map((c) => c.name).join(", ")}</span>
-              </div>
-            )}
+
+            <div className="mfoot">
+              <button className="mfoot-btn" onClick={() => go("golfer")}>
+                {ICONS.person} Golfer
+              </button>
+              <button className="mfoot-btn" onClick={() => go("howto")}>
+                {ICONS.help} How to play
+              </button>
+            </div>
+            <div className="mnote">
+              Wild West · {course.length} holes · Par {totalPar}
+            </div>
           </>
         )}
 
-        {mode === "local" && (
-          <div className="menu-row">
-            <span className="menu-label">Players</span>
-            {[2, 3, 4].map((k) => (
-              <button key={k} className={`seg small ${count === k ? "on" : ""}`} onClick={() => setCount(k)}>
-                {k}
-              </button>
-            ))}
-          </div>
+        {screen === "single" && (
+          <Sheet title="Single player" colour="blue" onBack={() => go("home")}>
+            <div className="mfield">
+              <span className="mlabel">CPU opponents</span>
+              <Choice
+                options={[0, 1, 2, 3].map((k) => ({ v: k, label: k === 0 ? "None" : String(k) }))}
+                value={cpus}
+                onPick={setCpus}
+                label={(k) => `${k} CPU opponents`}
+              />
+            </div>
+            {cpus > 0 && (
+              <div className="mfield">
+                <span className="mlabel">Difficulty</span>
+                <Choice
+                  options={(["easy", "medium", "hard"] as CpuLevel[]).map((l) => ({ v: l, label: l[0].toUpperCase() + l.slice(1) }))}
+                  value={level}
+                  onPick={setLevel}
+                  label={(l) => `${l} difficulty`}
+                />
+                <span className="mhint">vs {CPU_PLAYERS.slice(0, cpus).map((c) => c.name).join(", ")}</span>
+              </div>
+            )}
+            <div className="mfield">
+              <span className="mlabel">Course</span>
+              <span className="mvalue">
+                Wild West · {course.length} holes · Par {totalPar} · {bestText}
+              </span>
+            </div>
+            <button className="mgo blue" onClick={startSingle}>
+              {ICONS.play} Tee off
+            </button>
+          </Sheet>
         )}
 
-        <div className="roster">
-          {active.map((p, i) => (
-            <div key={i} className="roster-row">
-              <span className="dot big" style={{ background: p.colour }} />
-              <input
-                className="name-input"
-                value={p.name}
-                maxLength={12}
-                onChange={(e) => update(i, { name: e.target.value })}
-                aria-label={`Player ${i + 1} name`}
+        {screen === "pass" && (
+          <Sheet title="Pass & Play" colour="orange" onBack={() => go("home")}>
+            <div className="mfield">
+              <span className="mlabel">Players</span>
+              <Choice
+                options={[2, 3, 4].map((k) => ({ v: k, label: String(k) }))}
+                value={count}
+                onPick={(k) => {
+                  setCount(k);
+                  setEditing(null);
+                }}
+                label={(k) => `${k} players`}
               />
-              <button className="btn small" onClick={() => setEditing(editing === i ? null : i)}>
-                {editing === i ? "Done" : "Look"}
-              </button>
-              {editing === i && (
-                <div className="look-editor">
-                  <div className="look-row">
-                    <span>Shirt</span>
-                    <Swatches
-                      colours={["#e23b3b", "#2f7fd6", "#f2b81f", "#8e44c9", "#2bb673", "#ff7a2f", "#222831", "#f4f1e8"]}
-                      value={p.look.shirt}
-                      onPick={(c) => update(i, (pl) => ({ ...pl, look: { ...pl.look, shirt: c } }))}
-                    />
-                  </div>
-                  <div className="look-row">
-                    <span>Skin</span>
-                    <Swatches
-                      colours={SKIN_TONES}
-                      value={p.look.skin}
-                      onPick={(c) => update(i, (pl) => ({ ...pl, look: { ...pl.look, skin: c } }))}
-                    />
-                  </div>
-                  <div className="look-row">
-                    <span>Hair</span>
-                    <Swatches
-                      colours={HAIR_COLOURS}
-                      value={p.look.hair}
-                      onPick={(c) => update(i, (pl) => ({ ...pl, look: { ...pl.look, hair: c } }))}
-                    />
-                    {HAIR_STYLES.map((h) => (
-                      <button
-                        key={h}
-                        className={`seg small ${p.look.hairStyle === h ? "on" : ""}`}
-                        onClick={() => update(i, (pl) => ({ ...pl, look: { ...pl.look, hairStyle: h } }))}
-                      >
-                        {HAIR_LABEL[h]}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="look-row">
-                    <span>Trainers</span>
-                    <Swatches
-                      colours={["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81f"]}
-                      value={p.look.shoes}
-                      onPick={(c) => update(i, (pl) => ({ ...pl, look: { ...pl.look, shoes: c } }))}
-                    />
-                  </div>
-                </div>
-              )}
             </div>
-          ))}
-        </div>
+            <div className="mroster">
+              {roster.slice(0, count).map((p, i) => (
+                <div key={i} className="mroster-row">
+                  <span className="mplayer-av small" style={{ background: p.colour }}>
+                    {i + 1}
+                  </span>
+                  <input
+                    className="mname"
+                    value={p.name}
+                    maxLength={12}
+                    onChange={(e) => update(i, (pl) => ({ ...pl, name: e.target.value }))}
+                    aria-label={`Player ${i + 1} name`}
+                  />
+                  <button className="mmini" onClick={() => setEditing(editing === i ? null : i)}>
+                    {editing === i ? "Done" : "Look"}
+                  </button>
+                  {editing === i && <LookEditor player={p} onChange={(f) => update(i, f)} />}
+                </div>
+              ))}
+            </div>
+            <button className="mgo orange" onClick={startPass}>
+              {ICONS.play} Tee off
+            </button>
+            <div className="mhint center">Take turns shot by shot — pass the phone when it says so.</div>
+          </Sheet>
+        )}
 
-        <button className="btn primary big" onClick={start}>
-          Tee off ▶
-        </button>
-        {mode === "local" && <div className="menu-tip">Take turns shot by shot — pass the phone when it says so.</div>}
+        {screen === "practice" && (
+          <Sheet title="Practice" colour="green" onBack={() => go("home")}>
+            <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your best.</div>
+            <div className="mholes">
+              {course.map((h, i) => (
+                <button key={h.id} className="mhole" onClick={() => startPractice(i)}>
+                  <span className="mhole-n">{h.number}</span>
+                  <span className="mhole-name">{h.name}</span>
+                  <span className="mhole-par">Par {h.par}</span>
+                </button>
+              ))}
+            </div>
+          </Sheet>
+        )}
+
+        {screen === "golfer" && (
+          <Sheet title="Your golfer" colour="navy" onBack={() => go("home")}>
+            <div className="mroster-row">
+              <span className="mplayer-av small" style={{ background: me.colour }}>
+                {(me.name.trim()[0] ?? "P").toUpperCase()}
+              </span>
+              <input
+                className="mname"
+                value={me.name}
+                maxLength={12}
+                onChange={(e) => update(0, (pl) => ({ ...pl, name: e.target.value }))}
+                aria-label="Your name"
+              />
+            </div>
+            <LookEditor player={me} onChange={(f) => update(0, f)} />
+            <button
+              className="mgo navy"
+              onClick={() => {
+                remember(count);
+                go("home");
+              }}
+            >
+              Save
+            </button>
+          </Sheet>
+        )}
+
+        {screen === "howto" && (
+          <Sheet title="How to play" colour="navy" onBack={() => go("home")}>
+            <ul className="mhow">
+              <li>
+                <b>Aim</b> — turn the view, or drag out from the ball. The arrow shows your line.
+              </li>
+              <li>
+                <b>Power</b> — hold <i>HOLD</i>: the meter climbs, then falls back. Let go to putt. Slide off the button to cancel.
+              </li>
+              <li>
+                <b>Power-ups</b> — roll through a crate to pick one up, then use it from the tray on your turn.
+              </li>
+              <li>
+                <b>Overview</b> — see the whole hole before you commit. <b>Restart</b> tees the hole up again.
+              </li>
+              <li>
+                <b>Pass &amp; Play</b> — everyone takes a shot in turn; pass the phone when your name comes up.
+              </li>
+              <li>
+                Medals for a full round: par or better for silver, 6 under for gold. Your best is kept on this device.
+              </li>
+            </ul>
+          </Sheet>
+        )}
       </div>
     </div>
   );
