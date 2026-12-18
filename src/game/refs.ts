@@ -12,7 +12,16 @@ export interface BallRuntime extends RuleState {
   /** Current collider radius (Ballgrow makes it bigger). */
   radius: number;
   /** Loaded into (t < 0) or flying out of (t >= 0) a giant gun. */
-  cannon?: { t: number; from: { x: number; y: number; z: number }; breech: { x: number; y: number; z: number } };
+  cannon?: {
+    t: number;
+    from: { x: number; y: number; z: number };
+    breech: { x: number; y: number; z: number };
+    /** Flight time and height of the arc (default: the giant gun's). */
+    flight?: number;
+    arc?: number;
+    /** Blown up by a powder keg rather than fired from the gun. */
+    keg?: boolean;
+  };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
 }
@@ -56,8 +65,11 @@ export const gameRefs: {
   physTime: number;
   /** Physics time the giant gun last went off (for its flash and recoil). */
   cannonFired: number;
+  /** Physics time the powder keg last blew (it's gone for KEG_GONE seconds). */
+  kegBlown: number;
 } = {
   cannonFired: -100,
+  kegBlown: -100,
   kinematics: new Map(),
   physTime: 0,
   fxBusy: false,
@@ -125,3 +137,6 @@ export function replayPose(t: number): Map<number, { x: number; y: number; z: nu
   }
   return out;
 }
+
+/** Seconds a blown-up powder keg stays gone before a fresh one is rolled in. */
+export const KEG_GONE = 5;

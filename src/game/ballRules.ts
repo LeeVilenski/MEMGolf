@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import {
+  BALL_LINEAR_DAMPING,
   CUP_DEPTH,
   CUP_LIP_ACCEL,
   CUP_PULL_ACCEL,
@@ -19,6 +20,7 @@ import {
   SAND_DRAG,
   SAND_GRAB_SPEED,
   SAND_RESISTANCE,
+  WALL_GLANCE_KEEP,
   WALL_POP_SPEED,
   WALL_RESTITUTION,
 } from "./constants";
@@ -68,7 +70,7 @@ export function clearImpact(st: RuleState) {
 
 // ---------------------------------------------------------------- geometry
 
-const pathCache = new WeakMap<PathPiece, { pts: THREE.Vector3[]; right: THREE.Vector2[]; slope: number[] }>();
+const pathCache = new WeakMap<PathPiece, { pts: THREE.Vector3[]; right: THREE.Vector2[]; slope: number[]; half: number[] }>();
 
 /** Monotone cubic interpolation (Fritsch–Carlson) through (xs, ys): no overshoot. */
 function monotoneCurve(xs: number[], ys: number[]) {
@@ -152,7 +154,18 @@ export function pathSamples(p: PathPiece) {
     const e = Math.max(0, Math.min(1, (s - u0) / ease, (L - s - u1) / ease));
     return tb * e * e * (3 - 2 * e);
   });
-  hit = { pts, right, slope };
+  // Half-width at each sample (a flared path eases between the widths it's given).
+  const ws = p.widths;
+  const half = pts.map((_, i) => {
+    if (!ws || ws.length !== p.points.length) return p.width / 2;
+    const s = (i / n) * total;
+    let k = 0;
+    while (k < knots.length - 2 && s > knots[k + 1]) k++;
+    const u = Math.max(0, Math.min(1, (s - knots[k]) / Math.max(1e-6, knots[k + 1] - knots[k])));
+    const e = u * u * (3 - 2 * u);
+    return (ws[k] + (ws[k + 1] - ws[k]) * e) / 2;
+  });
+  hit = { pts, right, slope, half };
   pathCache.set(p, hit);
   return hit;
 }
@@ -216,7 +229,7 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     return p.from[1] + (p.to[1] - p.from[1]) * stripRise(p, t) + Math.tan(p.bank ?? 0) * off;
   }
   if (p.kind === "path") {
-    const { pts, right, slope } = pathSamples(p);
+    const { pts, right, slope, half } = pathSamples(p);
     let best = -1;
     let bd = Infinity;
     for (let i = 0; i < pts.length; i++) {
@@ -230,7 +243,7 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     if ((best === 0 || best === pts.length - 1) && bd > 0.04) return null;
     const c = pts[best];
     const off = (x - c.x) * right[best].x + (z - c.z) * right[best].y;
-    if (Math.abs(off) > p.width / 2 || Math.sqrt(bd) > p.width / 2 + 0.1) return null;
+    if (Math.abs(off) > half[best] || Math.sqrt(bd) > half[best] + 0.1) return null;
     return c.y + slope[best] * off;
   }
   return null;
@@ -319,6 +332,55 @@ export function onBridge(pieces: Piece[], x: number, z: number) {
   return false;
 }
 
+/**
+ * A ball running along the lip of a lipped trail hugs it: whatever speed it
+ * had into the lip is turned to run along the trail, with a gentle drift back
+ * off the lip, so a firm putt along the outside edge follows the bends round
+ * like a ball in a pipe rather than rattling from side to side.
+ */
+function hugLips(hole: HoleDef, b: RuleBody, r: number) {
+  const pos = b.translation();
+  for (const p of hole.pieces) {
+    if (p.kind !== "path" || !((p.lip ?? 0) > 0)) continue;
+    const y = surfaceOf(p, pos.x, pos.z);
+    if (y === null || pos.y - r > y + 0.06 || pos.y - r < y - 0.08) continue;
+    const { pts, right, half } = pathSamples(p);
+    let best = 0;
+    let bd = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = (pts[i].x - pos.x) ** 2 + (pts[i].z - pos.z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    const rt = right[best];
+    const off = (pos.x - pts[best].x) * rt.x + (pos.z - pts[best].z) * rt.y;
+    if (Math.abs(off) < half[best] - r - 0.06) return;
+    const v = b.linvel();
+    const side = Math.sign(off);
+    const lat = (v.x * rt.x + v.z * rt.y) * side;
+    if (lat <= 0) return;
+    // Along the trail, whichever way the ball is going.
+    let tx = rt.y;
+    let tz = -rt.x;
+    if (v.x * tx + v.z * tz < 0) {
+      tx = -tx;
+      tz = -tz;
+    }
+    const along = v.x * tx + v.z * tz;
+    // Keeps its pace along the trail; what it had into the lip turns into a
+    // gentle drift back off it, so it glides round the bend instead of
+    // rattling across the trail (or scrubbing along the lip).
+    const back = -Math.max(0.3, Math.min(lat * 0.3, 0.8)) * side;
+    const nx = tx * Math.hypot(along, lat * 0.4) + rt.x * back;
+    const nz = tz * Math.hypot(along, lat * 0.4) + rt.y * back;
+    b.setLinvel({ x: nx, y: v.y, z: nz }, true);
+    rollWith(b, nx, nz, r);
+    return;
+  }
+}
+
 /** On a curved plank or trail with lips along its edges? */
 function onLippedPath(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) if (p.kind === "path" && (p.lip ?? 0) > 0 && surfaceOf(p, x, z) !== null) return true;
@@ -370,20 +432,46 @@ export interface RuleCtx {
   riding: boolean;
   /** Physics clock (for dust devils). */
   time: number;
-  /** Is there a wall, post, door or other obstacle touching a ball of radius r at p? */
-  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => boolean;
+  /**
+   * Is there a wall, post, door or other obstacle touching a ball of radius r
+   * at p? Returns the obstacle's surface normal on the ground plane (pointing
+   * out towards the ball), {x: 0, z: 0} if touching but the normal is unknown,
+   * or null if nothing is there.
+   */
+  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number } | null;
   /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
   nearBall?: boolean;
+  /** Is the powder keg (if the hole has one) standing, rather than just blown up? Default yes. */
+  kegReady?: boolean;
   /** Told when the ball bounces off a wall or obstacle, with its into-the-wall speed (real balls only: sounds). */
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "cannon" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "cannon" | "keg" | null;
+
+/**
+ * The wind along a gusty lane at time t: which way it blows (+1 from→to, -1
+ * back) and how hard (0..1). It follows the tumbleweed on the same lane, which
+ * rolls fastest in mid-lane: the gust is strongest then and dies away as the
+ * tumbleweed slows to turn round.
+ */
+export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const s = Math.sin(u * Math.PI * 2);
+  return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
+}
 
 /** Is this revolver mid-volley at physics time t? */
 export function revolverFiring(p: Extract<Piece, { kind: "revolver" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
   return u * p.period < (p.volley ?? 0.75);
+}
+
+/** Seconds until this revolver's next volley starts (0 while it's firing). */
+export function revolverUntilNext(p: Extract<Piece, { kind: "revolver" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const s = u * p.period;
+  return s < (p.volley ?? 0.75) ? 0 : p.period - s;
 }
 
 /** Seconds into the current volley (or -1 when it isn't firing). */
@@ -418,19 +506,28 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   if (dh < 0.35 || dh < oldH * 0.12) return;
   // A landing (mostly vertical change) is the floor's business.
   if (Math.abs(v.y - pv.y) > dh) return;
-  const nx = dvx / dh;
-  const nz = dvz / dh;
-  const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
-  if (vn > -0.25) return;
+  let nx = dvx / dh;
+  let nz = dvz / dh;
+  if (pv.x * nx + pv.z * nz > -0.25) return;
   // Another ball right there: a ball-on-ball knock, which ballCollisions has already dealt with.
   if (ctx.nearBall) return;
-  const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : true;
+  const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : { x: 0, z: 0 };
   if (!hit) {
     // Floor seam: keep going the way it was.
     b.setLinvel({ x: pv.x, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z }, true);
     rollWith(b, pv.x, pv.z, ctx.radius);
     return;
   }
+  // Bounce off the wall's real face. (The change in velocity alone is a poor
+  // guide: friction at the contact drags it back along the wall, which tilts
+  // it by 20°+ and sends the ball back the way it came, a dead "bump".)
+  const hl = Math.hypot(hit.x, hit.z);
+  if (hl > 0.5) {
+    nx = hit.x / hl;
+    nz = hit.z / hl;
+  }
+  const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
+  if (vn > -0.05) return;
   // Bounce: keep the along-the-wall speed, send the into-the-wall speed back out.
   const tx = pv.x - vn * nx;
   const tz = pv.z - vn * nz;
@@ -438,12 +535,13 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // The low lips of a plank or gully are a gutter: glance off them and run on,
   // rather than ricocheting from side to side.
   const lipped = onLippedPath(ctx.hole, p.x, p.z);
-  // Like a football off a wall: it comes back at about half pace, and loses a
-  // little along the wall too. (Something that kicked it harder than it came
-  // in, a bumper or a swinging door, keeps its kick.)
+  // Like a golf ball off a bank: angle in ≈ angle out (a touch flatter, as it
+  // gives up some of its into-the-wall pace), and a glancing ball keeps
+  // nearly all its speed along the wall. (Something that kicked it harder
+  // than it came in, a bumper or a swinging door, keeps its kick.)
   const e = lipped ? 0.3 : WALL_RESTITUTION;
   const out = outNow > -vn * 1.05 ? outNow : -vn * e;
-  const keep = lipped ? 1 : 0.9;
+  const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
   // The wall decides the hop, not the spin scraping up it: a really hard hit
@@ -507,7 +605,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       for (const p of hole.pieces) {
         if (p.kind !== "path" || !p.slick) continue;
         const y = surfaceOf(p, pos.x, pos.z);
-        if (y !== null && Math.abs(y - ground) < 0.03) resist *= 0.2;
+        if (y !== null && Math.abs(y - ground) < 0.03) {
+          resist *= 0.2;
+          // And hardly any drag: give back most of the body's air damping.
+          damp = Math.exp(BALL_LINEAR_DAMPING * dt);
+        }
         break;
       }
       for (const p of hole.pieces) {
@@ -532,6 +634,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     else scaleSpin(b, k);
     st.inSand = grabbed;
   }
+
+  if (!ctx.riding && onGround) hugLips(hole, b, r);
 
   for (const p of hole.pieces) {
     // Flowing water: drag the ball towards the current's speed and direction.
@@ -596,19 +700,56 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       const side = -(pos.x - p.at[0]) * p.dir[1] + (pos.z - p.at[2]) * p.dir[0];
       if (along < -0.1 || along > p.reach || Math.abs(side) > 0.17 + r || Math.abs(pos.y - (p.at[1] + r)) > 0.35) continue;
       const vv = b.linvel();
-      const nx = vv.x * 0.35 + p.dir[0] * 5;
-      const nz = vv.z * 0.35 + p.dir[1] * 5;
-      b.setLinvel({ x: nx, y: 5 * Math.sqrt(GRAVITY_SCALE), z: nz }, true);
+      // A fast ball takes a bullet in its stride (a glancing knock it rides
+      // out in the gully); a slow one is knocked clean out of it.
+      const tough = Math.max(0, Math.min(1, (Math.hypot(vv.x, vv.z) - 4) / 5));
+      const kick = 5 * (1 - 0.8 * tough);
+      const keep = 0.35 + 0.6 * tough;
+      const nx = vv.x * keep + p.dir[0] * kick;
+      const nz = vv.z * keep + p.dir[1] * kick;
+      b.setLinvel({ x: nx, y: 5 * Math.sqrt(GRAVITY_SCALE) * (1 - 0.9 * tough), z: nz }, true);
       rollWith(b, nx, nz, r);
-      st.air = 0.6;
+      st.air = 0.6 * (1 - 0.8 * tough);
       st.shotCooldown = 0.6;
       clearImpact(st);
-      event = "shot";
+      event = tough > 0.6 ? "grazed" : "shot";
       continue;
     }
     // The giant gun: roll into its breech and it'll do the rest.
     if (p.kind === "cannon") {
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) return "cannon";
+      continue;
+    }
+    // A powder keg: touch it and up it goes (and so do you).
+    if (p.kind === "keg") {
+      if (ctx.kegReady === false) continue;
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius + r + 0.05 && pos.y - r < p.at[1] + 0.6 && pos.y > p.at[1] - 0.1) return "keg";
+      continue;
+    }
+    // Gusts along a windy lane push a rolling ball the way the wind blows.
+    if (p.kind === "wind") {
+      const dx = p.to[0] - p.from[0];
+      const dz = p.to[2] - p.from[2];
+      const l = Math.hypot(dx, dz) || 1;
+      const ux = dx / l;
+      const uz = dz / l;
+      const along = (pos.x - p.from[0]) * ux + (pos.z - p.from[2]) * uz;
+      const side = -(pos.x - p.from[0]) * uz + (pos.z - p.from[2]) * ux;
+      const over = p.overhang ?? 1.3;
+      if (along < -over || along > l + over || Math.abs(side) > p.width / 2) continue;
+      if (pos.y - r > Math.max(p.from[1], p.to[1]) + 1 || pos.y - r < Math.min(p.from[1], p.to[1]) - 0.3) continue;
+      const w = windAt(p, ctx.time);
+      // Softer at the edges of the strip.
+      const edge = 1 - Math.max(0, Math.abs(side) / (p.width / 2) - 0.6) / 0.4;
+      const vv = b.linvel();
+      // It catches a rolling ball; one that's dying lets go, so it can settle
+      // (rather than being blown to and fro across the lane for ever).
+      const catchK = Math.min(1, Math.hypot(vv.x, vv.z) / 2.2);
+      const a = p.strength * w.gust * edge * w.sign * catchK * dt;
+      const nx = vv.x + ux * a;
+      const nz = vv.z + uz * a;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      if (onGround) rollWith(b, nx, nz, r);
       continue;
     }
     // Springboards.
@@ -813,6 +954,21 @@ export const inCart = (c: { x: number; y: number; z: number }) =>
 /** Is a ball at local position `c` coming in over the rim? */
 export const overCart = (c: { x: number; y: number; z: number }) =>
   Math.abs(c.x) < CART.L / 2 + 0.05 && Math.abs(c.z) < CART.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
+
+/**
+ * Should a ball's velocity over a cart's rim be taken as how it came in? Only
+ * on the way in: once it has knocked off the far side (or hopped on the rim)
+ * its heading changes sharply, and that's not the line it was putted on. A
+ * slow ball still counts — it comes out slow.
+ */
+export function keepEntry(prev: { x: number; z: number } | undefined, v: { x: number; z: number }) {
+  const h = Math.hypot(v.x, v.z);
+  if (h < 0.05) return false;
+  if (!prev) return true;
+  const ph = Math.hypot(prev.x, prev.z);
+  // Same heading (within ~25°) and not suddenly slower: still rolling in.
+  return (prev.x * v.x + prev.z * v.z) / (ph * h) > 0.9 && h > ph * 0.7;
+}
 
 /**
  * Where and how a ball leaves the cart at the far end: over the dump-side rim

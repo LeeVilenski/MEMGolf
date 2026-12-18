@@ -47,6 +47,7 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
 
@@ -412,7 +413,10 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const eTmp = useMemo(() => new THREE.Euler(), []);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
-    time.current += PHYSICS_STEP;
+    // Tumbleweeds run on the game's physics clock, so the wind blowing them
+    // (which the ball rules time off the same clock) always matches.
+    if (isWeed) time.current = gameRefs.physTime;
+    else time.current += PHYSICS_STEP;
     const { k, forward } = ease(time.current);
     tmp.copy(from).lerp(to, k);
     tmp.y += lift;
@@ -907,16 +911,7 @@ function Post({ piece }: { piece: PostPiece }) {
           <dodecahedronGeometry args={[radius * 1.05, 0]} />
         </mesh>
       ) : (
-        <group>
-          <mesh position={[0, height / 2, 0]} material={toon(PALETTE.barrel)} castShadow>
-            <cylinderGeometry args={[radius, radius * 1.05, height, 12]} />
-          </mesh>
-          {[0.2, 0.8].map((f) => (
-            <mesh key={f} position={[0, height * f, 0]} material={toon(PALETTE.rail)}>
-              <cylinderGeometry args={[radius * 1.06, radius * 1.06, 0.05, 12]} />
-            </mesh>
-          ))}
-        </group>
+        <BarrelMesh radius={radius} height={height} seed={x * 7.1 + z * 3.3} />
       )}
     </RigidBody>
   );
@@ -1529,6 +1524,10 @@ export default function Course({ hole }: { hole: HoleDef }) {
             return <Revolver key={i} piece={p} />;
           case "cannon":
             return <Cannon key={i} piece={p} />;
+          case "keg":
+            return <Keg key={i} piece={p} />;
+          case "wind":
+            return <WindFans key={i} piece={p} />;
         }
       })}
 

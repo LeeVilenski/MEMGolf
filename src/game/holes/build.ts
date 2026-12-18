@@ -8,6 +8,8 @@ import type {
   DoorPiece,
   DustDevilPiece,
   JumpPadPiece,
+  KegPiece,
+  WindPiece,
   PathPiece,
   SandPiece,
   RideCartPiece,
@@ -68,9 +70,10 @@ export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: num
 export function path(
   points: Vec3[],
   width: number,
-  opts: { bank?: number; lip?: number; style?: "felt" | "plank"; slick?: boolean; unbanked?: [number, number] } = {},
+  opts: { bank?: number; lip?: number; style?: "felt" | "plank"; slick?: boolean; unbanked?: [number, number]; widths?: number[] } = {},
 ): PathPiece {
-  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, unbanked: opts.unbanked };
+  const w = opts.widths ? Math.max(width, ...opts.widths) : width;
+  return { kind: "path", points, width: w, widths: opts.widths, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, unbanked: opts.unbanked };
 }
 
 export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
@@ -104,14 +107,15 @@ export function decor(item: DecorPiece["item"], x: number, z: number, y = -1.2, 
   return { kind: "decor", item, at: [x, y, z], rotation, scale };
 }
 
-type WallOpts = { y?: number; height?: number; thickness?: number; cut?: (StripPiece | PathPiece)[] };
+type WallOpts = { y?: number; height?: number; thickness?: number; style?: WallPiece["style"]; cut?: (StripPiece | PathPiece)[] };
 
 /** Where a strip's centre line crosses the segment a→b: distance along a→b and gap half-width. */
 function crossing(a: Vec2, b: Vec2, piece: StripPiece | PathPiece): { t: number; half: number } | null {
   if (piece.kind === "path") {
     // Try each leg of the path's control polygon.
     for (let i = 0; i + 1 < piece.points.length; i++) {
-      const c = crossing(a, b, { kind: "strip", from: piece.points[i], to: piece.points[i + 1], width: piece.width });
+      const w = piece.widths ? Math.max(piece.widths[i], piece.widths[i + 1]) : piece.width;
+      const c = crossing(a, b, { kind: "strip", from: piece.points[i], to: piece.points[i + 1], width: w });
       if (c) return c;
     }
     return null;
@@ -145,7 +149,7 @@ export function wall(a: Vec2, b: Vec2, opts: WallOpts = {}): WallPiece[] {
   const out: WallPiece[] = [];
   let cur = 0;
   const at = (d: number): Vec2 => [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
-  const base = { y: opts.y, height: opts.height, thickness: opts.thickness };
+  const base = { y: opts.y, height: opts.height, thickness: opts.thickness, ...(opts.style ? { style: opts.style } : {}) };
   for (const [g0, g1] of [...gaps, [len, len] as [number, number]]) {
     const end = Math.max(cur, Math.min(len, g0));
     if (end - cur > 0.05) out.push({ kind: "wall", from: at(cur), to: at(end), ...base });
@@ -375,4 +379,34 @@ export function revolver(at: Vec3, dir: Vec2, reach: number, period: number, pha
 export function cannon(at: Vec3, inDir: Vec2, muzzle: Vec3): CannonPiece {
   const l = Math.hypot(inDir[0], inDir[1]) || 1;
   return { kind: "cannon", at, inDir: [inDir[0] / l, inDir[1] / l], muzzle };
+}
+
+export function keg(x: number, z: number, y = 0, radius = 0.27): KegPiece {
+  return { kind: "keg", at: [x, y, z], radius };
+}
+
+/**
+ * A tumbleweed rolling back and forth across a lane, blown by fans at each
+ * end: the wind along the lane gusts the way the tumbleweed is rolling.
+ * `fanGap` is how far beyond each end of the lane the fans stand.
+ */
+export function windyTumbleweed(
+  from: Vec3,
+  to: Vec3,
+  period: number,
+  phase = 0,
+  opts: { size?: number; width?: number; strength?: number; fanGap?: number; overhang?: number } = {},
+): [MoverPiece, WindPiece] {
+  const dx = to[0] - from[0];
+  const dz = to[2] - from[2];
+  const l = Math.hypot(dx, dz) || 1;
+  const g = opts.fanGap ?? 2;
+  const fans: [Vec3, Vec3] = [
+    [from[0] - (dx / l) * g, from[1], from[2] - (dz / l) * g],
+    [to[0] + (dx / l) * g, to[1], to[2] + (dz / l) * g],
+  ];
+  return [
+    tumbleweed(from, to, period, phase, opts.size ?? 0.85),
+    { kind: "wind", from, to, width: opts.width ?? 1.6, overhang: opts.overhang ?? 1.3, period, phase, strength: opts.strength ?? 5, fans },
+  ];
 }

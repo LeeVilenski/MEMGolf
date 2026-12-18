@@ -10,9 +10,11 @@ import type { CannonPiece, RevolverPiece } from "./holes/types";
 import { DESERT_Y } from "./constants";
 import { PALETTE, SANDSTONE, toon } from "./materials";
 import { gameRefs } from "./refs";
-import { revolverVolleyTime } from "./ballRules";
+import { revolverUntilNext, revolverVolleyTime } from "./ballRules";
 
 const SHOTS = 6;
+/** How long before a volley the line of fire starts flashing a warning. */
+const WARN = 0.9;
 const BULLET_FLIGHT = 0.16;
 
 /** A six-shooter (barrel along local +z, muzzle at the origin). */
@@ -73,7 +75,36 @@ export function Revolver({ piece }: { piece: RevolverPiece }) {
   const brass = useMemo(() => new THREE.MeshBasicMaterial({ color: "#f2c230" }), []);
   const groundY = DESERT_Y;
   const muzzleY = piece.at[1] + 0.09;
+  // The line of fire across the gully, painted on the ground: dim when the gun
+  // is quiet, blinking amber as it's about to fire, red while it fires. A lamp
+  // on its rock says the same.
+  const lineMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#ff3b2f", transparent: true, opacity: 0.15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+    [],
+  );
+  const lampMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3fbf4f" }), []);
+  const quiet = useMemo(() => new THREE.Color("#ffd23a"), []);
+  const warn = useMemo(() => new THREE.Color("#ff9a1a"), []);
+  const fire = useMemo(() => new THREE.Color("#ff2a1a"), []);
+  const safe = useMemo(() => new THREE.Color("#3fbf4f"), []);
   useFrame(() => {
+    const until = revolverUntilNext(piece, gameRefs.physTime);
+    const firing = until === 0;
+    const warning = !firing && until < WARN;
+    const blink = Math.floor(until * 8) % 2 === 0;
+    if (firing) {
+      lineMat.color.copy(fire);
+      lineMat.opacity = 0.75;
+      lampMat.color.copy(fire);
+    } else if (warning) {
+      lineMat.color.copy(warn);
+      lineMat.opacity = blink ? 0.6 : 0.2;
+      lampMat.color.copy(blink ? warn : quiet);
+    } else {
+      lineMat.color.copy(quiet);
+      lineMat.opacity = 0.12;
+      lampMat.color.copy(safe);
+    }
     const s = revolverVolleyTime(piece, gameRefs.physTime);
     const gap = (piece.volley ?? 0.75) / SHOTS;
     const bs = bullets.current;
@@ -96,6 +127,17 @@ export function Revolver({ piece }: { piece: RevolverPiece }) {
       {/* rock it rests on, down to the ravine floor */}
       <mesh position={[0, (groundY - muzzleY - 0.2) / 2 - 0.2, -1.3]} material={toon(SANDSTONE[3])} castShadow>
         <cylinderGeometry args={[0.5, 0.7, muzzleY - groundY - 0.2, 7]} />
+      </mesh>
+      {/* line of fire, on the gully floor */}
+      <mesh position={[0, -0.09 + 0.012, piece.reach / 2]} rotation={[-Math.PI / 2, 0, 0]} material={lineMat} renderOrder={2}>
+        <planeGeometry args={[0.34, piece.reach]} />
+      </mesh>
+      {/* warning lamp on a post by the gun */}
+      <mesh position={[0.35, 0.18, -0.9]} material={toon("#2f333a")}>
+        <cylinderGeometry args={[0.03, 0.03, 0.5, 6]} />
+      </mesh>
+      <mesh position={[0.35, 0.47, -0.9]} material={lampMat}>
+        <sphereGeometry args={[0.08, 10, 8]} />
       </mesh>
       <group ref={bullets}>
         {Array.from({ length: SHOTS }, (_, i) => (

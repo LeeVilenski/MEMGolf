@@ -17,6 +17,8 @@ import {
   extend,
   floor,
   jumpPad,
+  keg,
+  windyTumbleweed,
   kicker,
   mineShaft,
   path,
@@ -83,7 +85,9 @@ function deadMansPlank(): HoleDef {
   const cup: Vec3 = [12.6, 0.6, -0.3];
   // The long way climbs a ramp onto the raised green.
   const climb = ramp([2, 0, -0.75], [5, 0.6, -0.75], 4.5);
-  // A curving, banked mine plank over the ravine: take it at the right pace or it throws you off.
+  // A curving, steeply banked mine plank over the ravine: it needs a firm putt,
+  // or the ball runs down off its low side. It flares out wide at the top, so a
+  // ball that makes it up there has room to run on round towards the cup.
   // It levels out at green height before it reaches the green, so it runs on without a lip.
   const trail = path(
     [
@@ -97,7 +101,7 @@ function deadMansPlank(): HoleDef {
     ],
     0.9,
     // Untilted while it lies on the tee box and the green, so it meets both flush.
-    { bank: -0.085, unbanked: [2.3, 1.6] },
+    { bank: -0.17, unbanked: [2.3, 1.6], widths: [0.9, 0.9, 0.9, 0.95, 1.25, 1.75, 1.9] },
   );
   return {
     id: "ww-01",
@@ -200,20 +204,28 @@ function upTheMesa(): HoleDef {
   const cup: Vec3 = [2.5, 1.8, -9];
   const rampA = ramp([3.3, 0, 5], [3.3, 0.9, 2], 2.6);
   const rampB = ramp([-3.3, 0.9, -1], [-3.3, 1.8, -4], 2.6);
-  // A guarded goat trail round the east face of the mesa, from the middle tier
-  // straight to the top: hit it too soft and it rolls all the way back down.
+  // The goat trail: a lipped wooden pipe that leaves the bottom tier through a
+  // gap in its east wall, swings north round the outside of the mesa and
+  // climbs all the way to the top, coming out pointed straight at the cup.
+  // Hit it firmly along its outside edge and the ball hugs the lip round the
+  // bends; too soft and it runs all the way back down, miss the mouth and
+  // it's over the edge.
   const trail = path(
     [
-      [4.3, 0.9, 0.4],
-      [5.28, 0.9, -0.42],
-      [5.85, 1.0, -1.1],
-      [6.05, 1.42, -3.0],
-      [5.6, 1.8, -4.65],
-      [5.0, 1.8, -5.3],
-      [4.1, 1.8, -6.0],
+      [3.9, 0, 9.05],
+      [5.2, 0, 8.85],
+      [6.05, 0.02, 8.2],
+      [6.35, 0.25, 6.6],
+      [6.4, 0.75, 3.4],
+      [6.35, 1.3, -0.4],
+      [6.25, 1.72, -3.6],
+      [6.05, 1.8, -5.3],
+      [5.45, 1.8, -6.45],
+      [4.6, 1.8, -7.25],
+      [3.75, 1.8, -7.95],
     ],
     0.62,
-    { lip: 0.1 },
+    { lip: 0.1, slick: true },
   );
   return {
     id: "ww-03",
@@ -225,13 +237,13 @@ function upTheMesa(): HoleDef {
     tee,
     cup,
     teeAim: [3.3, 0, 4],
-    shortcutHint: "A goat trail round the side of the mesa skips the second ramp",
+    shortcutHint: "A goat trail with wooden lips: in at the east wall of the tee tier, round the mesa and out at the cup — it needs a firm putt",
     pits: [
       [
-        [5.25, 1.6],
-        [7.4, 1.6],
-        [7.4, -7.2],
-        [5.25, -7.2],
+        [5.25, 9.8],
+        [7.4, 9.8],
+        [7.4, -7.6],
+        [5.25, -7.6],
       ],
     ],
     pieces: [
@@ -249,13 +261,13 @@ function upTheMesa(): HoleDef {
           [5, 12],
           [5, 5],
         ],
-        { chamfer: CH },
+        { chamfer: CH, cut: [trail] },
       ),
       ...wall([-5, 5], [5, 5], { cut: [rampA] }),
       ...rampWalls(rampA),
       // Middle tier
       ...wall([-5, -1], [-5, 2], { y: 0.9 }),
-      ...wall([5, -1], [5, 2], { y: 0.9, cut: [trail] }),
+      ...wall([5, -1], [5, 2], { y: 0.9 }),
       ...wall([-5, 2], [5, 2], { y: 0.9, cut: [rampA] }),
       ...wall([-5, -1], [5, -1], { y: 0.9, cut: [rampB] }),
       ...rampWalls(rampB),
@@ -276,7 +288,16 @@ function upTheMesa(): HoleDef {
       barrel(0.5, 0.5, 0.9),
       rock(-1.8, 0.9, 0.9, 0.3),
       sand(-1.8, -8.6, 1.3, 0.9, 1.8),
-      scorpion([0.2, 1.8, -6.2], [3.6, 1.8, -6.2], 5.5),
+      scorpion([0.2, 1.8, -6.2], [3.0, 1.8, -6.2], 5.5),
+      // A little iron backboard just past the cup, on the trail's line: a ball
+      // that comes out of the trail with pace to spare bangs off it and drops
+      // back in. (It sits off to the side of the normal way in.)
+      ...walls(arcPoints(cup[0], cup[2], 0.4, (160 * Math.PI) / 180, (280 * Math.PI) / 180, 5), {
+        y: 1.8,
+        height: 0.2,
+        thickness: 0.08,
+        style: "iron",
+      }),
       barrel(3.6, -11, 1.8),
     ],
   };
@@ -394,7 +415,7 @@ function bankJob(): HoleDef {
     par: 3,
     tee: [0, 0, 11],
     cup: [0, 0, -8.5],
-    shortcutHint: "Time both vault doors — or find the dynamite hole in the vault's side",
+    shortcutHint: "Time both vault doors, find the dynamite hole in the vault's side — or hit the powder keg between the doors",
     pieces: [
       floor(-6, 6, 6, 13),
       { ...floor(-6, -11, 6, 6), surface: "boards" },
@@ -427,7 +448,9 @@ function bankJob(): HoleDef {
       ...wall([0.75, -7], [3.2, -7]),
       inner,
       barrel(-2.4, -10.2, 0, 0.26),
-      barrel(2.4, -6, 0, 0.24),
+      // A powder keg between the vault doors: knock it and it blows you over
+      // the strongroom wall into the cup.
+      keg(2.3, -6),
       barrel(-4.8, -3, 0, 0.3),
       barrel(4.6, 3.4, 0, 0.3),
       cactus(-4.4, 10.5, 0, 0.3, 1.2),
@@ -443,6 +466,14 @@ function canyonLeap(): HoleDef {
   // and you're in the canyon, too hard and you sail over the ledge into the
   // gully or off the back of the green: only the right pace pays off.
   const walk = extend(plank([0, 0, 1.0], [0, 0, -1.8], 0.5), 0.25);
+  // The long way round is a rollercoaster: up onto a mesa shelf past a
+  // turning wagon wheel, and down the other side.
+  const up = ramp([5.5, 0, 6], [5.5, 0.6, 4], 3);
+  const down = ramp([5.5, 0.6, 0.6], [5.5, 0, -1.6], 3);
+  // A ridge across the front of the green: the plank and the long way both
+  // have to get over it, and it turns away anything without the pace.
+  const ridgeUp = ramp([1.5, 0, -1.95], [1.5, 0.24, -2.75], 11);
+  const ridgeDown = ramp([1.5, 0.24, -2.75], [1.5, 0, -3.65], 11);
   return {
     id: "ww-07",
     course,
@@ -451,8 +482,8 @@ function canyonLeap(): HoleDef {
     wallStyle: "sandstone",
     par: 3,
     tee: [0, 0, 13],
-    cup: [0.5, 0, -4.5],
-    shortcutHint: "Hit the kicker at just the right pace to land on the little ledge, then down the plank",
+    cup: [0.5, 0, -4.7],
+    shortcutHint: "Hit the kicker at just the right pace to land on the little ledge, then down the plank and over the ridge",
     pits: [
       // The canyon in front of the ledge and the gully behind it (the ledge stands up out of it)...
       [
@@ -471,23 +502,34 @@ function canyonLeap(): HoleDef {
     ],
     pieces: [
       floor(-3, 8, 7, 15),
-      // The long way round, down the east side.
-      floor(4, -2, 7, 8),
+      // The long way round, down the east side: over the shelf.
+      floor(4, 6, 7, 8),
+      up,
+      floor(4, 0.6, 7, 4, 0.6),
+      down,
+      floor(4, -2, 7, -1.6),
       // The landing ledge: small, with a long drop all round.
       floor(-1.2, 1, 1.2, 4.5),
       walk,
       // The green, with a drop off the back behind the flag.
       floor(-4, -7, 7, -2),
+      ridgeUp,
+      ridgeDown,
       kick,
       ...walls(
         [
           [-3, 8],
           [-3, 15],
           [7, 15],
-          [7, -7],
+          [7, 6],
         ],
         { chamfer: CH },
       ),
+      ...rampWalls(up),
+      ...wall([7, 4], [7, 0.6], { y: 0.6 }),
+      ...wall([4, 4], [4, 0.6], { y: 0.6 }),
+      ...rampWalls(down),
+      ...wall([7, -1.6], [7, -7]),
       ...walls(
         [
           [-1.5, -7],
@@ -498,7 +540,8 @@ function canyonLeap(): HoleDef {
         { chamfer: CH },
       ),
       ...wall([0.55, -2], [4, -2]),
-      ...wall([4, -2], [4, 8]),
+      ...wall([4, 8], [4, 6]),
+      ...wall([4, -1.6], [4, -2]),
       ...wall([-3, 8], [-0.8, 8]),
       ...wall([0.8, 8], [4, 8]),
       // A low kerb round the ledge, open towards the plank.
@@ -508,15 +551,16 @@ function canyonLeap(): HoleDef {
       ...wall([0.4, 1], [1.2, 1], { height: 0.3, thickness: 0.2 }),
       // Walled at the back corner the long way comes in; open behind the flag.
       ...wall([7, -7], [2.6, -7]),
+      // The wagon wheel on the shelf.
+      spinner(5.5, 2.3, 1.25, 1.3, 3, 0.6),
       // Bunkers round the flag.
-      sand(-1.9, -4.3, 0.8, 1.3),
-      sand(2.7, -4.6, 0.8, 1.3),
-      sand(-0.9, -2.9, 0.5, 0.4),
-      sand(1.9, -2.9, 0.5, 0.4),
-      cactus(5.5, 4.5, 0, 0.3, 1.1),
+      sand(-1.9, -4.6, 0.8, 1.2),
+      sand(2.8, -4.9, 0.8, 1.2),
+      cactus(5.5, 7.2, 0, 0.25, 1.0),
       barrel(-3.2, -6.2),
       rock(5.8, -6.2, 0, 0.4),
       decor("skull", -2.6, 3.2, -1.2, 0.5),
+      decor("wagon", -2.2, -0.2, -1.2, 0.6, 0.8),
     ],
   };
 }
@@ -537,7 +581,7 @@ function tumbleweedAlley(): HoleDef {
     par: 3,
     tee: [-1.8, 0, 13],
     cup: [1.8, 1.4, -11.4],
-    shortcutHint: "The long diagonal over both rises — stop it on the raised green or it runs off the back",
+    shortcutHint: "The long diagonal over both rises, timing the gusts — stop it on the raised green or it runs off the back",
     pits: [
       [
         [-2.6, -13.3],
@@ -586,10 +630,13 @@ function tumbleweedAlley(): HoleDef {
         ],
         { y: 0.25, chamfer: 0.6 },
       ),
-      // Lanes stop well short of the walls so a ball can't get pinned and batted back and forth.
-      tumbleweed([-2.3, 0, 9.6], [2.3, 0, 8.4], 3.4, 0.2, 0.8),
-      tumbleweed([2.3, 0.7, 0.9], [-2.3, 0.7, -0.7], 3.0, 0.5, 0.9),
-      tumbleweed([-2.3, 0.7, -3.4], [2.3, 0.7, -2.6], 4.0, 0.1, 0.8),
+      // Why so much tumbleweed? The town's big fans. Each lane has a fan at
+      // either end, taking turns to gust: the tumbleweed rolls whichever way
+      // the wind blows, and so does a ball caught in the gust. (Lanes stop
+      // well short of the walls so a ball can't get pinned and batted about.)
+      ...windyTumbleweed([-2.3, 0, 9.6], [2.3, 0, 8.4], 3.4, 0.2, { size: 0.8 }),
+      ...windyTumbleweed([2.3, 0.7, 0.9], [-2.3, 0.7, -0.7], 3.0, 0.5, { size: 0.9 }),
+      ...windyTumbleweed([-2.3, 0.7, -3.4], [2.3, 0.7, -2.6], 4.0, 0.1, { size: 0.8 }),
       tumbleweed([-1.2, 0.83, -15], [4.2, 0.83, -15], 2.6, 0.3, 0.75),
       cactus(2.6, 11.8, 0, 0.28, 1.1),
       barrel(-2.8, -12.2, 1.4),
@@ -614,28 +661,43 @@ function highNoon(): HoleDef {
   const cup: Vec3 = [-3.2, 1.2, -10.5];
   // The long way: along Main Street (mind the stagecoach), up the ramp, back along the mesa.
   const climb = ramp([3.8, 0, 1], [3.8, 1.2, -4.5], 3.4);
-  // Two ball-widths wide across the canyon: walk it, don't run it.
-  const pk = extend(plank(atZ(tee, cup, 1, 0), atZ(tee, cup, -4.5, 1.2), 0.3), 0.3);
-  // The set piece: off the back-left of the tee, a narrow gully runs down past
-  // three six-shooters to a giant gun that fires the ball clean across town
-  // into the cup. Time it between the volleys or get shot off.
+  // A ball and a half wide across the canyon, and tilted: it wants a firm,
+  // dead-straight putt, or it runs off the low side.
+  // (Its tilt eases out where it rests on the floors at either end.)
+  const pk = path([atZ(tee, cup, 1.3, 0), atZ(tee, cup, 1, 0), atZ(tee, cup, -4.5, 1.2), atZ(tee, cup, -4.8, 1.2)], 0.22, {
+    bank: 0.07,
+    unbanked: [0.3, 0.3],
+  });
+  // The set piece: a lipped gully whose mouth opens on Main Street, a good
+  // putt down from the tee. It swings out through the west wall, runs down
+  // behind the tee past four six-shooters and round to a giant gun that fires
+  // the ball clean across town into the cup. Get into it with plenty of pace:
+  // a fast ball is past the guns before they can draw a bead, and shrugs off a
+  // stray bullet; a slow one gets shot off.
   const gully = path(
     [
-      [-4.6, 0, 10.6],
-      [-5.6, 0, 10.55],
-      [-6.5, -0.1, 10.6],
-      [-8.0, -0.21, 11.2],
-      [-8.8, -0.31, 12.8],
-      [-8.6, -0.42, 14.6],
-      [-7.4, -0.52, 15.9],
-      [-5.4, -0.64, 16.6],
-      [-2.6, -0.81, 16.8],
-      [0.4, -0.98, 16.7],
+      [-4.25, 0, 5.75],
+      [-4.4, 0, 4.75],
+      [-4.75, 0, 3.95],
+      [-5.15, 0, 3.45],
+      [-5.6, 0, 3.25],
+      [-6.6, -0.08, 3.0],
+      [-7.6, -0.15, 3.35],
+      [-8.35, -0.23, 4.6],
+      [-8.6, -0.32, 7.0],
+      [-8.6, -0.43, 10.0],
+      [-8.5, -0.53, 12.6],
+      [-8.0, -0.62, 14.6],
+      [-6.8, -0.7, 16.0],
+      [-5.0, -0.78, 16.6],
+      [-2.6, -0.9, 16.8],
+      [0.4, -1.02, 16.7],
       [2.4, -1.1, 16.6],
       [3.4, -1.1, 16.6],
     ],
     0.7,
-    { lip: 0.16, slick: true },
+    // A narrow mouth: line it up, or it rattles off the lips back onto the street.
+    { lip: 0.16, slick: true, widths: [0.34, 0.4, 0.55, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] },
   );
   const breech: Vec3 = [3.0, -1.1, 16.6];
   // The barrel points at the cup, tilted up.
@@ -651,7 +713,8 @@ function highNoon(): HoleDef {
     par: 4,
     tee,
     cup,
-    shortcutHint: "Down the gully behind the tee, between the six-shooters' volleys, into the giant gun — or the plank two balls wide over the canyon",
+    shortcutHint:
+      "A firm putt into the gully's mouth on Main Street, then round past the six-shooters into the giant gun — or the narrow, tilted plank over the canyon",
     // Hand-placed crates, both on open felt you can roll to.
     powerups: [
       [0.6, 0, 2.2],
@@ -665,11 +728,11 @@ function highNoon(): HoleDef {
         [1.9, -4.3],
         [-5.3, -4.3],
       ],
-      // The gully's ravine, round the back of the tee.
+      // The gully's ravine, down the west side and round the back of the tee.
       [
-        [-5.55, 9.2],
-        [-9.6, 9.2],
-        [-9.6, 19.6],
+        [-5.55, 1.6],
+        [-9.9, 1.6],
+        [-9.9, 19.6],
         [4.8, 19.6],
         [4.8, 13.05],
         [-5.55, 13.05],
@@ -678,9 +741,10 @@ function highNoon(): HoleDef {
     pieces: [
       floor(-5.5, 6, -1.5, 13),
       gully,
-      revolver([-7.3, -0.37, 13.6], [-1, 0], 1.7, 2.3, 0, 0.45),
-      revolver([-2.6, -0.81, 17.6], [0, -1], 1.65, 2.6, 0.35, 0.45),
-      revolver([0.9, -1.01, 15.85], [0, 1], 1.6, 1.9, 0.7, 0.45),
+      revolver([-9.55, -0.36, 8.0], [1, 0], 1.9, 2.3, 0, 0.55),
+      revolver([-7.6, -0.52, 12.2], [-1, 0], 1.9, 2.0, 0.4, 0.55),
+      revolver([-2.6, -0.9, 17.65], [0, -1], 1.7, 2.6, 0.25, 0.55),
+      revolver([0.9, -1.02, 15.85], [0, 1], 1.6, 1.9, 0.7, 0.55),
       cannon(breech, [1, 0], muzzle),
       floor(-5.5, 1, 5.5, 6),
       climb,
@@ -709,7 +773,7 @@ function highNoon(): HoleDef {
         ],
         { y: 1.2, chamfer: CH, cut: [pk] },
       ),
-      stagecoach([-3.6, 0, 4.7], [3.6, 0, 4.7], 7),
+      stagecoach([-2.0, 0, 4.7], [3.6, 0, 4.7], 6.2),
       barrel(-0.8, 2.0, 0, 0.28),
       rock(2.6, 3.0, 0, 0.32),
       // On the mesa: a gun-slinger's spinner and bunkers round the flag.
@@ -720,7 +784,7 @@ function highNoon(): HoleDef {
       // The clock strikes twelve over the mesa.
       building(0, -17.5, [5, 4.2, 3], { y: -1.2, sign: "HIGH NOON" }),
       decor("well", 8, 3.5, -1.2),
-      decor("hitch", -7.6, 3.5, -1.2, Math.PI / 2),
+      decor("hitch", -11, 3.5, -1.2, Math.PI / 2),
     ],
   };
 }

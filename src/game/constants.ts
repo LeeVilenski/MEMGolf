@@ -25,7 +25,7 @@ export const REST_SPEED = 0.12;
 export const REST_TIME = 0.25;
 
 /** The cup is a real hole in the green: too fast and the ball hops the far lip. */
-export const CUP_RADIUS = 0.175;
+export const CUP_RADIUS = 0.145;
 export const CUP_DEPTH = 0.3;
 
 /**
@@ -46,7 +46,9 @@ export const SAND_DRAG = 2.5;
 export const SAND_GRAB_SPEED = 0.9;
 
 /** How much of its into-the-wall speed a ball keeps when it bounces off a wall, post or door. */
-export const WALL_RESTITUTION = 0.5;
+export const WALL_RESTITUTION = 0.62;
+/** How much of its along-the-wall speed it keeps (a glancing ball runs on almost untouched). */
+export const WALL_GLANCE_KEEP = 0.96;
 /** Hitting a wall harder than this (units/s, straight on) pops the ball up a little. */
 export const WALL_POP_SPEED = 9;
 
