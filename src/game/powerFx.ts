@@ -1,6 +1,7 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
 import { gameRefs, runtime } from "./refs";
+import { buzz, play } from "./sfx";
 import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
 import { clearImpact } from "./ballRules";
 import { BOMB_RANGE, LIGHTNING_RANGE, TRAIL_LIFE, type PowerUpId } from "./powerups";
@@ -135,6 +136,8 @@ export function springJump(me: number) {
   const v = b.linvel();
   b.setLinvel({ x: v.x, y: Math.max(v.y, 0) + 9.2 * Math.sqrt(GRAVITY_SCALE), z: v.z }, true);
   wake(me, 2);
+  play("boing");
+  buzz(20);
 }
 
 // ---------------------------------------------------------------- fire & glue trails

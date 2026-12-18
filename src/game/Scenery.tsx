@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 
@@ -19,6 +19,7 @@ export function SkyDome({ top = "#2f86dd", horizon = "#bfe6ff" }: { top?: string
       }),
     [top, horizon],
   );
+  useEffect(() => () => mat.dispose(), [mat]);
   return (
     <mesh material={mat} renderOrder={-1}>
       <sphereGeometry args={[320, 24, 16]} />
@@ -26,12 +27,13 @@ export function SkyDome({ top = "#2f86dd", horizon = "#bfe6ff" }: { top?: string
   );
 }
 
-export function Clouds({ count = 14 }: { count?: number }) {
+export function Clouds({ count = 14, colour = "#ffffff", glow = "#dfeeff" }: { count?: number; colour?: string; glow?: string }) {
   const group = useRef<THREE.Group>(null);
   const mat = useMemo(
-    () => new THREE.MeshLambertMaterial({ color: "#ffffff", emissive: "#dfeeff", emissiveIntensity: 0.55, fog: false }),
-    [],
+    () => new THREE.MeshLambertMaterial({ color: colour, emissive: glow, emissiveIntensity: 0.55, fog: false }),
+    [colour, glow],
   );
+  useEffect(() => () => mat.dispose(), [mat]);
   const clouds = useMemo(() => {
     // Deterministic pseudo-random so every device sees the same sky.
     let seed = 7;

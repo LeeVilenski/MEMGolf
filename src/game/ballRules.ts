@@ -374,6 +374,8 @@ export interface RuleCtx {
   nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => boolean;
   /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
   nearBall?: boolean;
+  /** Told when the ball bounces off a wall or obstacle, with its into-the-wall speed (real balls only: sounds). */
+  onWall?: (speed: number) => void;
 }
 
 export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "cannon" | null;
@@ -455,6 +457,7 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   }
   b.setLinvel({ x: ox, y: oy, z: oz }, true);
   rollWith(b, ox, oz, ctx.radius);
+  ctx.onWall?.(-vn);
 }
 
 /**
@@ -642,7 +645,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       if (d > p.radius || Math.abs(pos.y - c.y) > 1 || d < 1e-4) continue;
       const w = 1 - d / p.radius;
       const vv = b.linvel();
-      // Anticlockwise (seen from above) swirl, plus a slight outward fling.
+      // Swirl (+x towards +z: clockwise seen from above), plus a slight outward fling.
       const tx = -dz / d;
       const tz = dx / d;
       const a = p.strength * 4 * w * dt;
@@ -734,7 +737,13 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
  * approaching pairs bounce apart (almost elastically) along the line of
  * centres, on the ground plane only so nothing gets flicked into the air.
  */
-export function ballCollisions(balls: { body: RuleBody; radius: number }[], dt: number, restitution = 0.95) {
+export function ballCollisions(
+  balls: { body: RuleBody; radius: number }[],
+  dt: number,
+  restitution = 0.95,
+  /** Told about each knock, with the closing speed (real balls only: sounds). */
+  onKnock?: (speed: number) => void,
+) {
   for (let i = 0; i < balls.length; i++) {
     const A = balls[i];
     if (!A.body.isEnabled()) continue;
@@ -774,6 +783,7 @@ export function ballCollisions(balls: { body: RuleBody; radius: number }[], dt: 
       };
       spin(A.body, ax, az, A.radius);
       spin(B.body, bx, bz, B.radius);
+      onKnock?.(-vn);
     }
   }
 }

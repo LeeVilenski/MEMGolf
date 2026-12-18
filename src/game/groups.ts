@@ -8,6 +8,8 @@ export const SURFACE_GROUPS = interactionGroups(0);
 export const OBSTACLE_GROUPS = interactionGroups(1);
 export const BALL_GROUPS = interactionGroups(2);
 export const GHOST_BALL_GROUPS = interactionGroups(2, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+/** Ball shadows look straight down for floors and obstacles (never another ball). */
+export const SHADOW_RAY_GROUPS = interactionGroups(2, [0, 1]);
 
 /** Membership bits (the top 16 bits of a collider's groups). */
 const SURFACE_MEMBER = 1 << 0;

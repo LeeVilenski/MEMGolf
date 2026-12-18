@@ -8,7 +8,7 @@ import { useGame } from "./store";
 import { ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS, isObstacleCollider } from "./groups";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, isObstacleCollider } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -24,6 +24,7 @@ import {
 import { stepTrails } from "./powerFx";
 import { ballCollisions, clearImpact, fellOff, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
+import { addShake, buzz, play } from "./sfx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -58,6 +59,9 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   if (c.t === dt || c.t - dt < 0) {
     useGame.getState().showToast("💥 BANG!");
     gameRefs.cannonFired = gameRefs.physTime;
+    play("bang");
+    addShake(0.3);
+    buzz([40, 30, 60]);
   }
   const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
   const u = Math.min(1, c.t / CANNON_FLIGHT);
@@ -171,6 +175,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.rollTime = 0;
   rt.air = 0;
   clearImpact(rt);
+  play("putt", p);
+  buzz(8 + Math.round(p * 22));
   g.shotTaken();
 }
 
@@ -205,6 +211,13 @@ export default function Ball({ player }: { player: number }) {
       return !!world.intersectionWithShape(p, rot, shape, undefined, undefined, undefined, own as never, isObstacleCollider as never);
     };
   }, [world, rapier]);
+
+  /** Clack off walls, posts and doors: louder the harder it hits. */
+  const onWall = (speed: number) => {
+    if (speed < 0.6) return;
+    play("wall", speed / 12);
+    if (speed > 9) buzz(12);
+  };
 
   // Register this ball.
   useEffect(() => {
@@ -287,6 +300,11 @@ export default function Ball({ player }: { player: number }) {
       if (player === g.current && (g.phase === "aiming" || g.phase === "swinging")) gameRefs.aim = null;
       g.ballHoled(player);
       rt.moving = false;
+      play("cup");
+      buzz([25, 60, 40]);
+      // Under par (a hole-in-one included): a little fanfare.
+      const st = useGame.getState().balls[player];
+      if (st && st.strokes < g.hole.par) play("chime");
       return;
     }
 
@@ -360,20 +378,32 @@ export default function Ball({ player }: { player: number }) {
     const event = stepBallRules(
       b,
       rt,
-      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime, nearObstacle, nearBall },
+      { hole, radius, cupPull: g.cupPull[player] ?? 1, riding, time: gameRefs.physTime, nearObstacle, nearBall, onWall },
       delta,
     );
     if (event === "washed") {
+      play("splash");
+      buzz(30);
       sendBack("Washed away");
       return;
     }
     if (event === "desert") {
+      play("thud");
+      buzz(30);
       sendBack("Out of bounds");
       return;
     }
-    if (event === "tunnel") g.showToast("Down the mine shaft!");
+    if (event === "tunnel") {
+      g.showToast("Down the mine shaft!");
+      play("whoosh");
+    }
     if (event === "tunnelBack") g.showToast("Wrong way! Back up the shaft");
-    if (event === "shot") g.showToast("💥 Shot down!");
+    if (event === "shot") {
+      g.showToast("💥 Shot down!");
+      play("bang", 0.6);
+      addShake(0.15);
+      buzz(40);
+    }
     if (event === "cannon") {
       const gun = hole.pieces.find((p) => p.kind === "cannon");
       if (gun && gun.kind === "cannon") {
@@ -383,7 +413,11 @@ export default function Ball({ player }: { player: number }) {
         return;
       }
     }
-    if (event === "pad") g.showToast("🦘 Boing!");
+    if (event === "pad") {
+      g.showToast("🦘 Boing!");
+      play("boing");
+      buzz(15);
+    }
     if (event === "tunnel" || stuckInCurrent(hole, b.translation(), radius)) {
       rt.restTimer = 0;
       rt.rollTime = Math.min(rt.rollTime, 0.1); // never "at rest" while drifting
@@ -395,6 +429,7 @@ export default function Ball({ player }: { player: number }) {
 
     // Out of bounds: fell off the course.
     if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) {
+      play("thud", 0.6);
       sendBack("Out of bounds");
       return;
     }
@@ -483,12 +518,85 @@ export default function Ball({ player }: { player: number }) {
         </group>
       </RigidBody>
       <BallStatus player={player} radius={radius} />
+      <BlobShadow source={look} radius={radius} />
       <group ref={marker} visible={false}>
         <mesh material={markerMat} rotation={[Math.PI, 0, 0]}>
           <coneGeometry args={[0.1, 0.22, 4]} />
         </mesh>
       </group>
     </>
+  );
+}
+
+let blobTexture: THREE.Texture | null = null;
+/** Soft-edged dark disc. */
+function blobMap() {
+  if (blobTexture) return blobTexture;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,1)");
+  g.addColorStop(0.55, "rgba(0,0,0,0.85)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  blobTexture = new THREE.CanvasTexture(c);
+  return blobTexture;
+}
+
+/** How far down the shadow looks for something to land on. */
+const SHADOW_REACH = 12;
+const UP = new THREE.Vector3(0, 0, 1);
+
+/**
+ * A dark spot straight under the ball, on whatever it would land on. The sun
+ * casts its shadow off to one side, so on its own you can't tell where a ball
+ * flying off a kicker or a spring is going to come down; this shows it.
+ */
+function BlobShadow({ source, radius }: { source: React.RefObject<THREE.Object3D | null>; radius: number }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const { world, rapier } = useRapier();
+  const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), [rapier]);
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: blobMap(),
+        color: "#000000",
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+      }),
+    [],
+  );
+  const pos = useMemo(() => new THREE.Vector3(), []);
+  const normal = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const m = mesh.current;
+    const src = source.current;
+    if (!m) return;
+    m.visible = false;
+    if (!src || !src.visible || !src.parent?.visible) return;
+    src.getWorldPosition(pos);
+    if (pos.y < -10) return; // parked
+    ray.origin = { x: pos.x, y: pos.y, z: pos.z };
+    const hit = world.castRayAndGetNormal(ray, SHADOW_REACH, true, rapier.QueryFilterFlags.EXCLUDE_SENSORS, SHADOW_RAY_GROUPS);
+    if (!hit) return;
+    const height = Math.max(0, hit.timeOfImpact - radius);
+    normal.set(hit.normal.x, hit.normal.y, hit.normal.z);
+    if (normal.y < 0.2) return; // a wall face: no sensible spot to show
+    m.visible = true;
+    m.position.set(pos.x, pos.y - hit.timeOfImpact, pos.z).addScaledVector(normal, 0.006);
+    m.quaternion.setFromUnitVectors(UP, normal);
+    // Crisp and dark close to the ground; a little wider and lighter the higher it flies.
+    m.scale.setScalar(radius * (1.35 + Math.min(height, 4) * 0.08));
+    mat.opacity = 0.55 * Math.max(0.45, 1 - height / 5);
+  });
+  return (
+    <mesh ref={mesh} material={mat} visible={false} renderOrder={1}>
+      <circleGeometry args={[1, 20]} />
+    </mesh>
   );
 }
 
@@ -551,6 +659,12 @@ function BallStatus({ player, radius }: { player: number; radius: number }) {
   );
 }
 
+function onKnock(speed: number) {
+  if (speed < 0.3) return;
+  play("knock", speed / 8);
+  if (speed > 4) buzz(10);
+}
+
 /**
  * Turn referee: keeps `gameRefs.ball` pointing at the current player's ball,
  * provides `shoot`, and ends the turn once every ball has settled.
@@ -569,7 +683,7 @@ export function TurnReferee() {
     // Livelier ball-on-ball knocks.
     const all: { body: RapierRigidBody; radius: number }[] = [];
     for (const rt of gameRefs.balls.values()) if (rt.body && rt.body.isEnabled()) all.push({ body: rt.body, radius: rt.radius });
-    if (all.length > 1) ballCollisions(all, PHYSICS_STEP);
+    if (all.length > 1) ballCollisions(all, PHYSICS_STEP, undefined, onKnock);
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
     // Fire and glue trails: lay new patches, scorch / stick anyone who rolls into one.

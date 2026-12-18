@@ -7,6 +7,7 @@ import { useGame, type Phase } from "./store";
 import { gameRefs } from "./refs";
 import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
+import { shake } from "./sfx";
 
 type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
 
@@ -426,6 +427,33 @@ export function SeeThrough() {
       };
       m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material);
     }
+  });
+  return null;
+}
+
+/**
+ * A quick shake for big moments (bombs, the giant gun). The offset goes on
+ * after the camera rig has placed the camera and comes off again before the
+ * orbit controls next read it, so it never drifts the view.
+ */
+export function CameraShake() {
+  const camera = useThree((s) => s.camera);
+  const applied = useMemo(() => new THREE.Vector3(), []);
+  // Take last frame's shake off before the orbit controls (priority -1) update.
+  useFrame(() => {
+    camera.position.sub(applied);
+    applied.set(0, 0, 0);
+  }, -2);
+  useFrame(({ clock }, dt) => {
+    const a = shake.amount;
+    if (a < 0.002) {
+      shake.amount = 0;
+      return;
+    }
+    const t = clock.elapsedTime * 45;
+    applied.set(Math.sin(t * 1.3) * a, Math.sin(t * 1.7 + 1) * a * 0.7, Math.cos(t * 1.1 + 2) * a);
+    camera.position.add(applied);
+    shake.amount *= Math.exp(-Math.min(dt, 0.05) * 7);
   });
   return null;
 }

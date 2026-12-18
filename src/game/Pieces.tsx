@@ -44,6 +44,8 @@ import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
+import { useGame } from "./store";
+import { skyLook } from "./timeOfDay";
 
 /** Planks are drawn this far above their collider, so they never flicker against felt they lie on. */
 export const PLANK_LIFT = 0.004;
@@ -607,11 +609,27 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
     () => new THREE.MeshBasicMaterial({ color: "#b98b4e", transparent: true, opacity: 0.35, depthWrite: false }),
     [],
   );
+  const edgeMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: "#6b3f18",
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    [],
+  );
+  const edge = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;
     const c = devilAt(piece, gameRefs.physTime);
     g.position.set(c.x, c.y, c.z);
+    // The dashes round its reach turn the way it swirls a ball (+x towards +z).
+    if (edge.current) edge.current.rotation.y = -clock.elapsedTime * 2.2;
     rings.current.forEach((m, i) => {
       if (!m) return;
       m.rotation.y = clock.elapsedTime * (4 + i) * (i % 2 ? -1 : 1);
@@ -624,6 +642,14 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
         <circleGeometry args={[r, 32]} />
       </mesh>
+      {/* Its reach: a ring of dust dashes swirling round the edge. */}
+      <group ref={edge} position={[0, 0.015, 0]}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} material={edgeMat}>
+            <ringGeometry args={[r - 0.13, r, 8, 1, (i / 6) * Math.PI * 2, ((Math.PI * 2) / 6) * 0.6]} />
+          </mesh>
+        ))}
+      </group>
       {Array.from({ length: 6 }, (_, i) => (
         <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.25 + i * 0.32, 0]} material={mat}>
           <cylinderGeometry args={[r * (0.35 + i * 0.13), r * (0.25 + i * 0.12), 0.3, 12, 1, true]} />
@@ -660,7 +686,30 @@ export function Door({ piece }: { piece: DoorPiece }) {
     return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
   });
   const vault = piece.style === "vault";
+  // Vault doors have a signal lamp on top of the hinge post: green while the
+  // way is open, blinking red as it swings, steady red while it's shut.
+  const lamp = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock }) => {
+    const m = lamp.current;
+    if (!m) return;
+    const k = Math.abs(angleAt(time.current) / piece.swing);
+    if (k > 0.85) m.color.set("#47ff6a");
+    else if (k > 0.05) m.color.set(Math.sin(clock.elapsedTime * 22) > 0 ? "#ff3b2e" : "#4a1410");
+    else m.color.set("#ff3b2e");
+  });
   return (
+    <>
+    {vault && (
+      <group position={[piece.hinge[0], piece.hinge[1] + h + 0.14, piece.hinge[2]]}>
+        <mesh material={toon("#3a3d44")}>
+          <cylinderGeometry args={[0.06, 0.07, 0.05, 10]} />
+        </mesh>
+        <mesh position={[0, 0.06, 0]}>
+          <sphereGeometry args={[0.06, 12, 8]} />
+          <meshBasicMaterial ref={lamp} color="#ff3b2e" />
+        </mesh>
+      </group>
+    )}
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.hinge} rotation={[0, yaw0, 0]} {...BUMPER}>
       <CuboidCollider args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
       {vault ? (
@@ -698,6 +747,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
         <cylinderGeometry args={[0.04, 0.04, h + 0.1, 6]} />
       </mesh>
     </RigidBody>
+    </>
   );
 }
 
@@ -720,6 +770,9 @@ function uvBox(w: number, h: number, d: number, unit: number) {
   return g;
 }
 
+/** A window with the lamps lit behind it (unaffected by the light outside, so it glows). */
+const LIT_WINDOW = new THREE.MeshBasicMaterial({ color: "#ffc768" });
+
 const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d", "#7b8a7a"];
 
 /**
@@ -735,7 +788,9 @@ export function Building({ piece }: { piece: BuildingPiece }) {
   const roof = toonMap(shingleTexture());
   const boards = toonMap(boardsTexture());
   const doorMat = toon("#4a2c16");
-  const glass = toon("#2c3e55");
+  // At sunset the lamps are lit inside.
+  const lit = useGame((s) => skyLook(s.hole.number).windowsLit);
+  const glass = lit ? LIT_WINDOW : toon("#2c3e55");
   const shutter = toon(colour === "#7b8a7a" ? "#4c5a4b" : "#5c3a1e");
   const trim = toon("#f4e4c1");
   const dark = toon("#2b1a0e");
