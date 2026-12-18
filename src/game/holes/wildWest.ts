@@ -88,14 +88,16 @@ function deadMansPlank(): HoleDef {
   const trail = path(
     [
       [0.9, 0, 9.6],
-      [2.8, 0.14, 7.45],
+      [2.45, 0, 7.9],
+      [3.4, 0.17, 6.95],
       [4.7, 0.42, 5.65],
       [6.1, 0.6, 4.55],
       [7.0, 0.6, 3.85],
       [7.9, 0.6, 3.2],
     ],
     0.9,
-    { bank: -0.085 },
+    // Untilted while it lies on the tee box and the green, so it meets both flush.
+    { bank: -0.085, unbanked: [2.3, 1.6] },
   );
   return {
     id: "ww-01",
@@ -203,9 +205,11 @@ function upTheMesa(): HoleDef {
   const trail = path(
     [
       [4.3, 0.9, 0.4],
-      [5.75, 0.96, -0.7],
+      [5.28, 0.9, -0.42],
+      [5.85, 1.0, -1.1],
       [6.05, 1.42, -3.0],
-      [5.3, 1.8, -5.0],
+      [5.6, 1.8, -4.65],
+      [5.0, 1.8, -5.3],
       [4.1, 1.8, -6.0],
     ],
     0.62,
@@ -618,7 +622,8 @@ function highNoon(): HoleDef {
   const gully = path(
     [
       [-4.6, 0, 10.6],
-      [-6.4, -0.11, 10.5],
+      [-5.6, 0, 10.55],
+      [-6.5, -0.1, 10.6],
       [-8.0, -0.21, 11.2],
       [-8.8, -0.31, 12.8],
       [-8.6, -0.42, 14.6],
@@ -728,7 +733,7 @@ function mineShaftHole(): HoleDef {
   const dz = entrance[2] - mouth[2];
   const l = Math.hypot(dx, dz);
   // A long, narrow, lipless chute (under two ball widths) into the shaft: line it up or fall off.
-  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, { bank: 0.07 });
+  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, { bank: 0.07, unbanked: [1.2, 0] });
   // The tee isn't in line with it: the only way on in one is off the timber bank
   // behind the tee, angled to send a well-judged ball straight down the chute.
   const tee: Vec3 = [-5.2, 0, 4.0];

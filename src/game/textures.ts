@@ -105,6 +105,61 @@ export function boardsTexture() {
   });
 }
 
+/**
+ * Walkway planks: boards laid across the walk (u runs across it, v along it),
+ * four boards per unit, with grain and dark gaps between them.
+ */
+export function plankTexture() {
+  return canvasTexture("plank", 128, 128, (ctx) => {
+    const tones = ["#c98b4c", "#bd7f42", "#d39757", "#c28546"];
+    for (let i = 0; i < 4; i++) {
+      const y = i * 32;
+      ctx.fillStyle = tones[i];
+      ctx.fillRect(0, y, 128, 32);
+      // Grain.
+      ctx.strokeStyle = "rgba(120, 70, 30, 0.22)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g < 3; g++) {
+        const gy = y + 7 + g * 8 + ((i * 5 + g * 3) % 4);
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        for (let x = 0; x <= 128; x += 16) ctx.lineTo(x, gy + Math.sin(x / 19 + i + g) * 1.2);
+        ctx.stroke();
+      }
+      // A knot here and there.
+      ctx.fillStyle = "rgba(110, 62, 26, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(((i * 47) % 100) + 14, y + 16, 4, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Gap to the next board.
+      ctx.fillStyle = "#5b3417";
+      ctx.fillRect(0, y + 30, 128, 2);
+    }
+  });
+}
+
+/** Scuffed, worn-through grass: dirt in the middle, fading out to nothing at the edges and the far end. */
+export function wearTexture() {
+  return canvasTexture("wear", 64, 64, (ctx) => {
+    const img = ctx.createImageData(64, 64);
+    for (let y = 0; y < 64; y++)
+      for (let x = 0; x < 64; x++) {
+        const u = (x + 0.5) / 64;
+        const v = (y + 0.5) / 64;
+        const side = Math.min(1, Math.min(u, 1 - u) / 0.3);
+        const along = Math.max(0, 1 - v) ** 1.3;
+        const n = Math.sin(x * 1.7 + y * 0.9) * Math.sin(x * 0.6 - y * 1.3);
+        const a = Math.max(0, Math.min(1, side * side * along * (0.85 + 0.25 * n)));
+        const i = (y * 64 + x) * 4;
+        img.data[i] = 150;
+        img.data[i + 1] = 122;
+        img.data[i + 2] = 70;
+        img.data[i + 3] = Math.round(a * 200);
+      }
+    ctx.putImageData(img, 0, 0);
+  });
+}
+
 /** Rippling water with foam streaks (scrolled to show the current). */
 export function waterTexture() {
   return canvasTexture("water", 128, 128, (ctx) => {

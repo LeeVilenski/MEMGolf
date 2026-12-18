@@ -38,6 +38,11 @@ export interface StripPiece {
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
   launch?: boolean;
+  /**
+   * Length (along the strip) kept level at each end before a sloped strip
+   * starts to climb, so its ends can tuck flush onto the floors it joins.
+   */
+  flat?: number;
 }
 
 /**
@@ -55,6 +60,12 @@ export interface PathPiece {
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
   slick?: boolean;
+  /**
+   * Length kept untilted at the [start, end] of a banked path (where it lies on
+   * a floor), so it meets the floor flush. Default: the bank eases in over the
+   * first and last fifth of the path.
+   */
+  unbanked?: [number, number];
 }
 
 /** Sand bunker: an ellipse on a floor that grabs the ball. */

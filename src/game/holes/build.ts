@@ -65,8 +65,12 @@ export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: num
 }
 
 /** Curved plank / ribbon through points (top-surface centre line). */
-export function path(points: Vec3[], width: number, opts: { bank?: number; lip?: number; style?: "felt" | "plank"; slick?: boolean } = {}): PathPiece {
-  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick };
+export function path(
+  points: Vec3[],
+  width: number,
+  opts: { bank?: number; lip?: number; style?: "felt" | "plank"; slick?: boolean; unbanked?: [number, number] } = {},
+): PathPiece {
+  return { kind: "path", points, width, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, unbanked: opts.unbanked };
 }
 
 export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
@@ -282,15 +286,22 @@ export function atZ(a: Vec3, b: Vec3, z: number, y = 0): Vec3 {
   return [a[0] + (b[0] - a[0]) * t, y, z];
 }
 
-/** Extend a strip slightly past both ends so it tucks under neighbouring floors. */
+/**
+ * Extend a strip slightly past both ends so it tucks onto the neighbouring
+ * floors. The ends are extended level (a sloped strip keeps its climb between
+ * its original ends), so the extra length lies flush on the floor instead of
+ * poking up out of it or dipping under it.
+ */
 export function extend(s: StripPiece, by = 0.25): StripPiece {
-  const d = [s.to[0] - s.from[0], s.to[1] - s.from[1], s.to[2] - s.from[2]];
-  const l = Math.hypot(d[0], d[2]) || 1;
+  const d = [s.to[0] - s.from[0], s.to[2] - s.from[2]];
+  const l = Math.hypot(d[0], d[1]) || 1;
   const k = by / l;
+  const sloped = Math.abs(s.to[1] - s.from[1]) > 0.02;
   return {
     ...s,
-    from: [s.from[0] - d[0] * k, s.from[1] - d[1] * k, s.from[2] - d[2] * k],
-    to: [s.to[0] + d[0] * k, s.to[1] + d[1] * k, s.to[2] + d[2] * k],
+    from: [s.from[0] - d[0] * k, s.from[1], s.from[2] - d[1] * k],
+    to: [s.to[0] + d[0] * k, s.to[1], s.to[2] + d[1] * k],
+    ...(sloped ? { flat: (s.flat ?? 0) + by } : {}),
   };
 }
 
