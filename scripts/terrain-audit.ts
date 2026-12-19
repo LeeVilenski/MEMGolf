@@ -45,6 +45,14 @@ function walled(h: HoleDef, ax: number, az: number, bx: number, bz: number, owne
   if (owners.some((o) => o.split("+").some((i) => { const p = h.pieces[Number(i)]; return p.kind === "strip" && p.launch; }))) return true;
   const mx = (ax + bx) / 2;
   const mz = (az + bz) / 2;
+  // The lips along the sides of a lipped path wall it in (but not its open ends).
+  const lippedSide = h.pieces.some((p) => {
+    if (p.kind !== "path" || !(p.lip ?? 0)) return false;
+    if ((surfaceOf(p, ax, az) === null) === (surfaceOf(p, bx, bz) === null)) return false;
+    const ends = [p.points[0], p.points[p.points.length - 1]];
+    return ends.every((e) => Math.hypot(mx - e[0], mz - e[2]) > p.width);
+  });
+  if (lippedSide) return true;
   return h.pieces.some((p) => {
     if (p.kind !== "wall") return false;
     const dx = p.to[0] - p.from[0];
