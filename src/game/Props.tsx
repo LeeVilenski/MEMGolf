@@ -7,7 +7,9 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PALETTE, toon, toonMap } from "./materials";
-import { boardsTexture, furTexture, hideTexture, signTexture } from "./textures";
+import { boardsTexture, furTexture, hideTexture, wantedTexture, type WantedFace } from "./textures";
+import { useGame } from "./store";
+import { CPU_PLAYERS } from "./players";
 
 type V3 = [number, number, number];
 interface PropProps {
@@ -601,26 +603,76 @@ export function Anvil({ at, rotation = 0, scale = 1 }: PropProps) {
   );
 }
 
-export function Wanted({ at, rotation = 0, scale = 1, text = "WANTED" }: PropProps & { text?: string }) {
-  const poster = useMemo(() => toonMap(signTexture(text)), [text]);
+const CRIMES = [
+  "FOR CHEATING AT CARDS",
+  "FOR RUSTLING CATTLE",
+  "FOR ROBBING THE STAGECOACH",
+  "FOR JUMPING A CLAIM",
+  "FOR MOVING THEIR BALL",
+  "FOR SANDBAGGING",
+];
+
+/**
+ * Who a poster is after: in a game with rivals, whoever is leading (once
+ * someone is in front); otherwise one of the golfers in the game, or on the
+ * menu one of the CPU outlaws. Each poster picks its own by where it stands.
+ */
+function useOutlaw(at: V3): WantedFace {
+  const phase = useGame((s) => s.phase);
+  const players = useGame((s) => s.players);
+  const scores = useGame((s) => s.scores);
+  const course = useGame((s) => s.course);
+  const [ax, , az] = at;
+  return useMemo(() => {
+    const seed = Math.abs(Math.round(ax * 7 + az * 13));
+    const pool = phase === "menu" || players.length === 0 ? CPU_PLAYERS : players;
+    let who = pool[seed % pool.length];
+    let crime = CRIMES[seed % CRIMES.length];
+    if (phase !== "menu" && players.length > 1) {
+      const rel = players.map((_, i) => (scores[i] ?? []).reduce<number>((t, v, h) => (v == null ? t : t + v - course[h].par), 0));
+      const played = scores.some((r) => r.some((v) => v != null));
+      const best = Math.min(...rel);
+      const leaders = rel.flatMap((r, i) => (r === best ? [i] : []));
+      if (played && leaders.length === 1) {
+        who = players[leaders[0]];
+        crime = "FOR STEALING THE LEAD";
+      }
+    }
+    return {
+      name: who.name,
+      skin: who.look.skin,
+      hair: who.look.hair,
+      hairStyle: who.look.hairStyle,
+      shirt: who.look.shirt,
+      crime,
+      reward: `$${(2 + (seed % 8)) * 100} REWARD`,
+    };
+  }, [phase, players, scores, course, ax, az]);
+}
+
+/** A wanted poster on a post, with a portrait of whoever is wanted. */
+export function Wanted({ at, rotation = 0, scale = 1 }: PropProps) {
+  const face = useOutlaw(at);
+  const poster = useMemo(() => toonMap(wantedTexture(face)), [face]);
   const wood = toon(PALETTE.woodDark);
+  const board = useMemo(() => toonMap(boardsTexture()), []);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 0.9, 0]} material={wood} castShadow>
-        <boxGeometry args={[0.12, 1.8, 0.12]} />
+      <mesh position={[0, 0.95, 0]} material={wood} castShadow>
+        <cylinderGeometry args={[0.06, 0.07, 1.9, 8]} />
       </mesh>
-      <mesh position={[0, 1.45, 0.08]} material={toon("#ecdcb0")}>
-        <boxGeometry args={[0.8, 0.95, 0.02]} />
+      <mesh position={[0, 1.42, 0.07]} material={board} castShadow>
+        <boxGeometry args={[0.86, 1.08, 0.04]} />
       </mesh>
-      <mesh position={[0, 1.7, 0.095]} material={poster}>
-        <planeGeometry args={[0.7, 0.3]} />
+      {/* the poster, a touch crooked, pinned at the top corners */}
+      <mesh position={[0, 1.41, 0.093]} rotation={[0, 0, 0.03]} material={poster}>
+        <planeGeometry args={[0.72, 0.945]} />
       </mesh>
-      <mesh position={[0, 1.33, 0.095]} material={toon("#6b5a45")}>
-        <circleGeometry args={[0.18, 10]} />
-      </mesh>
-      <mesh position={[0, 1.33, 0.096]} material={toon("#3a2a1a")}>
-        <boxGeometry args={[0.36, 0.04, 0.001]} />
-      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.31, 1.83 + s * 0.01, 0.1]} material={toon("#9a9aa0")}>
+          <sphereGeometry args={[0.018, 6, 5]} />
+        </mesh>
+      ))}
     </group>
   );
 }
