@@ -4,6 +4,7 @@
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import { hoofSpot } from "./holes/build";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -12,6 +13,9 @@ import {
   CUP_PULL_ACCEL,
   CUP_PULL_DRAG,
   CUP_PULL_RADIUS,
+  MAGNET_ACCEL,
+  MAGNET_RADIUS,
+  MAGNET_STEER,
   CUP_RADIUS,
   DESERT_Y,
   GRAVITY_SCALE,
@@ -288,8 +292,21 @@ export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
  * wall, a building or a cart, with the course far below.
  */
 export function onCourseSurface(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  if (inCupHole(hole, pos, r)) return true;
   const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
   return g !== null && g > pos.y - r - 0.12;
+}
+
+/**
+ * Is the ball inside the cup's hole: within its circle, anywhere from resting
+ * on the rim down to the cup's floor? The course surfaces don't know about the
+ * hole in the green, so a ball partway down looks like it has nothing under it
+ * (and, on a green at ground level, like it's on the desert). It's on its way
+ * into the cup, not out of bounds.
+ */
+export function inCupHole(hole: HoleDef, p: { x: number; y: number; z: number }, r = BALL_RADIUS) {
+  if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) >= CUP_RADIUS) return false;
+  return p.y <= hole.cup[1] + r + 0.02 && p.y > hole.cup[1] - CUP_DEPTH - r * 2;
 }
 
 /**
@@ -310,7 +327,7 @@ export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r =
  * there before it has fallen far enough to count as falling).
  */
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
-  if (y >= OUT_OF_BOUNDS_Y) return false;
+  if (y >= OUT_OF_BOUNDS_Y || inCupHole(hole, { x, y, z }, r)) return false;
   const g = courseBelow(hole, x, z, y);
   return g === null || g < y - r - 0.25;
 }
@@ -420,6 +437,23 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
   return false;
 }
 
+/** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
+export const SPRING_KICK = 1.8;
+
+/** Up against a springy rubber rail? */
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "wall" || p.style !== "spring") continue;
+    const [x1, z1] = p.from;
+    const dx = p.to[0] - x1;
+    const dz = p.to[1] - z1;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+    if (Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < (p.thickness ?? 0.34) / 2 + r + 0.08) return true;
+  }
+  return false;
+}
+
 /** Inside a kicker's take-off zone? */
 function onKicker(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) {
@@ -480,7 +514,7 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -508,6 +542,13 @@ export function moverAt(p: Extract<Piece, { kind: "mover" }>, t: number) {
  */
 export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  if (p.pulse) {
+    // One fan, on then off: spins up and down over a fifth of a second.
+    const s = u * p.period;
+    const on = p.pulse * p.period;
+    const k = s < on ? Math.min(1, s / 0.2, (on - s) / 0.2) : 0;
+    return { sign: 1, gust: k * k * (3 - 2 * k) };
+  }
   const s = Math.sin(u * Math.PI * 2);
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
 }
@@ -591,7 +632,9 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // nearly all its speed along the wall. (Something that kicked it harder
   // than it came in, a bumper or a swinging door, keeps its kick.)
   const e = lipped ? 0.3 : WALL_RESTITUTION;
-  const out = outNow > -vn * 1.05 ? outNow : -vn * e;
+  // A springy rubber rail fires it back out harder than it came in.
+  const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
+  const out = spring ? Math.max(outNow, -vn * 1.05 + SPRING_KICK) : outNow > -vn * 1.05 ? outNow : -vn * e;
   const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
@@ -817,6 +860,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius + r + 0.05 && pos.y - r < p.at[1] + 0.6 && pos.y > p.at[1] - 0.1) return "keg";
       continue;
     }
+    // A kicking horse: roll into its hind hooves and it boots you at the cup.
+    if (p.kind === "kickhorse") {
+      const h = hoofSpot(p);
+      if (Math.hypot(pos.x - h.x, pos.z - h.z) < h.r + r && pos.y - r < p.at[1] + 0.3 && pos.y > p.at[1] - 0.1) return "kick";
+      continue;
+    }
     // Gusts along a windy lane push a rolling ball the way the wind blows.
     if (p.kind === "wind") {
       const dx = p.to[0] - p.from[0];
@@ -895,6 +944,27 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const cdz = hole.cup[2] - pos.z;
     const dist = Math.hypot(cdx, cdz);
     const onGreen = pos.y < hole.cup[1] + r + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
+    // Magnet: a long-range draw towards the cup. It bends the ball's line in
+    // and tugs it along without braking it, so it can't stall short; the
+    // ordinary suck below (boosted too) does the slowing at the cup itself.
+    if (ctx.cupPull > 1 && dist < MAGNET_RADIUS && dist > 1e-4 && Math.abs(pos.y - r - hole.cup[1]) < 0.35) {
+      const w = 1 - dist / MAGNET_RADIUS;
+      const ux = cdx / dist;
+      const uz = cdz / dist;
+      const vv = b.linvel();
+      const along = vv.x * ux + vv.z * uz;
+      const sx = vv.x - ux * along;
+      const sz = vv.z - uz * along;
+      const keep = Math.exp(-MAGNET_STEER * (0.4 + w) * dt);
+      const a = MAGNET_ACCEL * (0.35 + 0.65 * w) * dt;
+      // Don't run the ball past the cup at a gallop: only accelerate it in while it's slow.
+      const pull = along < 1.8 ? a : 0;
+      const nx = ux * (along + pull) + sx * keep;
+      const nz = uz * (along + pull) + sz * keep;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      // Spin to match, or the old spin grips the felt and drags it back off line.
+      rollWith(b, nx, nz, r);
+    }
     if (dist < CUP_PULL_RADIUS && onGreen && ctx.cupPull > 0) {
       const w = (1 - dist / CUP_PULL_RADIUS) * ctx.cupPull;
       const vv = b.linvel();

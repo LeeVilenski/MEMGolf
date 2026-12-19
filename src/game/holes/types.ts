@@ -126,7 +126,7 @@ export interface DoorPiece {
   period: number;
   phase?: number;
   height?: number;
-  style?: "batwing" | "vault";
+  style?: "batwing" | "vault" | "ranch";
 }
 
 /** Western building used as scenery or as a set piece (no collision: give it walls). */
@@ -139,6 +139,8 @@ export interface BuildingPiece {
   /** Hollow set piece you play through: just facade, side walls and roof beams. */
   open?: boolean;
   colour?: string;
+  /** An open building's front window, smashed out (centre x and bottom y, local to the building; width, height). */
+  brokenWindow?: { x: number; y: number; w: number; h: number };
 }
 
 /** Bumper wall between two points on the ground (x, z). */
@@ -152,10 +154,13 @@ export interface WallPiece {
   thickness?: number; // default 0.34
   /** Look of the wall (defaults to the hole's `wallStyle`). */
   style?: WallStyle;
+  /** Collision only (something else, like an upturned table, is drawn there). */
+  hidden?: boolean;
 }
 
 /** What a hole's bumper walls are made of. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron";
+/** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring";
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
 export interface MoverPiece {
@@ -219,6 +224,8 @@ export interface TunnelPiece {
   speedFactor?: number; // default 0.8
   /** Roll into the exit by mistake and it takes you back out of the entrance. */
   twoWay?: boolean;
+  /** The entrance is a shaft sunk straight down into the ground (flush with the ground, hidden behind whatever is in front of it), not a portal in a rock face. */
+  shaft?: boolean;
 }
 
 /** Round obstacle (cactus, barrel, post). */
@@ -302,8 +309,27 @@ export interface WindPiece {
   phase?: number;
   /** Push on the ball (units/s²) at the height of a gust. */
   strength: number;
-  /** Where the fans stand (one beyond each end), on the ground. */
-  fans: [Vec3, Vec3];
+  /** Where the fans stand (one beyond each end), on the ground. A `pulse` lane has just the one, at `from`'s end. */
+  fans: [Vec3] | [Vec3, Vec3];
+  /**
+   * A single fan that switches on and off instead of two taking turns: it
+   * blows from→to for this fraction of each period, then stands idle.
+   */
+  pulse?: number;
+}
+
+/**
+ * A bad-tempered horse. Roll the ball up behind it, into its hind hooves, and
+ * it bucks and kicks the ball in a high arc that drops it straight in the cup.
+ */
+export interface KickHorsePiece {
+  kind: "kickhorse";
+  /** Where it stands (the middle of its four hooves), on the ground. */
+  at: Vec3;
+  /** The way its head points (x, z); the kick goes out the back. */
+  facing: Vec2;
+  /** Size (1 = a full-size prop horse). */
+  scale?: number;
 }
 
 /** Purely decorative (no collision). */
@@ -349,7 +375,19 @@ export interface DecorPiece {
     | "pickaxe"
     | "goldpan"
     | "crates"
-    | "waterfall";
+    | "waterfall"
+    /** A faint ghostly glow on a wall face (size = width, height). */
+    | "wallglow"
+    /** A wooden horse trough set flush into the ground (size = length, width), water just below the rim. */
+    | "trough"
+    | "pool"
+    | "upturnedtable"
+    | "chair"
+    | "brokenchair"
+    | "bottles"
+    | "hat"
+    | "cards"
+    | "backbar";
   scale?: number;
   rotation?: number;
   text?: string;
@@ -379,6 +417,7 @@ export type Piece =
   | CannonPiece
   | KegPiece
   | WindPiece
+  | KickHorsePiece
   | DecorPiece;
 
 export interface HoleDef {

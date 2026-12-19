@@ -13,10 +13,12 @@
 //   2. The tee, crates, tunnel exits and minecart drop-offs are on the course.
 //   3. Every spot on the desert or in a ravine underneath the course is out.
 //   4. Every wall top a ball could sit on is out.
+//   5. A ball dropping into the cup is never out on the way down (the felt
+//      doesn't know about the hole, so it looks like there's nothing under it).
 // Exits with 1 if anything fails.
 import { WILD_WEST } from "../src/game/holes/wildWest";
-import { courseBelow, fellOff, hasGround, inPit, onCourseSurface, surfaceOf } from "../src/game/ballRules";
-import { BALL_RADIUS, DESERT_Y, GROUND_Y } from "../src/game/constants";
+import { courseBelow, fellOff, hasGround, inCup, inPit, onCourseSurface, surfaceOf } from "../src/game/ballRules";
+import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, GROUND_Y } from "../src/game/constants";
 import type { HoleDef, Piece } from "../src/game/holes/types";
 
 const SAMPLE = 0.05;
@@ -149,15 +151,41 @@ for (const h of WILD_WEST) {
       const x = p.from[0] + (p.to[0] - p.from[0]) * u;
       const z = p.from[1] + (p.to[1] - p.from[1]) * u;
       const base = (p.y ?? 0) + ((p.y2 ?? p.y ?? 0) - (p.y ?? 0)) * u;
-      const pos = { x, y: base + (p.height ?? 0.45) + r, z };
+      const top = base + (p.height ?? 0.45);
+      // A wall propping up a raised plank (the bar top on Saloon Brawl) has the course right on top of it.
+      const above = courseBelow(h, x, z, top + 0.1);
+      if (above !== null && above >= top - 0.03) continue;
+      const pos = { x, y: top + r, z };
       tops++;
       if (onCourseSurface(h, pos, r)) topsBad++;
     }
   }
   if (topsBad) fail(h, `${topsBad} of ${tops} spots on top of walls could be played from`);
 
+  // 5. Dropping into the cup: from resting on the rim down until it's holed,
+  // straight down at the centre and near the cup's side.
+  const [cx, cy, cz] = h.cup;
+  let drops = 0;
+  for (const off of [0, (CUP_RADIUS - r) / 2, CUP_RADIUS - r - 0.005])
+    for (let a = 0; a < 8; a++) {
+      const x = cx + Math.cos((a * Math.PI) / 4) * off;
+      const z = cz + Math.sin((a * Math.PI) / 4) * off;
+      for (let y = cy + r; y > cy - CUP_DEPTH; y -= 0.002) {
+        const pos = { x, y, z };
+        if (inCup(h, pos)) break;
+        // The desert rule (see stepBallRules), falling off, and the at-rest rule.
+        const desert = hasGround(h) && y - r < GROUND_Y + 0.04 && !inPit(h, x, z) && !onCourseSurface(h, pos, r);
+        if (desert || fellOff(h, x, y, z, r) || !onCourseSurface(h, pos, r)) {
+          fail(h, `a ball dropping into the cup counts as out of bounds at (${x.toFixed(2)}, ${y.toFixed(3)}, ${z.toFixed(2)})`);
+          a = 8;
+          break;
+        }
+      }
+      drops++;
+    }
+
   console.log(
-    `Hole ${String(h.number).padStart(2)} ${h.name.padEnd(20)} ${lies} lies checked, ${under} spots under the course, ${tops} wall-top spots, ${placed.length} placements`,
+    `Hole ${String(h.number).padStart(2)} ${h.name.padEnd(20)} ${lies} lies checked, ${under} spots under the course, ${tops} wall-top spots, ${placed.length} placements, ${drops} drops into the cup`,
   );
 }
 console.log(problems ? `\n${problems} problem(s).` : "\nEvery hole: balls can only be played from the course.");

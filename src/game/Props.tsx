@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PALETTE, toon, toonMap } from "./materials";
 import { boardsTexture, signTexture } from "./textures";
+import { BackBar, BrokenBottles, BrokenChair, Cards, LostHat, ToppledChair, UpturnedTable } from "./Brawl";
 
 type V3 = [number, number, number];
 interface PropProps {
@@ -762,6 +763,20 @@ export function Prop({ item, ...p }: PropProps & { item: string; text?: string }
       return <GoldPan {...p} />;
     case "crates":
       return <Crates {...p} />;
+    case "upturnedtable":
+      return <UpturnedTable {...p} />;
+    case "chair":
+      return <ToppledChair {...p} />;
+    case "brokenchair":
+      return <BrokenChair {...p} />;
+    case "bottles":
+      return <BrokenBottles {...p} />;
+    case "hat":
+      return <LostHat {...p} />;
+    case "cards":
+      return <Cards {...p} />;
+    case "backbar":
+      return <BackBar {...p} />;
   }
   return null;
 }
