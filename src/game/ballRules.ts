@@ -285,8 +285,21 @@ export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
  * wall, a building or a cart, with the course far below.
  */
 export function onCourseSurface(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  if (inCupHole(hole, pos, r)) return true;
   const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
   return g !== null && g > pos.y - r - 0.12;
+}
+
+/**
+ * Is the ball inside the cup's hole: within its circle, anywhere from resting
+ * on the rim down to the cup's floor? The course surfaces don't know about the
+ * hole in the green, so a ball partway down looks like it has nothing under it
+ * (and, on a green at ground level, like it's on the desert). It's on its way
+ * into the cup, not out of bounds.
+ */
+export function inCupHole(hole: HoleDef, p: { x: number; y: number; z: number }, r = BALL_RADIUS) {
+  if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) >= CUP_RADIUS) return false;
+  return p.y <= hole.cup[1] + r + 0.02 && p.y > hole.cup[1] - CUP_DEPTH - r * 2;
 }
 
 /**
@@ -307,7 +320,7 @@ export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r =
  * there before it has fallen far enough to count as falling).
  */
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
-  if (y >= OUT_OF_BOUNDS_Y) return false;
+  if (y >= OUT_OF_BOUNDS_Y || inCupHole(hole, { x, y, z }, r)) return false;
   const g = courseBelow(hole, x, z, y);
   return g === null || g < y - r - 0.25;
 }
