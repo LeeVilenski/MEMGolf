@@ -213,6 +213,8 @@ export interface TunnelPiece {
   speedFactor?: number; // default 0.8
   /** Roll into the exit by mistake and it takes you back out of the entrance. */
   twoWay?: boolean;
+  /** The entrance is a shaft sunk straight down into the ground (flush with the ground, hidden behind whatever is in front of it), not a portal in a rock face. */
+  shaft?: boolean;
 }
 
 /** Round obstacle (cactus, barrel, post). */
@@ -294,8 +296,13 @@ export interface WindPiece {
   phase?: number;
   /** Push on the ball (units/s²) at the height of a gust. */
   strength: number;
-  /** Where the fans stand (one beyond each end), on the ground. */
-  fans: [Vec3, Vec3];
+  /** Where the fans stand (one beyond each end), on the ground. A `pulse` lane has just the one, at `from`'s end. */
+  fans: [Vec3] | [Vec3, Vec3];
+  /**
+   * A single fan that switches on and off instead of two taking turns: it
+   * blows from→to for this fraction of each period, then stands idle.
+   */
+  pulse?: number;
 }
 
 /**
@@ -356,6 +363,10 @@ export interface DecorPiece {
     | "goldpan"
     | "crates"
     | "waterfall"
+    /** A faint ghostly glow on a wall face (size = width, height). */
+    | "wallglow"
+    /** A wooden horse trough set flush into the ground (size = length, width), water just below the rim. */
+    | "trough"
     | "pool"
     | "upturnedtable"
     | "chair"

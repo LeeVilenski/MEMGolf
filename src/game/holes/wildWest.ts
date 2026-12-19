@@ -1219,12 +1219,11 @@ function saloonBrawl(): HoleDef {
 // ---------------------------------------------------------------- 16
 function ghostTown(): HoleDef {
   const tee: Vec3 = [-5, 0, 10.5];
-  const entrance: Vec3 = [-1.6, 0, -6.4];
   const rampC = ramp([5, 0, -2], [5, 0.6, -6], 4);
-  // A long, narrow plank off the main street to the old mine: no margin for error.
-  const spur = extend(plank(atZ(tee, entrance, -1.2), entrance, 0.3), 0.1);
-  const inDir: [number, number] = [entrance[0] - tee[0], entrance[2] - tee[2]];
-  const l = Math.hypot(inDir[0], inDir[1]);
+  // The old mine shaft, sunk into a boarded ledge right behind the street's
+  // back wall. Only a ghost gets through the wall, and only through the right
+  // spot does it drop down the shaft (anywhere else it rolls off into the gulch).
+  const shaft: Vec3 = [-2.9, 0, -2.6];
   return {
     id: "ww-16",
     course,
@@ -1235,23 +1234,32 @@ function ghostTown(): HoleDef {
     tee,
     cup: [5, 0.6, -12.5],
     teeAim: [-5, 0, -2],
-    shortcutHint: "A long, thin plank over the gulch to the old mine",
+    shortcutHint: "Roll over the Ghost crate, use it before the back wall, and pass through at the right spot to drop down the mine shaft",
+    // The Ghost crate, on the street just in front of the wall. The other crates
+    // are set by hand so no second Ghost turns up earlier on the line.
+    fixedPowerups: [
+      { at: [-3.8, 0, 3.0], kind: "ghost" },
+      { at: [-6.2, 0, 6.5], kind: "bomb" },
+      { at: [2.4, 0, -0.97], kind: "rewind" },
+      { at: [5.84, 0, 0.58], kind: "magnet" },
+    ],
+    powerups: [],
     pits: [
       [
-        [-3.4, -2.25],
-        [0.4, -2.25],
+        [-3.6, -3.1],
+        [0.4, -3.1],
         [0.4, -5.6],
-        [-3.4, -5.6],
+        [-3.6, -5.6],
       ],
     ],
     pieces: [
       floor(-7, 2, -3, 12),
       floor(-7, -2, 7, 2),
       floor(3, -15, 7, -6, 0.6),
+      // The mine's boarded ledge behind the wall, over the gulch.
+      { ...floor(-3.6, -3.1, 0.4, -2), surface: "boards" },
       rampC,
-      spur,
-      // Roll into the far end by mistake and it carries you back up to the first.
-      { ...mineShaft(entrance, [inDir[0] / l, inDir[1] / l], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.55), twoWay: true },
+      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true },
       ...walls(
         [
           [-3, 2],
@@ -1263,7 +1271,9 @@ function ghostTown(): HoleDef {
       ),
       ...wall([-3, 2], [7, 2]),
       ...wall([7, 2], [7, -2]),
-      ...wall([-7, -2], [3, -2], { cut: [spur] }),
+      ...wall([-7, -2], [3, -2]),
+      // Something about this stretch of wall isn't quite solid...
+      { kind: "decor", item: "wallglow", at: [-2.45, 0.24, -1.81], size: [2.3, 0.55] },
       ...rampWalls(rampC),
       ...walls(
         [
@@ -1285,8 +1295,9 @@ function ghostTown(): HoleDef {
       building(10.5, -8, [4, 3.2, 4], { sign: "HOTEL", rotation: -Math.PI / 2, colour: "#6a625a" }),
       building(-6, -9, [4, 2.8, 4], { sign: "UNDERTAKER", rotation: Math.PI / 2, colour: "#5e5850" }),
       decor("skull", 2, -4, -1.2),
-      decor("minecartdecor", -5.2, -6.6, -1.2, 0.3),
-      decor("miner", -3.6, -7.6, -1.2, 2.4),
+      decor("minecartdecor", -0.6, -2.6, 0, 1.4, 0.8),
+      decor("pickaxe", -0.2, -2.9, 0, 0.6),
+      decor("miner", -5.2, -7.6, -1.2, 2.4),
       decor("tombstone", -3, -10.5, -1.2, 0.4),
     ],
   };
@@ -1364,7 +1375,7 @@ function dustBowl(): HoleDef {
 // ---------------------------------------------------------------- 18
 function showdown(): HoleDef {
   const kick = kicker([0, 0, 11.4], [0, 0.5, 10.1], 1.3);
-  // The green sits at the bottom of a hill, with nothing behind the cup but a drop.
+  // The green sits at the bottom of a hill, with the horse trough behind the cup.
   const hill = ramp([1.25, 0.45, -4.2], [1.25, 0, -8], 5.5);
   return {
     id: "ww-18",
@@ -1375,7 +1386,7 @@ function showdown(): HoleDef {
     par: 4,
     tee: [0, 0, 15],
     cup: [0.05, 0, -11.1],
-    shortcutHint: "Kicker onto the knife-edge ledge, springboard onto the hill — and judge the pace down to the cup",
+    shortcutHint: "Kicker onto the knife-edge ledge, springboard onto the hill — time it past the fan and judge the pace down to the cup",
     // A Spring on the ledge, for the brave.
     fixedPowerups: [{ at: [0, 0, 3.4], kind: "spring" }],
     pits: [
@@ -1387,11 +1398,12 @@ function showdown(): HoleDef {
         [-1.3, -4.8],
         [-4.8, -4.8],
       ],
+      // The horse trough outside the sheriff's office: run past the cup and you're in it.
       [
-        [-1.3, -13.7],
-        [6, -13.7],
-        [6, -18],
-        [-1.3, -18],
+        [-1.5, -13.5],
+        [4, -13.5],
+        [4, -14.6],
+        [-1.5, -14.6],
       ],
     ],
     pieces: [
@@ -1416,7 +1428,29 @@ function showdown(): HoleDef {
         { chamfer: CH },
       ),
       ...wall([4, -8], [4, -13.5]),
+      // The trough, with the sheriff's hitching rail behind it.
+      { kind: "decor", item: "trough", at: [1.25, 0, -14.05], size: [5.5, 1.1] },
+      ...walls([
+        [-1.5, -13.5],
+        [-1.5, -14.8],
+        [4, -14.8],
+        [4, -13.5],
+      ]),
+      decor("hitch", 1.25, -15.6, -1.2),
+      decor("horse", -0.4, -16.3, -1.2, Math.PI / 2),
       ...rampWalls(hill),
+      // A big fan beside the hill that kicks on and off, blowing a rolling ball off its line.
+      {
+        kind: "wind",
+        from: [4, 0.25, -6.3],
+        to: [-1.5, 0.25, -6.3],
+        width: 2.6,
+        overhang: 0.1,
+        period: 3.2,
+        pulse: 0.55,
+        strength: 9,
+        fans: [[6.3, 0, -6.3]],
+      },
       ...walls([
         [-0.8, 10],
         [-5, 10],

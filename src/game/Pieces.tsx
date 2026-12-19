@@ -608,31 +608,25 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
     () => new THREE.MeshBasicMaterial({ color: "#d9b27c", transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
     [],
   );
-  const floorMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: "#b98b4e", transparent: true, opacity: 0.35, depthWrite: false }),
-    [],
-  );
-  const edgeMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: "#6b3f18",
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }),
-    [],
-  );
-  const edge = useRef<THREE.Group>(null);
+  // A soft patch of dust kicked up underneath it, fading out to nothing: no
+  // hard edge to show exactly how far its reach goes.
+  const floorMat = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d")!;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,0.9)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.45)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ color: "#b98b4e", alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false });
+  }, []);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;
     const c = devilAt(piece, gameRefs.physTime);
     g.position.set(c.x, c.y, c.z);
-    // The dashes round its reach turn the way it swirls a ball (+x towards +z).
-    if (edge.current) edge.current.rotation.y = -clock.elapsedTime * 2.2;
     rings.current.forEach((m, i) => {
       if (!m) return;
       m.rotation.y = clock.elapsedTime * (4 + i) * (i % 2 ? -1 : 1);
@@ -643,16 +637,8 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
   return (
     <group ref={group}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
-        <circleGeometry args={[r, 32]} />
+        <planeGeometry args={[r * 2.2, r * 2.2]} />
       </mesh>
-      {/* Its reach: a ring of dust dashes swirling round the edge. */}
-      <group ref={edge} position={[0, 0.015, 0]}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} material={edgeMat}>
-            <ringGeometry args={[r - 0.13, r, 8, 1, (i / 6) * Math.PI * 2, ((Math.PI * 2) / 6) * 0.6]} />
-          </mesh>
-        ))}
-      </group>
       {Array.from({ length: 6 }, (_, i) => (
         <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.25 + i * 0.32, 0]} material={mat}>
           <cylinderGeometry args={[r * (0.35 + i * 0.13), r * (0.25 + i * 0.12), 0.3, 12, 1, true]} />
