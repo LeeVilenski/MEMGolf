@@ -101,7 +101,7 @@ export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
   );
 }
 
-export function Horse({ at, rotation = 0, scale = 1 }: PropProps) {
+export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26" }: PropProps & { colour?: string }) {
   const neck = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const ph = phase(at);
@@ -110,7 +110,7 @@ export function Horse({ at, rotation = 0, scale = 1 }: PropProps) {
     if (neck.current) neck.current.rotation.x = -0.6 + Math.sin(t * 0.7) * 0.08;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 1.6) * 0.25;
   });
-  const coat = toon("#7a4a26");
+  const coat = toon(colour);
   const mane = toon("#2b1a0e");
   const saddle = toon("#4a2c16");
   return (

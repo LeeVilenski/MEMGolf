@@ -413,6 +413,12 @@ export default function Ball({ player }: { player: number }) {
       addShake(0.15);
       buzz(40);
     }
+    if (event === "stung") {
+      g.showToast("🦂 Stung! Sent packing");
+      play("whoosh", 0.8);
+      addShake(0.12);
+      buzz(40);
+    }
     if (event === "grazed") {
       g.showToast("💨 Took a bullet — still rolling!");
       play("bang", 0.4);

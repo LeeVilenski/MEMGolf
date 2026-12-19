@@ -61,6 +61,9 @@ export interface RuleState {
   shotCooldown: number;
 }
 
+/** How much more rolling resistance bare dirt has than felt. */
+const DIRT_RESISTANCE = 1.6;
+
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
 /** Is the ball slow enough to count as stopped? (A ball held by a bunker always is.) */
@@ -511,7 +514,25 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "cannon" | "keg" | "kick" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | null;
+
+/** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
+export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
+
+/**
+ * Where something shuttling along a lane is at physics time t (the same
+ * easing the course uses to move it), and which way it's heading.
+ */
+export function moverAt(p: Extract<Piece, { kind: "mover" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const k = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+  return {
+    x: p.from[0] + (p.to[0] - p.from[0]) * k,
+    y: p.from[1] + (p.to[1] - p.from[1]) * k,
+    z: p.from[2] + (p.to[2] - p.from[2]) * k,
+    forward: u < 0.5,
+  };
+}
 
 /**
  * The wind along a gusty lane at time t: which way it blows (+1 from→to, -1
@@ -685,6 +706,15 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         }
         break;
       }
+      // Bare dirt drags a little more than felt.
+      for (const p of hole.pieces) {
+        if (p.kind !== "floor" || p.surface !== "dirt") continue;
+        const y = surfaceOf(p, pos.x, pos.z);
+        if (y !== null && Math.abs(y - ground) < 0.03) {
+          resist *= DIRT_RESISTANCE;
+          break;
+        }
+      }
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
@@ -786,6 +816,37 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       st.shotCooldown = 0.6;
       clearImpact(st);
       event = tough > 0.6 ? "grazed" : "shot";
+      continue;
+    }
+    // A scorpion with a sting: touch it and the ball is flung back away from the cup.
+    if (p.kind === "mover" && p.sting) {
+      if (st.shotCooldown > 0) continue;
+      const c = moverAt(p, ctx.time);
+      const [w, h, d] = p.size ?? SCORPION_SIZE;
+      const lx = p.to[0] - p.from[0];
+      const lz = p.to[2] - p.from[2];
+      const l = Math.hypot(lx, lz) || 1;
+      const rx = pos.x - c.x;
+      const rz = pos.z - c.z;
+      const along = (rx * lx + rz * lz) / l;
+      const side = (-rx * lz + rz * lx) / l;
+      if (Math.abs(along) > w / 2 + r + 0.04 || Math.abs(side) > d / 2 + r + 0.04) continue;
+      if (pos.y - r > c.y + Math.max(h, 0.16) + 0.1 || pos.y < c.y - 0.2) continue;
+      let ax = pos.x - hole.cup[0];
+      let az = pos.z - hole.cup[2];
+      if (Math.hypot(ax, az) < 0.25) {
+        ax = hole.tee[0] - hole.cup[0];
+        az = hole.tee[2] - hole.cup[2];
+      }
+      const al = Math.hypot(ax, az) || 1;
+      const nx = (ax / al) * p.sting;
+      const nz = (az / al) * p.sting;
+      b.setLinvel({ x: nx, y: 2.6 * Math.sqrt(GRAVITY_SCALE), z: nz }, true);
+      rollWith(b, nx, nz, r);
+      st.air = 0.35;
+      st.shotCooldown = 0.8;
+      clearImpact(st);
+      event = "stung";
       continue;
     }
     // The giant gun: roll into its breech and it'll do the rest.

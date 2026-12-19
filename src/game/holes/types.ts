@@ -15,8 +15,11 @@ export interface FloorPiece {
   center: Vec3;
   size: Vec2; // [width (x), depth (z)]
   color?: string;
-  /** Top surface look. Default chequered felt. */
-  surface?: "felt" | "water" | "boards";
+  /**
+   * Top surface look. Default chequered felt. "dirt" is bare, packed earth
+   * (a graveyard's paths): it rolls a little slower than felt.
+   */
+  surface?: "felt" | "water" | "boards" | "dirt";
   /**
    * Optional outline (x, z points, either winding) for non-rectangular floors.
    * `center`/`size` should still give its bounding box.
@@ -58,7 +61,8 @@ export interface PathPiece {
   widths?: number[];
   /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
   bank?: number;
-  style?: "felt" | "plank";
+  /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
+  style?: "felt" | "plank" | "rock";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
@@ -166,7 +170,14 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse";
+  /**
+   * Scorpions only: a sting. A ball that touches it is flung away from the
+   * cup at this speed (instead of just being batted out of its lane). A
+   * stinging scorpion keeps time with the game's physics clock, so the CPU's
+   * practice putts see it too.
+   */
+  sting?: number;
 }
 
 /**
@@ -223,7 +234,9 @@ export interface PostPiece {
   at: Vec3;
   radius: number;
   height: number;
-  style?: "cactus" | "barrel" | "post" | "bumper" | "rock";
+  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone";
+  /** Which way a tombstone faces (radians about y). */
+  rotation?: number;
 }
 
 /** Rotating turnstile / wagon wheel that sweeps the floor. */
