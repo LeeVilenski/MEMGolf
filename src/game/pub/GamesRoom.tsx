@@ -330,16 +330,23 @@ export function Lampshade({ at, cloth, length = 0, glow = 1 }: { at: V3; cloth: 
     return new THREE.LatheGeometry(pts, 20);
   }, []);
   const drop = y - cloth;
+  // Fade the shade out when the camera's up level with it (looking down on the table).
+  const shadeMat = useMemo(() => new THREE.MeshToonMaterial({ color: "#1f6b3f", side: THREE.DoubleSide, transparent: true, gradientMap: toon("#fff").gradientMap }), []);
+  const shadeGroup = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    const k = Math.min(1, Math.max(0, (y - 1.5 - camera.position.y) / 3));
+    shadeMat.opacity = 0.12 + 0.88 * k;
+    shadeMat.depthWrite = k > 0.95;
+    if (shadeGroup.current) shadeGroup.current.visible = !useGame.getState().overview;
+  });
   return (
-    <group>
+    <group ref={shadeGroup}>
       {/* the flex up to the ceiling */}
       <mesh position={[x, y + 4, z]} material={toon("#222")}>
         <cylinderGeometry args={[0.02, 0.02, 8, 4]} />
       </mesh>
       <group position={[x, y, z]} scale={[1 + length, 1, 1]}>
-        <mesh geometry={shade} material={toon("#1f6b3f")} castShadow>
-          <meshToonMaterial color="#1f6b3f" side={THREE.DoubleSide} />
-        </mesh>
+        <mesh geometry={shade} material={shadeMat} />
         <mesh position={[0, 0.9, 0]} material={toon(BRASS)}>
           <cylinderGeometry args={[0.12, 0.25, 0.12, 10]} />
         </mesh>

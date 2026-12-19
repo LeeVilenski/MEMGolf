@@ -143,6 +143,21 @@ export function poolTable(o: TableOpts): Piece[] {
   return pieces;
 }
 
+/** Walls that are only colliders (the dressing draws the bench or chairs there). */
+const hidden = (ws: WallPiece[]) => ws.map((w) => ({ ...w, hidden: true }));
+
+/** Where the games room's furniture stands, shared with the dressing that draws it. */
+export const GAMES_PROPS = {
+  hole9: {
+    stool: [-4.6, 0, 4.6] as Vec3,
+    stoolLegs: [0, 1, 2].map((k) => [-4.6 + Math.cos((k * Math.PI * 2) / 3) * 1.1, 4.6 + Math.sin((k * Math.PI * 2) / 3) * 1.1] as Vec2),
+    chairs: { x1: -6.4, x2: -4.4, z: 0.4 },
+    benches: { x: 4.75, z1: -6.4, z2: 3.2 },
+    /** The crate stack and its plank (filled in when hole 9 is built). */
+    crates: { pad: [0, 0] as Vec2, foot: [0, 0] as Vec2, top: [0, 0] as Vec2, h: 0, yaw: 0 },
+  },
+};
+
 /** A triangle of pool balls, apex pointing towards `towards`. */
 function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] {
   const dx = towards[0] - apex[0];
@@ -278,6 +293,7 @@ function underTheTable(): HoleDef {
   const pad = along(8.2);
   const crateTop = along(8.9);
   const crateFoot = along(8.9 + CRATE_H / Math.tan(0.5));
+  GAMES_PROPS.hole9.crates = { pad, foot: crateFoot, top: crateTop, h: CRATE_H, yaw: Math.atan2(lx, lz) };
   const X1 = -6.4;
   const X2 = 6.4;
   const Z1 = -8.8;
@@ -330,15 +346,15 @@ function underTheTable(): HoleDef {
       },
       { kind: "floor", center: [pad[0], CRATE_H, pad[1] + 0.05], size: [1.5, 1.5], surface: "oak", thickness: CRATE_H },
       { kind: "jumppad", at: [pad[0], CRATE_H, pad[1]], lift: PAD_LIFT, push: PAD_PUSH, dir: [ne[0] - 0.3 - pad[0], ne[1] + 0.3 - pad[1]] },
-      // Benches block the right-hand aisle.
-      ...wall([4.75, -6.4], [4.75, 3.2], { height: 1.4, thickness: 0.3, style: "oak" }),
-      ...wall([4.75, 3.2], [X2, 3.2], { height: 1.4, thickness: 0.3, style: "oak" }),
-      ...wall([4.75, -6.4], [X2, -6.4], { height: 1.4, thickness: 0.3, style: "oak" }),
-      // Stacked chairs and a bar stool in the left aisle.
-      ...wall([X1, 0.4], [-4.4, 0.4], { height: 1.2, thickness: 1.2, style: "oak" }),
-      { kind: "post", at: [-3.0, y, 2.9], radius: 0.45, height: 1.2, style: "post" },
+      // Benches block the right-hand aisle (drawn by the games room dressing).
+      ...hidden(wall([4.75, -6.4], [4.75, 3.2], { height: 1.4, thickness: 0.3 })),
+      ...hidden(wall([4.75, 3.2], [X2, 3.2], { height: 1.4, thickness: 0.3 })),
+      ...hidden(wall([4.75, -6.4], [X2, -6.4], { height: 1.4, thickness: 0.3 })),
+      // Stacked chairs and a bar stool's three legs in the left aisle.
+      ...hidden(wall([X1, 0.4], [-4.4, 0.4], { height: 1.2, thickness: 1.2 })),
+      ...GAMES_PROPS.hole9.stoolLegs.map(([x, z]): Piece => ({ kind: "post", at: [x, y, z], radius: 0.24, height: 5.5, style: "post", hidden: true })),
       // The pub dog, lying against the wall, its tail sweeping across the aisle.
-      { kind: "dog", at: [-5.3, y, -3.4], facing: 0, tail: 2.9, tailBase: -Math.PI / 2 - 0.15, sweep: 0.85, period: 2.6 },
+      { kind: "dog", at: [-5.3, y, -3.4], facing: 0, tail: 2.4, tailBase: -Math.PI / 2 - 0.15, sweep: 0.85, period: 2.6 },
     ],
   };
 }
