@@ -19,6 +19,7 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
+import { chuteAtPocket, chuteExit } from "../pub/rules";
 import { ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
@@ -157,8 +158,20 @@ export function simulate(
         { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall },
         PHYSICS_STEP,
       );
-      if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (ev === "washed" || ev === "desert" || ev === "pocket") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
+      // Down a table's ball return: out of the far end.
+      if (ev === "chute") {
+        const ch = chuteAtPocket(hole, pos.x, pos.z);
+        if (ch) {
+          const e = chuteExit(ch);
+          b.setTranslation(e.pos, true);
+          b.setLinvel(e.vel, true);
+          b.setAngvel({ x: e.vel.z / extras.radius, y: 0, z: -e.vel.x / extras.radius }, true);
+          rollTime = 0.1;
+          rest = 0;
+        }
+      }
       if (ev === "cannon" || ev === "keg" || ev === "kick") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {

@@ -13,6 +13,7 @@ import { gameRefs } from "../refs";
 import { toon, toonMap } from "../materials";
 import { brassTexture, oakTexture } from "./textures";
 import { flapAngle } from "./rules";
+import { Cue, Dog, Pocket, PoolBall, Table } from "./GamesRoom";
 
 /** The cat flap: a hinged flap in a frame, swinging on the physics clock (the same one the rules use). */
 function CatFlap({ piece }: { piece: CatFlapPiece }) {
@@ -97,6 +98,18 @@ export function PubPieceView({ piece }: { piece: PubPiece }) {
       return <CatFlap piece={piece} />;
     case "popper":
       return <Popper piece={piece} />;
+    case "pocket":
+      return <Pocket piece={piece} />;
+    case "poolball":
+      return <PoolBall piece={piece} />;
+    case "cue":
+      return <Cue piece={piece} />;
+    case "table":
+      return <Table piece={piece} />;
+    case "dog":
+      return <Dog piece={piece} />;
+    case "chute":
+      return null;
   }
   return null;
 }

@@ -29,6 +29,7 @@ import type {
 } from "./holes/types";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
+  baizeTexture,
   bandTexture,
   barTopTexture,
   dripTrayTexture,
@@ -315,6 +316,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.holes.push(hole);
     }
     for (const b of bunkers) shape.holes.push(new THREE.Path(bunkerRim(b).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
+    for (const [px, pz, pr] of piece.holes ?? []) {
+      const h = new THREE.Path();
+      h.absarc(px - cx, -(pz - cz), pr, 0, Math.PI * 2, true);
+      shape.holes.push(h);
+    }
     const depth = piece.thickness ?? cy - DESERT_Y + 0.02;
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
@@ -354,7 +360,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     }
     const bowlMeshes = bowls.map((g) => meshArrays(g));
     return { geom, top, topGeom, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, bunkers]);
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.thickness, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -377,6 +383,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "stone") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagstoneTexture(), 0.35, 0.35), 0.35), gradientMap });
     else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(), 0.6, 0.6), 0.6), gradientMap });
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
+    else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Furniture has wooden edges, not a sandstone plinth.
