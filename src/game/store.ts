@@ -4,7 +4,7 @@ import { WILD_WEST } from "./holes/wildWest";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { gameRefs, replayState } from "./refs";
-import { FREEZE_CAP } from "./constants";
+import { FREEZE_CAP, MAGNET_PULL } from "./constants";
 import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
 /**
@@ -543,7 +543,7 @@ export const useGame = create<GameState>((set, get) => {
           const key = kind === "ballgrow" ? "big" : kind;
           effects[me] = { ...effects[me], [key]: true };
           const cupPull = s.cupPull.slice();
-          if (kind === "magnet") cupPull[me] = 3.2;
+          if (kind === "magnet") cupPull[me] = MAGNET_PULL;
           set({ ...base, effects, cupPull, toast: toast(`${def.icon} ${def.name}: ${def.blurb}`) });
           return true;
         }

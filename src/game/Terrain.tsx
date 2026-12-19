@@ -16,6 +16,7 @@ import { holeBox } from "./Course";
 import { bunkerOnFloor, bunkerRim } from "./Pieces";
 import type { FloorPiece } from "./holes/types";
 import { CUP_RADIUS } from "./constants";
+import type { Neighbour } from "./neighbours";
 
 /**
  * Holes in the desert surface under the course where something goes below
@@ -70,8 +71,20 @@ function pitWalls(pit: Vec2[]) {
   return g;
 }
 
-export default function Terrain({ hole }: { hole: HoleDef }) {
+export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?: Neighbour[] }) {
   const ground = hasGround(hole);
+  // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
+  const extra = useMemo(() => {
+    const pits: Vec2[][] = [];
+    const sunk: Vec2[][] = [];
+    for (const n of around) {
+      const [ox, , oz] = n.offset;
+      pits.push(...n.pits);
+      for (const h of sunkenHoles(n.hole)) sunk.push(h.map(([x, z]) => [x + ox, z + oz] as Vec2));
+    }
+    return { pits, sunk };
+  }, [around]);
+  const allPits = useMemo(() => [...(hole.pits ?? []), ...extra.pits], [hole.pits, extra]);
   const box = useMemo(() => holeBox(hole), [hole]);
   const cx = Number.isFinite(box.x1) ? (box.x1 + box.x2) / 2 : 0;
   const cz = Number.isFinite(box.z1) ? (box.z1 + box.z2) / 2 : 0;
@@ -84,7 +97,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
       new THREE.Vector2(cx + h, -(cz + h)),
       new THREE.Vector2(cx - h, -(cz + h)),
     ]);
-    for (const pit of [...(hole.pits ?? []), ...sunkenHoles(hole)])
+    for (const pit of [...allPits, ...sunkenHoles(hole), ...extra.sunk])
       shape.holes.push(new THREE.Path(pit.map(([x, z]) => new THREE.Vector2(x, -z))));
     const g = new THREE.ShapeGeometry(shape);
     g.rotateX(-Math.PI / 2);
@@ -92,7 +105,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
     const pos = g.attributes.position.array as ArrayLike<number>;
     const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
     return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
-  }, [hole, cx, cz]);
+  }, [hole, cx, cz, allPits, extra]);
 
   const mats = useMemo(() => {
     const gm = gradientOf();
@@ -101,7 +114,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
     return { sand, bed, rock };
   }, []);
-  const walls = useMemo(() => (hole.pits ?? []).map(pitWalls), [hole.pits]);
+  const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {
     // Open-pit mine (or anything else that floats): the old deep desert floor.
@@ -120,7 +133,7 @@ export default function Terrain({ hole }: { hole: HoleDef }) {
       {/* Ravine floors: anything that drops in is out of bounds. */}
       <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
         <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} collisionGroups={SURFACE_GROUPS} />
-        {(hole.pits?.length ?? 0) > 0 && (
+        {allPits.length > 0 && (
           <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
             <planeGeometry args={[SIZE, SIZE]} />
           </mesh>

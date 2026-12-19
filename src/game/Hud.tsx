@@ -610,6 +610,7 @@ function OptionsMenu() {
   const restartHole = useGame((s) => s.restartHole);
   const setScorecard = useGame((s) => s.setScorecard);
   const setReplaying = useGame((s) => s.setReplaying);
+  const backToMenu = useGame((s) => s.backToMenu);
   useEffect(() => {
     setM(isMuted());
     return onMuteChange(setM);
@@ -666,6 +667,9 @@ function OptionsMenu() {
               }}
             >
               <span>{muted ? "🔇" : "🔊"}</span> Sound {muted ? "off" : "on"}
+            </button>
+            <button role="menuitem" onClick={pick(backToMenu)}>
+              <span>🏠</span> Main menu
             </button>
           </div>
         </>

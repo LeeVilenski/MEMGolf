@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
+import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
@@ -122,8 +123,29 @@ function SfxEvents() {
   return null;
 }
 
+/**
+ * The holes either side, as scenery. They get a paused physics world of their
+ * own, so their walls and floors can never touch a ball and their moving parts
+ * stand still (and cost nothing).
+ */
+function NeighbourHoles({ around }: { around: Neighbour[] }) {
+  if (around.length === 0) return null;
+  return (
+    <Physics paused>
+      {around.map((n) => (
+        <group key={n.hole.id} position={n.offset}>
+          <Course hole={n.hole} showcase />
+        </group>
+      ))}
+    </Physics>
+  );
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const course = useGame((s) => s.course);
+  const around = useMemo(() => (course[holeIndex]?.id === hole.id ? neighbourLayout(course, holeIndex) : []), [course, holeIndex, hole]);
   const mine = hole.setting === "mine";
 
   const playerCount = useGame((s) => s.players.length);
@@ -174,7 +196,7 @@ export default function Game() {
 
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>
-            <Course key={hole.id} hole={hole} />
+            <Course key={hole.id} hole={hole} around={around} />
             {Array.from({ length: playerCount }, (_, i) => (
               <Ball key={i} player={i} />
             ))}
@@ -183,6 +205,7 @@ export default function Game() {
             <CpuController />
             <PowerFx />
           </Physics>
+          <NeighbourHoles key={hole.id} around={around} />
         </Suspense>
 
         <Golfer look={look} />
