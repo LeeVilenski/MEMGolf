@@ -151,7 +151,11 @@ for (const h of WILD_WEST) {
       const x = p.from[0] + (p.to[0] - p.from[0]) * u;
       const z = p.from[1] + (p.to[1] - p.from[1]) * u;
       const base = (p.y ?? 0) + ((p.y2 ?? p.y ?? 0) - (p.y ?? 0)) * u;
-      const pos = { x, y: base + (p.height ?? 0.45) + r, z };
+      const top = base + (p.height ?? 0.45);
+      // A wall propping up a raised plank (the bar top on Saloon Brawl) has the course right on top of it.
+      const above = courseBelow(h, x, z, top + 0.1);
+      if (above !== null && above >= top - 0.03) continue;
+      const pos = { x, y: top + r, z };
       tops++;
       if (onCourseSurface(h, pos, r)) topsBad++;
     }
