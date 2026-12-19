@@ -72,7 +72,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   dirt: DIRT_RESISTANCE,
   carpet: 1,
   rug: 3.2,
-  cushion: 1.45,
+  cushion: 2.1,
   mat: 2.2,
   stone: 1.05,
   oak: 0.85,

@@ -2,7 +2,7 @@
 // physics step for a ball on a Pub hole; anything that changes the ball's
 // velocity must call clearImpact so the wall-knock check doesn't undo it.
 import type { CatFlapPiece, PopperPiece } from "../holes/pubTypes";
-import { clearImpact, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
+import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
 import { GRAVITY_SCALE } from "../constants";
 
 export type PubRuleEvent = "slapped" | "popped";
@@ -12,7 +12,7 @@ export function flapAngle(p: CatFlapPiece, t: number) {
   const u = t / p.period + (p.phase ?? 0);
   // Mostly hanging shut, with a gust now and then that blows it right open.
   const s = Math.sin(u * Math.PI * 2);
-  return (p.swing ?? 1.2) * Math.sign(s) * Math.pow(Math.abs(s), 0.6);
+  return (p.swing ?? 1.2) * Math.sign(s) * Math.pow(Math.abs(s), 3);
 }
 
 /** Is the flap swung far enough for a ball to roll underneath? */
@@ -58,7 +58,7 @@ function popper(p: PopperPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRu
   const dx = pos.x - p.at[0];
   const dz = pos.z - p.at[2];
   const d = Math.hypot(dx, dz);
-  if (d > p.radius + r + 0.06 || pos.y - r > p.at[1] + 0.5 || pos.y < p.at[1] - 0.1) return null;
+  if (d > p.radius + r + 0.14 || pos.y - r > p.at[1] + 0.5 || pos.y < p.at[1] - 0.1) return null;
   const fl = Math.hypot(p.facing[0], p.facing[1]) || 1;
   const fx = p.facing[0] / fl;
   const fz = p.facing[1] / fl;
@@ -79,7 +79,30 @@ function popper(p: PopperPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRu
   return "popped";
 }
 
+/**
+ * Soft furnishings swallow a landing: a ball dropping onto a cushion (or a
+ * rug) loses most of its pace instead of skipping on across it.
+ */
+function softLanding(b: RuleBody, st: RuleState, ctx: RuleCtx) {
+  const pv = st.pv;
+  if (!pv || pv.y > -1.2) return;
+  const v = b.linvel();
+  if (v.y < pv.y * 0.5) return; // still falling: hasn't landed yet
+  const pos = b.translation();
+  for (const p of ctx.hole.pieces) {
+    if (p.kind !== "floor" || (p.surface !== "cushion" && p.surface !== "rug")) continue;
+    const y = surfaceOf(p, pos.x, pos.z);
+    if (y === null || Math.abs(pos.y - ctx.radius - y) > 0.08) continue;
+    const k = p.surface === "cushion" ? 0.4 : 0.6;
+    b.setLinvel({ x: v.x * k, y: Math.min(v.y, 0.2), z: v.z * k }, true);
+    b.setAngvel({ x: (v.z * k) / ctx.radius, y: 0, z: (-v.x * k) / ctx.radius }, true);
+    clearImpact(st);
+    return;
+  }
+}
+
 export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: number): PubRuleEvent | null {
+  softLanding(b, st, ctx);
   for (const p of ctx.hole.pieces) {
     if (p.kind === "catflap") {
       const e = catFlap(p, b, st, ctx);

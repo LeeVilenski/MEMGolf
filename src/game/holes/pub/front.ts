@@ -39,8 +39,8 @@ export const FRONT_PROPS = {
   hole1: { umbrella: [-3.6, 0, 3.0] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
   hole2: {
     chairs: [
-      { at: [-3.75, 0, 2.8] as Vec3, rotation: 0, scale: 0.9 },
-      { at: [-3.4, 0, -1.7] as Vec3, rotation: 0.5, scale: 0.9 },
+      { at: [-3.75, 0, 1.4] as Vec3, rotation: 0, scale: 0.9 },
+      { at: [-3.5, 0, -3.4] as Vec3, rotation: 0.5, scale: 0.9 },
     ],
     basket: [5.4, 0, -7.4] as Vec3,
   },
@@ -50,7 +50,7 @@ export const FRONT_PROPS = {
 function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
-  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 3.4, swing: 1.25, openAngle: 0.8, slap: 4.6 };
+  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 3.6, swing: 1.3, openAngle: 0.8, slap: 7.5 };
   const { umbrella, coatStand } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",
@@ -108,23 +108,32 @@ function wipeYourFeet(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 2
+const BANK = 0.16;
 function theInglenook(): HoleDef {
   const tee: Vec3 = [-3.75, 0, 7.3];
   const cup: Vec3 = [4.5, 0, -5.7];
   // The curved brass fender round the front of the fire: it starts on the
   // fairway, bends left round the hearth and comes down onto the green past the rug.
+  // A long, gently curving fender: it runs from the fairway across the front
+  // of the fire to the green. Banked a touch towards the ash pan, so a ball
+  // that's too slow drifts off the inside; one that's too quick runs off the
+  // outside of the curve into the embers.
   const fender = path(
     [
-      [-2.45, 0, 6.6],
-      [-1.2, 0, 5.2],
-      [0.05, 0, 3.4],
-      [0.75, 0, 1.2],
-      [0.85, 0, -0.9],
-      [0.55, 0, -2.4],
-      [0.3, 0, -3.3],
+      [-2.90, 0, 6.18],
+      [-2.25, 0, 5.29],
+      [-1.61, 0, 4.39],
+      [-0.99, 0, 3.47],
+      [-0.40, 0, 2.54],
+      [0.18, 0, 1.60],
+      [0.74, 0, 0.64],
+      [1.28, 0, -0.32],
+      [1.79, 0, -1.30],
+      [2.29, 0, -2.29],
+      [2.76, 0, -3.28],
     ],
     0.5,
-    { style: "brass", bank: 0.12, unbanked: [0.9, 0.9], widths: [0.75, 0.5, 0.45, 0.45, 0.48, 0.6, 0.9] },
+    { style: "brass", bank: BANK, unbanked: [2.4, 0.9], widths: [0.8, 0.6, 0.56, 0.56, 0.56, 0.56, 0.58, 0.62, 0.7, 0.85, 1.0] },
   );
   const rug = surfaced(polyFloor(arcPoints(0.1, -5.6, 1, 0, Math.PI * 2, 28).map(([x, z]) => [0.1 + (x - 0.1) * 2.7, -5.6 + (z + 5.6) * 1.55] as Vec2), 0.012), "rug");
   const legs = FRONT_PROPS.hole2.chairs.flatMap((c) => armchairLegs(c.at[0], c.at[2], c.rotation, c.scale));
@@ -156,10 +165,8 @@ function theInglenook(): HoleDef {
     ),
     // The hearth side: a kerb along the fairway with a gap where the fender
     // leaves it, and another where it comes down onto the green.
-    ...wall([-1.5, 8.4], [-1.5, 6.2]),
-    ...wall([-1.5, 5.05], [-1.5, -2.7]),
-    ...wall([-1.5, -2.7], [-0.25, -2.7]),
-    ...wall([0.95, -2.7], [6.3, -2.7]),
+    ...wall([-1.5, 8.4], [-1.5, -2.7], { cut: [fender] }),
+    ...wall([-1.5, -2.7], [6.3, -2.7], { cut: [fender] }),
     // Armchair legs up the fairway.
     ...legs.map(([x, z]) => hiddenPost(x, z, 0.17, 0.9)),
     // The log basket by the cup.
@@ -208,9 +215,9 @@ function theSettle(): HoleDef {
     at: [5.0, 0, 2.4],
     radius: 0.42,
     facing: [-0.74, 0.67],
-    out: [-0.27, -0.96],
-    gain: 0.62,
-    loft: 0.95,
+    out: [-0.2, -0.98],
+    gain: 0.88,
+    loft: 0.72,
     minSpeed: 2.2,
     style: "brass",
   };
