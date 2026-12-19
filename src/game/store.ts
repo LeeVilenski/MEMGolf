@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { WILD_WEST } from "./holes/wildWest";
+import { COURSES, type CourseId } from "./holes/courses";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { gameRefs, replayState } from "./refs";
@@ -80,6 +81,8 @@ export interface BallState {
 }
 
 interface GameState {
+  /** Which course is picked (the menu's course switcher). */
+  courseId: CourseId;
   course: HoleDef[];
   holeIndex: number;
   hole: HoleDef;
@@ -125,6 +128,8 @@ interface GameState {
   // ----- actions -----
   startGame: (players: Player[], opts?: { practice?: boolean; hole?: number }) => void;
   backToMenu: () => void;
+  /** Menu: switch course (the backdrop starts flying round its first hole). */
+  setCourse: (id: CourseId) => void;
   /** Menu backdrop: show another hole behind the menu (stays on the menu). */
   previewHole: (index: number) => void;
   setPhase: (p: Phase) => void;
@@ -236,6 +241,7 @@ export const useGame = create<GameState>((set, get) => {
   };
 
   return {
+    courseId: "wild-west",
     course: WILD_WEST,
     holeIndex: 0,
     hole: WILD_WEST[0],
@@ -266,17 +272,25 @@ export const useGame = create<GameState>((set, get) => {
     startGame: (players, opts) => {
       set({
         players,
-        scores: players.map(() => WILD_WEST.map(() => null)),
+        scores: players.map(() => get().course.map(() => null)),
         cupPull: players.map(() => 1),
         inventory: players.map(() => []),
-        course: WILD_WEST,
         practice: !!opts?.practice,
       });
-      const first = Math.max(0, Math.min(WILD_WEST.length - 1, opts?.hole ?? 0));
+      const course = get().course;
+      const first = Math.max(0, Math.min(course.length - 1, opts?.hole ?? 0));
       set(holeStart(first, players.map((_, i) => i), get().resetId));
     },
 
     backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, replaying: false }),
+
+    setCourse: (id) => {
+      const s = get();
+      if (id === s.courseId || !COURSES[id].holes.length) return;
+      const course = COURSES[id].holes;
+      set({ courseId: id, course, scores: s.players.map(() => course.map(() => null)) });
+      set({ ...holeStart(0, get().players.map((_, k) => k), get().resetId), phase: s.phase === "menu" ? "menu" : get().phase });
+    },
 
     previewHole: (index) => {
       const s = get();

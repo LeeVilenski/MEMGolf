@@ -713,6 +713,45 @@ body {
   white-space: nowrap;
 }
 
+/* Course switcher */
+.mcourse {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(10, 18, 40, 0.55);
+}
+
+.mcourse-btn {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  font-size: 18px;
+  color: #fff;
+  opacity: 0.75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mcourse-btn.on {
+  opacity: 1;
+  background: #f5bd1f;
+  color: #2a1a06;
+  box-shadow: 0 3px 0 #b8860b;
+}
+
+.mcourse-ic {
+  font-size: 20px;
+}
+
 /* Tiles */
 .mgrid {
   display: grid;

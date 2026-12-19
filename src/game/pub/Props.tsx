@@ -1,0 +1,385 @@
+"use client";
+
+// Furniture and odds and ends for the Pub course, drawn from simple shapes.
+// Sizes are in game units (roughly 1 unit = 12 cm of real pub), so an
+// armchair is a cliff and a pint glass is a tower next to the ball.
+// Everything here is visual only: give it walls/posts in the hole if the
+// ball should hit it.
+import { useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import { toon, toonMap } from "../materials";
+import { canvasTexture } from "../textures";
+import { brassTexture, oakTexture } from "./textures";
+import { useGame } from "../store";
+
+type V3 = [number, number, number];
+
+/** Text in chalk on a little blackboard (cached per text). */
+function chalkTexture(text: string) {
+  return canvasTexture(`pub:chalk:${text}`, 256, 320, (ctx) => {
+    ctx.fillStyle = "#1f2b26";
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    for (let i = 0; i < 40; i++) ctx.fillRect((i * 67) % 240, (i * 43) % 300, 40, 6);
+    ctx.fillStyle = "#f4f1e6";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lines = text.split("\n");
+    const size = lines.length > 2 ? 40 : 56;
+    ctx.font = `bold ${size}px "Comic Sans MS", "Chalkboard SE", cursive`;
+    lines.forEach((l, i) => ctx.fillText(l, 128, 160 + (i - (lines.length - 1) / 2) * size * 1.2));
+    ctx.strokeStyle = "rgba(244,241,230,0.7)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(40, 280);
+    ctx.quadraticCurveTo(128, 296, 216, 276);
+    ctx.stroke();
+  });
+}
+
+/** A-frame pavement chalkboard: the Pub's par sign. */
+export function Chalkboard({ at, rotation = 0, text, scale = 1 }: { at: V3; rotation?: number; text: string; scale?: number }) {
+  const face = useMemo(() => toonMap(chalkTexture(text)), [text]);
+  const frame = toon("#5a3519");
+  const lean = 0.2;
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      {[1, -1].map((s) => (
+        <group key={s} position={[0, 0, 0]} rotation={[s * lean, s === 1 ? 0 : Math.PI, 0]}>
+          <mesh position={[0, 0.95, 0.04]} material={frame} castShadow>
+            <boxGeometry args={[1.3, 1.9, 0.07]} />
+          </mesh>
+          <mesh position={[0, 1.0, 0.08]} material={face}>
+            <planeGeometry args={[1.1, 1.4]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Wingback armchair in worn red leather with brass studs. */
+export function Armchair({ at, rotation = 0, scale = 1, colour = "#7a2e22" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+  const leather = toon(colour);
+  const dark = toon("#3a1a10");
+  const legs = toon("#2b170b");
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => (
+          <mesh key={`${sx}${sz}`} position={[sx * 2.3, 0.5, sz * 2.1]} material={legs} castShadow>
+            <cylinderGeometry args={[0.22, 0.16, 1, 8]} />
+          </mesh>
+        )),
+      )}
+      {/* Seat base and cushion. */}
+      <mesh position={[0, 2, 0.2]} material={leather} castShadow receiveShadow>
+        <boxGeometry args={[5.4, 2, 5]} />
+      </mesh>
+      <mesh position={[0, 3.25, 0.5]} material={toon("#8a3628")} castShadow receiveShadow>
+        <boxGeometry args={[4, 0.6, 4]} />
+      </mesh>
+      {/* Back with wings. */}
+      <mesh position={[0, 5.5, -2.1]} material={leather} castShadow receiveShadow>
+        <boxGeometry args={[5.4, 7, 0.9]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[s * 2.45, 3.9, 0.2]} material={leather} castShadow>
+            <boxGeometry args={[0.7, 1.8, 4.8]} />
+          </mesh>
+          <mesh position={[s * 2.45, 4.85, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={dark} castShadow>
+            <cylinderGeometry args={[0.45, 0.45, 4.9, 10]} />
+          </mesh>
+          <mesh position={[s * 2.4, 6.6, -1.2]} material={leather} castShadow>
+            <boxGeometry args={[0.7, 4, 2.2]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** A sleeping old regular slumped in an armchair (sits in an Armchair at the same spot). */
+export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+  const body = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.3) * 0.025;
+  });
+  const tweed = toon("#6d6a4a");
+  const skin = toon("#e2b59a");
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <group ref={body} position={[0, 3.5, 0]}>
+        <mesh position={[0, 1.8, -0.6]} rotation={[-0.25, 0, 0]} material={tweed} castShadow>
+          <capsuleGeometry args={[1.5, 2.2, 4, 10]} />
+        </mesh>
+        <mesh position={[0.3, 4.4, -0.3]} rotation={[0, 0, 0.35]} material={skin} castShadow>
+          <sphereGeometry args={[1.05, 14, 10]} />
+        </mesh>
+        {/* Flat cap pulled down. */}
+        <mesh position={[0.45, 5.05, 0]} rotation={[0.35, 0, 0.35]} material={toon("#4b4a3a")} castShadow>
+          <cylinderGeometry args={[1.05, 1.15, 0.4, 14]} />
+        </mesh>
+        {/* Legs out on a footstool's worth of floor. */}
+        {[-0.7, 0.7].map((x) => (
+          <mesh key={x} position={[x, 0.2, 1.9]} rotation={[Math.PI / 2 - 0.15, 0, 0]} material={toon("#3d3a2e")} castShadow>
+            <capsuleGeometry args={[0.55, 3, 4, 8]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** Bentwood coat stand with a coat and a flat cap on the hooks. */
+export function CoatStand({ at, scale = 1 }: { at: V3; scale?: number }) {
+  const wood = toon("#3a2010");
+  return (
+    <group position={at} scale={scale}>
+      <mesh position={[0, 7, 0]} material={wood} castShadow>
+        <cylinderGeometry args={[0.22, 0.28, 14, 8]} />
+      </mesh>
+      {[0, 1, 2, 3].map((k) => (
+        <mesh key={k} position={[Math.cos((k * Math.PI) / 2) * 1.2, 0.3, Math.sin((k * Math.PI) / 2) * 1.2]} rotation={[0, (-k * Math.PI) / 2, Math.PI / 2 - 0.3]} material={wood} castShadow>
+          <cylinderGeometry args={[0.15, 0.15, 2.6, 6]} />
+        </mesh>
+      ))}
+      <mesh position={[0.6, 10.5, 0]} material={toon("#3c4a5c")} castShadow>
+        <capsuleGeometry args={[1, 3.6, 4, 10]} />
+      </mesh>
+      <mesh position={[-0.7, 13.2, 0.2]} rotation={[0, 0, 0.3]} material={toon("#5d5240")} castShadow>
+        <cylinderGeometry args={[0.8, 0.9, 0.35, 12]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Brass umbrella stand with a couple of brollies in it. */
+export function UmbrellaStand({ at, scale = 1 }: { at: V3; scale?: number }) {
+  const brass = toonMap(brassTexture());
+  return (
+    <group position={at} scale={scale}>
+      <mesh position={[0, 2.2, 0]} material={brass} castShadow receiveShadow>
+        <cylinderGeometry args={[1.2, 1.05, 4.4, 16, 1, true]} />
+      </mesh>
+      {[
+        ["#203a6a", 0.35, 0.2],
+        ["#6a1f2a", -0.3, -0.25],
+      ].map(([c, x, z], i) => (
+        <group key={i} position={[x as number, 0, z as number]} rotation={[0.08 * (i ? -1 : 1), 0, 0.1 * (i ? 1 : -1)]}>
+          <mesh position={[0, 4, 0]} material={toon(c as string)} castShadow>
+            <coneGeometry args={[0.55, 5.5, 8]} />
+          </mesh>
+          <mesh position={[0, 7.2, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#3a2010")}>
+            <torusGeometry args={[0.35, 0.1, 6, 10, Math.PI]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Old oak table on turned legs. `size` = [width, height, depth]. */
+export function PubTable({ at, rotation = 0, size = [12, 6, 8] }: { at: V3; rotation?: number; size?: V3 }) {
+  const top = toonMap(oakTexture());
+  const legs = toon("#2b170b");
+  const [w, h, d] = size;
+  return (
+    <group position={at} rotation={[0, rotation, 0]}>
+      <mesh position={[0, h - 0.3, 0]} material={top} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.6, d]} />
+      </mesh>
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => (
+          <mesh key={`${sx}${sz}`} position={[sx * (w / 2 - 0.7), (h - 0.6) / 2, sz * (d / 2 - 0.7)]} material={legs} castShadow>
+            <cylinderGeometry args={[0.35, 0.28, h - 0.6, 8]} />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
+}
+
+/** Three-legged wooden stool. */
+export function Stool({ at, rotation = 0, height = 6 }: { at: V3; rotation?: number; height?: number }) {
+  const wood = toon("#5a3519");
+  return (
+    <group position={at} rotation={[0, rotation, 0]}>
+      <mesh position={[0, height - 0.25, 0]} material={wood} castShadow receiveShadow>
+        <cylinderGeometry args={[1.8, 1.8, 0.5, 16]} />
+      </mesh>
+      {[0, 1, 2].map((k) => {
+        const a = (k * Math.PI * 2) / 3;
+        return (
+          <mesh key={k} position={[Math.cos(a) * 1.1, (height - 0.5) / 2, Math.sin(a) * 1.1]} rotation={[Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]} material={toon("#3a2010")} castShadow>
+            <cylinderGeometry args={[0.18, 0.22, height - 0.5, 6]} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** A pint of bitter (glass, beer and a head of froth). `full` = how much is left. */
+export function Pint({ at, scale = 1, full = 0.8 }: { at: V3; scale?: number; full?: number }) {
+  const glass = useMemo(() => new THREE.MeshPhongMaterial({ color: "#e8f2f4", transparent: true, opacity: 0.32, shininess: 90, depthWrite: false }), []);
+  const h = 2.6;
+  return (
+    <group position={at} scale={scale}>
+      <mesh position={[0, (h * full) / 2, 0]} material={toon("#b0631c")}>
+        <cylinderGeometry args={[0.66, 0.58, h * full, 16]} />
+      </mesh>
+      <mesh position={[0, h * full + 0.08, 0]} material={toon("#f6ecd6")}>
+        <cylinderGeometry args={[0.67, 0.66, 0.18, 16]} />
+      </mesh>
+      <mesh position={[0, h / 2, 0]} material={glass}>
+        <cylinderGeometry args={[0.72, 0.62, h, 16, 1, true]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A horse brass (decoration on a beam or a wall). */
+export function HorseBrass({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+  const brass = toonMap(brassTexture());
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={brass}>
+        <torusGeometry args={[0.8, 0.14, 8, 20]} />
+      </mesh>
+      <mesh material={brass}>
+        <cylinderGeometry args={[0.45, 0.45, 0.1, 14]} />
+      </mesh>
+      <mesh position={[0, 1.1, 0]} material={toon("#2a1a10")}>
+        <boxGeometry args={[0.4, 0.8, 0.1]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A big pub dog asleep (scenery: holes that need it to move use a mover). */
+export function SleepingDog({ at, rotation = 0, scale = 1, colour = "#8a5a2e" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+  const body = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.1) * 0.04;
+  });
+  const fur = toon(colour);
+  const dark = toon("#4a2e16");
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <mesh ref={body} position={[0, 1.1, 0]} rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 0.85]} material={fur} castShadow>
+        <capsuleGeometry args={[1.15, 2.8, 4, 12]} />
+      </mesh>
+      <mesh position={[2.6, 0.9, 0.5]} material={fur} castShadow>
+        <sphereGeometry args={[0.95, 14, 10]} />
+      </mesh>
+      <mesh position={[3.4, 0.7, 0.6]} material={fur} castShadow>
+        <boxGeometry args={[0.9, 0.6, 0.7]} />
+      </mesh>
+      <mesh position={[3.85, 0.75, 0.6]} material={dark}>
+        <sphereGeometry args={[0.18, 8, 6]} />
+      </mesh>
+      {[0.1, 1.0].map((z) => (
+        <mesh key={z} position={[2.4, 1.3, z]} rotation={[0.4, 0, -0.6]} material={dark} castShadow>
+          <boxGeometry args={[0.25, 0.9, 0.55]} />
+        </mesh>
+      ))}
+      <mesh position={[-2.6, 0.5, -0.4]} rotation={[0, 0.6, 1.3]} material={fur} castShadow>
+        <capsuleGeometry args={[0.25, 1.6, 4, 6]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A cat curled up (scenery). */
+export function Cat({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+  const fur = toon(colour);
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <mesh position={[0, 0.7, 0]} scale={[1.4, 0.8, 1]} material={fur} castShadow>
+        <sphereGeometry args={[1, 14, 10]} />
+      </mesh>
+      <mesh position={[1.2, 1.0, 0.3]} material={fur} castShadow>
+        <sphereGeometry args={[0.6, 12, 8]} />
+      </mesh>
+      {[0.05, 0.55].map((z) => (
+        <mesh key={z} position={[1.3, 1.55, z]} material={fur}>
+          <coneGeometry args={[0.18, 0.4, 4]} />
+        </mesh>
+      ))}
+      <mesh position={[-0.2, 0.35, 1.0]} rotation={[Math.PI / 2, 0, 0]} material={fur}>
+        <torusGeometry args={[0.9, 0.16, 6, 14, Math.PI]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Log basket full of split logs. */
+export function LogBasket({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+  const wicker = toon("#9a7040");
+  const bark = toon("#5a3a20");
+  const cut = toon("#d8b27a");
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <mesh position={[0, 1.3, 0]} material={wicker} castShadow receiveShadow>
+        <cylinderGeometry args={[2.2, 1.9, 2.6, 14, 1, true]} />
+      </mesh>
+      {[-0.8, 0, 0.8].flatMap((x, i) =>
+        [-0.5, 0.5].map((z, j) => (
+          <group key={`${i}${j}`} position={[x, 2.4 + j * 0.4, z]} rotation={[0, 0, Math.PI / 2 + (i - 1) * 0.15]}>
+            <mesh material={bark} castShadow>
+              <cylinderGeometry args={[0.42, 0.42, 3.6, 8]} />
+            </mesh>
+            <mesh position={[0, 1.81, 0]} material={cut}>
+              <cylinderGeometry args={[0.4, 0.4, 0.02, 8]} />
+            </mesh>
+          </group>
+        )),
+      )}
+    </group>
+  );
+}
+
+/** A standing regular with a pint: background crowd (simple, cheap shapes). */
+export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 0 }: { at: V3; rotation?: number; scale?: number; coat?: string; seed?: number }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (g.current) g.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + seed) * 0.025;
+  });
+  const skin = toon(["#e2b59a", "#c98e6c", "#8d5a3c", "#f0c8ad"][seed % 4]);
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <group ref={g}>
+        {[-0.8, 0.8].map((x) => (
+          <mesh key={x} position={[x, 3.6, 0]} material={toon("#2c2a30")} castShadow>
+            <cylinderGeometry args={[0.6, 0.55, 7.2, 8]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 9.6, 0]} material={toon(coat)} castShadow>
+          <capsuleGeometry args={[1.9, 3.6, 4, 10]} />
+        </mesh>
+        <mesh position={[0, 13.6, 0]} material={skin} castShadow>
+          <sphereGeometry args={[1.35, 14, 10]} />
+        </mesh>
+        <mesh position={[2.1, 9.4, 1.1]} rotation={[-0.9, 0, 0]} material={toon(coat)} castShadow>
+          <capsuleGeometry args={[0.5, 2.6, 4, 6]} />
+        </mesh>
+        <Pint at={[2.2, 9.4, 2.6]} scale={0.8} />
+      </group>
+    </group>
+  );
+}
+
+/**
+ * Tall scenery near the course (a partition, a chimney breast, a window)
+ * that would block the bird's-eye overview: hidden while it's open.
+ */
+export function HideInOverview({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (g.current) g.current.visible = !useGame.getState().overview;
+  });
+  return <group ref={g}>{children}</group>;
+}
