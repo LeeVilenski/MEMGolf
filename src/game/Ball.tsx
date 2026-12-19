@@ -21,14 +21,14 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
   for (const p of hole.pieces) {
-    if (p.kind !== "current") continue;
+    if (p.kind !== "current" || !currentFlowing(p, gameRefs.physTime)) continue;
     const [x1, z1] = p.from;
     const [x2, z2] = p.to;
     if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;

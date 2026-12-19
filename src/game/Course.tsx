@@ -47,6 +47,7 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import { BarClothMesh, Barman, BeerSurge, PubPostMesh } from "./pub/BarPieces";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
@@ -120,7 +121,7 @@ function useSandstone() {
  * a box where it meets the next floor catches a rolling ball and kicks it up.
  */
 function Strip({ piece }: { piece: StripPiece }) {
-  const plank = piece.style === "plank" || piece.style === "rail";
+  const plank = piece.style === "plank" || piece.style === "rail" || piece.style === "brass" || piece.style === "board" || piece.style === "stick";
   const { top, topGeom, sideGeom, kickerSides, supports } = useMemo(() => {
     const [fx, fy, fz] = piece.from;
     const dx = piece.to[0] - fx;
@@ -221,7 +222,13 @@ function Strip({ piece }: { piece: StripPiece }) {
   const topMat = plank
     ? piece.style === "rail"
       ? toon(PALETTE.rail)
-      : surfaceMaterial("plank", plankTexture)
+      : piece.style === "brass"
+        ? toon("#e2b33c")
+        : piece.style === "board"
+          ? toon("#d9b07a")
+          : piece.style === "stick"
+            ? toon("#5a2e14")
+            : surfaceMaterial("plank", plankTexture)
     : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
@@ -443,7 +450,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
   const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat";
+  const isCloth = style === "barcloth";
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || isCloth;
   const [w, h, d] =
     piece.size ??
     (isWeed
@@ -537,6 +545,17 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (side === 0) side = 1;
     const v = b.linvel();
     const out = (v.x * nx + v.z * nz) * side;
+    // The barman's cloth sweeps a ball along with it, the way it's wiping.
+    if (isCloth) {
+      const k = ease(time.current);
+      const dir = k.forward ? 1 : -1;
+      const ux = (lx / l) * dir;
+      const uz = (lz / l) * dir;
+      const vv = b.linvel();
+      b.setLinvel({ x: ux * 2.6 + nx * side * 0.6, y: Math.min(vv.y, 0.2), z: uz * 2.6 + nz * side * 0.6 }, true);
+      if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
+      return;
+    }
     const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
@@ -568,6 +587,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
 
   if (isWeed || isCritter) {
     return (
+      <>
+      {isCloth && <Barman body={body} piece={piece} />}
       <RigidBody
         ref={body}
         type="kinematicPosition"
@@ -619,6 +640,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
                 <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
+              ) : isCloth ? (
+                <BarClothMesh w={w} h={h} d={d} />
               ) : (
                 <SnakeMesh w={w} />
               )}
@@ -626,6 +649,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
           </>
         )}
       </RigidBody>
+      </>
     );
   }
 
@@ -1096,6 +1120,7 @@ function Post({ piece }: { piece: PostPiece }) {
   const flash = useRef(0);
   const cap = useRef<THREE.Mesh>(null);
   const isBumper = piece.style === "bumper";
+  const pub = piece.style === "beermat" || piece.style === "pint" || piece.style === "peanuts" || piece.style === "pump" || piece.style === "till";
 
   useFrame((_, dt) => {
     if (!isBumper || !cap.current) return;
@@ -1110,7 +1135,7 @@ function Post({ piece }: { piece: PostPiece }) {
       colliders={false}
       position={[x, y, z]}
       {...BUMPER}
-      restitution={isBumper ? 1 : BUMPER.restitution}
+      restitution={isBumper || piece.style === "beermat" ? 1 : piece.style === "pint" ? 0.55 : BUMPER.restitution}
       onCollisionEnter={
         isBumper
           ? ({ other }) => {
@@ -1133,7 +1158,9 @@ function Post({ piece }: { piece: PostPiece }) {
       }
     >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
-      {piece.hidden ? null : piece.style === "cactus" ? (
+      {piece.hidden ? null : pub ? (
+        <PubPostMesh piece={piece} />
+      ) : piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
       ) : isBumper ? (
         <group>
@@ -1868,7 +1895,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "ridecart":
             return <RideCart key={i} piece={p} />;
           case "current":
-            return <Current key={i} piece={p} />;
+            return p.look === "beer" ? <BeerSurge key={i} piece={p} /> : <Current key={i} piece={p} />;
           case "decor":
             return <Decor key={i} piece={grounded(hole, p)} />;
           case "path":

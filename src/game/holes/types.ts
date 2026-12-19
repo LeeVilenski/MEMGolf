@@ -21,7 +21,8 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
  * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
  */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick";
+/** "bar": polished mahogany (a touch quicker than felt); "driptray": a steel grille; "towel": a bar towel (slow). */
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -41,7 +42,33 @@ export interface FloorPiece {
   shape?: Vec2[];
   /** Set when `shape` is just the rectangle with chamfered corners cut off (see squareCorners). */
   squared?: boolean;
+  /**
+   * A slab this thick (furniture: a bar top, a table, a bench seat) instead of
+   * a plinth running all the way down to the ground. Its sides are wood.
+   */
+  thickness?: number;
+  /** A warped top that falls away from a crown line (an old bar top): see Camber. */
+  camber?: Camber;
 }
+
+/**
+ * A crowned surface: highest along a crown line running north–south (along z)
+ * at x = `crown`, falling away to both sides. The fall is `left`·d² to the west
+ * and `right`·d² to the east, d being the distance from the crown (beyond a
+ * level band `flat` wide either side of it), so it is gentle near the crown and
+ * steepens towards the edges, like a warped old counter. The camber applies
+ * fully between z = zRange[0] and zRange[1] and eases out over `fade` beyond,
+ * so a green at either end can be level.
+ */
+export interface Camber {
+  crown: number;
+  left: number;
+  right: number;
+  flat?: number;
+  zRange?: [number, number];
+  fade?: number;
+}
+
 
 /**
  * A strip of surface between two points (top surface goes from `from` to `to`).
@@ -52,7 +79,8 @@ export interface StripPiece {
   from: Vec3;
   to: Vec3;
   width: number;
-  style?: "felt" | "plank" | "rail";
+  /** "brass" (a polished foot rail), "board" (a breadboard) and "stick" (a walking stick) stand on nothing: no legs. */
+  style?: "felt" | "plank" | "rail" | "brass" | "board" | "stick";
   /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
@@ -188,7 +216,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -213,6 +241,14 @@ export interface RideCartPiece {
   dumpDir: Vec2;
   travel: number; // seconds one way
   wait?: number; // seconds parked at each end
+  /**
+   * A serving tray carried by a barmaid instead of a minecart: shallow, at
+   * hand height, and it tips the ball gently out along `dumpDir` at `pour`
+   * speed (rather than with the speed it came in with).
+   */
+  style?: "minecart" | "tray";
+  /** Fixed release speed along `dumpDir` (default: keep the entry speed). */
+  pour?: number;
 }
 
 /** Flowing water: carries the ball along `dir` while it's in the water. */
@@ -226,6 +262,16 @@ export interface CurrentPiece {
   speed: number; // flow speed the ball is dragged towards
   /** How strongly the water grips the ball (per second). Default 1.4. */
   drag?: number;
+  /**
+   * A surge that comes and goes (beer gushing from a pump) instead of a steady
+   * stream: it flows for `on` seconds out of every `period`, starting `phase`
+   * (0..1) of the way into the cycle. Off, the channel is just surface.
+   */
+  period?: number;
+  on?: number;
+  phase?: number;
+  /** How it's drawn: water (default) or beer. */
+  look?: "water" | "beer";
 }
 
 /**
@@ -252,7 +298,7 @@ export interface PostPiece {
   at: Vec3;
   radius: number;
   height: number;
-  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone";
+  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone" | "beermat" | "pint" | "peanuts" | "pump" | "till";
   /** Collision only (something else is drawn there, like a chair leg or a pint glass). */
   hidden?: boolean;
   /** Which way a tombstone faces (radians about y). */
