@@ -1314,7 +1314,11 @@ function teeAimDir(hole: HoleDef): [number, number] {
   return [dx / l, dz / l];
 }
 
-/** Par sign beside the tee, on open ground, facing the player. */
+/**
+ * Par sign up ahead of the tee, off to one side of the fairway and facing the
+ * player, so it's in view as you line up rather than standing between the
+ * camera and the golfer.
+ */
 function autoParSign(hole: HoleDef, rects: Rect[]) {
   if (hole.parSign) return hole.parSign;
   const [ax, az] = teeAimDir(hole);
@@ -1322,20 +1326,28 @@ function autoParSign(hole: HoleDef, rects: Rect[]) {
   const rx = -az;
   const rz = ax;
   const rotation = Math.atan2(-ax, -az);
+  // [sideways, ahead]: right first, then left, stepping further out for wide holes.
   const tries: [number, number][] = [
-    [-3, -1.5],
-    [3, -1.5],
-    [-3, 0.5],
-    [3, 0.5],
-    [-4.5, -2.5],
-    [4.5, -2.5],
-    [-3.5, 2.5],
-    [3.5, 2.5],
-    [0, -4],
+    [2.8, 8],
+    [-2.8, 8],
+    [3.2, 10],
+    [-3.2, 10],
+    [3.6, 6.5],
+    [-3.6, 6.5],
+    [4.2, 9],
+    [-4.2, 9],
+    [5, 7],
+    [-5, 7],
+    [6, 10],
+    [-6, 10],
+    [7.5, 9],
+    [-7.5, 9],
+    [10.5, 9],
+    [-10.5, 9],
   ];
-  for (const [side, back] of tries) {
-    const x = hole.tee[0] + rx * side + ax * back;
-    const z = hole.tee[2] + rz * side + az * back;
+  for (const [side, ahead] of tries) {
+    const x = hole.tee[0] + rx * side + ax * ahead;
+    const z = hole.tee[2] + rz * side + az * ahead;
     if (clear(rects, x, z, 0.8)) return { at: [x, DESERT_Y, z] as [number, number, number], rotation };
   }
   return null;

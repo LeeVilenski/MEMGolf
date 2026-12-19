@@ -21,7 +21,7 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourseAt, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 
@@ -334,9 +334,15 @@ export default function Ball({ player }: { player: number }) {
     const isShooter = player === g.current;
     const sendBack = (text: string) => {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
-      g.penalty(player, 1, `${who}${text}  +1`);
+      // Sent straight back off the spot it was just put on? That spot is no
+      // good: go to the tee instead, and don't charge again for it.
+      const again = gameRefs.physTime - rt.sentBackAt < 0.5;
+      rt.sentBackAt = gameRefs.physTime;
+      if (!again) g.penalty(player, 1, `${who}${text}  +1`);
       // (Never back onto a spot that's off the course itself: that would loop.)
-      const back = onCourse(hole, state.lastRest[0], state.lastRest[2]) ? state.lastRest : hole.tee;
+      const [rx, ry, rz] = state.lastRest;
+      const back = !again && onCourseAt(hole, rx, ry, rz) ? state.lastRest : hole.tee;
+      if (again) g.setRest(player, hole.tee);
       placeAt(b, back, radius);
       rt.moving = false;
       rt.stuckInWater = 0;
@@ -459,7 +465,7 @@ export default function Ball({ player }: { player: number }) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
         // Only somewhere on the course counts as a spot to come back to.
-        if (onCourse(hole, pos.x, pos.z)) g.setRest(player, [pos.x, pos.y - radius, pos.z]);
+        if (onCourseAt(hole, pos.x, pos.y - radius, pos.z)) g.setRest(player, [pos.x, pos.y - radius, pos.z]);
       }
     } else {
       rt.restTimer = 0;

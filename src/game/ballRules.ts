@@ -299,6 +299,18 @@ export function onCourse(hole: HoleDef, x: number, z: number) {
   return false;
 }
 
+/**
+ * Is there a course surface right under a ball resting at (x, y, z)? (Not just
+ * somewhere above or below it: a ball in a ravine under a plank isn't on the course.)
+ */
+export function onCourseAt(hole: HoleDef, x: number, y: number, z: number) {
+  for (const p of hole.pieces) {
+    const h = surfaceOf(p, x, z);
+    if (h !== null && Math.abs(h - y) < 0.3) return true;
+  }
+  return false;
+}
+
 /** Does this hole sit in level desert (rather than floating over an open-pit mine)? */
 export const hasGround = (hole: HoleDef) => hole.setting !== "mine";
 

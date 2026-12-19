@@ -379,7 +379,7 @@ export interface HoleDef {
   pieces: Piece[];
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
-  /** Where the wooden "Par N" sign stands. Placed automatically beside the tee if omitted. */
+  /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */
   noScenery?: boolean;

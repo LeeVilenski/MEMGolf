@@ -74,7 +74,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
-## Wild West (par 57)
+## Wild West (par 61)
 
 Holes generally get longer as the round goes on. The courses are sunk into the desert, each in its own spot — a town street, a ranch with cattle and hay, a mine with prospectors and an old locomotive, a trail camp, Boot Hill — and each hole has its own walls (logs, fence boards, adobe, fieldstone, railway sleepers, riveted iron, sandstone).
 
@@ -83,10 +83,10 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, steeply banked mine plank cuts the corner — it needs real pace, and it flares wide at the far end to roll you down to the cup |
 | 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off a side wall |
 | 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — hit it along the edge and the ball hugs the lips all the way up and drops onto the cup off an iron backstop (the course's automatic ace) |
-| 4 | Rattlesnake Pass | 3 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
-| 5 | Minecart Express | 3 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
-| 6 | Bank Job | 3 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks — a lamp on each hinge post shows green while it's open, blinks red as it swings (or the dynamite hole). Hit the powder keg between the doors and it blows you into the cup |
-| 7 | Canyon Leap | 3 | Kicker onto a small ledge across the canyon, then a plank to a ridged green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
+| 4 | Rattlesnake Pass | 4 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
+| 5 | Minecart Express | 4 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
+| 6 | Bank Job | 4 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks — a lamp on each hinge post shows green while it's open, blinks red as it swings (or the dynamite hole). Hit the powder keg between the doors and it blows you into the cup |
+| 7 | Canyon Leap | 4 | Kicker onto a small ledge across the canyon, then a plank to a ridged green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
 | 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; fans at either end of each tumbleweed lane gust on and off, blowing the weed — and your ball — across the street. Overshoot and it runs down the back past a tumbleweed |
 | 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a narrow tilted plank over the canyon — or a firm putt into the narrow mouth of a lipped gully, round behind the tee past four six-shooters (a lamp and a line of fire warn of each volley; a fast ball shrugs off a bullet, a slow one gets shot off), into a giant gun that fires you across town into the cup |
 | 10 | The Mine Shaft | 3 | U-shaped hole; bank it off the timber behind the tee and down a long, narrow, tilted chute into the mine shaft — it needs a perfect line and plenty of pace |

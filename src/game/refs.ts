@@ -11,6 +11,8 @@ export interface BallRuntime extends RuleState {
   rollTime: number;
   /** Current collider radius (Ballgrow makes it bigger). */
   radius: number;
+  /** Physics time it was last sent back after leaving the course (to catch a bad return spot). */
+  sentBackAt: number;
   /** Loaded into (t < 0) or flying out of (t >= 0) a giant gun. */
   cannon?: {
     t: number;
@@ -92,7 +94,7 @@ export function ballInCart(player: number) {
 export function runtime(player: number): BallRuntime {
   let r = gameRefs.balls.get(player);
   if (!r) {
-    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0, radius: BALL_RADIUS };
+    r = { body: null, moving: false, restTimer: 0, rollTime: 0, stuckInWater: 0, air: 0, padCooldown: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0, radius: BALL_RADIUS, sentBackAt: -Infinity };
     gameRefs.balls.set(player, r);
   }
   return r;
