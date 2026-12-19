@@ -254,7 +254,7 @@ export function stripRise(p: StripPiece, t: number) {
 /** How far a cambered surface has fallen below its crown height at (x, z). */
 export function camberDrop(c: Camber, x: number, z: number) {
   const flat = c.flat ?? 0;
-  const off = x - c.crown;
+  const off = x - (c.crown + (c.lean ?? 0) * z);
   const d = Math.max(0, Math.abs(off) - flat);
   if (d <= 0) return 0;
   let k = 1;

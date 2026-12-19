@@ -8,8 +8,8 @@
 // the pub floor below is out of bounds, so anything that rolls off the
 // furniture is out. The room round it is dressed in pub/areas/bar.tsx, and
 // the things on the bar are drawn in pub/BarPieces.tsx.
-import type { FloorPiece, HoleDef, MoverPiece, PostPiece, Vec3 } from "../types";
-import { current, floor, rideCart } from "../build";
+import type { FloorPiece, HoleDef, MoverPiece, PostPiece, Vec2, Vec3 } from "../types";
+import { current, floor, polyFloor, rideCart } from "../build";
 
 const course = "pub" as const;
 
@@ -49,12 +49,21 @@ export const barCloth = (from: Vec3, to: Vec3, period: number, phase = 0): Mover
 
 // ---------------------------------------------------------------- 4
 function beerMatAlley(): HoleDef {
-  // The bar top runs north, 3.4 wide. Its warp crowns along x = 1, near the
-  // right-hand edge, and a pint has been spilt right along the crown, from
-  // the tee mat dead straight to the flag. Either side of it the old wood
+  // The bar top runs north, 4.7 wide, open down both sides (only a brass rail at the far end). Its warp crowns along a
+  // line from the tee to the flag, which sits near the right-hand edge, and a
+  // pint has been spilt right along the crown. Either side of it the old wood
   // falls away (gently to the wide west, sharply to the narrow east).
-  const tee: Vec3 = [1.0, BAR_Y, 6.7];
-  const cup: Vec3 = [1.0, BAR_Y, -6.9];
+  const tee: Vec3 = [0.2, BAR_Y, 6.7];
+  const cup: Vec3 = [1.3, BAR_Y, -6.9];
+  // The crown (and the spill along it) runs dead straight from the tee to the cup.
+  const lean = (cup[0] - tee[0]) / (cup[2] - tee[2]);
+  const crownAt = (z: number) => tee[0] + (z - tee[2]) * lean;
+  const streak = (z1: number, z2: number, half: number): Vec2[] => [
+    [crownAt(z1) - half, z1],
+    [crownAt(z1) + half, z1],
+    [crownAt(z2) + half, z2],
+    [crownAt(z2) - half, z2],
+  ];
   return {
     id: "pub-04",
     course,
@@ -65,18 +74,20 @@ function beerMatAlley(): HoleDef {
     cup,
     shortcutHint: "The spilt-beer streak on the crown runs straight to the flag: one soft, dead-straight putt",
     pieces: [
-      { ...top(-1.7, -8.2, 1.7, 8.0, BAR_Y, "bar", 0.35), camber: { crown: 1.0, flat: 0.3, left: 0.012, right: 0.15, zRange: [-4.6, 8.0], fade: 1.6 } },
-      // The spill: a gleaming streak along the crown (laid on the level band), stopping a putt's length short of the cup.
-      top(0.7, -6.25, 1.3, 7.6, BAR_Y, "slick"),
+      { ...top(-2.3, -8.2, 2.4, 8.0, BAR_Y, "bar", 0.35), camber: { crown: crownAt(0), lean, flat: 0.3, left: 0.006, right: 0.045, zRange: [-4.6, 8.0], fade: 1.6 } },
+      // A brass rail across the far end, where the bar meets the wall: a run-on putt stays on.
+      { kind: "wall", from: [-2.3, -8.2], to: [2.4, -8.2], y: BAR_Y, height: 0.3, thickness: 0.2, style: "brass" },
+      // The spill: a gleaming streak along the crown (laid on its level band), from just ahead of the tee to a putt's length short of the cup.
+      { ...polyFloor(streak(6.1, -6.25, 0.3), BAR_Y), surface: "slick" },
       // The drip tray at the far end on the left (slow), on the level end of the bar.
-      top(-1.5, -7.7, -0.35, -6.6, BAR_Y, "driptray"),
+      top(-2.1, -7.7, -0.8, -6.6, BAR_Y, "driptray"),
       // Clutter up the middle of the bar.
-      beerMat(-0.55, 3.9),
-      beerMat(0.35, 1.9),
-      beerMat(-0.85, -0.4),
-      pint(0.25, -2.3),
-      peanuts(-0.65, -4.4),
-      beerMat(0.2, -5.9, BAR_Y, 0.3),
+      beerMat(-1.05, 3.1),
+      beerMat(-0.15, 0.7),
+      beerMat(-1.5, -1.3),
+      pint(-0.35, -2.9),
+      peanuts(-1.45, -4.9),
+      beerMat(0.15, -5.35, BAR_Y, 0.34),
     ],
   };
 }
@@ -157,6 +168,8 @@ function roundOfDrinks(): HoleDef {
     pieces: [
       // The bar.
       top(-4.8, 3.85, 5.0, 6.7, BAR_Y, "bar", 0.35),
+      // A brass end rail at the far end of the bar stops a ball rolling off it.
+      { kind: "wall", from: [-4.8, 3.85], to: [-4.8, 6.7], y: BAR_Y, height: 0.35, thickness: 0.2, style: "brass" },
       // The breadboard leaning off the end of the bar down onto the bench.
       { kind: "strip", from: [-3.85, BAR_Y, 4.1], to: [-3.85, BENCH_Y, 0.85], width: 1.35, style: "board", flat: 0.5 },
       // The long high-backed bench, with a seat pad down its length (it slows the ball off the breadboard).
@@ -164,7 +177,7 @@ function roundOfDrinks(): HoleDef {
       // Its high arm at the far end stops a ball running off the end.
       { kind: "wall", from: [-4.75, -5.0], to: [-2.95, -5.0], y: BENCH_Y, height: 0.6, thickness: 0.3, style: "planks" },
       // The walking stick bridge, up onto the table.
-      { kind: "strip", from: [-3.4, BENCH_Y, -4.35], to: [0.35, TABLE_Y, -4.35], width: 0.5, style: "stick", flat: 0.45 },
+      { kind: "strip", from: [-3.4, BENCH_Y, -4.0], to: [0.35, TABLE_Y, -4.0], width: 0.6, style: "stick", flat: 0.45 },
       // The table.
       top(-0.1, -6.7, 5.0, -2.65, TABLE_Y, "oak", 0.35),
       pint(0.9, -5.9, TABLE_Y),
@@ -174,8 +187,8 @@ function roundOfDrinks(): HoleDef {
       // The barmaid's tray: picks up beside the bar's front edge, sets down by the cup.
       { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.8), style: "tray", pour: 1.15 },
       // Things on the bar.
-      beerMat(-0.6, 5.0),
-      peanuts(-2.6, 5.6),
+      beerMat(0.9, 6.25),
+      peanuts(-2.2, 6.15),
     ],
   };
 }

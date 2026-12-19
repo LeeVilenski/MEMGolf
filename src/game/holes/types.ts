@@ -61,7 +61,10 @@ export interface FloorPiece {
  * so a green at either end can be level.
  */
 export interface Camber {
+  /** x of the crown line at z = 0. */
   crown: number;
+  /** How far the crown line moves in x per unit of z (0 = it runs due north). */
+  lean?: number;
   left: number;
   right: number;
   flat?: number;

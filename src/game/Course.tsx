@@ -1135,7 +1135,7 @@ function Post({ piece }: { piece: PostPiece }) {
       colliders={false}
       position={[x, y, z]}
       {...BUMPER}
-      restitution={isBumper || piece.style === "beermat" ? 1 : piece.style === "pint" ? 0.55 : BUMPER.restitution}
+      restitution={isBumper ? 1 : piece.style === "pint" ? 0.55 : BUMPER.restitution}
       onCollisionEnter={
         isBumper
           ? ({ other }) => {
