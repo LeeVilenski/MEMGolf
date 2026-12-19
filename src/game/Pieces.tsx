@@ -30,6 +30,9 @@ import type {
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
   bandTexture,
+  barTopTexture,
+  dripTrayTexture,
+  towelTexture,
   boardsTexture,
   checkerTexture,
   dirtTexture,
@@ -46,7 +49,7 @@ import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTextu
 import { ThemeContext } from "./showcase";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
+import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
@@ -54,6 +57,8 @@ import { skyLook } from "./timeOfDay";
 
 /** Planks are drawn this far above their collider, so they never flicker against felt they lie on. */
 export const PLANK_LIFT = 0.004;
+/** Draws nothing (for the flat cap of a floor whose top is drawn separately). */
+const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 /** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
@@ -302,7 +307,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
 
-  const { geom, top, wall, bowls, bowlMeshes } = useMemo(() => {
+  const { geom, top, topGeom, wall, bowls, bowlMeshes } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
     if (hasCup) {
       const hole = new THREE.Path();
@@ -310,7 +315,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.holes.push(hole);
     }
     for (const b of bunkers) shape.holes.push(new THREE.Path(bunkerRim(b).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
-    const depth = cy - DESERT_Y + 0.02;
+    const depth = piece.thickness ?? cy - DESERT_Y + 0.02;
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
@@ -323,14 +328,33 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.getPoints(48),
       shape.holes.map((h) => h.getPoints(48)),
     );
+    // A cambered top: drop the grid (collider and drawn top alike) and the top
+    // edge of the sides to follow the warp.
+    let topGeom: THREE.BufferGeometry | null = null;
+    const cam = piece.camber;
+    if (cam) {
+      const v = top.vertices;
+      for (let i = 0; i < v.length; i += 3) v[i + 1] -= camberDrop(cam, v[i] + cx, v[i + 2] + cz);
+      const pa = geom.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > -0.001) pa.setY(i, pa.getY(i) - camberDrop(cam, pa.getX(i) + cx, pa.getZ(i) + cz));
+      pa.needsUpdate = true;
+      geom.computeVertexNormals();
+      topGeom = new THREE.BufferGeometry();
+      topGeom.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+      const uv: number[] = [];
+      for (let i = 0; i < v.length; i += 3) uv.push(v[i], -v[i + 2]);
+      topGeom.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      topGeom.setIndex(Array.from(top.indices));
+      topGeom.computeVertexNormals();
+    }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
     const bowlMeshes = bowls.map((g) => meshArrays(g));
-    return { geom, top, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, bunkers]);
+    return { geom, top, topGeom, wall, bowls, bowlMeshes };
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -342,6 +366,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       return t;
     };
     if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "bar") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(barTopTexture(), 0.35, 0.35), 0.35), gradientMap });
+    else if (surface === "driptray") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dripTrayTexture(), 2, 2), 2), gradientMap });
+    else if (surface === "towel") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(towelTexture(), 1.2, 1.2), 1.2), gradientMap });
     else if (surface === "dirt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dirtTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "carpet") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(carpetTexture(), 0.45, 0.45), 0.45), gradientMap });
     else if (surface === "rug") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(rugTexture(), 0.5, 0.5), 0.5), gradientMap });
@@ -352,8 +379,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
-    return [topMat, side];
-  }, [piece.color, side, surface, cx, cz]);
+    // Furniture has wooden edges, not a sandstone plinth.
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : PALETTE.woodDark, gradientMap }) : side;
+    return [topMat, edge];
+  }, [piece.color, side, surface, cx, cz, piece.thickness]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
@@ -380,7 +409,14 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
           <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
         </>
       )}
-      <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {topGeom ? (
+        <>
+          <mesh geometry={geom} material={[HIDDEN, mats[1]]} castShadow />
+          <mesh geometry={topGeom} material={mats[0]} receiveShadow />
+        </>
+      ) : (
+        <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      )}
       {bowls.map((g, i) => (
         <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
       ))}

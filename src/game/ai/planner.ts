@@ -19,7 +19,7 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 
@@ -164,11 +164,11 @@ export function simulate(
       for (const c of carts) {
         const cp = c.body.translation();
         const loc = cartLocal(c.piece, cp, pos);
-        if (overCart(loc)) {
+        if (overCart(loc, cartSize(c.piece))) {
           const v = b.linvel();
           if (keepEntry(c.entry, v)) c.entry = { x: v.x, z: v.z };
         }
-        if (inCart(loc)) {
+        if (inCart(loc, cartSize(c.piece))) {
           rollTime = 0.1;
           rest = 0;
           if (Math.hypot(cp.x - c.piece.to[0], cp.z - c.piece.to[2]) < 0.02) {
@@ -184,6 +184,7 @@ export function simulate(
       const inWater = hole.pieces.some(
         (p) =>
           p.kind === "current" &&
+          currentFlowing(p, extras.time0 + lead + simT) &&
           pos.x > Math.min(p.from[0], p.to[0]) &&
           pos.x < Math.max(p.from[0], p.to[0]) &&
           pos.z > Math.min(p.from[1], p.to[1]) &&

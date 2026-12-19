@@ -13,6 +13,8 @@ export interface BallRuntime extends RuleState {
   radius: number;
   /** Physics time it was last sent back after leaving the course (to catch a bad return spot). */
   sentBackAt: number;
+  /** Hole and stroke count just after that (no shot since = it rolled off the spot it was put back on). */
+  sentBackStrokes?: string;
   /** Loaded into (t < 0) or flying out of (t >= 0) a giant gun. */
   cannon?: {
     t: number;

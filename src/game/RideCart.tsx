@@ -10,10 +10,8 @@ import { PALETTE, toon } from "./materials";
 import { gameRefs, runtime } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
-import { CART, cartRelease, keepEntry } from "./ballRules";
-
-// Cart dimensions (local: x along the track, z across it, origin at the top-centre / rim).
-const { L, W, H, T } = CART;
+import { cartRelease, cartSize, keepEntry } from "./ballRules";
+import { Barmaid, TrayMesh } from "./pub/BarPieces";
 /** A little tip of the cart as it lets the ball go (the ball itself is released with its own momentum). */
 const TIP_ANGLE = 0.55;
 const TIP_TIME = 0.8;
@@ -28,6 +26,9 @@ type Stage = "waitA" | "toB" | "tipOut" | "hold" | "tipBack" | "waitB" | "toA";
  * the cart carries straight on towards the cup.
  */
 export default function RideCart({ piece }: { piece: RideCartPiece }) {
+  // Cart dimensions (local: x along the track, z across it, origin at the top-centre / rim).
+  const { L, W, H, T } = cartSize(piece);
+  const tray = piece.style === "tray";
   const body = useRef<RapierRigidBody>(null);
   const wait = piece.wait ?? 1.4;
   const id = useMemo(() => ++cartIds, []);
@@ -192,11 +193,26 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
     const railY = geo.a.y - H - 0.16;
     const legs = Math.max(2, Math.round(len / 2.2));
     return { len, mid, railY, legs };
-  }, [geo]);
+  }, [geo, L, H]);
 
   const wood = toon(PALETTE.wood);
   const dark = toon("#5b3417");
   const iron = toon("#3b3b42");
+
+  if (tray)
+    return (
+      <>
+        <Barmaid body={body} yaw={geo.yaw} side={geo.side} />
+        <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.from} quaternion={geo.qYaw} friction={0.9} restitution={0.1}>
+          <CuboidCollider args={[L / 2, 0.02, W / 2]} position={[0, -H + 0.02, 0]} />
+          <CuboidCollider args={[L / 2, H / 2, T / 2]} position={[0, -H / 2, W / 2 - T / 2]} />
+          <CuboidCollider args={[L / 2, H / 2, T / 2]} position={[0, -H / 2, -W / 2 + T / 2]} />
+          <CuboidCollider args={[T / 2, H / 2, W / 2]} position={[L / 2 - T / 2, -H / 2, 0]} />
+          <CuboidCollider args={[T / 2, H / 2, W / 2]} position={[-L / 2 + T / 2, -H / 2, 0]} />
+          <TrayMesh L={L} W={W} H={H} T={T} />
+        </RigidBody>
+      </>
+    );
 
   return (
     <>

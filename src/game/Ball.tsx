@@ -21,14 +21,14 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
   for (const p of hole.pieces) {
-    if (p.kind !== "current") continue;
+    if (p.kind !== "current" || !currentFlowing(p, gameRefs.physTime)) continue;
     const [x1, z1] = p.from;
     const [x2, z2] = p.to;
     if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
@@ -119,6 +119,12 @@ const WAKE_SPEED = 0.2;
 const PARKED: Vec3 = [0, -50, 0];
 /** Balls closer than this to the tee spot are in the way of the next tee shot. */
 const TEE_CLEAR = 0.34;
+
+/** Which hole a ball is on and how many strokes it has taken there. */
+function strokesKey(player: number) {
+  const s = useGame.getState();
+  return `${s.holeIndex}:${s.balls[player]?.strokes}`;
+}
 
 function placeAt(body: RapierRigidBody, p: Vec3, radius = BALL_RADIUS) {
   body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, true);
@@ -336,9 +342,13 @@ export default function Ball({ player }: { player: number }) {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
       // Sent straight back off the spot it was just put on? That spot is no
       // good: go to the tee instead, and don't charge again for it.
-      const again = gameRefs.physTime - rt.sentBackAt < 0.5;
+      // Or it was put back on a spot that wouldn't hold it (the very edge of a
+      // slope) and rolled off again without being hit: no second charge either.
+      const again =
+        gameRefs.physTime - rt.sentBackAt < 0.5 || strokesKey(player) === rt.sentBackStrokes;
       rt.sentBackAt = gameRefs.physTime;
       if (!again) g.penalty(player, 1, `${who}${text}  +1`);
+      rt.sentBackStrokes = strokesKey(player);
       // (Never back onto a spot that's off the course itself: that would loop.)
       const [rx, ry, rz] = state.lastRest;
       const back = !again && onCourseSurface(hole, { x: rx, y: ry + radius, z: rz }, radius) ? state.lastRest : hole.tee;

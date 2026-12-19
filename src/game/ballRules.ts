@@ -3,7 +3,7 @@
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
-import type { FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
 import { stepPubRules, type PubRuleEvent } from "./pub/rules";
 import {
@@ -77,7 +77,27 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   stone: 1.05,
   oak: 0.85,
   slick: 0.2,
+  bar: 0.9,
+  driptray: 2.6,
+  towel: 3.4,
 };
+
+/** How much of the body's air drag spilt beer gives back (1 = none left). */
+const SLICK_DRAG_BACK = 0.85;
+
+/** Is a surge current (beer from a pump) flowing at time t? A steady current always is. */
+export function currentFlowing(p: CurrentPiece, t: number) {
+  if (!p.period || p.on === undefined) return true;
+  const m = (((t / p.period - (p.phase ?? 0)) % 1) + 1) % 1;
+  return m * p.period < p.on;
+}
+
+/** Seconds until a surge current next starts flowing (0 while it is). */
+export function currentUntilNext(p: CurrentPiece, t: number) {
+  if (!p.period || p.on === undefined) return 0;
+  const m = (((t / p.period - (p.phase ?? 0)) % 1) + 1) % 1;
+  return m * p.period < p.on ? 0 : p.period - m * p.period;
+}
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
@@ -231,11 +251,29 @@ export function stripRise(p: StripPiece, t: number) {
   return m * (b / 2 + t - b);
 }
 
+/** How far a cambered surface has fallen below its crown height at (x, z). */
+export function camberDrop(c: Camber, x: number, z: number) {
+  const flat = c.flat ?? 0;
+  const off = x - (c.crown + (c.lean ?? 0) * z);
+  const d = Math.max(0, Math.abs(off) - flat);
+  if (d <= 0) return 0;
+  let k = 1;
+  if (c.zRange) {
+    const fade = c.fade ?? 1.5;
+    const [a, b] = c.zRange[0] < c.zRange[1] ? c.zRange : [c.zRange[1], c.zRange[0]];
+    const out = z < a ? a - z : z > b ? z - b : 0;
+    const e = Math.max(0, 1 - out / Math.max(1e-6, fade));
+    k = e * e * (3 - 2 * e);
+  }
+  return k * (off < 0 ? c.left : c.right) * d * d;
+}
+
 /** Height of the playing surface of one piece at (x, z), or null if not over it. */
 export function surfaceOf(p: Piece, x: number, z: number): number | null {
   if (p.kind === "floor") {
-    if (p.shape) return pointInPoly(p.shape, x, z) ? p.center[1] : null;
-    if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return p.center[1];
+    const y = p.camber ? p.center[1] - camberDrop(p.camber, x, z) : p.center[1];
+    if (p.shape) return pointInPoly(p.shape, x, z) ? y : null;
+    if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return y;
     return null;
   }
   if (p.kind === "strip") {
@@ -724,14 +762,20 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // Bare dirt, rugs and cushions drag more than felt; spilt beer hardly at all.
       // (Later floors win where they overlap, so a rug can lie on the boards.)
       let surfaceK = 0;
+      let slick = false;
       for (const p of hole.pieces) {
         if (p.kind !== "floor" || !p.surface) continue;
         const k = SURFACE_RESISTANCE[p.surface];
         if (k === undefined) continue;
         const y = surfaceOf(p, pos.x, pos.z);
-        if (y !== null && Math.abs(y - ground) < 0.03) surfaceK = k;
+        if (y !== null && Math.abs(y - ground) < 0.03) {
+          surfaceK = k;
+          slick = p.surface === "slick";
+        }
       }
       if (surfaceK) resist *= surfaceK;
+      // Spilt beer barely slows a ball at all: hardly any air drag either.
+      if (slick) damp = Math.exp(BALL_LINEAR_DAMPING * SLICK_DRAG_BACK * dt);
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
@@ -766,12 +810,16 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   for (const p of hole.pieces) {
     // Flowing water: drag the ball towards the current's speed and direction.
     if (p.kind === "current") {
+      if (!currentFlowing(p, ctx.time)) continue;
       const [x1, z1] = p.from;
       const [x2, z2] = p.to;
       if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
       if (pos.y > p.y + r + 0.03) continue; // airborne / above the water
       if (onBridge(hole.pieces, pos.x, pos.z)) continue;
       const vv = b.linvel();
+      // A surge only catches a ball on the move: one already lying in the
+      // channel (someone else's, from an earlier turn) is left where it is.
+      if (p.period && Math.hypot(vv.x, vv.z) < 0.2 && st.stuckInWater === 0) continue;
       const k = Math.min(1, (p.drag ?? 1.4) * dt);
       const nx = vv.x + (p.dir[0] * p.speed - vv.x) * k;
       const nz = vv.z + (p.dir[1] * p.speed - vv.z) * k;
@@ -1119,6 +1167,10 @@ export function ballCollisions(
 
 /** Ride-on cart size (local: x along the track, z across, origin at the rim centre). */
 export const CART = { L: 1.3, W: 1.0, H: 0.45, T: 0.12 };
+/** A barmaid's serving tray: wider and much shallower than a minecart. */
+export const TRAY = { L: 1.5, W: 1.1, H: 0.14, T: 0.06 };
+/** Size of a ride-on cart or tray. */
+export const cartSize = (piece: RideCartPiece) => (piece.style === "tray" ? TRAY : CART);
 
 /** Where a cart at `cartPos` (track yaw from the piece) sees a ball: local coordinates. */
 export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }) {
@@ -1134,12 +1186,12 @@ export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number;
 }
 
 /** Is a ball at local position `c` sitting inside the cart? */
-export const inCart = (c: { x: number; y: number; z: number }) =>
-  Math.abs(c.x) < CART.L / 2 - CART.T && Math.abs(c.z) < CART.W / 2 - CART.T && c.y < 0.02 && c.y > -CART.H - 0.05;
+export const inCart = (c: { x: number; y: number; z: number }, K = CART) =>
+  Math.abs(c.x) < K.L / 2 - K.T && Math.abs(c.z) < K.W / 2 - K.T && c.y < 0.02 && c.y > -K.H - 0.05;
 
 /** Is a ball at local position `c` coming in over the rim? */
-export const overCart = (c: { x: number; y: number; z: number }) =>
-  Math.abs(c.x) < CART.L / 2 + 0.05 && Math.abs(c.z) < CART.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
+export const overCart = (c: { x: number; y: number; z: number }, K = CART) =>
+  Math.abs(c.x) < K.L / 2 + 0.05 && Math.abs(c.z) < K.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
 
 /**
  * Should a ball's velocity over a cart's rim be taken as how it came in? Only
@@ -1166,6 +1218,11 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
   const dl = Math.hypot(dx, dz) || 1;
   const ux = dx / dl;
   const uz = dz / dl;
+  const K = cartSize(piece);
+  const k = K.W / 2 + 0.2;
+  const pos = { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k };
+  // A tray just tips the ball out, gently, the way it's tipped.
+  if (piece.pour !== undefined) return { pos, vel: { x: ux * piece.pour, y: 0, z: uz * piece.pour } };
   const v = entry ?? { x: ux * 1.5, z: uz * 1.5 };
   let vx = v.x;
   let vz = v.z;
@@ -1179,9 +1236,5 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
     vx += (1.2 - out) * ux;
     vz += (1.2 - out) * uz;
   }
-  const k = CART.W / 2 + 0.2;
-  return {
-    pos: { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k },
-    vel: { x: vx, y: 0, z: vz },
-  };
+  return { pos, vel: { x: vx, y: 0, z: vz } };
 }

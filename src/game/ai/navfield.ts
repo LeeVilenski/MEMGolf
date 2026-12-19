@@ -71,7 +71,7 @@ export function buildNavField(hole: HoleDef): NavField {
           if (segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {
             ok = true;
             // Narrow railless planks are risky: count them as a longer way round.
-            if (p.style === "plank" && !onFloor(x, z)) plankCell = true;
+            if ((p.style === "plank" || p.style === "brass" || p.style === "stick") && !onFloor(x, z)) plankCell = true;
           }
         } else if (p.kind === "path") {
           if (surfaceOf(p, x, z) !== null) {
