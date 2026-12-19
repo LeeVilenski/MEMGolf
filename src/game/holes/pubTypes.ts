@@ -3,6 +3,7 @@
 // pub/rules.ts, so each new Pub mechanic is one entry here, one in each of
 // those two files, and nothing else to touch.
 import type { Vec2, Vec3 } from "./types";
+import type { CornerPiece } from "./pubCornerTypes";
 
 /**
  * A cat flap in a wall gap: a small flap hinged along its top edge that swings
@@ -53,4 +54,5 @@ export interface PopperPiece {
   style?: "brass";
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece;
+// Holes 10 to 12 (darts, fruit machine, jukebox, skittles): see ./pubCornerTypes.
+export type PubPiece = CatFlapPiece | PopperPiece | CornerPiece;

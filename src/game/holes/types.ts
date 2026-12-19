@@ -19,9 +19,10 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * Pub floor surfaces. Each rolls at its own pace (see SURFACE_RESISTANCE in
  * ballRules): "carpet" (swirly pub carpet) rolls like felt, "rug" is slow like a soft bunker, "cushion" (velvet) a touch
  * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
- * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
+ * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip,
+ * "maple" (the polished skittle alley) is fast as glass.
  */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick";
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "maple";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -57,6 +58,8 @@ export interface StripPiece {
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
   launch?: boolean;
+  /** Collision only (something else, like a giant dart, is drawn there). */
+  hidden?: boolean;
   /**
    * Length (along the strip) kept level at each end before a sloped strip
    * starts to climb, so its ends can tuck flush onto the floors it joins.

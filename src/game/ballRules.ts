@@ -64,6 +64,8 @@ export interface RuleState {
 
 /** How much more rolling resistance bare dirt has than felt. */
 const DIRT_RESISTANCE = 1.6;
+/** Impulse per unit of the ball's speed given to something loose it runs into (a skittle). */
+const LOOSE_SHOVE = 0.0012;
 /**
  * Rolling resistance of each floor surface, relative to felt. Add a surface
  * here (and its look in Pieces' Floor) to give a floor its own pace.
@@ -77,6 +79,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   stone: 1.05,
   oak: 0.85,
   slick: 0.2,
+  maple: 0.3,
 };
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
@@ -520,7 +523,7 @@ export interface RuleCtx {
    * out towards the ball), {x: 0, z: 0} if touching but the normal is unknown,
    * or null if nothing is there.
    */
-  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number } | null;
+  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number; loose?: boolean; bowl?: (ix: number, iz: number, lift: number) => void } | null;
   /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
   nearBall?: boolean;
   /** Is the powder keg (if the hole has one) standing, rather than just blown up? Default yes. */
@@ -619,6 +622,15 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // Another ball right there: a ball-on-ball knock, which ballCollisions has already dealt with.
   if (ctx.nearBall) return;
   const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : { x: 0, z: 0 };
+  // Knocked into something loose (a skittle): bowl it over and carry on
+  // through, a little slower, rather than bouncing off it like a wall.
+  if (hit?.loose) {
+    const keep = Math.hypot(pv.x, pv.z) > 1.2 ? 0.72 : 0.3;
+    b.setLinvel({ x: pv.x * keep, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z * keep }, true);
+    rollWith(b, pv.x * keep, pv.z * keep, ctx.radius);
+    hit.bowl?.(pv.x * LOOSE_SHOVE, pv.z * LOOSE_SHOVE, 0.45);
+    return;
+  }
   if (!hit) {
     // Floor seam: keep going the way it was.
     b.setLinvel({ x: pv.x, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z }, true);

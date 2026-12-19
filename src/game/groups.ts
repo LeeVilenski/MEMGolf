@@ -11,6 +11,14 @@ export const GHOST_BALL_GROUPS = interactionGroups(2, [0, 2, 3, 4, 5, 6, 7, 8, 9
 /** Ball shadows look straight down for floors and obstacles (never another ball). */
 export const SHADOW_RAY_GROUPS = interactionGroups(2, [0, 1]);
 
+/**
+ * Loose things the ball knocks about (skittles): obstacles, but the physics
+ * engine's own bounce off them stands (they're light and give way), rather
+ * than the ball rules' firm wall bounce.
+ */
+export const LOOSE_GROUPS = interactionGroups(4);
+const LOOSE_MEMBER = 1 << 4;
+
 /** Membership bits (the top 16 bits of a collider's groups). */
 const SURFACE_MEMBER = 1 << 0;
 const BALL_MEMBER = 1 << 2;
@@ -32,7 +40,13 @@ interface ProbeWorld {
     filterExcludeCollider?: never,
     filterExcludeRigidBody?: never,
     filterPredicate?: never,
-  ): { point: { x: number; y: number; z: number } } | null;
+  ): {
+    point: { x: number; y: number; z: number };
+    collider?: {
+      collisionGroups(): number;
+      parent(): { applyImpulseAtPoint(i: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }, wake: boolean): void } | null;
+    };
+  } | null;
 }
 
 /**
@@ -48,5 +62,12 @@ export function obstacleNormal(world: ProbeWorld, p: { x: number; y: number; z: 
   const dz = p.z - hit.point.z;
   if (Math.hypot(dx, dy, dz) > r + 0.05) return null;
   const h = Math.hypot(dx, dz);
-  return h > 1e-4 ? { x: dx / h, z: dz / h } : { x: 0, z: 0 };
+  const loose = !!hit.collider && (hit.collider.collisionGroups() >>> 16) === LOOSE_MEMBER;
+  const n = h > 1e-4 ? { x: dx / h, z: dz / h } : { x: 0, z: 0 };
+  if (!loose) return n;
+  // Something loose: let the rules bowl it over (a shove high up, the way the ball was going).
+  const body = hit.collider!.parent();
+  const pt = hit.point;
+  const bowl = (ix: number, iz: number, lift: number) => body?.applyImpulseAtPoint({ x: ix, y: 0, z: iz }, { x: pt.x, y: pt.y + lift, z: pt.z }, true);
+  return { ...n, loose, bowl };
 }

@@ -44,6 +44,7 @@ import {
 } from "./textures";
 import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
 import { ThemeContext } from "./showcase";
+import { mapleTexture } from "./pub/corner/textures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
@@ -349,6 +350,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "mat") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(matTexture(), 0.8, 0.8), 0.8), gradientMap });
     else if (surface === "stone") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagstoneTexture(), 0.35, 0.35), 0.35), gradientMap });
     else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(), 0.6, 0.6), 0.6), gradientMap });
+    else if (surface === "maple") topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(mapleTexture(), 0.5, 0.5), 0.5), roughness: 0.25, metalness: 0.05 });
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
