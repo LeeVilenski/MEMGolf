@@ -48,6 +48,8 @@ export interface PopperPiece {
   gain: number;
   /** Upward speed out per unit of speed in. */
   loft: number;
+  /** How far an off-centre strike turns the ball away from `out` (radians per unit of sideways offset, 0 = none). Default 0.9. */
+  spin?: number;
   /** Slower than this (into its face) and it just bounces the ball. Default 2. */
   minSpeed?: number;
   style?: "brass";

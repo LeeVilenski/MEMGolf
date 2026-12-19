@@ -63,14 +63,21 @@ function popper(p: PopperPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRu
   const fx = p.facing[0] / fl;
   const fz = p.facing[1] / fl;
   // Must strike its face, not graze its side.
-  if ((dx * fx + dz * fz) / (d || 1) < 0.35) return null;
+  if ((dx * fx + dz * fz) / (d || 1) < 0.6) return null;
   const v = b.linvel();
   const into = -(v.x * fx + v.z * fz);
   if (into < (p.minSpeed ?? 2)) return null;
   const ol = Math.hypot(p.out[0], p.out[1]) || 1;
+  // Off-centre hits glance off at an angle: only a strike dead in the middle goes along `out`.
+  const side = (dx * -fz + dz * fx) / (d || 1);
+  const turn = side * (p.spin ?? 0.9);
+  const ox = p.out[0] / ol;
+  const oz = p.out[1] / ol;
+  const c = Math.cos(turn);
+  const sn = Math.sin(turn);
   const h = into * p.gain;
-  const vx = (p.out[0] / ol) * h;
-  const vz = (p.out[1] / ol) * h;
+  const vx = (ox * c - oz * sn) * h;
+  const vz = (ox * sn + oz * c) * h;
   b.setLinvel({ x: vx, y: into * p.loft * Math.sqrt(GRAVITY_SCALE), z: vz }, true);
   b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
   st.air = 2;

@@ -213,7 +213,7 @@ function theSettle(): HoleDef {
   const brass: PopperPiece = {
     kind: "popper",
     at: [5.0, 0, 2.4],
-    radius: 0.42,
+    radius: 0.34,
     facing: [-0.74, 0.67],
     out: [-0.2, -0.98],
     gain: 0.88,
