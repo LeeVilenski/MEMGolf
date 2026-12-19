@@ -561,6 +561,279 @@ export function barrelHeadTexture() {
   });
 }
 
+/** Small seeded random numbers, so procedural textures look the same every time. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** An irregular blob (for hide patches), drawn round (x, y). */
+function blob(ctx: CanvasRenderingContext2D, rand: () => number, x: number, y: number, r: number) {
+  const n = 14;
+  const k = Array.from({ length: n }, () => 0.65 + rand() * 0.55);
+  ctx.beginPath();
+  for (let i = 0; i <= n + 1; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = r * k[i % n];
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr * 0.8;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.quadraticCurveTo(x + Math.cos(a - 0.2) * rr * 1.08, y + Math.sin(a - 0.2) * rr * 0.86, px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Short soft strokes over a base, for fur and hide (greyscale: tinted by the material colour). */
+function hairStrokes(ctx: CanvasRenderingContext2D, rand: () => number, w: number, h: number, count: number, alpha: number) {
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < count; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const l = 3 + rand() * 5;
+    const a = Math.PI / 2 + (rand() - 0.5) * 0.6;
+    ctx.strokeStyle = rand() < 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha * 1.4})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+  }
+}
+
+/** Black-and-white dairy cow hide with soft hair. */
+export function hideTexture() {
+  return canvasTexture("hide", 256, 128, (ctx) => {
+    const rand = rng(7);
+    ctx.fillStyle = "#f4efe6";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#2a2522";
+    // Patches wrap round left/right so the seam on the body doesn't show.
+    for (let i = 0; i < 7; i++) {
+      const x = rand() * 256;
+      const y = 18 + rand() * 92;
+      const r = 14 + rand() * 18;
+      for (const dx of [-256, 0, 256]) blob(ctx, rand, x + dx, y, r);
+    }
+    hairStrokes(ctx, rng(8), 256, 128, 1400, 0.07);
+  });
+}
+
+/** Light fur for tinted coats (horse, camel...): multiply with the coat colour. */
+export function furTexture() {
+  return canvasTexture("fur", 128, 128, (ctx) => {
+    ctx.fillStyle = "#f0f0f0";
+    ctx.fillRect(0, 0, 128, 128);
+    // A slightly darker back, lighter belly (v runs round the body).
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, "rgba(0,0,0,0.10)");
+    g.addColorStop(0.5, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.10)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    hairStrokes(ctx, rng(3), 128, 128, 900, 0.09);
+  });
+}
+
+/** Knitted cotton (shirts): faint ribs, tinted by the material colour. */
+export function knitTexture() {
+  return canvasTexture("knit", 64, 64, (ctx) => {
+    ctx.fillStyle = "#f6f6f6";
+    ctx.fillRect(0, 0, 64, 64);
+    for (let x = 0; x < 64; x += 4) {
+      ctx.fillStyle = "rgba(0,0,0,0.07)";
+      ctx.fillRect(x, 0, 1.5, 64);
+    }
+    const rand = rng(11);
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.04})`;
+      ctx.fillRect(rand() * 64, rand() * 64, 2, 1);
+    }
+  });
+}
+
+/** Twill weave (trousers): fine diagonal lines. */
+export function twillTexture() {
+  return canvasTexture("twill", 64, 64, (ctx) => {
+    ctx.fillStyle = "#f2f2f2";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = "rgba(0,0,0,0.12)";
+    ctx.lineWidth = 1.3;
+    for (let i = -64; i < 128; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 64, 64);
+      ctx.stroke();
+    }
+    const rand = rng(5);
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.08 + rand() * 0.1})`;
+      ctx.fillRect(rand() * 64, rand() * 64, 1, 2);
+    }
+  });
+}
+
+/** What a wanted poster needs to draw its outlaw. */
+export interface WantedFace {
+  name: string;
+  skin: string;
+  hair: string;
+  hairStyle: "quiff" | "spiky" | "bun";
+  shirt: string;
+  crime: string;
+  reward: string;
+}
+
+/** Old paper wanted poster with a sketched portrait of the outlaw. */
+export function wantedTexture(f: WantedFace) {
+  const key = `wanted:${[f.name, f.skin, f.hair, f.hairStyle, f.shirt, f.crime, f.reward].join("|")}`;
+  return canvasTexture(key, 256, 336, (ctx) => {
+    const W = 256;
+    const H = 336;
+    const rand = rng(f.name.length * 31 + f.crime.length);
+    // Aged paper with darker, burnt edges.
+    ctx.fillStyle = "#ead6a6";
+    ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 220);
+    g.addColorStop(0, "rgba(255,240,200,0.35)");
+    g.addColorStop(1, "rgba(110,70,30,0.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = `rgba(120,80,40,${0.04 + rand() * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(rand() * W, rand() * H, 2 + rand() * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#5a3a1c";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, W - 20, H - 20);
+
+    const ink = "#3a2412";
+    ctx.fillStyle = ink;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const fit = (text: string, y: number, size: number, max: number, weight = "bold", family = "Georgia, 'Times New Roman', serif") => {
+      let s = size;
+      ctx.font = `${weight} ${s}px ${family}`;
+      while (ctx.measureText(text).width > max && s > 10) {
+        s -= 1;
+        ctx.font = `${weight} ${s}px ${family}`;
+      }
+      ctx.fillText(text, W / 2, y);
+    };
+    fit("WANTED", 44, 50, 220, "900");
+    fit("DEAD OR ALIVE", 78, 16, 200);
+
+    // Portrait in a frame.
+    const px = 58;
+    const py = 92;
+    const pw = 140;
+    const ph = 130;
+    ctx.fillStyle = "#d9c08c";
+    ctx.fillRect(px, py, pw, ph);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+    const cx = px + pw / 2;
+    const cy = py + 70;
+    // Shoulders in their shirt.
+    ctx.fillStyle = f.shirt;
+    ctx.beginPath();
+    ctx.ellipse(cx, py + ph + 18, 62, 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f4f1e8";
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, py + ph - 28);
+    ctx.lineTo(cx, py + ph - 10);
+    ctx.lineTo(cx + 16, py + ph - 28);
+    ctx.closePath();
+    ctx.fill();
+    // Neck, ears, head.
+    ctx.fillStyle = f.skin;
+    ctx.fillRect(cx - 11, cy + 26, 22, 26);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + s * 37, cy + 2, 7, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 36, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Hair.
+    ctx.fillStyle = f.hair;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 22, 38, 24, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - 38, cy - 23, 8, 18);
+    ctx.fillRect(cx + 30, cy - 23, 8, 18);
+    if (f.hairStyle === "quiff") {
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, cy - 34);
+      ctx.quadraticCurveTo(cx + 4, cy - 78, cx + 34, cy - 44);
+      ctx.quadraticCurveTo(cx + 6, cy - 50, cx - 26, cy - 34);
+      ctx.fill();
+    } else if (f.hairStyle === "spiky") {
+      for (let i = 0; i < 6; i++) {
+        const x = cx - 30 + i * 12;
+        ctx.beginPath();
+        ctx.moveTo(x - 7, cy - 36);
+        ctx.lineTo(x + 2, cy - 66 + (i % 2) * 8);
+        ctx.lineTo(x + 9, cy - 36);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy - 56, 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // A shifty face: narrowed eyes, raised brow, smirk.
+    ctx.fillStyle = ink;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + s * 13, cy + 2, 6, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = f.hair;
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 5, cy - 8 + (s > 0 ? -3 : 1));
+      ctx.lineTo(cx + s * 22, cy - 11 + (s > 0 ? -5 : 3));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy + 22);
+    ctx.quadraticCurveTo(cx + 4, cy + 27, cx + 14, cy + 18);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 2, cy + 4);
+    ctx.lineTo(cx - 4, cy + 13);
+    ctx.lineTo(cx + 2, cy + 13);
+    ctx.stroke();
+    // Sepia wash so it reads as a print.
+    ctx.fillStyle = "rgba(150,105,50,0.28)";
+    ctx.fillRect(px, py, pw, ph);
+    ctx.restore();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(px, py, pw, ph);
+
+    ctx.fillStyle = ink;
+    fit(f.name.toUpperCase(), 250, 30, 220, "900");
+    fit(f.crime, 278, 15, 222, "italic bold");
+    ctx.fillStyle = "#7a1f12";
+    fit(f.reward, 308, 26, 220, "900");
+  });
+}
+
 /**
  * Weathered sandstone, seen from above: the top of a natural rock ledge.
  * Mottled tones, pits and a few cracks; u across the ledge, v along it.
