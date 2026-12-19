@@ -336,8 +336,8 @@ function timeGentlemen(): HoleDef {
         mouth: 0.3,
         inDir: [0, -1],
         exitDir: [0, 1],
-        minSpeed: 4.6,
-        keep: 2.2,
+        minSpeed: 5.4,
+        keep: 4.4,
       },
     ] as Piece[],
   };
