@@ -811,10 +811,80 @@ function MineFrame({ at, dir, isExit }: { at: [number, number, number]; dir: [nu
   );
 }
 
+let glowTex: THREE.Texture | null = null;
+/** A soft blob with no edge to it (so a glow never shows exactly where it stops). */
+function softGlowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(64, 32, 0, 64, 32, 64);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.45, "rgba(255,255,255,0.45)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
+/** A faint, slowly breathing ghostly glow on a wall face: something's not quite solid here. */
+function WallGlow({ piece }: { piece: DecorPiece }) {
+  const [w, h] = piece.size ?? [2, 0.6];
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: "#bff6ff",
+        map: softGlowTexture(),
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    mat.opacity = 0.3 + 0.15 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 1.3));
+  });
+  return (
+    <mesh position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} material={mat} renderOrder={2}>
+      <planeGeometry args={[w, h]} />
+    </mesh>
+  );
+}
+
+/** A mine shaft sunk straight down into the ground: a timber collar round a black hole, low enough to hide behind a wall. */
+function ShaftHead({ at, dir }: { at: [number, number, number]; dir: [number, number] }) {
+  const yaw = Math.atan2(dir[0], dir[1]);
+  const wood = toon(PALETTE.wood);
+  const s = 0.5; // inside width of the shaft
+  return (
+    <group position={at} rotation={[0, yaw, 0]}>
+      {/* the black drop */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} material={toon("#0b0704")}>
+        <planeGeometry args={[s, s]} />
+      </mesh>
+      {/* collar: four flat timbers round the mouth, flush with the ground */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <mesh position={[k * (s / 2 + 0.06), 0.012, 0]} material={wood} receiveShadow>
+            <boxGeometry args={[0.12, 0.024, s + 0.24]} />
+          </mesh>
+          <mesh position={[0, 0.013, k * (s / 2 + 0.06)]} material={wood} receiveShadow>
+            <boxGeometry args={[s, 0.026, 0.12]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function Tunnel({ piece }: { piece: TunnelPiece }) {
   return (
     <>
-      <MineFrame at={piece.entrance} dir={piece.entranceDir} />
+      {piece.shaft ? <ShaftHead at={piece.entrance} dir={piece.entranceDir} /> : <MineFrame at={piece.entrance} dir={piece.entranceDir} />}
       <MineFrame at={piece.exit} dir={piece.exitDir} isExit />
     </>
   );
@@ -1072,6 +1142,38 @@ function Decor({ piece }: { piece: DecorPiece }) {
     );
   }
   if (piece.item === "waterfall") return <Waterfall piece={piece} />;
+  if (piece.item === "wallglow") return <WallGlow piece={piece} />;
+  if (piece.item === "trough") {
+    const [l, w] = piece.size ?? [4, 1];
+    const wood = toon(PALETTE.wood);
+    const dark = toon(PALETTE.woodDark);
+    const depth = 0.5;
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        {/* water a little below the rim (the ball sinks straight through it) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.16, 0]} material={toon(PALETTE.water)}>
+          <planeGeometry args={[l, w]} />
+        </mesh>
+        {/* plank sides, lining the drop, and a flat rim flush with the ground */}
+        {[-1, 1].map((k) => (
+          <group key={k}>
+            <mesh position={[0, -depth / 2, k * (w / 2)]} material={dark}>
+              <boxGeometry args={[l, depth, 0.04]} />
+            </mesh>
+            <mesh position={[k * (l / 2), -depth / 2, 0]} material={dark}>
+              <boxGeometry args={[0.04, depth, w]} />
+            </mesh>
+            <mesh position={[0, 0.012, k * (w / 2 + 0.05)]} material={wood} receiveShadow>
+              <boxGeometry args={[l + 0.2, 0.024, 0.1]} />
+            </mesh>
+            <mesh position={[k * (l / 2 + 0.05), 0.012, 0]} material={wood} receiveShadow>
+              <boxGeometry args={[0.1, 0.024, w + 0.2]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
   if (piece.item === "cliff") {
     const [w, d] = piece.size ?? [4, 3];
     const h = piece.height ?? 6;

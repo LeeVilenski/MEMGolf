@@ -240,7 +240,8 @@ export function WindFans({ piece }: { piece: WindPiece }) {
     const w = windAt(piece, gameRefs.physTime);
     // The fan behind the wind runs flat out; the other idles down.
     const a = angle.current;
-    a[0] += dt * (w.sign > 0 ? 3 + w.gust * 22 : 0.6);
+    // (A lone on/off fan winds right down between gusts, so you can see when it's off.)
+    a[0] += dt * (piece.pulse ? 0.3 + w.gust * 25 : w.sign > 0 ? 3 + w.gust * 22 : 0.6);
     a[1] += dt * (w.sign < 0 ? 3 + w.gust * 22 : 0.6);
     if (spinA.current) spinA.current.rotation.z = a[0];
     if (spinB.current) spinB.current.rotation.z = a[1];

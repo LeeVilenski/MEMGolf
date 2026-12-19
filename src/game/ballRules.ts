@@ -487,6 +487,13 @@ export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | 
  */
 export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  if (p.pulse) {
+    // One fan, on then off: spins up and down over a fifth of a second.
+    const s = u * p.period;
+    const on = p.pulse * p.period;
+    const k = s < on ? Math.min(1, s / 0.2, (on - s) / 0.2) : 0;
+    return { sign: 1, gust: k * k * (3 - 2 * k) };
+  }
   const s = Math.sin(u * Math.PI * 2);
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
 }
