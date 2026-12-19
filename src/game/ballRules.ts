@@ -12,6 +12,9 @@ import {
   CUP_PULL_ACCEL,
   CUP_PULL_DRAG,
   CUP_PULL_RADIUS,
+  MAGNET_ACCEL,
+  MAGNET_RADIUS,
+  MAGNET_STEER,
   CUP_RADIUS,
   DESERT_Y,
   GRAVITY_SCALE,
@@ -834,6 +837,27 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const cdz = hole.cup[2] - pos.z;
     const dist = Math.hypot(cdx, cdz);
     const onGreen = pos.y < hole.cup[1] + r + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
+    // Magnet: a long-range draw towards the cup. It bends the ball's line in
+    // and tugs it along without braking it, so it can't stall short; the
+    // ordinary suck below (boosted too) does the slowing at the cup itself.
+    if (ctx.cupPull > 1 && dist < MAGNET_RADIUS && dist > 1e-4 && Math.abs(pos.y - r - hole.cup[1]) < 0.35) {
+      const w = 1 - dist / MAGNET_RADIUS;
+      const ux = cdx / dist;
+      const uz = cdz / dist;
+      const vv = b.linvel();
+      const along = vv.x * ux + vv.z * uz;
+      const sx = vv.x - ux * along;
+      const sz = vv.z - uz * along;
+      const keep = Math.exp(-MAGNET_STEER * (0.4 + w) * dt);
+      const a = MAGNET_ACCEL * (0.35 + 0.65 * w) * dt;
+      // Don't run the ball past the cup at a gallop: only accelerate it in while it's slow.
+      const pull = along < 1.8 ? a : 0;
+      const nx = ux * (along + pull) + sx * keep;
+      const nz = uz * (along + pull) + sz * keep;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      // Spin to match, or the old spin grips the felt and drags it back off line.
+      rollWith(b, nx, nz, r);
+    }
     if (dist < CUP_PULL_RADIUS && onGreen && ctx.cupPull > 0) {
       const w = (1 - dist / CUP_PULL_RADIUS) * ctx.cupPull;
       const vv = b.linvel();
