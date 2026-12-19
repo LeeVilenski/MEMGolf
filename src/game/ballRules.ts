@@ -4,6 +4,7 @@
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import { hoofSpot } from "./holes/build";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -433,6 +434,23 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
   return false;
 }
 
+/** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
+export const SPRING_KICK = 1.8;
+
+/** Up against a springy rubber rail? */
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "wall" || p.style !== "spring") continue;
+    const [x1, z1] = p.from;
+    const dx = p.to[0] - x1;
+    const dz = p.to[1] - z1;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+    if (Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < (p.thickness ?? 0.34) / 2 + r + 0.08) return true;
+  }
+  return false;
+}
+
 /** Inside a kicker's take-off zone? */
 function onKicker(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) {
@@ -493,7 +511,7 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "cannon" | "keg" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "cannon" | "keg" | "kick" | null;
 
 /**
  * The wind along a gusty lane at time t: which way it blows (+1 from→to, -1
@@ -586,7 +604,9 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // nearly all its speed along the wall. (Something that kicked it harder
   // than it came in, a bumper or a swinging door, keeps its kick.)
   const e = lipped ? 0.3 : WALL_RESTITUTION;
-  const out = outNow > -vn * 1.05 ? outNow : -vn * e;
+  // A springy rubber rail fires it back out harder than it came in.
+  const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
+  const out = spring ? Math.max(outNow, -vn * 1.05 + SPRING_KICK) : outNow > -vn * 1.05 ? outNow : -vn * e;
   const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
@@ -770,6 +790,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     if (p.kind === "keg") {
       if (ctx.kegReady === false) continue;
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius + r + 0.05 && pos.y - r < p.at[1] + 0.6 && pos.y > p.at[1] - 0.1) return "keg";
+      continue;
+    }
+    // A kicking horse: roll into its hind hooves and it boots you at the cup.
+    if (p.kind === "kickhorse") {
+      const h = hoofSpot(p);
+      if (Math.hypot(pos.x - h.x, pos.z - h.z) < h.r + r && pos.y - r < p.at[1] + 0.3 && pos.y > p.at[1] - 0.1) return "kick";
       continue;
     }
     // Gusts along a windy lane push a rolling ball the way the wind blows.

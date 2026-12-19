@@ -9,6 +9,7 @@ import type {
   DustDevilPiece,
   JumpPadPiece,
   KegPiece,
+  KickHorsePiece,
   WindPiece,
   PathPiece,
   SandPiece,
@@ -94,13 +95,18 @@ export function door(
   closedDir: Vec2,
   swing: number,
   period: number,
-  opts: { phase?: number; style?: "batwing" | "vault"; height?: number } = {},
+  opts: { phase?: number; style?: "batwing" | "vault" | "ranch"; height?: number } = {},
 ): DoorPiece {
   return { kind: "door", hinge, length, closedDir, swing, period, ...opts };
 }
 
-export function building(x: number, z: number, size: Vec3, opts: { y?: number; rotation?: number; sign?: string; open?: boolean; colour?: string } = {}): BuildingPiece {
-  return { kind: "building", at: [x, opts.y ?? -1.2, z], size, rotation: opts.rotation, sign: opts.sign, open: opts.open, colour: opts.colour };
+export function building(
+  x: number,
+  z: number,
+  size: Vec3,
+  opts: { y?: number; rotation?: number; sign?: string; open?: boolean; colour?: string; brokenWindow?: BuildingPiece["brokenWindow"] } = {},
+): BuildingPiece {
+  return { kind: "building", at: [x, opts.y ?? -1.2, z], size, rotation: opts.rotation, sign: opts.sign, open: opts.open, colour: opts.colour, brokenWindow: opts.brokenWindow };
 }
 
 export function decor(item: DecorPiece["item"], x: number, z: number, y = -1.2, rotation = 0, scale = 1): DecorPiece {
@@ -408,5 +414,32 @@ export function windyTumbleweed(
   return [
     tumbleweed(from, to, period, phase, opts.size ?? 0.85),
     { kind: "wind", from, to, width: opts.width ?? 1.6, overhang: opts.overhang ?? 1.3, period, phase, strength: opts.strength ?? 5, fans },
+  ];
+}
+
+/** A horse that kicks a ball out of its hind hooves and into the cup. */
+export function kickHorse(x: number, z: number, facing: Vec2, scale = 0.55, y = 0): KickHorsePiece {
+  return { kind: "kickhorse", at: [x, y, z], facing, scale };
+}
+
+/** Where a kicking horse's hind hooves are (the spot to roll the ball into), and how big that spot is. */
+export function hoofSpot(p: KickHorsePiece): { x: number; z: number; r: number } {
+  const s = p.scale ?? 0.55;
+  const l = Math.hypot(p.facing[0], p.facing[1]) || 1;
+  const back = 0.55 * s + 0.2;
+  return { x: p.at[0] - (p.facing[0] / l) * back, z: p.at[2] - (p.facing[1] / l) * back, r: 0.26 };
+}
+
+/**
+ * A round table knocked onto its side: a hidden wall for the top standing on
+ * its edge, and the table drawn over it. `rotation` turns it (0 = top facing ±z).
+ */
+export function upturnedTable(x: number, z: number, rotation = 0, y = 0): [WallPiece, DecorPiece] {
+  const c = Math.cos(rotation);
+  const s = Math.sin(rotation);
+  const h = 0.45;
+  return [
+    { kind: "wall", from: [x - c * h, z + s * h], to: [x + c * h, z - s * h], y, height: 0.6, thickness: 0.1, hidden: true },
+    { kind: "decor", item: "upturnedtable", at: [x, y, z], rotation },
   ];
 }
