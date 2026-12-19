@@ -52,7 +52,7 @@ function doubleTop(): HoleDef {
   // A giant dartboard has come off the wall and lies flat on the carpet, a
   // raised green with the cup in the bull. Its wires are low fences; the gaps
   // in each ring are staggered, so it's gap to gap in three putts.
-  const B = 0.3;
+  const B = 0.5;
   const cx = 0;
   const cz = -3.8;
   const R = 7.4;
