@@ -5,7 +5,7 @@
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
 import type { PubPiece } from "./pubTypes";
-export type { CatFlapPiece, PopperPiece, PubPiece } from "./pubTypes";
+export type { CatFlapPiece, CobwebPiece, FlapPiece, PopperPiece, PubPiece, SlickPiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
@@ -19,9 +19,10 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * Pub floor surfaces. Each rolls at its own pace (see SURFACE_RESISTANCE in
  * ballRules): "carpet" (swirly pub carpet) rolls like felt, "rug" is slow like a soft bunker, "cushion" (velvet) a touch
  * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
- * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
+ * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip,
+ * "steel" (kitchen counters) a little faster than felt.
  */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick";
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "steel";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -52,7 +53,8 @@ export interface StripPiece {
   from: Vec3;
   to: Vec3;
   width: number;
-  style?: "felt" | "plank" | "rail";
+  /** "hidden": collision only (something else, like a ladle, is drawn there). */
+  style?: "felt" | "plank" | "rail" | "hidden";
   /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
@@ -79,7 +81,8 @@ export interface PathPiece {
   bank?: number;
   /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
   /** "brass": a polished brass fender rail (the Pub). */
-  style?: "felt" | "plank" | "rock" | "brass";
+  /** "steel": a polished steel chute (the Pub cellar's barrel slide). */
+  style?: "felt" | "plank" | "rock" | "brass" | "steel";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
@@ -188,7 +191,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "mouse" | "barrel";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -336,6 +339,8 @@ export interface WindPiece {
    * blows from→to for this fraction of each period, then stands idle.
    */
   pulse?: number;
+  /** "flame": a gas ring on a hob that flares (no fans drawn; the flames show the push). */
+  look?: "fans" | "flame";
 }
 
 /**
@@ -463,7 +468,7 @@ export interface HoleDef {
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
   powerups?: Vec3[];
   /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
-  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind" }[];
+  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean }[];
   /**
    * Ravines and canyons cut into the desert (x, z outlines). Everywhere else
    * the desert is level with the course, and a ball that rolls off the course

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
-import { stepPubRules, type PubRuleEvent } from "./pub/rules";
+import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -60,6 +60,8 @@ export interface RuleState {
   inSand: boolean;
   /** Seconds before a revolver can knock this ball again. */
   shotCooldown: number;
+  /** Held fast in a cobweb (last step). */
+  inWeb?: boolean;
 }
 
 /** How much more rolling resistance bare dirt has than felt. */
@@ -77,6 +79,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   stone: 1.05,
   oak: 0.85,
   slick: 0.2,
+  steel: 0.8,
 };
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
@@ -527,6 +530,12 @@ export interface RuleCtx {
   kegReady?: boolean;
   /** Told when the ball bounces off a wall or obstacle, with its into-the-wall speed (real balls only: sounds). */
   onWall?: (speed: number) => void;
+  /** Lightning-charged this shot: burns through cobwebs. */
+  charged?: boolean;
+  /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
+  burnt?: ReadonlySet<number>;
+  /** Called when a charged ball burns a web. */
+  burn?: (index: number) => void;
 }
 
 export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | null;
@@ -732,6 +741,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         if (y !== null && Math.abs(y - ground) < 0.03) surfaceK = k;
       }
       if (surfaceK) resist *= surfaceK;
+      // Drip puddles and oily boards lying on a floor (the Pub cellar and kitchen).
+      if (hole.course === "pub" && slickPatchAt(hole, pos.x, pos.z, ground)) {
+        resist *= 0.15;
+        damp = Math.exp(BALL_LINEAR_DAMPING * 0.85 * dt);
+      }
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));

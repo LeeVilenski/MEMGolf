@@ -13,6 +13,15 @@ import { gameRefs } from "../refs";
 import { toon, toonMap } from "../materials";
 import { brassTexture, oakTexture } from "./textures";
 import { flapAngle } from "./rules";
+import { Cobweb, Flap, Slick } from "./CellarPieces";
+import { useGame } from "../store";
+import type { CobwebPiece } from "../holes/pubTypes";
+
+/** A cobweb needs its index in the hole (that's how the burnt ones are remembered). */
+function CobwebAt({ piece }: { piece: CobwebPiece }) {
+  const hole = useGame((s) => s.hole);
+  return <Cobweb piece={piece} index={hole.pieces.indexOf(piece)} />;
+}
 
 /** The cat flap: a hinged flap in a frame, swinging on the physics clock (the same one the rules use). */
 function CatFlap({ piece }: { piece: CatFlapPiece }) {
@@ -97,6 +106,12 @@ export function PubPieceView({ piece }: { piece: PubPiece }) {
       return <CatFlap piece={piece} />;
     case "popper":
       return <Popper piece={piece} />;
+    case "flap":
+      return <Flap piece={piece} />;
+    case "slick":
+      return <Slick piece={piece} />;
+    case "cobweb":
+      return <CobwebAt piece={piece} />;
   }
   return null;
 }

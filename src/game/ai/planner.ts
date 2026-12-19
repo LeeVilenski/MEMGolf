@@ -19,6 +19,7 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
+import { onFlap } from "../pub/rules";
 import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
@@ -73,6 +74,8 @@ export interface SimExtras {
   time0: number;
   /** Crates still on the course that this CPU has room to pick up. */
   crates: [number, number, number][];
+  /** Cobwebs already burnt away this turn (indices into the hole's pieces). */
+  burnt?: number[];
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
   trace?: [number, number, number][];
 }
@@ -135,6 +138,7 @@ export function simulate(
     let rollTime = 0;
     let rest = 0;
     let crate = false;
+    const burnt = new Set(extras.burnt ?? []);
     const steps = Math.round(MAX_SIM_TIME / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
@@ -154,7 +158,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt },
         PHYSICS_STEP,
       );
       if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
@@ -198,7 +202,7 @@ export function simulate(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
-        if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
+        if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) || onFlap(hole, pos, extras.radius, extras.time0 + lead + simT) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 
       simT += PHYSICS_STEP;

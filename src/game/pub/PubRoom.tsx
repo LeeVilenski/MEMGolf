@@ -12,7 +12,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { HoleDef } from "../holes/types";
+import type { HoleDef, PubArea } from "../holes/types";
 import { holeBox } from "../Course";
 import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
@@ -418,11 +418,16 @@ function Crowd({ frame, look }: { frame: RoomFrame; look: PubLook }) {
   );
 }
 
+/** Areas that aren't in the main room, so draw their own room in their dressing. */
+const OWN_ROOM = new Set<PubArea>(["cellar"]);
+
 /** The whole room round a Pub hole. */
 export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }) {
   const frame = useMemo(() => roomFrame(hole), [hole]);
   const area = hole.pubArea ?? pubAreaOf(hole.number);
   const Dressing = AREA_DRESSING[area];
+  // The cellar and the kitchen are rooms of their own (below and behind the bar): their dressing draws them.
+  if (OWN_ROOM.has(area)) return Dressing ? <Dressing hole={hole} look={look} frame={frame} /> : null;
   const lenX = ROOM.halfX * 2;
   const lenZ = ROOM.halfZ * 2;
   const windows = [frame.cz - 40, frame.cz - 8, frame.cz + 24];

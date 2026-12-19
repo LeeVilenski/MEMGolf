@@ -53,4 +53,58 @@ export interface PopperPiece {
   style?: "brass";
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece;
+/**
+ * A leaf on a horizontal hinge (the cellar trapdoor, the chef's cleaver, a
+ * bell clapper). At angle 0 it lies flat, pointing `out` from the hinge; at
+ * +π/2 it stands straight up, at -π/2 it hangs straight down.
+ */
+export interface FlapPiece {
+  kind: "flap";
+  /** Middle of the hinge line. For a lid, the leaf's top face is level with this. */
+  hinge: Vec3;
+  /** Direction (x, z) the leaf points at angle 0. The hinge runs across it. */
+  out: Vec2;
+  /** Hinge to free edge. */
+  length: number;
+  /** Along the hinge. */
+  width: number;
+  thickness?: number;
+  /** "door": rests at `shut`, swings quickly to `open` and back. "pendulum": swings smoothly between the two. */
+  motion?: "door" | "pendulum";
+  shut: number;
+  open: number;
+  period: number;
+  phase?: number;
+  /** Fraction of each period it spends at `open` (door motion). Default 0.5. */
+  openFor?: number;
+  /** "trapdoor" is a surface you can roll over when it lies flat; the others are obstacles. */
+  style?: "trapdoor" | "cleaver" | "plain";
+}
+
+/**
+ * Cobweb: grabs and holds a ball (a stuck ball has a horrible next shot),
+ * unless the ball is Lightning-charged, which burns it away until the next turn.
+ */
+export interface CobwebPiece {
+  kind: "cobweb";
+  /** Centre, on the surface the ball rolls on. */
+  at: Vec3;
+  /** Half-size (across, along) of the sticky patch, turned by `rotation` about y (like a three.js group). */
+  half: Vec2;
+  rotation?: number;
+  /** How tall the web is drawn (default 0.5). */
+  height?: number;
+}
+
+/** A slick patch lying on a floor (a drip puddle, a film of oil): almost no rolling resistance. */
+export interface SlickPiece {
+  kind: "slick";
+  at: Vec3;
+  /** Half-widths of the patch (an ellipse, or a rectangle with `rect`). */
+  radii: Vec2;
+  rotation?: number;
+  rect?: boolean;
+  look?: "water" | "beer" | "oil";
+}
+
+export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece;
