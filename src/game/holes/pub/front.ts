@@ -108,7 +108,7 @@ function wipeYourFeet(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 2
-const BANK = 0.16;
+const BANK = 0.19;
 function theInglenook(): HoleDef {
   const tee: Vec3 = [-3.75, 0, 7.3];
   const cup: Vec3 = [4.5, 0, -5.7];
@@ -133,9 +133,9 @@ function theInglenook(): HoleDef {
       [2.76, 0, -3.28],
     ],
     0.5,
-    { style: "brass", bank: BANK, unbanked: [2.4, 0.9], widths: [0.8, 0.6, 0.56, 0.56, 0.56, 0.56, 0.58, 0.62, 0.7, 0.85, 1.0] },
+    { style: "brass", bank: BANK, unbanked: [3.3, 0.9], widths: [0.8, 0.6, 0.56, 0.56, 0.56, 0.56, 0.58, 0.62, 0.7, 0.85, 1.0] },
   );
-  const rug = surfaced(polyFloor(arcPoints(0.1, -5.6, 1, 0, Math.PI * 2, 28).map(([x, z]) => [0.1 + (x - 0.1) * 2.7, -5.6 + (z + 5.6) * 1.55] as Vec2), 0.012), "rug");
+  const rug = surfaced(polyFloor(arcPoints(0.1, -5.6, 1, 0, Math.PI * 2, 28).map(([x, z]) => [0.1 + (x - 0.1) * 2.7, -5.6 + (z + 5.6) * 1.55] as Vec2), 0.004), "rug");
   const legs = FRONT_PROPS.hole2.chairs.flatMap((c) => armchairLegs(c.at[0], c.at[2], c.rotation, c.scale));
   const basket = FRONT_PROPS.hole2.basket;
   const pieces: Piece[] = [
