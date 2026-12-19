@@ -36,6 +36,15 @@ export const CUP_DEPTH = 0.3;
 export const CUP_PULL_RADIUS = CUP_RADIUS * 2.7;
 export const CUP_PULL_DRAG = 15; // per second, at the centre
 export const CUP_PULL_ACCEL = 5; // units/s², at the centre
+/** Cup-pull multiplier while a Magnet is on. */
+export const MAGNET_PULL = 4;
+/**
+ * The Magnet also reaches out across the green: within this distance of the
+ * cup the ball is drawn towards it and its line bent round to face it.
+ */
+export const MAGNET_RADIUS = 3.2;
+export const MAGNET_ACCEL = 7; // units/s² towards the cup (strongest close in)
+export const MAGNET_STEER = 5; // per second: how fast sideways drift is bent away
 /** Extra pull on a slow ball hanging over the lip, so it drops instead of stalling. */
 export const CUP_LIP_ACCEL = 14;
 

@@ -12,6 +12,9 @@ import {
   CUP_PULL_ACCEL,
   CUP_PULL_DRAG,
   CUP_PULL_RADIUS,
+  MAGNET_ACCEL,
+  MAGNET_RADIUS,
+  MAGNET_STEER,
   CUP_RADIUS,
   DESERT_Y,
   GRAVITY_SCALE,
@@ -285,8 +288,21 @@ export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
  * wall, a building or a cart, with the course far below.
  */
 export function onCourseSurface(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  if (inCupHole(hole, pos, r)) return true;
   const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
   return g !== null && g > pos.y - r - 0.12;
+}
+
+/**
+ * Is the ball inside the cup's hole: within its circle, anywhere from resting
+ * on the rim down to the cup's floor? The course surfaces don't know about the
+ * hole in the green, so a ball partway down looks like it has nothing under it
+ * (and, on a green at ground level, like it's on the desert). It's on its way
+ * into the cup, not out of bounds.
+ */
+export function inCupHole(hole: HoleDef, p: { x: number; y: number; z: number }, r = BALL_RADIUS) {
+  if (Math.hypot(p.x - hole.cup[0], p.z - hole.cup[2]) >= CUP_RADIUS) return false;
+  return p.y <= hole.cup[1] + r + 0.02 && p.y > hole.cup[1] - CUP_DEPTH - r * 2;
 }
 
 /**
@@ -307,7 +323,7 @@ export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r =
  * there before it has fallen far enough to count as falling).
  */
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
-  if (y >= OUT_OF_BOUNDS_Y) return false;
+  if (y >= OUT_OF_BOUNDS_Y || inCupHole(hole, { x, y, z }, r)) return false;
   const g = courseBelow(hole, x, z, y);
   return g === null || g < y - r - 0.25;
 }
@@ -834,6 +850,27 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const cdz = hole.cup[2] - pos.z;
     const dist = Math.hypot(cdx, cdz);
     const onGreen = pos.y < hole.cup[1] + r + 0.06 && pos.y > hole.cup[1] - CUP_DEPTH;
+    // Magnet: a long-range draw towards the cup. It bends the ball's line in
+    // and tugs it along without braking it, so it can't stall short; the
+    // ordinary suck below (boosted too) does the slowing at the cup itself.
+    if (ctx.cupPull > 1 && dist < MAGNET_RADIUS && dist > 1e-4 && Math.abs(pos.y - r - hole.cup[1]) < 0.35) {
+      const w = 1 - dist / MAGNET_RADIUS;
+      const ux = cdx / dist;
+      const uz = cdz / dist;
+      const vv = b.linvel();
+      const along = vv.x * ux + vv.z * uz;
+      const sx = vv.x - ux * along;
+      const sz = vv.z - uz * along;
+      const keep = Math.exp(-MAGNET_STEER * (0.4 + w) * dt);
+      const a = MAGNET_ACCEL * (0.35 + 0.65 * w) * dt;
+      // Don't run the ball past the cup at a gallop: only accelerate it in while it's slow.
+      const pull = along < 1.8 ? a : 0;
+      const nx = ux * (along + pull) + sx * keep;
+      const nz = uz * (along + pull) + sz * keep;
+      b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
+      // Spin to match, or the old spin grips the felt and drags it back off line.
+      rollWith(b, nx, nz, r);
+    }
     if (dist < CUP_PULL_RADIUS && onGreen && ctx.cupPull > 0) {
       const w = (1 - dist / CUP_PULL_RADIUS) * ctx.cupPull;
       const vv = b.linvel();

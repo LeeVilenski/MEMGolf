@@ -1,0 +1,68 @@
+// The holes either side of the one being played, laid out in the desert round
+// it so the course reads as one place rather than a row of separate sandboxes.
+// They are scenery only: drawn in a paused physics world of their own, so
+// nothing on them can touch a ball.
+//
+// The last hole sits behind the tee (its cup near our tee) and the next hole
+// lies beyond the cup (its tee near our cup), the way you'd walk a real course.
+import type { HoleDef, Vec2, Vec3 } from "./holes/types";
+import { holeBox } from "./Course";
+
+/** Gap of open desert between the hole being played and its neighbours. */
+export const NEIGHBOUR_GAP = 7;
+
+export interface Neighbour {
+  hole: HoleDef;
+  /** Where the neighbour's own origin sits in this hole's coordinates (y is always 0). */
+  offset: Vec3;
+  /** Its bounding box (ravines included), already moved into this hole's coordinates. */
+  box: { x1: number; z1: number; x2: number; z2: number };
+  /** Its ravines, moved into this hole's coordinates (the desert needs cutting away for them). */
+  pits: Vec2[][];
+}
+
+/** The hole's footprint, ravines included (they can reach past the course). */
+function fullBox(hole: HoleDef) {
+  const b = { ...holeBox(hole) };
+  for (const pit of hole.pits ?? [])
+    for (const [x, z] of pit) {
+      b.x1 = Math.min(b.x1, x);
+      b.x2 = Math.max(b.x2, x);
+      b.z1 = Math.min(b.z1, z);
+      b.z2 = Math.max(b.z2, z);
+    }
+  return b;
+}
+
+const showable = (h: HoleDef | undefined): h is HoleDef => !!h && h.setting !== "mine";
+
+export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
+  const here = course[index];
+  // Underground there's nothing to see.
+  if (!showable(here)) return [];
+  const box = fullBox(here);
+  if (!Number.isFinite(box.x1)) return [];
+  const out: Neighbour[] = [];
+  const place = (hole: HoleDef, ox: number, oz: number) => {
+    const b = fullBox(hole);
+    out.push({
+      hole,
+      offset: [ox, 0, oz],
+      box: { x1: b.x1 + ox, x2: b.x2 + ox, z1: b.z1 + oz, z2: b.z2 + oz },
+      pits: (hole.pits ?? []).map((p) => p.map(([x, z]) => [x + ox, z + oz] as Vec2)),
+    });
+  };
+  const prev = course[index - 1];
+  if (showable(prev)) {
+    const b = fullBox(prev);
+    // Behind us: its cup lined up with our tee, its far (north) edge a gap behind our south edge.
+    place(prev, here.tee[0] - prev.cup[0], box.z2 + NEIGHBOUR_GAP - b.z1);
+  }
+  const next = course[index + 1];
+  if (showable(next)) {
+    const b = fullBox(next);
+    // Ahead: its tee lined up with our cup, its near (south) edge a gap beyond our north edge.
+    place(next, here.cup[0] - next.tee[0], box.z1 - NEIGHBOUR_GAP - b.z2);
+  }
+  return out;
+}
