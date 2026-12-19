@@ -560,3 +560,120 @@ export function barrelHeadTexture() {
     ctx.stroke();
   });
 }
+
+/** Small seeded random numbers, so procedural textures look the same every time. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** An irregular blob (for hide patches), drawn round (x, y). */
+function blob(ctx: CanvasRenderingContext2D, rand: () => number, x: number, y: number, r: number) {
+  const n = 14;
+  const k = Array.from({ length: n }, () => 0.65 + rand() * 0.55);
+  ctx.beginPath();
+  for (let i = 0; i <= n + 1; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = r * k[i % n];
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr * 0.8;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.quadraticCurveTo(x + Math.cos(a - 0.2) * rr * 1.08, y + Math.sin(a - 0.2) * rr * 0.86, px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Short soft strokes over a base, for fur and hide (greyscale: tinted by the material colour). */
+function hairStrokes(ctx: CanvasRenderingContext2D, rand: () => number, w: number, h: number, count: number, alpha: number) {
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < count; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const l = 3 + rand() * 5;
+    const a = Math.PI / 2 + (rand() - 0.5) * 0.6;
+    ctx.strokeStyle = rand() < 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha * 1.4})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+  }
+}
+
+/** Black-and-white dairy cow hide with soft hair. */
+export function hideTexture() {
+  return canvasTexture("hide", 256, 128, (ctx) => {
+    const rand = rng(7);
+    ctx.fillStyle = "#f4efe6";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#2a2522";
+    // Patches wrap round left/right so the seam on the body doesn't show.
+    for (let i = 0; i < 7; i++) {
+      const x = rand() * 256;
+      const y = 18 + rand() * 92;
+      const r = 14 + rand() * 18;
+      for (const dx of [-256, 0, 256]) blob(ctx, rand, x + dx, y, r);
+    }
+    hairStrokes(ctx, rng(8), 256, 128, 1400, 0.07);
+  });
+}
+
+/** Light fur for tinted coats (horse, camel...): multiply with the coat colour. */
+export function furTexture() {
+  return canvasTexture("fur", 128, 128, (ctx) => {
+    ctx.fillStyle = "#f0f0f0";
+    ctx.fillRect(0, 0, 128, 128);
+    // A slightly darker back, lighter belly (v runs round the body).
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, "rgba(0,0,0,0.10)");
+    g.addColorStop(0.5, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.10)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    hairStrokes(ctx, rng(3), 128, 128, 900, 0.09);
+  });
+}
+
+/** Knitted cotton (shirts): faint ribs, tinted by the material colour. */
+export function knitTexture() {
+  return canvasTexture("knit", 64, 64, (ctx) => {
+    ctx.fillStyle = "#f6f6f6";
+    ctx.fillRect(0, 0, 64, 64);
+    for (let x = 0; x < 64; x += 4) {
+      ctx.fillStyle = "rgba(0,0,0,0.07)";
+      ctx.fillRect(x, 0, 1.5, 64);
+    }
+    const rand = rng(11);
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.04})`;
+      ctx.fillRect(rand() * 64, rand() * 64, 2, 1);
+    }
+  });
+}
+
+/** Twill weave (trousers): fine diagonal lines. */
+export function twillTexture() {
+  return canvasTexture("twill", 64, 64, (ctx) => {
+    ctx.fillStyle = "#f2f2f2";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = "rgba(0,0,0,0.12)";
+    ctx.lineWidth = 1.3;
+    for (let i = -64; i < 128; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 64, 64);
+      ctx.stroke();
+    }
+    const rand = rng(5);
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.08 + rand() * 0.1})`;
+      ctx.fillRect(rand() * 64, rand() * 64, 1, 2);
+    }
+  });
+}

@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
-import { toon } from "./materials";
+import { toon, toonMap } from "./materials";
+import { knitTexture, twillTexture } from "./textures";
 import { BALL_RADIUS } from "./constants";
 
 /**
@@ -47,7 +48,7 @@ function Limb({ a, b, r, mat, r2 }: { a: THREE.Vector3Tuple; b: THREE.Vector3Tup
   }, [a, b]);
   return (
     <mesh position={pos} quaternion={quat} material={mat} castShadow>
-      <cylinderGeometry args={[r2 ?? r, r, len, 10]} />
+      <cylinderGeometry args={[r2 ?? r, r, len, 16]} />
     </mesh>
   );
 }
@@ -111,9 +112,11 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     () => ({
       skin: toon(look.skin),
       hair: toon(look.hair),
-      shirt: toon(look.shirt),
-      sleeve: toon(look.sleeve),
-      trousers: toon(look.trousers),
+      shirt: toonMap(knitTexture(), look.shirt),
+      sleeve: toonMap(knitTexture(), look.sleeve),
+      trousers: toonMap(twillTexture(), look.trousers),
+      glove: toon("#fbfaf5"),
+      shine: toon("#ffffff"),
       shoes: toon(look.shoes),
       sole: toon("#fbfaf5"),
       belt: toon(look.belt),
@@ -274,42 +277,64 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       {/* Legs */}
       <Limb a={[0.11, 0.95, -0.02]} b={[0.14, 0.5, 0.07]} r={0.062} r2={0.072} mat={m.trousers} />
       <Limb a={[0.14, 0.5, 0.07]} b={[0.16, 0.1, 0]} r={0.055} r2={0.062} mat={m.trousers} />
+      <mesh position={[0.14, 0.5, 0.07]} material={m.trousers}>
+        <sphereGeometry args={[0.064, 14, 10]} />
+      </mesh>
       <Limb a={[-0.11, 0.95, -0.02]} b={[-0.14, 0.5, 0.07]} r={0.062} r2={0.072} mat={m.trousers} />
       <Limb a={[-0.14, 0.5, 0.07]} b={[-0.16, 0.1, 0]} r={0.055} r2={0.062} mat={m.trousers} />
+      <mesh position={[-0.14, 0.5, 0.07]} material={m.trousers}>
+        <sphereGeometry args={[0.064, 14, 10]} />
+      </mesh>
 
       {/* Big trainers */}
       {[0.17, -0.17].map((x) => (
         <group key={x} position={[x, 0, 0.05]} rotation={[0, x > 0 ? 0.2 : -0.2, 0]}>
-          <mesh position={[0, 0.03, 0]} material={m.sole} castShadow>
-            <boxGeometry args={[0.18, 0.06, 0.36]} />
+          {/* rounded rubber sole */}
+          <mesh position={[0, 0.032, 0.01]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.42]} material={m.sole} castShadow>
+            <capsuleGeometry args={[0.09, 0.18, 6, 16]} />
           </mesh>
           <mesh position={[0, 0.1, -0.02]} scale={[1, 0.75, 1.6]} material={m.shoes} castShadow>
-            <sphereGeometry args={[0.095, 12, 8]} />
+            <sphereGeometry args={[0.095, 16, 12]} />
           </mesh>
           <mesh position={[0, 0.07, 0.13]} scale={[1, 0.6, 1]} material={m.sole}>
-            <sphereGeometry args={[0.085, 10, 8]} />
+            <sphereGeometry args={[0.085, 14, 10]} />
           </mesh>
+          {/* laces */}
+          {[0.02, 0.06].map((z) => (
+            <mesh key={z} position={[0, 0.165 - z * 0.35, z]} rotation={[0.5, 0, Math.PI / 2]} material={m.sole}>
+              <cylinderGeometry args={[0.008, 0.008, 0.09, 6]} />
+            </mesh>
+          ))}
         </group>
       ))}
 
       {/* Upper body leans at the hips */}
       <group ref={pelvis} position={[0, 0.95, -0.02]} rotation={[BEND, 0, 0]}>
         <mesh position={[0, 0.02, 0]} scale={[1, 1, 0.75]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[0.15, 0.14, 0.14, 12]} />
+          <cylinderGeometry args={[0.15, 0.14, 0.14, 20]} />
         </mesh>
         <mesh position={[0, 0.1, 0]} scale={[1, 1, 0.75]} material={m.belt}>
-          <cylinderGeometry args={[0.155, 0.155, 0.05, 12]} />
+          <cylinderGeometry args={[0.155, 0.155, 0.05, 20]} />
         </mesh>
         <mesh position={[0, 0.1, 0.118]} material={m.buckle}>
           <boxGeometry args={[0.06, 0.045, 0.02]} />
         </mesh>
         {/* T-shirt torso */}
         <mesh position={[0, 0.35, 0]} scale={[1, 1, 0.72]} material={m.shirt} castShadow>
-          <cylinderGeometry args={[0.2, 0.155, 0.48, 12]} />
+          <cylinderGeometry args={[0.2, 0.155, 0.48, 20]} />
         </mesh>
         <mesh position={[0, 0.59, 0]} scale={[1, 0.45, 0.72]} material={m.shirt} castShadow>
-          <sphereGeometry args={[0.2, 12, 8]} />
+          <sphereGeometry args={[0.2, 20, 12]} />
         </mesh>
+        {/* polo collar and buttons */}
+        <mesh position={[0, 0.635, 0.005]} rotation={[Math.PI / 2 - 0.25, 0, 0]} scale={[1, 0.85, 1]} material={m.shirt}>
+          <torusGeometry args={[0.07, 0.022, 8, 18]} />
+        </mesh>
+        {[0.57, 0.52].map((y) => (
+          <mesh key={y} position={[0, y, 0.15 - (0.6 - y) * 0.15]} material={m.shine}>
+            <sphereGeometry args={[0.011, 8, 6]} />
+          </mesh>
+        ))}
         {/* Neck + head */}
         <mesh position={[0, 0.66, 0]} material={m.skin}>
           <cylinderGeometry args={[0.045, 0.05, 0.12, 8]} />
@@ -329,7 +354,10 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
                 <sphereGeometry args={[0.04, 12, 10]} />
               </mesh>
               <mesh position={[-x * 0.12, -0.008, 0.026]} material={m.pupil}>
-                <sphereGeometry args={[0.019, 8, 8]} />
+                <sphereGeometry args={[0.019, 10, 8]} />
+              </mesh>
+              <mesh position={[-x * 0.12 + 0.007, 0.0, 0.043]} material={m.shine}>
+                <sphereGeometry args={[0.006, 6, 5]} />
               </mesh>
               <mesh position={[0, 0.072, 0.01]} rotation={[0, 0, x > 0 ? -0.15 : 0.15]} material={m.hair}>
                 <boxGeometry args={[0.07, 0.016, 0.02]} />
@@ -361,17 +389,28 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
                 </mesh>
                 <Limb a={[0.2 * s, -0.02, 0]} b={[0.13 * s, -0.17, 0.05]} r={0.062} r2={0.072} mat={m.sleeve} />
                 <Limb a={[0.14 * s, -0.12, 0.03]} b={[0.1 * s, -0.32, 0.11]} r={0.042} mat={m.skin} />
-                <Limb a={[0.1 * s, -0.32, 0.11]} b={[0.025 * s, -0.58, 0.2]} r={0.038} mat={m.skin} />
+                <mesh position={[0.1 * s, -0.32, 0.11]} material={m.skin}>
+                  <sphereGeometry args={[0.042, 12, 8]} />
+                </mesh>
+                <Limb a={[0.1 * s, -0.32, 0.11]} b={[0.025 * s, -0.58, 0.2]} r={0.038} r2={0.034} mat={m.skin} />
               </group>
             ))}
-            <mesh position={hands} scale={[1.2, 1.3, 1]} material={m.skin} castShadow>
-              <sphereGeometry args={[0.052, 10, 8]} />
+            {/* top hand in a white golf glove, lower hand bare */}
+            <mesh position={[hands[0], hands[1] + 0.03, hands[2] - 0.005]} scale={[1.25, 0.9, 1]} material={m.glove} castShadow>
+              <sphereGeometry args={[0.05, 14, 10]} />
+            </mesh>
+            <mesh position={[hands[0], hands[1] - 0.035, hands[2] + 0.008]} scale={[1.2, 0.9, 1]} material={m.skin} castShadow>
+              <sphereGeometry args={[0.048, 14, 10]} />
             </mesh>
             {/* Putter */}
             <Limb a={[0, -0.42, 0.18]} b={grip} r={0.028} mat={m.grip} />
             <Limb a={grip} b={[headPos[0] + 0.01, headPos[1] + 0.03, headPos[2]]} r={0.014} mat={m.shaft} />
-            <mesh position={headPos} material={m.head} castShadow>
-              <boxGeometry args={[0.06, 0.06, 0.22]} />
+            {/* blade putter: rounded head with a sight line */}
+            <mesh position={headPos} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={m.head} castShadow>
+              <capsuleGeometry args={[0.03, 0.16, 6, 12]} />
+            </mesh>
+            <mesh position={[headPos[0], headPos[1] + 0.028, headPos[2]]} material={m.shine}>
+              <boxGeometry args={[0.012, 0.004, 0.05]} />
             </mesh>
           </group>
         </group>

@@ -7,7 +7,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PALETTE, toon, toonMap } from "./materials";
-import { boardsTexture, signTexture } from "./textures";
+import { boardsTexture, furTexture, hideTexture, signTexture } from "./textures";
 
 type V3 = [number, number, number];
 interface PropProps {
@@ -19,83 +19,117 @@ interface PropProps {
 /** Deterministic per-prop phase so herds don't move in lockstep. */
 const phase = (at: V3) => (at[0] * 1.7 + at[2] * 2.3) % 6.28;
 
-function Leg({ x, z, h, r, mat }: { x: number; z: number; h: number; r: number; mat: THREE.Material }) {
+/** A tapered cylinder between two points (radius r at a, r2 at b). */
+function Limb({ a, b, r, r2, mat }: { a: V3; b: V3; r: number; r2?: number; mat: THREE.Material }) {
+  const { pos, quat, len } = useMemo(() => {
+    const va = new THREE.Vector3(...a);
+    const vb = new THREE.Vector3(...b);
+    const dir = vb.clone().sub(va);
+    const len = dir.length();
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return { pos: va.add(vb).multiplyScalar(0.5), quat, len };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...a, ...b]);
   return (
-    <mesh position={[x, h / 2, z]} material={mat} castShadow>
-      <cylinderGeometry args={[r, r * 0.85, h, 6]} />
+    <mesh position={pos} quaternion={quat} material={mat} castShadow>
+      <cylinderGeometry args={[r2 ?? r, r, len, 12]} />
     </mesh>
   );
 }
 
 export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
   const head = useRef<THREE.Group>(null);
-  const tail = useRef<THREE.Mesh>(null);
+  const tail = useRef<THREE.Group>(null);
   const ph = phase(at);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + ph;
     // Grazing: head dips down to the grass now and then; tail swishes.
-    if (head.current) head.current.rotation.x = 0.25 + Math.max(0, Math.sin(t * 0.4)) * 0.6;
+    if (head.current) head.current.rotation.x = 0.15 + Math.max(0, Math.sin(t * 0.4)) * 0.6;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 2.2) * 0.35;
   });
+  const hide = useMemo(() => toonMap(hideTexture()), []);
   const white = toon("#f4efe6");
   const black = toon("#2a2522");
-  const pink = toon("#e8a3a0");
+  const pink = toon("#eaa6a0");
   const horn = toon("#efe2c0");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 0.95, 0]} material={white} castShadow>
-        <boxGeometry args={[0.7, 0.62, 1.45]} />
+      {/* barrel-shaped body with a hip and shoulder */}
+      <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={hide} castShadow>
+        <capsuleGeometry args={[0.34, 0.78, 8, 18]} />
       </mesh>
-      {/* patches */}
-      {[
-        [0.355, 1.0, 0.25, 0.5, 0.35],
-        [-0.355, 0.9, -0.3, 0.45, 0.4],
-        [0.355, 0.85, -0.45, 0.3, 0.25],
-      ].map(([x, y, z, w, h], i) => (
-        <mesh key={i} position={[x, y, z]} material={black}>
-          <boxGeometry args={[0.02, h, w]} />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.265, -0.1]} material={black}>
-        <boxGeometry args={[0.5, 0.02, 0.6]} />
+      <mesh position={[0, 1.02, -0.45]} scale={[1, 0.85, 1]} material={hide} castShadow>
+        <sphereGeometry args={[0.33, 16, 12]} />
       </mesh>
-      {[-0.25, 0.25].map((x) =>
-        [-0.55, 0.55].map((z) => <Leg key={`${x}${z}`} x={x} z={z} h={0.66} r={0.09} mat={white} />),
+      {[-1, 1].map((x) =>
+        [-1, 1].map((z) => (
+          <group key={`${x}${z}`} position={[x * 0.22, 0, z * 0.52]}>
+            <Limb a={[0, 0.85, 0]} b={[0, 0.42, z * 0.02]} r={0.11} r2={0.075} mat={white} />
+            <mesh position={[0, 0.42, z * 0.02]} material={white}>
+              <sphereGeometry args={[0.078, 10, 8]} />
+            </mesh>
+            <Limb a={[0, 0.42, z * 0.02]} b={[0, 0.08, 0]} r={0.072} r2={0.062} mat={white} />
+            <mesh position={[0, 0.05, 0.01]} material={black} castShadow>
+              <cylinderGeometry args={[0.07, 0.085, 0.1, 10]} />
+            </mesh>
+          </group>
+        )),
       )}
-      {[-0.25, 0.25].map((x) =>
-        [-0.55, 0.55].map((z) => (
-          <mesh key={`h${x}${z}`} position={[x, 0.04, z]} material={black}>
-            <boxGeometry args={[0.16, 0.08, 0.16]} />
+      {/* udder */}
+      <mesh position={[0, 0.63, -0.32]} scale={[1, 0.75, 1.1]} material={pink}>
+        <sphereGeometry args={[0.15, 12, 10]} />
+      </mesh>
+      {[-1, 1].map((x) =>
+        [-1, 1].map((z) => (
+          <mesh key={`t${x}${z}`} position={[x * 0.06, 0.53, -0.32 + z * 0.06]} material={pink}>
+            <cylinderGeometry args={[0.018, 0.014, 0.07, 6]} />
           </mesh>
         )),
       )}
-      <mesh position={[0, 0.6, -0.35]} material={pink}>
-        <sphereGeometry args={[0.14, 8, 6]} />
+      {/* neck and head */}
+      <mesh position={[0, 1.08, 0.66]} scale={[0.85, 0.9, 1]} material={hide} castShadow>
+        <sphereGeometry args={[0.27, 14, 10]} />
       </mesh>
-      <group ref={head} position={[0, 1.15, 0.72]}>
-        <mesh position={[0, 0, 0.25]} material={white} castShadow>
-          <boxGeometry args={[0.4, 0.4, 0.5]} />
+      <group ref={head} position={[0, 1.15, 0.78]}>
+        <mesh position={[0, 0, 0.2]} scale={[1, 1.05, 1.35]} material={white} castShadow>
+          <sphereGeometry args={[0.19, 16, 12]} />
         </mesh>
-        <mesh position={[0, -0.08, 0.53]} material={pink}>
-          <boxGeometry args={[0.42, 0.24, 0.14]} />
+        {/* a black patch over one eye */}
+        <mesh position={[0.07, 0.06, 0.28]} scale={[1, 1, 1.1]} material={black}>
+          <sphereGeometry args={[0.14, 12, 10, 0, Math.PI, 0, Math.PI]} />
+        </mesh>
+        <mesh position={[0, -0.08, 0.45]} scale={[1.15, 0.85, 0.85]} material={pink} castShadow>
+          <sphereGeometry args={[0.16, 14, 10]} />
         </mesh>
         {[-1, 1].map((s) => (
           <group key={s}>
-            <mesh position={[s * 0.27, 0.1, 0.15]} rotation={[0, 0, s * 1.2]} material={horn}>
-              <coneGeometry args={[0.05, 0.25, 6]} />
+            <mesh position={[s * 0.06, -0.05, 0.585]} material={black}>
+              <sphereGeometry args={[0.025, 8, 6]} />
             </mesh>
-            <mesh position={[s * 0.28, 0.02, 0.22]} rotation={[0, 0, s * 0.3]} material={black}>
-              <boxGeometry args={[0.18, 0.06, 0.1]} />
+            <mesh position={[s * 0.25, 0.06, 0.12]} rotation={[0, s * 0.3, s * -0.5]} scale={[1.7, 0.45, 1]} material={white}>
+              <sphereGeometry args={[0.08, 10, 8]} />
             </mesh>
-            <mesh position={[s * 0.12, 0.08, 0.5]} material={black}>
-              <sphereGeometry args={[0.035, 6, 5]} />
+            <mesh position={[s * 0.27, 0.06, 0.14]} rotation={[0, s * 0.3, s * -0.5]} scale={[1.3, 0.3, 0.7]} material={pink}>
+              <sphereGeometry args={[0.07, 10, 8]} />
+            </mesh>
+            <mesh position={[s * 0.14, 0.21, 0.1]} rotation={[0.2, 0, s * -0.9]} material={horn}>
+              <coneGeometry args={[0.035, 0.18, 8]} />
+            </mesh>
+            <mesh position={[s * 0.13, 0.07, 0.36]} material={toon("#ffffff")}>
+              <sphereGeometry args={[0.04, 10, 8]} />
+            </mesh>
+            <mesh position={[s * 0.14, 0.07, 0.385]} material={black}>
+              <sphereGeometry args={[0.024, 8, 6]} />
             </mesh>
           </group>
         ))}
       </group>
-      <mesh ref={tail} position={[0, 1.2, -0.73]} material={black}>
-        <boxGeometry args={[0.05, 0.6, 0.05]} />
-      </mesh>
+      <group ref={tail} position={[0, 1.2, -0.82]}>
+        <Limb a={[0, 0, 0]} b={[0, -0.6, -0.05]} r={0.028} r2={0.02} mat={white} />
+        <mesh position={[0, -0.64, -0.05]} scale={[1, 1.7, 1]} material={black}>
+          <sphereGeometry args={[0.05, 8, 6]} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -106,61 +140,119 @@ export function Horse({ at, rotation = 0, scale = 1 }: PropProps) {
   const ph = phase(at);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + ph;
-    if (neck.current) neck.current.rotation.x = -0.6 + Math.sin(t * 0.7) * 0.08;
+    if (neck.current) neck.current.rotation.x = 0.55 + Math.sin(t * 0.7) * 0.08;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 1.6) * 0.25;
   });
-  const coat = toon("#7a4a26");
+  const coat = useMemo(() => toonMap(furTexture(), "#8a542c"), []);
+  const leg = toon("#7a4a26");
+  const sock = toon("#efe6d6");
   const mane = toon("#2b1a0e");
+  const hoof = toon("#3a2a1e");
   const saddle = toon("#4a2c16");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 1.25, 0]} material={coat} castShadow>
-        <boxGeometry args={[0.55, 0.6, 1.5]} />
+      <mesh position={[0, 1.25, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.92, 1, 1]} material={coat} castShadow>
+        <capsuleGeometry args={[0.3, 0.9, 8, 18]} />
       </mesh>
-      {[-0.2, 0.2].map((x) =>
-        [-0.55, 0.55].map((z) => <Leg key={`${x}${z}`} x={x} z={z} h={0.98} r={0.075} mat={coat} />),
-      )}
-      {[-0.2, 0.2].map((x) =>
-        [-0.55, 0.55].map((z) => (
-          <mesh key={`h${x}${z}`} position={[x, 0.05, z]} material={mane}>
-            <cylinderGeometry args={[0.08, 0.09, 0.1, 6]} />
-          </mesh>
+      {/* chest and rump */}
+      <mesh position={[0, 1.24, 0.48]} scale={[0.9, 1, 1]} material={coat} castShadow>
+        <sphereGeometry args={[0.31, 16, 12]} />
+      </mesh>
+      <mesh position={[0, 1.3, -0.5]} scale={[0.95, 0.95, 1]} material={coat} castShadow>
+        <sphereGeometry args={[0.32, 16, 12]} />
+      </mesh>
+      {[-1, 1].map((x) =>
+        [-1, 1].map((z) => (
+          <group key={`${x}${z}`} position={[x * 0.16, 0, z * 0.52]}>
+            <Limb a={[0, 1.1, 0]} b={[0, 0.62, z * -0.03]} r={0.1} r2={0.06} mat={leg} />
+            <mesh position={[0, 0.62, z * -0.03]} material={leg}>
+              <sphereGeometry args={[0.062, 10, 8]} />
+            </mesh>
+            <Limb a={[0, 0.62, z * -0.03]} b={[0, 0.16, 0]} r={0.052} r2={0.045} mat={leg} />
+            {/* white socks on the back legs */}
+            <mesh position={[0, 0.16, 0]} material={z < 0 ? sock : leg}>
+              <sphereGeometry args={[0.062, 10, 8]} />
+            </mesh>
+            <mesh position={[0, 0.06, 0.01]} material={hoof} castShadow>
+              <cylinderGeometry args={[0.06, 0.075, 0.12, 10]} />
+            </mesh>
+          </group>
         )),
       )}
-      {/* saddle + blanket */}
-      <mesh position={[0, 1.57, 0.05]} material={toon("#b03a2e")}>
-        <boxGeometry args={[0.6, 0.04, 0.6]} />
+      {/* saddle, blanket, stirrups */}
+      <mesh position={[0, 1.55, 0.05]} material={toon("#b03a2e")}>
+        <boxGeometry args={[0.5, 0.03, 0.62]} />
       </mesh>
-      <mesh position={[0, 1.64, 0.05]} material={saddle}>
-        <boxGeometry args={[0.4, 0.1, 0.45]} />
-      </mesh>
-      <mesh position={[0, 1.74, 0.25]} material={saddle}>
-        <cylinderGeometry args={[0.04, 0.05, 0.14, 6]} />
-      </mesh>
-      <group ref={neck} position={[0, 1.4, 0.65]}>
-        <mesh position={[0, 0.35, 0]} material={coat} castShadow>
-          <boxGeometry args={[0.3, 0.8, 0.36]} />
-        </mesh>
-        <mesh position={[0, 0.4, -0.2]} material={mane}>
-          <boxGeometry args={[0.08, 0.8, 0.1]} />
-        </mesh>
-        <group position={[0, 0.8, 0.05]} rotation={[1.3, 0, 0]}>
-          <mesh position={[0, 0.18, 0]} material={coat} castShadow>
-            <boxGeometry args={[0.28, 0.6, 0.3]} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[s * 0.27, 1.45, 0.05]} rotation={[0, 0, s * 1.15]} material={toon("#b03a2e")}>
+            <boxGeometry args={[0.24, 0.03, 0.62]} />
           </mesh>
-          <mesh position={[0, 0.46, 0]} material={mane}>
-            <boxGeometry args={[0.24, 0.1, 0.26]} />
+          <mesh position={[s * 0.3, 1.18, 0.12]} rotation={[0, 0, s * 0.05]} material={saddle}>
+            <boxGeometry args={[0.015, 0.4, 0.03]} />
+          </mesh>
+          <mesh position={[s * 0.31, 0.97, 0.12]} rotation={[Math.PI / 2, 0, 0]} material={toon("#9a9aa0")}>
+            <torusGeometry args={[0.05, 0.012, 5, 12]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 1.6, 0.05]} scale={[0.22, 0.08, 0.27]} material={saddle} castShadow>
+        <sphereGeometry args={[1, 16, 10]} />
+      </mesh>
+      <mesh position={[0, 1.66, -0.2]} scale={[0.18, 0.08, 0.06]} material={saddle}>
+        <sphereGeometry args={[1, 12, 8]} />
+      </mesh>
+      <mesh position={[0, 1.7, 0.27]} material={saddle}>
+        <cylinderGeometry args={[0.04, 0.05, 0.14, 8]} />
+      </mesh>
+      <group ref={neck} position={[0, 1.4, 0.62]}>
+        <Limb a={[0, -0.05, 0]} b={[0, 0.78, 0.04]} r={0.21} r2={0.13} mat={coat} />
+        {/* mane down the back of the neck */}
+        <mesh position={[0, 0.42, -0.15]} scale={[0.45, 4.2, 1]} material={mane}>
+          <sphereGeometry args={[0.1, 8, 10]} />
+        </mesh>
+        <group position={[0, 0.8, 0.05]} rotation={[1.55, 0, 0]}>
+          <mesh position={[0, 0.17, 0]} scale={[0.9, 1, 1]} material={coat} castShadow>
+            <capsuleGeometry args={[0.13, 0.34, 6, 14]} />
+          </mesh>
+          <mesh position={[0, 0.44, 0.02]} scale={[0.95, 0.85, 0.95]} material={coat} castShadow>
+            <sphereGeometry args={[0.13, 14, 10]} />
+          </mesh>
+          {/* white blaze down the face */}
+          <mesh position={[0, 0.22, -0.115]} scale={[0.3, 2.2, 0.25]} material={sock}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+          </mesh>
+          {/* bridle */}
+          <mesh position={[0, 0.38, 0.01]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]} material={saddle}>
+            <torusGeometry args={[0.135, 0.014, 5, 16]} />
+          </mesh>
+          {/* forelock */}
+          <mesh position={[0, -0.05, -0.12]} scale={[0.6, 1.2, 0.5]} material={mane}>
+            <sphereGeometry args={[0.08, 8, 6]} />
           </mesh>
           {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.09, -0.1, -0.12]} rotation={[-0.4, 0, 0]} material={coat}>
-              <coneGeometry args={[0.05, 0.16, 4]} />
-            </mesh>
+            <group key={s}>
+              <mesh position={[s * 0.08, -0.1, -0.1]} rotation={[-0.5, 0, s * -0.2]} material={coat}>
+                <coneGeometry args={[0.04, 0.15, 8]} />
+              </mesh>
+              <mesh position={[s * 0.11, 0.04, -0.06]} material={toon("#1b120a")}>
+                <sphereGeometry args={[0.028, 8, 6]} />
+              </mesh>
+              <mesh position={[s * 0.05, 0.54, -0.06]} material={toon("#2b1a0e")}>
+                <sphereGeometry args={[0.018, 6, 5]} />
+              </mesh>
+            </group>
           ))}
         </group>
       </group>
-      <group ref={tail} position={[0, 1.4, -0.75]}>
-        <mesh position={[0, -0.3, -0.08]} rotation={[0.3, 0, 0]} material={mane}>
-          <boxGeometry args={[0.12, 0.7, 0.1]} />
+      <group ref={tail} position={[0, 1.42, -0.8]}>
+        {[-0.04, 0, 0.04].map((x, i) => (
+          <mesh key={i} position={[x, -0.33, -0.12 - i * 0.01]} rotation={[Math.PI + 0.35, 0, x * 2]} material={mane} castShadow>
+            <coneGeometry args={[0.075, 0.8, 8]} />
+          </mesh>
+        ))}
+        <mesh position={[0, -0.02, -0.02]} material={mane}>
+          <sphereGeometry args={[0.065, 8, 6]} />
         </mesh>
       </group>
     </group>
@@ -568,29 +660,58 @@ export function Chicken({ at, rotation = 0, scale = 1 }: PropProps) {
     }
   });
   const white = toon("#f6f1e6");
+  const cream = toon("#e9dfc8");
+  const red = toon("#d33a2c");
+  const yellow = toon("#e0a030");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
       {[-0.04, 0.04].map((x) => (
-        <mesh key={x} position={[x, 0.07, 0]} material={toon("#e0a030")}>
-          <boxGeometry args={[0.02, 0.14, 0.02]} />
-        </mesh>
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.08, 0]} material={yellow}>
+            <cylinderGeometry args={[0.009, 0.011, 0.15, 6]} />
+          </mesh>
+          {[-0.6, 0, 0.6].map((a) => (
+            <mesh key={a} position={[Math.sin(a) * 0.025, 0.006, Math.cos(a) * 0.025]} rotation={[Math.PI / 2, 0, -a]} material={yellow}>
+              <cylinderGeometry args={[0.006, 0.006, 0.05, 5]} />
+            </mesh>
+          ))}
+        </group>
       ))}
       <group ref={body} position={[0, 0.14, 0]}>
-        <mesh position={[0, 0.1, 0]} material={white} castShadow>
-          <sphereGeometry args={[0.12, 8, 6]} />
+        <mesh position={[0, 0.1, -0.01]} scale={[0.9, 0.85, 1.15]} material={white} castShadow>
+          <sphereGeometry args={[0.12, 14, 10]} />
         </mesh>
-        <mesh position={[0, 0.15, -0.12]} rotation={[-0.6, 0, 0]} material={white}>
-          <boxGeometry args={[0.1, 0.14, 0.06]} />
+        {/* fanned tail feathers */}
+        {[-0.35, 0, 0.35].map((a) => (
+          <mesh key={a} position={[a * 0.06, 0.2, -0.12]} rotation={[-0.5, 0, a]} scale={[1, 1, 0.4]} material={a === 0 ? white : cream}>
+            <coneGeometry args={[0.04, 0.16, 8]} />
+          </mesh>
+        ))}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.1, 0.11, -0.02]} rotation={[0.3, 0, 0]} scale={[0.3, 0.6, 1]} material={cream}>
+            <sphereGeometry args={[0.1, 10, 8]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.24, 0.09]} material={white} castShadow>
+          <sphereGeometry args={[0.065, 12, 10]} />
         </mesh>
-        <mesh position={[0, 0.25, 0.1]} material={white}>
-          <sphereGeometry args={[0.07, 8, 6]} />
+        {/* comb, wattle, beak, eyes */}
+        {[-0.02, 0.01, 0.04].map((z, i) => (
+          <mesh key={z} position={[0, 0.305 + (i === 1 ? 0.012 : 0), 0.08 + z]} material={red}>
+            <sphereGeometry args={[0.022, 8, 6]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.19, 0.15]} scale={[0.7, 1.3, 0.7]} material={red}>
+          <sphereGeometry args={[0.02, 8, 6]} />
         </mesh>
-        <mesh position={[0, 0.32, 0.1]} material={toon("#d33a2c")}>
-          <boxGeometry args={[0.02, 0.06, 0.07]} />
+        <mesh position={[0, 0.235, 0.165]} rotation={[Math.PI / 2, 0, 0]} material={yellow}>
+          <coneGeometry args={[0.02, 0.055, 8]} />
         </mesh>
-        <mesh position={[0, 0.24, 0.18]} rotation={[Math.PI / 2, 0, 0]} material={toon("#e0a030")}>
-          <coneGeometry args={[0.025, 0.06, 4]} />
-        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.05, 0.25, 0.13]} material={toon("#1b1b22")}>
+            <sphereGeometry args={[0.01, 6, 5]} />
+          </mesh>
+        ))}
       </group>
     </group>
   );

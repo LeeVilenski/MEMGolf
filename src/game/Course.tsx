@@ -643,39 +643,60 @@ function ScorpionMesh({ w, d }: { w: number; d: number }) {
     <group>
       {[0, 1, 2].map((i) => (
         <mesh key={i} userData={{ seg: i }} position={[w * (0.18 - i * 0.18), 0, 0]} material={shell} castShadow>
-          <sphereGeometry args={[d * 0.34 - i * 0.02, 10, 8]} />
+          <sphereGeometry args={[d * 0.34 - i * 0.02, 16, 10]} />
         </mesh>
       ))}
       {/* tail curling up over the back */}
       <group userData={{ tail: true }} position={[-w * 0.38, 0.02, 0]}>
         {[0, 1, 2, 3].map((i) => (
           <mesh key={i} position={[-0.05 + i * 0.06, 0.06 + i * 0.09, 0]} material={shell} castShadow>
-            <sphereGeometry args={[0.055 - i * 0.006, 8, 6]} />
+            <sphereGeometry args={[0.055 - i * 0.006, 12, 8]} />
           </mesh>
         ))}
         <mesh position={[0.2, 0.38, 0]} rotation={[0, 0, -2.2]} material={toon("#2b1408")}>
           <coneGeometry args={[0.03, 0.12, 6]} />
         </mesh>
       </group>
-      {/* claws */}
+      {/* claws: an arm, a fat pincer and two curved fingers */}
       {[-1, 1].map((s) => (
-        <group key={s} position={[w * 0.42, 0, s * d * 0.32]}>
-          <mesh rotation={[0, s * 0.5, 0]} material={claw} castShadow>
-            <boxGeometry args={[0.18, 0.06, 0.05]} />
+        <group key={s} position={[w * 0.3, 0, s * d * 0.3]} rotation={[0, s * -0.5, 0]}>
+          <mesh position={[0.08, 0.01, 0]} rotation={[0, 0, Math.PI / 2]} material={claw} castShadow>
+            <capsuleGeometry args={[0.025, 0.12, 4, 8]} />
           </mesh>
-          <mesh position={[0.1, 0, s * 0.04]} rotation={[0, -s * 0.6, 0]} material={claw}>
-            <coneGeometry args={[0.05, 0.14, 6]} />
-          </mesh>
+          <group position={[0.2, 0.02, s * -0.03]} rotation={[0, s * 0.9, 0]}>
+            <mesh rotation={[0, 0, Math.PI / 2]} material={claw} castShadow>
+              <capsuleGeometry args={[0.022, 0.08, 4, 8]} />
+            </mesh>
+            <mesh position={[0.1, 0, 0]} scale={[1.3, 0.75, 0.9]} material={shell} castShadow>
+              <sphereGeometry args={[0.05, 12, 8]} />
+            </mesh>
+            {[-1, 1].map((f) => (
+              <mesh key={f} position={[0.18, 0, f * 0.022]} rotation={[0, f * 0.35, -Math.PI / 2]} material={claw}>
+                <coneGeometry args={[0.018, 0.1, 8]} />
+              </mesh>
+            ))}
+          </group>
         </group>
       ))}
-      {/* legs */}
+      {/* legs: four a side, bent at the knee */}
       {[-1, 1].map((s) =>
-        [0, 1, 2].map((i) => (
-          <mesh key={`${s}${i}`} position={[w * (0.1 - i * 0.14), -0.03, s * d * 0.42]} rotation={[s * 0.6, 0, 0]} material={claw}>
-            <boxGeometry args={[0.03, 0.03, 0.16]} />
-          </mesh>
+        [0, 1, 2, 3].map((i) => (
+          <group key={`${s}${i}`} position={[w * (0.12 - i * 0.1), 0, s * d * 0.18]} rotation={[0, s * (0.5 - i * 0.35), 0]}>
+            <mesh position={[0, 0.04, s * 0.07]} rotation={[s * -0.9, 0, 0]} material={claw}>
+              <cylinderGeometry args={[0.011, 0.014, 0.13, 6]} />
+            </mesh>
+            <mesh position={[0, -0.02, s * 0.16]} rotation={[s * 0.5, 0, 0]} material={claw}>
+              <cylinderGeometry args={[0.006, 0.011, 0.12, 6]} />
+            </mesh>
+          </group>
         )),
       )}
+      {/* beady eyes */}
+      {[-1, 1].map((s) => (
+        <mesh key={`e${s}`} position={[w * 0.18 + d * 0.3, d * 0.16, s * 0.03]} material={toon("#111111")}>
+          <sphereGeometry args={[0.014, 6, 5]} />
+        </mesh>
+      ))}
     </group>
   );
 }
