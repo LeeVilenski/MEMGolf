@@ -28,6 +28,9 @@ export interface BallRuntime extends RuleState {
     keg?: boolean;
     /** Kicked by a horse. */
     kick?: boolean;
+    /** Something else doing the lobbing (a fruit machine paying out): its toast and sound. */
+    toast?: string;
+    sound?: import("./sfx").Sfx;
   };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   /** Rolling down a table's ball return: how far along it, and which one. */

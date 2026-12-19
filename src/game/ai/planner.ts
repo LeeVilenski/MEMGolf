@@ -158,7 +158,7 @@ export function simulate(
         { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall },
         PHYSICS_STEP,
       );
-      if (ev === "washed" || ev === "desert" || ev === "pocket") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
       // Down a table's ball return: out of the far end.
       if (ev === "chute") {
@@ -172,7 +172,7 @@ export function simulate(
           rest = 0;
         }
       }
-      if (ev === "cannon" || ev === "keg" || ev === "kick") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();
@@ -204,7 +204,7 @@ export function simulate(
           pos.z < Math.max(p.from[1], p.to[1]) &&
           pos.y < p.y + extras.radius + 0.03,
       );
-      if (inWater || ev === "tunnel") {
+      if (inWater || ev === "tunnel" || ev === "lemons" || ev === "bell") {
         rollTime = 0.1;
         rest = 0;
       }

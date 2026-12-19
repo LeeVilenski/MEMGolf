@@ -25,6 +25,7 @@ import { chuteAt, chuteAtPocket, chuteExit } from "./pub/rules";
 import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
+import { cornerFx, dropBellCrate } from "./pub/corner/state";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -59,10 +60,10 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const flight = c.flight ?? CANNON_FLIGHT;
   const arc = c.arc ?? CANNON_ARC;
   if (c.t === dt || c.t - dt < 0) {
-    useGame.getState().showToast(c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!");
-    if (!c.keg && !c.kick) gameRefs.cannonFired = gameRefs.physTime;
-    play(c.kick ? "thud" : "bang");
-    addShake(c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
+    useGame.getState().showToast(c.toast ?? (c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!"));
+    if (!c.keg && !c.kick && !c.toast) gameRefs.cannonFired = gameRefs.physTime;
+    play(c.sound ?? (c.kick ? "thud" : "bang"));
+    addShake(c.toast ? 0.08 : c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
   const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
@@ -465,6 +466,41 @@ export default function Ball({ player }: { player: number }) {
       play("bang", 0.35);
       addShake(0.08);
       buzz(25);
+    }
+    // Holes 10 to 12: the fruit machine and the regular's skittle ball.
+    if (event === "binned" || event === "jackpot" || event === "lemons" || event === "bell") {
+      cornerFx.slotAt = gameRefs.physTime;
+      cornerFx.symbol = event === "binned" ? "bars" : event === "jackpot" ? "cherries" : event === "bell" ? "bell" : "lemons";
+    }
+    if (event === "binned") {
+      play("thud");
+      buzz(30);
+      sendBack("BAR BAR BAR: in the bin");
+      return;
+    }
+    if (event === "jackpot") {
+      // Held in the machine while the reels spin, then paid out of the tray into the cup.
+      const fm = hole.pieces.find((p) => p.kind === "fruitmachine");
+      if (fm && fm.kind === "fruitmachine") {
+        const t = b.translation();
+        rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "🍒🍒🍒 JACKPOT!", sound: "boing" };
+        g.showToast("🎰 Spinning...");
+        return;
+      }
+    }
+    if (event === "lemons" || event === "bell") {
+      g.showToast(event === "bell" ? "🔔🔔🔔 Three bells! A crate drops out too" : "🍋 Lemons: out you pop");
+      play("whoosh", 0.7);
+      if (event === "bell") dropBellCrate(hole);
+      rt.restTimer = 0;
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+    }
+    if (event === "bowled") {
+      cornerFx.bowledAt = gameRefs.physTime;
+      g.showToast("🎳 Flattened by the skittle ball!");
+      play("thud", 0.9);
+      addShake(0.12);
+      buzz(40);
     }
     if (event === "tunnel") {
       g.showToast("Down the mine shaft!");

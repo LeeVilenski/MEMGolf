@@ -4,8 +4,9 @@
 import type { CatFlapPiece, ChutePiece, CuePiece, PocketPiece, PopperPiece } from "../holes/pubTypes";
 import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
 import { GRAVITY_SCALE } from "../constants";
+import { cornerRule, type CornerEvent } from "./corner/rules";
 
-export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute";
+export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -244,6 +245,14 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
     } else if (p.kind === "chute") {
       const e = chute(p, b, ctx);
       if (e) return e;
+    } else if (p.kind === "fruitmachine" || p.kind === "jukebox" || p.kind === "skittlebowl") {
+      // Holes 10 to 12: see corner/rules.ts. A thump from the jukebox is just a shove (no event).
+      const e = cornerRule(p, b, st, ctx.time, ctx.radius, _dt);
+      if (e && e !== "thump") {
+        clearImpact(st);
+        return e;
+      }
+      if (e) clearImpact(st);
     }
   }
   return null;

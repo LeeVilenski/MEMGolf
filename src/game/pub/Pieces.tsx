@@ -14,6 +14,7 @@ import { toon, toonMap } from "../materials";
 import { brassTexture, oakTexture } from "./textures";
 import { flapAngle } from "./rules";
 import { Cue, Dog, Pocket, PoolBall, Table } from "./GamesRoom";
+import { CORNER_KINDS, CornerPieceView } from "./corner/CornerPieces";
 
 /** The cat flap: a hinged flap in a frame, swinging on the physics clock (the same one the rules use). */
 function CatFlap({ piece }: { piece: CatFlapPiece }) {
@@ -93,6 +94,7 @@ function Popper({ piece }: { piece: PopperPiece }) {
 }
 
 export function PubPieceView({ piece }: { piece: PubPiece }) {
+  if (CORNER_KINDS.has(piece.kind)) return <CornerPieceView piece={piece as Parameters<typeof CornerPieceView>[0]["piece"]} />;
   switch (piece.kind) {
     case "catflap":
       return <CatFlap piece={piece} />;

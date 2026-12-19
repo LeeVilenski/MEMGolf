@@ -238,14 +238,14 @@ function Strip({ piece }: { piece: StripPiece }) {
   }, []);
   return (
     <>
-      {!plank && <RampBase piece={piece} />}
+      {!plank && !piece.hidden && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} {...FELT}>
         <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         {kickerSides && (
           <TrimeshCollider args={[kickerSides.vertices, kickerSides.indices] as [Float32Array, Uint32Array]} friction={0.1} restitution={0.5} collisionGroups={OBSTACLE_GROUPS} />
         )}
-        <mesh geometry={topGeom} material={topMat} receiveShadow castShadow />
-        <mesh geometry={sideGeom} material={sideMat} castShadow />
+        {!piece.hidden && <mesh geometry={topGeom} material={topMat} receiveShadow castShadow />}
+        {!piece.hidden && <mesh geometry={sideGeom} material={sideMat} castShadow />}
       </RigidBody>
       {supports.map((p, i) => {
         const h = p.y - 0.2 - DESERT_Y;
