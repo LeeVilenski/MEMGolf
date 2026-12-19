@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -92,6 +92,8 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
+import { ShowcaseContext } from "./showcase";
+import type { Neighbour } from "./neighbours";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
@@ -1233,13 +1235,14 @@ function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; ro
 }
 
 function Cup({ at }: { at: [number, number, number] }) {
+  const showcase = useContext(ShowcaseContext);
   const flag = useRef<THREE.Group>(null);
   const pole = useRef<THREE.Group>(null);
   const lift = useRef(0);
   useFrame(({ clock }, dt) => {
     if (flag.current) flag.current.rotation.y = Math.sin(clock.elapsedTime * 2.4) * 0.25;
     // Like attending the pin: the flag lifts out as the ball comes near.
-    const b = gameRefs.ball;
+    const b = showcase ? null : gameRefs.ball;
     let want = 0;
     if (b) {
       const p = b.translation();
@@ -1375,8 +1378,11 @@ function autoParSign(hole: HoleDef, rects: Rect[]) {
 }
 
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
-function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
+function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   if (hole.noScenery) return [];
+  // Keep the desert dressing off the neighbouring holes too.
+  const rects = [...own, ...avoid];
+  const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
   const box = holeBox(hole);
   const cx = (box.x1 + box.x2) / 2;
   const cz = (box.z1 + box.z2) / 2;
@@ -1420,13 +1426,19 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   for (let i = 0; i < 6; i++) {
     const a = rnd() * Math.PI * 2;
     const r = radius + 18 + rnd() * 20;
-    out.push({ kind: "decor", item: "mesa", at: [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r], scale: 2.5 + rnd() * 2.5, rotation: rnd() * 6 });
+    const at: [number, number, number] = [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r];
+    const scale = 2.5 + rnd() * 2.5;
+    const rotation = rnd() * 6;
+    if (open(at[0], at[2], scale * 2.2)) out.push({ kind: "decor", item: "mesa", at, scale, rotation });
   }
   // Dunes.
   for (let i = 0; i < 5; i++) {
     const a = rnd() * Math.PI * 2;
     const r = radius + 10 + rnd() * 25;
-    out.push({ kind: "decor", item: "dune", at: [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r], scale: 6 + rnd() * 8, rotation: rnd() * 6 });
+    const at: [number, number, number] = [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r];
+    const scale = 6 + rnd() * 8;
+    const rotation = rnd() * 6;
+    if (open(at[0], at[2], scale * 0.6)) out.push({ kind: "decor", item: "dune", at, scale, rotation });
   }
   // Cacti near the course (but never on it).
   let placed = 0;
@@ -1481,13 +1493,23 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
   }
   // A river off to one side.
   const side = rnd() > 0.5 ? 1 : -1;
-  out.push({
+  const river: DecorPiece = {
     kind: "decor",
     item: "water",
     at: [cx + side * (radius + 9 + rnd() * 6), DESERT_Y + 0.01, cz],
     size: [7, 90],
     rotation: (rnd() - 0.5) * 0.5,
-  });
+  };
+  // Not if it would run under a neighbouring hole.
+  const rx = river.at[0];
+  const rot = river.rotation ?? 0;
+  const crosses = avoid.some((b) =>
+    [b.z1, b.z2, (b.z1 + b.z2) / 2].some((z) => {
+      const x = rx + Math.tan(rot) * (z - cz);
+      return x > b.x1 - 5 && x < b.x2 + 5;
+    }),
+  );
+  if (!crosses) out.push(river);
   return out;
 }
 
@@ -1497,9 +1519,17 @@ function grounded<T extends { at: [number, number, number] }>(hole: HoleDef, p: 
   return { ...p, at: [p.at[0], terrainY(hole, p.at[0], p.at[2]) + (p.at[1] - DESERT_Y), p.at[2]] };
 }
 
-export default function Course({ hole }: { hole: HoleDef }) {
+/**
+ * One hole. `around` is the neighbouring holes drawn as scenery, which the
+ * desert and its dressing make room for. With `showcase` the hole is itself
+ * one of those neighbours: no ground or dressing of its own, nothing live.
+ */
+export default function Course({ hole, around = [], showcase = false }: { hole: HoleDef; around?: Neighbour[]; showcase?: boolean }) {
   const rects = useMemo(() => footprint(hole), [hole]);
-  const scenery = useMemo(() => autoScenery(hole, rects), [hole, rects]);
+  const scenery = useMemo(
+    () => (showcase ? [] : autoScenery(hole, rects, around.map((n) => n.box))),
+    [hole, rects, around, showcase],
+  );
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
   // Bunkers dug into the floor they sit on.
   const { bunkersOn, dug } = useMemo(() => {
@@ -1516,8 +1546,9 @@ export default function Course({ hole }: { hole: HoleDef }) {
     return { bunkersOn, dug };
   }, [hole]);
   return (
+    <ShowcaseContext.Provider value={showcase}>
     <group>
-      <Terrain hole={hole} />
+      {!showcase && <Terrain hole={hole} around={around} />}
 
       {hole.pieces.map((p, i) => {
         switch (p.kind) {
@@ -1573,5 +1604,6 @@ export default function Course({ hole }: { hole: HoleDef }) {
       <TeeMat at={hole.tee} />
       <Cup at={hole.cup} />
     </group>
+    </ShowcaseContext.Provider>
   );
 }
