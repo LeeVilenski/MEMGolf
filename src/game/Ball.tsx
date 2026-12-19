@@ -334,9 +334,15 @@ export default function Ball({ player }: { player: number }) {
     const isShooter = player === g.current;
     const sendBack = (text: string) => {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
-      g.penalty(player, 1, `${who}${text}  +1`);
+      // Sent straight back off the spot it was just put on? That spot is no
+      // good: go to the tee instead, and don't charge again for it.
+      const again = gameRefs.physTime - rt.sentBackAt < 0.5;
+      rt.sentBackAt = gameRefs.physTime;
+      if (!again) g.penalty(player, 1, `${who}${text}  +1`);
       // (Never back onto a spot that's off the course itself: that would loop.)
-      const back = onCourse(hole, state.lastRest[0], state.lastRest[2]) ? state.lastRest : hole.tee;
+      const [rx, ry, rz] = state.lastRest;
+      const back = !again && onCourseSurface(hole, { x: rx, y: ry + radius, z: rz }, radius) ? state.lastRest : hole.tee;
+      if (again) g.setRest(player, hole.tee);
       placeAt(b, back, radius);
       rt.moving = false;
       rt.stuckInWater = 0;
