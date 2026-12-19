@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
+import { PUB_GARDEN } from "./holes/pub/garden";
 import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
@@ -166,6 +167,8 @@ export default function Game() {
       // ?cpuonly: every player is a CPU (for testing).
       if (q.has("cpuonly")) players.forEach((p, i) => (players[i] = { ...p, cpu: p.cpu ?? cpuLevel ?? "medium" }));
       useGame.getState().startGame(players);
+      // ?pubgarden: play Pub holes 16 to 18 on their own (until the Pub course is wired up).
+      if (q.has("pubgarden")) useGame.setState({ course: PUB_GARDEN, scores: players.map(() => PUB_GARDEN.map(() => null)) });
       if (n >= 1) useGame.getState().goToHole(n - 1);
     }
     (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };

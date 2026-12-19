@@ -24,6 +24,7 @@ import { stepTrails } from "./powerFx";
 import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
+import { enterTube, rideTube } from "./pub/rideTube";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -232,6 +233,7 @@ export default function Ball({ player }: { player: number }) {
     rt.moving = false;
     rt.cannon = undefined;
     rt.pour = undefined;
+    rt.tube = undefined;
     holedAt.current = null;
     placeAt(b, PARKED);
     b.setEnabled(false);
@@ -349,6 +351,7 @@ export default function Ball({ player }: { player: number }) {
       rt.air = 0;
       rt.cannon = undefined;
       rt.pour = undefined;
+      rt.tube = undefined;
       clearImpact(rt);
     };
 
@@ -357,6 +360,19 @@ export default function Ball({ player }: { player: number }) {
       pourOut(b, rt, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
+      return;
+    }
+    if (rt.tube) {
+      const ride = rideTube(b, rt, hole, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      if (ride === "back") {
+        play("thud", 0.6);
+        sendBack("Too slow! Rolled back out of the yard");
+      } else if (ride === "out") {
+        g.showToast("🍺 Out of the bulb!");
+        play("whoosh", 0.7);
+      }
       return;
     }
     if (rt.cannon) {
@@ -432,6 +448,12 @@ export default function Ball({ player }: { player: number }) {
         g.showToast("🔫 Loaded...");
         return;
       }
+    }
+    if (event === "tube") {
+      enterTube(b, rt);
+      g.showToast("🍺 Down the yard of ale...");
+      play("whoosh");
+      return;
     }
     if (event === "keg") {
       // Up goes the keg, and the ball with it: a short, high lob into the cup.

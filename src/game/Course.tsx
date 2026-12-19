@@ -28,6 +28,7 @@ import type {
   WallStyle,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
+import { Chaser, Dim, Shutter, Tube } from "./pub/PubPieces";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
   adobeTexture,
@@ -1867,6 +1868,14 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <KickHorse key={i} piece={p} />;
           case "wind":
             return <WindFans key={i} piece={p} />;
+          case "chaser":
+            return <Chaser key={i} piece={p} />;
+          case "shutter":
+            return <Shutter key={i} piece={p} />;
+          case "tube":
+            return <Tube key={i} piece={p} />;
+          case "dim":
+            return showcase ? null : <Dim key={i} piece={p} />;
         }
       })}
 

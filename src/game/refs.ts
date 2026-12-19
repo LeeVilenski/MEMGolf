@@ -26,6 +26,8 @@ export interface BallRuntime extends RuleState {
     /** Kicked by a horse. */
     kick?: boolean;
   };
+  /** Riding the yard of ale: `s` units along it, going in at `speed`, on the way back out if `back`. */
+  tube?: { s: number; speed: number; back: boolean };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
 }

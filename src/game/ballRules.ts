@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
+import { tubeEntry } from "./pub/yard";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -332,6 +333,15 @@ export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: numbe
   return g === null || g < y - r - 0.25;
 }
 
+/**
+ * Hopping over a bunker dug into a ground-level floor: the ground there has
+ * been dug away, so a ball in the air above the bowl isn't on the desert.
+ */
+function overSunkenCourse(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+  return g !== null && g < GROUND_Y - 0.01;
+}
+
 /** Is there any course surface at all under (x, z)? */
 export function onCourse(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) if (surfaceOf(p, x, z) !== null) return true;
@@ -514,7 +524,7 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | "tube" | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -757,6 +767,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       if (Math.hypot(vv.x, vv.z) < 0.35) st.stuckInWater += dt;
       else st.stuckInWater = 0;
       if (st.stuckInWater > 1.2) return "washed";
+      continue;
+    }
+    // The yard of ale: into the funnel and away along the glass.
+    if (p.kind === "tube") {
+      if (!ctx.riding && tubeEntry(p, pos, b.linvel(), r)) return "tube";
       continue;
     }
     // Mine shafts: roll into the entrance, pop out of the exit.
@@ -1032,7 +1047,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   // Off the course and onto the desert: out of bounds. That includes the
   // desert underneath a raised floor (inside its plinth), which is still
   // "over" the course but nowhere near its surface.
-  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z)) return "desert";
+  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z) && !overSunkenCourse(hole, pos, r))
+    return "desert";
   return event;
 }
 

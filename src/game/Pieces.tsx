@@ -46,6 +46,7 @@ import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
+import { washerTexture } from "./pub/PubPieces";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
@@ -354,6 +355,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     [side],
   );
 
+  const washerMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: washerTexture(), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
+    [side],
+  );
+
   return (
     <RigidBody type="fixed" colliders={false} position={[cx, cy, cz]} {...FELT} friction={friction}>
       {/* Bunker bowls are colliders of their own: merged into the flat top, the
@@ -371,7 +377,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       )}
       <mesh geometry={geom} material={mats} receiveShadow castShadow />
       {bowls.map((g, i) => (
-        <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
+        <mesh key={i} geometry={g} material={bunkers[i].look === "glasswasher" ? washerMat : bunkerMat} receiveShadow />
       ))}
       {hasCup && (
         <>
