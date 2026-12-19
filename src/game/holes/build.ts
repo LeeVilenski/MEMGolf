@@ -11,6 +11,7 @@ import type {
   KegPiece,
   WindPiece,
   PathPiece,
+  Piece,
   SandPiece,
   RideCartPiece,
   FloorPiece,
@@ -409,4 +410,65 @@ export function windyTumbleweed(
     tumbleweed(from, to, period, phase, opts.size ?? 0.85),
     { kind: "wind", from, to, width: opts.width ?? 1.6, overhang: opts.overhang ?? 1.3, period, phase, strength: opts.strength ?? 5, fans },
   ];
+}
+
+/**
+ * Square off the playing surface wherever a chamfer wall cuts a floor's
+ * corner, so no felt pokes out past the diagonal wall. A wall counts as a
+ * chamfer of a corner when it sits at the floor's height and runs from one of
+ * the corner's sides to the other, close to the corner. The floor is given an
+ * outline with that corner replaced by the wall's two ends.
+ */
+export function squareCorners(pieces: Piece[]): Piece[] {
+  const ws = pieces.filter((p): p is WallPiece => p.kind === "wall" && (p.y2 === undefined || p.y2 === p.y));
+  const onEdge = (q: Vec2, v: Vec2, a: Vec2): Vec2 | null => {
+    // Project q onto the side v→a; it must lie close to it, a short way from v.
+    const ex = a[0] - v[0];
+    const ez = a[1] - v[1];
+    const l = Math.hypot(ex, ez);
+    if (l < 1e-6) return null;
+    const t = ((q[0] - v[0]) * ex + (q[1] - v[1]) * ez) / l;
+    const off = Math.abs((q[0] - v[0]) * ez - (q[1] - v[1]) * ex) / l;
+    if (off > 0.2 || t < 0.1 || t > Math.min(1.8, l * 0.6)) return null;
+    return [v[0] + (ex / l) * t, v[1] + (ez / l) * t];
+  };
+  return pieces.map((p) => {
+    if (p.kind !== "floor" || (p.surface ?? "felt") === "water") return p;
+    const y = p.center[1];
+    const [cx, , cz] = p.center;
+    const [w, d] = p.size;
+    const outline: Vec2[] = p.shape ?? [
+      [cx - w / 2, cz - d / 2],
+      [cx + w / 2, cz - d / 2],
+      [cx + w / 2, cz + d / 2],
+      [cx - w / 2, cz + d / 2],
+    ];
+    const n = outline.length;
+    const out: Vec2[] = [];
+    let changed = false;
+    for (let i = 0; i < n; i++) {
+      const v = outline[i];
+      const a = outline[(i - 1 + n) % n];
+      const b = outline[(i + 1) % n];
+      let cut: [Vec2, Vec2] | null = null;
+      for (const wl of ws) {
+        if (Math.abs((wl.y ?? 0) - y) > 0.05) continue;
+        for (const [p1, p2] of [
+          [wl.from, wl.to],
+          [wl.to, wl.from],
+        ] as const) {
+          const qa = onEdge(p1, v, a);
+          const qb = qa && onEdge(p2, v, b);
+          if (qa && qb) cut = [qa, qb];
+        }
+        if (cut) break;
+      }
+      if (cut) {
+        out.push(cut[0], cut[1]);
+        changed = true;
+      } else out.push(v);
+    }
+    if (!changed) return p;
+    return { ...p, shape: out, squared: true };
+  });
 }

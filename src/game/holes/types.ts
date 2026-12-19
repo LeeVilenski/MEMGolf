@@ -22,6 +22,8 @@ export interface FloorPiece {
    * `center`/`size` should still give its bounding box.
    */
   shape?: Vec2[];
+  /** Set when `shape` is just the rectangle with chamfered corners cut off (see squareCorners). */
+  squared?: boolean;
 }
 
 /**

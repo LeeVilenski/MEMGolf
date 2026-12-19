@@ -39,6 +39,7 @@ import {
   tumbleweed,
   wall,
   walls,
+  squareCorners,
 } from "./build";
 import { pointInPoly } from "../ballRules";
 
@@ -1342,7 +1343,7 @@ function showdown(): HoleDef {
   };
 }
 
-export const WILD_WEST: HoleDef[] = [
+export const WILD_WEST: HoleDef[] = ([
   deadMansPlank(),
   barrelRun(),
   upTheMesa(),
@@ -1361,7 +1362,7 @@ export const WILD_WEST: HoleDef[] = [
   ghostTown(),
   dustBowl(),
   showdown(),
-];
+] as HoleDef[]).map((h) => ({ ...h, pieces: squareCorners(h.pieces) }));
 
 /** Rough length of each hole (tee to cup along its bounding box), for checks. */
 export function holeLength(h: HoleDef) {

@@ -1156,7 +1156,7 @@ function findJoins(hole: HoleDef) {
     for (let j = 0; j < floors.length; j++) {
       const A = floors[i];
       const B = floors[j];
-      if (i === j || A.shape || B.shape || Math.abs(A.center[1] - B.center[1]) > 1e-3) continue;
+      if (i === j || (A.shape && !A.squared) || (B.shape && !B.squared) || Math.abs(A.center[1] - B.center[1]) > 1e-3) continue;
       const kinds = [look(A), look(B)].sort().join("/");
       const kind = kinds === "boards/felt" ? "threshold" : kinds === "felt/water" ? "bank" : null;
       // Each pair once (from the felt side).
