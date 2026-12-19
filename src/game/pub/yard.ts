@@ -1,7 +1,7 @@
 // The yard of ale (Pub hole 18): a long glass tube that carries the ball the
 // length of the pub. Pure rules, shared by the real ball (which rides it, so
 // you watch it rattle along) and the CPU's practice putts (which skip to the end).
-import type { TubePiece } from "../holes/types";
+import type { TubePiece } from "../holes/pubTypes";
 
 /** Is the ball rolling into the funnel's mouth? */
 export function tubeEntry(p: TubePiece, pos: { x: number; y: number; z: number }, v: { x: number; z: number }, r: number) {

@@ -3,7 +3,7 @@
 // Course pieces added for the Wild West rework: grounded floors (any outline),
 // curved/banked paths, sand bunkers, jump pads, dust devils, swinging doors,
 // western buildings, and extra decor.
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -42,11 +42,14 @@ import {
   signTexture,
   wearTexture,
 } from "./textures";
+import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
+import { ThemeContext } from "./showcase";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
-import { washerTexture } from "./pub/PubPieces";
+import { washerTexture } from "./pub/gardenPieces";
+import { lawnTexture } from "./pub/gardenTextures";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
@@ -66,8 +69,10 @@ function meshArrays(g: THREE.BufferGeometry) {
   };
 }
 
+/** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
-  return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
+  const theme = useContext(ThemeContext);
+  return useMemo(() => (theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -340,6 +345,14 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     };
     if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "dirt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dirtTexture(), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "carpet") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(carpetTexture(), 0.45, 0.45), 0.45), gradientMap });
+    else if (surface === "rug") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(rugTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "cushion") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(cushionTexture(), 1.4, 1.4), 1.4), gradientMap });
+    else if (surface === "mat") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(matTexture(), 0.8, 0.8), 0.8), gradientMap });
+    else if (surface === "stone") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagstoneTexture(), 0.35, 0.35), 0.35), gradientMap });
+    else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(), 0.6, 0.6), 0.6), gradientMap });
+    else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
+    else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     return [topMat, side];
@@ -524,7 +537,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
-    if (!rock) for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    if (!rock && piece.style !== "brass") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     return {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
@@ -544,7 +557,9 @@ export function Path({ piece }: { piece: PathPiece }) {
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
       : piece.style === "rock"
         ? surfaceMaterial("ledge", ledgeTexture)
-        : surfaceMaterial("plank", plankTexture);
+        : piece.style === "brass"
+          ? surfaceMaterial("pub:brass", brassTexture)
+          : surfaceMaterial("plank", plankTexture);
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
@@ -570,7 +585,7 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : lipMat} castShadow receiveShadow />
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : lipMat} castShadow receiveShadow />
         {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {

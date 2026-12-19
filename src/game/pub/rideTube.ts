@@ -2,7 +2,8 @@
 // of the pub inside the glass, then it either leaves the bulb or, short of
 // pace, rolls all the way back out of the funnel.
 import type { RapierRigidBody } from "@react-three/rapier";
-import type { HoleDef, TubePiece } from "../holes/types";
+import type { HoleDef } from "../holes/types";
+import type { TubePiece } from "../holes/pubTypes";
 import type { BallRuntime } from "../refs";
 import { tubeExit, tubeLength, tubePoint, tubeRideSpeed } from "./yard";
 
@@ -10,7 +11,6 @@ import { tubeExit, tubeLength, tubePoint, tubeRideSpeed } from "./yard";
 export function enterTube(b: RapierRigidBody, rt: BallRuntime) {
   const v = b.linvel();
   rt.tube = { s: 0, speed: Math.hypot(v.x, v.z), back: false };
-  (globalThis as { __tubeDebug?: unknown }).__tubeDebug = { speed: rt.tube.speed };
 }
 
 /**

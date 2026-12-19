@@ -6,7 +6,6 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
-import { PUB_GARDEN } from "./holes/pub/garden";
 import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
@@ -23,6 +22,10 @@ import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play } from "./sfx";
+import PubRoom from "./pub/PubRoom";
+import { BeerGarden } from "./pub/areas/garden";
+import { pubLook, type PubLook } from "./pub/time";
+import { COURSES, isCourseId } from "./holes/courses";
 
 /** Sun that keeps the current hole inside its shadow camera. */
 function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
@@ -63,9 +66,9 @@ function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
  * Thick fog rolls in around a fogged player's ball: the course a few steps
  * away disappears, so they have to remember the line.
  */
-function SceneFog({ colour }: { colour: string }) {
+function SceneFog({ colour, indoor = false }: { colour: string; indoor?: boolean }) {
   const scene = useThree((s) => s.scene);
-  const open = useMemo(() => ({ near: 70, far: 220, colour: new THREE.Color(colour) }), [colour]);
+  const open = useMemo(() => ({ near: indoor ? 45 : 70, far: indoor ? 190 : 220, colour: new THREE.Color(colour) }), [colour, indoor]);
   // Underground: the dark closes in a little way off.
   const mine = useMemo(() => ({ near: 14, far: 48, colour: new THREE.Color(MINE_DARK) }), []);
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
@@ -151,7 +154,8 @@ export default function Game() {
 
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
-  const sky = skyLook(hole.number);
+  const pub = hole.course === "pub";
+  const sky: SkyLook = pub ? pubLook(hole.number) : skyLook(hole.number);
 
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players.
   useEffect(() => {
@@ -160,15 +164,18 @@ export default function Game() {
     const np = Number(q.get("players"));
     const cpuLevel = q.get("cpu") as "easy" | "medium" | "hard" | null;
     const cpus = Number(q.get("cpus") ?? (cpuLevel ? 1 : 0));
+    const askedCourse = q.get("course");
+    if (n < 1 && np < 1 && cpus < 1 && isCourseId(askedCourse) && COURSES[askedCourse].holes.length) useGame.getState().setCourse(askedCourse);
     if (n >= 1 || np >= 1 || cpus >= 1) {
       const players = (loadSavedPlayers() ?? DEFAULT_PLAYERS).slice(0, Math.max(1, Math.min(4, np || 1)));
       while (players.length < (np || 1)) players.push(DEFAULT_PLAYERS[players.length]);
       for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: cpuLevel ?? "medium" });
       // ?cpuonly: every player is a CPU (for testing).
       if (q.has("cpuonly")) players.forEach((p, i) => (players[i] = { ...p, cpu: p.cpu ?? cpuLevel ?? "medium" }));
+      // ?course=pub: play (or test) another course.
+      const c = q.get("course");
+      if (isCourseId(c) && COURSES[c].holes.length) useGame.getState().setCourse(c);
       useGame.getState().startGame(players);
-      // ?pubgarden: play Pub holes 16 to 18 on their own (until the Pub course is wired up).
-      if (q.has("pubgarden")) useGame.setState({ course: PUB_GARDEN, scores: players.map(() => PUB_GARDEN.map(() => null)) });
       if (n >= 1) useGame.getState().goToHole(n - 1);
     }
     (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
@@ -187,9 +194,11 @@ export default function Game() {
       >
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
         <fog attach="fog" args={[sky.fog, 70, 220]} />
-        <SceneFog colour={sky.fog} />
-        {!mine && <SkyDome top={sky.top} horizon={sky.horizon} />}
-        {!mine && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        <SceneFog colour={sky.fog} indoor={pub} />
+        {!mine && !pub && <SkyDome top={sky.top} horizon={sky.horizon} />}
+        {!mine && !pub && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
           key={mine ? "mine" : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}

@@ -124,14 +124,14 @@ function Scorecard() {
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
       <div className="scorecard" onClick={(e) => e.stopPropagation()}>
-        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · Wild West</div>
+        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · {COURSE_NAMES[course[0]?.course ?? "wild-west"]}</div>
         {done && players.length > 1 && (
           <div className="sc-winner">
             🏆 {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
           </div>
         )}
         {done && <RoundMedal />}
-        {[0, 9].map((from) => (
+        {[0, 9].filter((from) => from < course.length).map((from) => (
           <table key={from}>
             <tbody>
               <tr>
@@ -206,7 +206,7 @@ function RoundMedal() {
   const [isBest] = useState(() => {
     if (humans.length !== 1 || practice) return false;
     const t = totals[humans[0].i];
-    return saveBest("wild-west", t.total, t.diff);
+    return saveBest(useGame.getState().courseId, t.total, t.diff);
   });
   if (humans.length !== 1) return null;
   const me = totals[humans[0].i];

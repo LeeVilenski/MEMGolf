@@ -2,11 +2,12 @@
 // Moving parts built for the Pub course's last three holes, kept general so
 // other holes can use them: a dog that chases balls, a roller shutter, the
 // lights dimming on the last-orders bell, and the yard of ale.
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
-import type { ChaserPiece, DimPiece, ShutterPiece, TubePiece } from "../holes/types";
+import type { ChaserPiece, DimPiece, ShutterPiece, TubePiece } from "../holes/pubTypes";
+import { ShowcaseContext } from "../showcase";
 import { toon } from "../materials";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
@@ -38,6 +39,10 @@ function chaseTarget(piece: ChaserPiece, from: THREE.Vector3) {
   }
   return best;
 }
+
+/** The pub dog is a big lad next to a golf ball. */
+const DOG_SCALE = 2.6;
+const DOG_LIFT = 0.5;
 
 export function Chaser({ piece }: { piece: ChaserPiece }) {
   const body = useRef<RapierRigidBody>(null);
@@ -77,19 +82,19 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       yaw.current += dy * Math.min(1, dt * 8);
     }
-    stride.current += sp * dt * 9;
-    b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + 0.2, z: pos.z });
+    stride.current += (sp * dt * 9) / DOG_SCALE;
+    b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
     b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw.current, 0)));
   });
   // The CPU can't guess where a dog will run: to its practice putts it just stands where it is.
-  useKinematicTrack(body, time, () => ({ p: { x: pos.x, y: piece.home[1] + 0.2, z: pos.z } }));
+  useKinematicTrack(body, time, () => ({ p: { x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z } }));
   useFrame(({ clock }) => {
     const sp = Math.hypot(vel.x, vel.z);
     if (tail.current) tail.current.rotation.z = Math.sin(clock.elapsedTime * (sp > 0.2 ? 18 : 6)) * 0.5;
     legs.current.forEach((l, i) => {
       if (l) l.rotation.x = Math.sin(stride.current + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * Math.min(0.7, sp * 0.4);
     });
-    if (look.current) look.current.position.y = sp > 0.2 ? Math.abs(Math.sin(stride.current)) * 0.03 : 0;
+    if (look.current) look.current.position.y = -DOG_LIFT + (sp > 0.2 ? Math.abs(Math.sin(stride.current)) * 0.06 : 0);
   });
   /** Nose the ball off its line (a nudge sideways, not a wallop). */
   const nose = (other: { rigidBody?: RapierRigidBody }) => {
@@ -112,9 +117,9 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
   const dark = toon("#5b3a22");
   const pale = toon("#e8d2b0");
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + 0.2, pos.z]} {...BUMPER} onCollisionEnter={({ other }) => nose(other)}>
-      <CuboidCollider args={[0.16, 0.2, 0.36]} position={[0, 0.02, 0]} collisionGroups={OBSTACLE_GROUPS} />
-      <group ref={look} position={[0, -0.2, 0]}>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + DOG_LIFT, pos.z]} {...BUMPER} onCollisionEnter={({ other }) => nose(other)}>
+      <CuboidCollider args={[0.16 * DOG_SCALE, DOG_LIFT, 0.4 * DOG_SCALE]} collisionGroups={OBSTACLE_GROUPS} />
+      <group ref={look} position={[0, -DOG_LIFT, 0]} scale={DOG_SCALE}>
         {/* body */}
         <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>
           <capsuleGeometry args={[0.13, 0.42, 6, 12]} />
@@ -294,6 +299,11 @@ export function dimAt(p: DimPiece, t: number) {
  * the camera, like a short fog for everyone.
  */
 export function Dim({ piece }: { piece: DimPiece }) {
+  const showcase = useContext(ShowcaseContext);
+  return showcase ? null : <DimVeil piece={piece} />;
+}
+
+function DimVeil({ piece }: { piece: DimPiece }) {
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
   const veil = useRef<THREE.Mesh>(null);
@@ -433,4 +443,119 @@ export function washerTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   washerTex = t;
   return t;
+}
+
+// ---------------------------------------------------------------- movers' looks
+
+/**
+ * The landlord, mopping up after last orders (a mover's mesh: local +x is the
+ * way he's walking, origin at his middle). His mop swishes side to side.
+ */
+export function Landlord({ h }: { h: number }) {
+  const mop = useRef<THREE.Group>(null);
+  const arm = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (mop.current) mop.current.rotation.x = Math.sin(t * 4) * 0.45;
+    if (arm.current) arm.current.rotation.x = Math.sin(t * 4) * 0.25;
+  });
+  const s = h / 1.9;
+  const shirt = toon("#e9e2d0");
+  const apron = toon("#2f3b2a");
+  const skin = toon("#e0ab8c");
+  return (
+    <group position={[0, -h / 2, 0]} scale={s} rotation={[0, Math.PI / 2, 0]}>
+      {/* legs */}
+      {[-0.11, 0.11].map((x) => (
+        <mesh key={x} position={[x, 0.38, 0]} material={toon("#2c2a30")} castShadow>
+          <cylinderGeometry args={[0.08, 0.07, 0.76, 8]} />
+        </mesh>
+      ))}
+      {/* belly, shirt and apron */}
+      <mesh position={[0, 1.05, 0]} material={shirt} castShadow>
+        <capsuleGeometry args={[0.27, 0.42, 4, 12]} />
+      </mesh>
+      <mesh position={[0, 0.95, 0.2]} scale={[1, 1, 0.4]} material={apron}>
+        <cylinderGeometry args={[0.25, 0.28, 0.62, 12, 1, false, -Math.PI / 2, Math.PI]} />
+      </mesh>
+      {/* waistcoat stripe and bow tie */}
+      <mesh position={[0, 1.42, 0.2]} material={toon("#6e1f1a")}>
+        <boxGeometry args={[0.14, 0.06, 0.06]} />
+      </mesh>
+      {/* head, bald with a ring of grey hair and a big moustache */}
+      <mesh position={[0, 1.64, 0]} material={skin} castShadow>
+        <sphereGeometry args={[0.17, 14, 10]} />
+      </mesh>
+      <mesh position={[0, 1.6, -0.02]} rotation={[Math.PI / 2, 0, 0]} material={toon("#b9b4ac")}>
+        <torusGeometry args={[0.16, 0.035, 6, 16]} />
+      </mesh>
+      <mesh position={[0, 1.58, 0.16]} rotation={[0, 0, Math.PI / 2]} material={toon("#d8d2c8")}>
+        <capsuleGeometry args={[0.03, 0.16, 4, 6]} />
+      </mesh>
+      {[-0.06, 0.06].map((x) => (
+        <mesh key={x} position={[x, 1.68, 0.15]} material={toon("#1c1410")}>
+          <sphereGeometry args={[0.018, 6, 6]} />
+        </mesh>
+      ))}
+      {/* arms on the mop handle */}
+      <group ref={arm} position={[0, 1.32, 0.08]}>
+        {[-0.24, 0.24].map((x) => (
+          <mesh key={x} position={[x * 0.9, -0.16, 0.18]} rotation={[-0.9, 0, -x]} material={shirt} castShadow>
+            <capsuleGeometry args={[0.055, 0.34, 4, 6]} />
+          </mesh>
+        ))}
+      </group>
+      {/* the mop */}
+      <group ref={mop} position={[0, 1.15, 0.38]}>
+        <mesh position={[0, -0.5, 0.12]} rotation={[0.24, 0, 0]} material={toon("#9a7148")}>
+          <cylinderGeometry args={[0.022, 0.022, 1.2, 6]} />
+        </mesh>
+        <mesh position={[0, -1.1, 0.27]} material={toon("#d9d2bd")} castShadow>
+          <cylinderGeometry args={[0.08, 0.2, 0.14, 10]} />
+        </mesh>
+      </group>
+      {/* a bucket on wheels he pushes along */}
+      <group position={[0.42, 0, 0.3]}>
+        <mesh position={[0, 0.16, 0]} material={toon("#d8b23a")} castShadow>
+          <cylinderGeometry args={[0.16, 0.13, 0.28, 12]} />
+        </mesh>
+        <mesh position={[0, 0.29, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#8a7a52")}>
+          <circleGeometry args={[0.14, 12]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * The last-orders bell's clapper: a brass ball on a rod that always reaches
+ * back up to the bell's pivot, so it reads as a pendulum swinging across the bar.
+ */
+export function Clapper({ h, pivot }: { h: number; pivot: [number, number, number] }) {
+  const g = useRef<THREE.Group>(null);
+  const rod = useRef<THREE.Mesh>(null);
+  const tmp = useMemo(() => new THREE.Vector3(), []);
+  const brass = toon("#d8a93a");
+  useFrame(() => {
+    const grp = g.current;
+    const r = rod.current;
+    if (!grp || !r) return;
+    grp.getWorldPosition(tmp);
+    const top = new THREE.Vector3(...pivot);
+    const local = grp.worldToLocal(top.clone());
+    const len = local.length();
+    r.position.copy(local).multiplyScalar(0.5);
+    r.scale.set(1, len, 1);
+    r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), local.clone().normalize());
+  });
+  return (
+    <group ref={g}>
+      <mesh material={brass} castShadow>
+        <sphereGeometry args={[h * 0.3, 14, 10]} />
+      </mesh>
+      <mesh ref={rod} material={toon("#4a3a22")}>
+        <cylinderGeometry args={[0.025, 0.025, 1, 6]} />
+      </mesh>
+    </group>
+  );
 }

@@ -4,10 +4,24 @@
 // Coordinates: x = east, y = up, z = south (towards the player at the tee).
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
+import type { PubPiece } from "./pubTypes";
+export type { CatFlapPiece, PopperPiece, PubPiece } from "./pubTypes";
+
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
 export type Theme = "wild-west" | "pub" | "space-station";
+
+/** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
+export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
+
+/**
+ * Pub floor surfaces. Each rolls at its own pace (see SURFACE_RESISTANCE in
+ * ballRules): "carpet" (swirly pub carpet) rolls like felt, "rug" is slow like a soft bunker, "cushion" (velvet) a touch
+ * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
+ * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
+ */
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "lawn";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -19,7 +33,7 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt";
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface;
   /**
    * Optional outline (x, z points, either winding) for non-rectangular floors.
    * `center`/`size` should still give its bounding box.
@@ -64,7 +78,8 @@ export interface PathPiece {
   /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
   bank?: number;
   /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
-  style?: "felt" | "plank" | "rock";
+  /** "brass": a polished brass fender rail (the Pub). */
+  style?: "felt" | "plank" | "rock" | "brass";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
@@ -164,7 +179,8 @@ export interface WallPiece {
 
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring";
+/** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "brick" | "hedge";
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
 export interface MoverPiece {
@@ -174,7 +190,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "landlord" | "clapper";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -239,6 +255,8 @@ export interface PostPiece {
   radius: number;
   height: number;
   style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone";
+  /** Collision only (something else is drawn there, like a chair leg or a pint glass). */
+  hidden?: boolean;
   /** Which way a tombstone faces (radians about y). */
   rotation?: number;
 }
@@ -401,79 +419,7 @@ export interface DecorPiece {
   height?: number;
 }
 
-/**
- * A dog (or any critter) that chases the nearest moving ball inside its yard
- * and noses it off line, then wanders back to its spot when everything is still.
- */
-export interface ChaserPiece {
-  kind: "chaser";
-  /** Where it waits (on the ground). */
-  home: Vec3;
-  /** The yard it may roam: x1, z1, x2, z2. */
-  yard: [number, number, number, number];
-  /** Top running speed (units/s). Default 2.2. */
-  speed?: number;
-  style?: "dog";
-}
-
-/**
- * A roller shutter (or any panel) that slides down to close a gap and back up
- * to open it, on the game's physics clock. A lamp glows just before it drops.
- */
-export interface ShutterPiece {
-  kind: "shutter";
-  /** The line it closes (x, z), at base height `y`. */
-  from: Vec2;
-  to: Vec2;
-  y: number;
-  /** Height of the gap left under it when it's up. */
-  open: number;
-  period: number;
-  /** Fraction of each period it spends shut (including the slide down and up). Default 0.4. */
-  shut?: number;
-  phase?: number;
-  /** Where the warning lamp hangs. */
-  lamp?: Vec3;
-}
-
-/**
- * A long see-through tube (the yard of ale): a ball that rolls into the funnel
- * at `points[0]` rattles along it, and must have the pace to climb out of the
- * bulb at the far end. Too slow and it rolls all the way back out of the
- * funnel; with pace to spare it shoots out of the bulb along `exitDir`.
- */
-export interface TubePiece {
-  kind: "tube";
-  /** Centre line, from the funnel mouth to the bulb. */
-  points: Vec3[];
-  /** Radius of the funnel mouth (where the ball is caught). */
-  mouth: number;
-  /** Direction (x, z) the ball rolls in through the mouth. */
-  inDir: Vec2;
-  /** Direction (x, z) the ball leaves the bulb. */
-  exitDir: Vec2;
-  /** Speed the ball needs at the funnel to make it out of the bulb at all. */
-  minSpeed: number;
-  /** Exit speed out of the bulb per unit of speed beyond `minSpeed`. Default 2. */
-  keep?: number;
-}
-
-/** A timed dimming of the lights (the last-orders bell): like a short fog for everyone. */
-export interface DimPiece {
-  kind: "dim";
-  period: number;
-  /** Seconds the lights stay down each time. */
-  length: number;
-  phase?: number;
-  /** Where the bell hangs (rung just before the lights go). */
-  bell?: Vec3;
-}
-
 export type Piece =
-  | ChaserPiece
-  | ShutterPiece
-  | TubePiece
-  | DimPiece
   | FloorPiece
   | StripPiece
   | WallPiece
@@ -494,7 +440,8 @@ export type Piece =
   | KegPiece
   | WindPiece
   | KickHorsePiece
-  | DecorPiece;
+  | DecorPiece
+  | PubPiece;
 
 export interface HoleDef {
   id: string;
@@ -529,4 +476,8 @@ export interface HoleDef {
   wallStyle?: WallStyle;
   /** What surrounds the hole (defaults by hole number). */
   scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
+  /** Pub course: which room this hole is in (defaults by hole number: 1-3 front, 4-6 bar, ...). Picks the room dressing. */
+  pubArea?: PubArea;
+  /** Pub: played outside (the beer garden), under the sky, instead of inside the room. */
+  outdoors?: boolean;
 }

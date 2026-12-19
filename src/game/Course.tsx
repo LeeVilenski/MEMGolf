@@ -28,8 +28,9 @@ import type {
   WallStyle,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
-import { Chaser, Dim, Shutter, Tube } from "./pub/PubPieces";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
+import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
+import { Clapper, Landlord } from "./pub/gardenPieces";
 import {
   adobeTexture,
   bandTexture,
@@ -94,7 +95,10 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
-import { ShowcaseContext } from "./showcase";
+import { ShowcaseContext, ThemeContext } from "./showcase";
+import { brassTexture, oakTexture } from "./pub/textures";
+import { Cat, Chalkboard, SleepingDog } from "./pub/Props";
+import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
@@ -108,7 +112,8 @@ const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
-  return useMemo(() => toonMap(bandTexture(SANDSTONE)), []);
+  const theme = useContext(ThemeContext);
+  return useMemo(() => (theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -276,12 +281,16 @@ function wallBox(w: number, h: number, l: number) {
 }
 
 const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Texture> = {
+  oak: oakTexture,
+  brass: brassTexture,
   planks: wallPlanksTexture,
   adobe: adobeTexture,
   stone: stoneTexture,
   sleepers: sleeperTexture,
   iron: ironTexture,
   spring: wallPlanksTexture,
+  brick: brickTexture,
+  hedge: hedgeTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -340,13 +349,13 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       </mesh>
     ));
   } else {
-    const cap = style === "adobe" || style === "stone";
+    const cap = style === "adobe" || style === "stone" || style === "brick";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
       <>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : "#8a7d6e")} castShadow>
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
@@ -438,7 +447,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
   const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse";
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "landlord" || style === "clapper";
   const [w, h, d] =
     piece.size ??
     (isWeed
@@ -451,7 +460,15 @@ function Mover({ piece }: { piece: MoverPiece }) {
             ? [1.25, 0.9, 0.55]
             : style === "stagecoach" || style === "hearse"
               ? [3.0, 1.1, 1.1]
-              : [1.1, 0.55, 0.8]);
+              : style === "dog"
+                ? [3.0, 0.8, 1.1]
+                : style === "cat"
+                  ? [1.4, 0.6, 0.7]
+                  : style === "landlord"
+                    ? [0.5, 1.9, 0.5]
+                    : style === "clapper"
+                      ? [0.22, 0.5, 0.22]
+                      : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
@@ -544,7 +561,15 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 ? "🐎 Run down by the stagecoach!"
                 : style === "hearse"
                   ? "⚰️ Run down by the hearse!"
-                  : "🐍 Rattlesnake!",
+                  : style === "dog"
+                    ? "🐕 Nudged by the pub dog!"
+                    : style === "cat"
+                      ? "🐈 The cat's in the way!"
+                      : style === "landlord"
+                        ? "🧹 Mind the mop!"
+                        : style === "clapper"
+                          ? "🔔 DING! Clanged by the bell"
+                          : "🐍 Rattlesnake!",
         );
   };
 
@@ -602,6 +627,14 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <StagecoachMesh w={w} h={h} />
               ) : style === "hearse" ? (
                 <HearseMesh w={w} h={h} />
+              ) : style === "dog" ? (
+                <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
+              ) : style === "cat" ? (
+                <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
+              ) : style === "landlord" ? (
+                <Landlord h={h} />
+              ) : style === "clapper" ? (
+                <Clapper h={h} pivot={[(piece.from[0] + piece.to[0]) / 2, Math.max(piece.from[1], piece.to[1]) + 1.7, (piece.from[2] + piece.to[2]) / 2]} />
               ) : (
                 <SnakeMesh w={w} />
               )}
@@ -1116,7 +1149,7 @@ function Post({ piece }: { piece: PostPiece }) {
       }
     >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
-      {piece.style === "cactus" ? (
+      {piece.hidden ? null : piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
       ) : isBumper ? (
         <group>
@@ -1458,6 +1491,12 @@ function Decor({ piece }: { piece: DecorPiece }) {
 }
 
 function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
+  const theme = useContext(ThemeContext);
+  if (theme === "pub") return <Chalkboard at={at} rotation={rotation} text={text} />;
+  return <WoodenSign at={at} rotation={rotation} text={text} />;
+}
+
+function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
   const board = useMemo(() => {
     const face = toonMap(signTexture(text));
     const wood = toon(PALETTE.woodDark);
@@ -1633,7 +1672,8 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
-  if (hole.noScenery) return [];
+  // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
+  if (hole.noScenery || hole.course === "pub") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -1821,6 +1861,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
   }, [hole]);
   return (
     <ShowcaseContext.Provider value={showcase}>
+    <ThemeContext.Provider value={hole.course}>
     <group>
       {!showcase && <Terrain hole={hole} around={around} />}
 
@@ -1868,14 +1909,9 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <KickHorse key={i} piece={p} />;
           case "wind":
             return <WindFans key={i} piece={p} />;
-          case "chaser":
-            return <Chaser key={i} piece={p} />;
-          case "shutter":
-            return <Shutter key={i} piece={p} />;
-          case "tube":
-            return <Tube key={i} piece={p} />;
-          case "dim":
-            return showcase ? null : <Dim key={i} piece={p} />;
+          default:
+            // The Pub's own pieces (cat flaps, poppers...).
+            return <PubPieceView key={i} piece={p} />;
         }
       })}
 
@@ -1888,6 +1924,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
       <TeeMat at={hole.tee} />
       <Cup at={hole.cup} />
     </group>
+    </ThemeContext.Provider>
     </ShowcaseContext.Provider>
   );
 }

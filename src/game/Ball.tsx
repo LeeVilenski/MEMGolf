@@ -423,6 +423,15 @@ export default function Ball({ player }: { player: number }) {
       play("whoosh");
     }
     if (event === "tunnelBack") g.showToast("Wrong way! Back up the shaft");
+    if (event === "slapped") {
+      play("knock", 0.9);
+      buzz(25);
+    }
+    if (event === "popped") {
+      play("boing", 1);
+      addShake(0.06);
+      buzz(20);
+    }
     if (event === "shot") {
       g.showToast("💥 Shot down!");
       play("bang", 0.6);

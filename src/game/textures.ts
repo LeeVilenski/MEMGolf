@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 const cache = new Map<string, THREE.Texture>();
 
-function canvasTexture(key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+export function canvasTexture(key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement("canvas");
