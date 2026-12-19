@@ -6,8 +6,9 @@ import type { HoleDef } from "../holes/types";
 import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
 import { GRAVITY_SCALE } from "../constants";
 import { cornerRule, type CornerEvent } from "./corner/rules";
+import { tubeEntry } from "./yard";
 
-export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute" | "web" | "burn" | Exclude<CornerEvent, null>;
+export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -405,6 +406,9 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
         return e;
       }
       if (e) clearImpact(st);
+    } else if (p.kind === "tube") {
+      // The yard of ale: into the funnel and away along the glass (Ball.tsx does the ride).
+      if (!ctx.riding && tubeEntry(p, b.translation(), b.linvel(), ctx.radius)) return "tube";
     }
   }
   return null;

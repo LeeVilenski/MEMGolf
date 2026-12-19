@@ -55,14 +55,16 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
       pits: (hole.pits ?? []).map((p) => p.map(([x, z]) => [x + ox, z + oz] as Vec2)),
     });
   };
+  // Out in the beer garden you can't see the holes indoors (and vice versa).
+  const sameSide = (h: HoleDef) => !!h.outdoors === !!here.outdoors;
   const prev = course[index - 1];
-  if (showable(prev)) {
+  if (showable(prev) && sameSide(prev)) {
     const b = fullBox(prev);
     // Behind us: its cup lined up with our tee, its far (north) edge a gap behind our south edge.
     place(prev, here.tee[0] - prev.cup[0], box.z2 + NEIGHBOUR_GAP - b.z1);
   }
   const next = course[index + 1];
-  if (showable(next)) {
+  if (showable(next) && sameSide(next)) {
     const b = fullBox(next);
     // Ahead: its tee lined up with our cup, its near (south) edge a gap beyond our north edge.
     place(next, here.cup[0] - next.tee[0], box.z1 - NEIGHBOUR_GAP - b.z2);

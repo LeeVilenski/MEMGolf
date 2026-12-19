@@ -24,6 +24,7 @@ function CobwebAt({ piece }: { piece: CobwebPiece }) {
   const hole = useGame((s) => s.hole);
   return <Cobweb piece={piece} index={hole.pieces.indexOf(piece)} />;
 }
+import { Chaser, Dim, Shutter, Tube } from "./gardenPieces";
 
 /** The cat flap: a hinged flap in a frame, swinging on the physics clock (the same one the rules use). */
 function CatFlap({ piece }: { piece: CatFlapPiece }) {
@@ -127,6 +128,14 @@ export function PubPieceView({ piece }: { piece: PubPiece }) {
       return <Slick piece={piece} />;
     case "cobweb":
       return <CobwebAt piece={piece} />;
+    case "chaser":
+      return <Chaser piece={piece} />;
+    case "shutter":
+      return <Shutter piece={piece} />;
+    case "tube":
+      return <Tube piece={piece} />;
+    case "dim":
+      return <Dim piece={piece} />;
   }
   return null;
 }

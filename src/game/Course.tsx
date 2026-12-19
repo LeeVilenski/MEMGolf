@@ -29,6 +29,8 @@ import type {
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
+import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
+import { Clapper, Landlord } from "./pub/gardenPieces";
 import {
   adobeTexture,
   bandTexture,
@@ -303,6 +305,8 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   iron: ironTexture,
   spring: wallPlanksTexture,
   cushion: wallPlanksTexture,
+  brick: brickTexture,
+  hedge: hedgeTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -363,13 +367,13 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       </mesh>
     ));
   } else {
-    const cap = style === "adobe" || style === "stone";
+    const cap = style === "adobe" || style === "stone" || style === "brick";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
       <>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : "#8a7d6e")} castShadow>
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
@@ -463,7 +467,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isBarrel = style === "barrel";
   const isWeed = style === "tumbleweed" || isBarrel;
   const isCloth = style === "barcloth";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || isCloth;
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
     (style === "mouse" || isBarrel
@@ -482,7 +486,11 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 ? [3.0, 0.8, 1.1]
                 : style === "cat"
                   ? [1.4, 0.6, 0.7]
-                  : [1.1, 0.55, 0.8]);
+                  : style === "landlord"
+                    ? [0.5, 1.9, 0.5]
+                    : style === "clapper"
+                      ? [0.22, 0.5, 0.22]
+                      : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
@@ -594,7 +602,11 @@ function Mover({ piece }: { piece: MoverPiece }) {
                     ? "🐕 Nudged by the pub dog!"
                     : style === "cat"
                       ? "🐈 The cat's in the way!"
-                      : "🐍 Rattlesnake!",
+                      : style === "landlord"
+                        ? "🧹 Mind the mop!"
+                        : style === "clapper"
+                          ? "🔔 DING! Clanged by the bell"
+                          : "🐍 Rattlesnake!",
         );
   };
 
@@ -673,6 +685,10 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
+              ) : style === "landlord" ? (
+                <Landlord h={h} />
+              ) : style === "clapper" ? (
+                <Clapper h={h} pivot={[(piece.from[0] + piece.to[0]) / 2, Math.max(piece.from[1], piece.to[1]) + 1.7, (piece.from[2] + piece.to[2]) / 2]} />
               ) : (
                 <SnakeMesh w={w} />
               )}

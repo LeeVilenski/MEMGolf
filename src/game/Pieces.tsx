@@ -54,6 +54,8 @@ import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
+import { washerTexture } from "./pub/gardenPieces";
+import { lawnTexture } from "./pub/gardenTextures";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
@@ -398,6 +400,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "maple") topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(mapleTexture(), 0.5, 0.5), 0.5), roughness: 0.25, metalness: 0.05 });
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
@@ -414,6 +417,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const friction = surface === "water" ? 0.3 : FELT.friction;
   const bunkerMat = useMemo(
     () => new THREE.MeshToonMaterial({ map: repeated(sandTexture(), 2, 2), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
+    [side],
+  );
+
+  const washerMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: washerTexture(), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
     [side],
   );
 
@@ -441,7 +449,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
         <mesh geometry={geom} material={mats} receiveShadow castShadow />
       )}
       {bowls.map((g, i) => (
-        <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
+        <mesh key={i} geometry={g} material={bunkers[i].look === "glasswasher" ? washerMat : bunkerMat} receiveShadow />
       ))}
       {hasCup && (
         <>

@@ -32,6 +32,8 @@ export interface BallRuntime extends RuleState {
     toast?: string;
     sound?: import("./sfx").Sfx;
   };
+  /** Riding the yard of ale: `s` units along it, going in at `speed`, on the way back out if `back`. */
+  tube?: { s: number; speed: number; back: boolean };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   /** Rolling down a table's ball return: how far along it, and which one. */
   chute?: { d: number; piece: Extract<Piece, { kind: "chute" }> };

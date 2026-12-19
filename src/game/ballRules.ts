@@ -87,6 +87,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   baize: 0.75,
   maple: 0.3,
   steel: 0.8,
+  lawn: 1.25,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -391,6 +392,15 @@ export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: numbe
   if (y >= OUT_OF_BOUNDS_Y || inCupHole(hole, { x, y, z }, r)) return false;
   const g = courseBelow(hole, x, z, y);
   return g === null || g < y - r - 0.25;
+}
+
+/**
+ * Hopping over a bunker dug into a ground-level floor: the ground there has
+ * been dug away, so a ball in the air above the bowl isn't on the desert.
+ */
+function overSunkenCourse(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+  return g !== null && g < GROUND_Y - 0.01;
 }
 
 /** Is there any course surface at all under (x, z)? */
@@ -1143,7 +1153,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   // Off the course and onto the desert: out of bounds. That includes the
   // desert underneath a raised floor (inside its plinth), which is still
   // "over" the course but nowhere near its surface.
-  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z)) return "desert";
+  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z) && !overSunkenCourse(hole, pos, r))
+    return "desert";
   return event;
 }
 

@@ -23,6 +23,7 @@ import { chuteAtPocket, chuteExit, onFlap } from "../pub/rules";
 import { ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
+import { tubeExit } from "../pub/yard";
 
 type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World }; Ball: new (r: number) => unknown };
 type Body = ReturnType<World["getRigidBody"]>;
@@ -176,6 +177,16 @@ export function simulate(
         }
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      // The yard of ale: straight to the end of it (or back out, out of bounds).
+      if (ev === "tube") {
+        const tube = hole.pieces.find((p) => p.kind === "tube");
+        const v = b.linvel();
+        const o = tube && tube.kind === "tube" ? tubeExit(tube, Math.hypot(v.x, v.z), extras.radius) : { back: true as const };
+        if (o.back) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+        b.setTranslation(o.pos, true);
+        b.setLinvel(o.vel, true);
+        b.setAngvel({ x: o.vel.z / extras.radius, y: 0, z: -o.vel.x / extras.radius }, true);
+      }
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();

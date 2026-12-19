@@ -24,7 +24,7 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * "maple" (the polished skittle alley) is fast as glass.
  */
 /** "bar": polished mahogany (a touch quicker than felt); "driptray": a steel grille; "towel": a bar towel (slow). */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel";
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel" | "lawn";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -142,6 +142,8 @@ export interface SandPiece {
   /** Half-widths (x, z) of the ellipse. */
   radii: Vec2;
   rotation?: number;
+  /** What it looks like: a sand bunker (default) or the Pub's glass washer run-off. */
+  look?: "sand" | "glasswasher";
   /**
    * How deep the bunker is dug into the floor (a smooth bowl). Default 0.14;
    * 0 = a flat patch of sand (e.g. where the grass has worn away).
@@ -221,7 +223,7 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge";
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
@@ -232,7 +234,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -540,4 +542,6 @@ export interface HoleDef {
   scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
   /** Pub course: which room this hole is in (defaults by hole number: 1-3 front, 4-6 bar, ...). Picks the room dressing. */
   pubArea?: PubArea;
+  /** Pub: played outside (the beer garden), under the sky, instead of inside the room. */
+  outdoors?: boolean;
 }
