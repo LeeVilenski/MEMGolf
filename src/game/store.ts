@@ -213,6 +213,7 @@ export const useGame = create<GameState>((set, get) => {
     const hole = s.course[index];
     const balls = freshBalls(hole, s.players.length);
     clearTrails();
+    gameRefs.websBurnt.clear();
     const first = order[0];
     balls[first].teed = true;
     return {
@@ -409,6 +410,8 @@ export const useGame = create<GameState>((set, get) => {
       const cupPull = s.cupPull.slice();
       cupPull[s.current] = 1;
       const turnId = s.turnId + 1;
+      // The spiders spin their webs back between turns.
+      gameRefs.websBurnt.clear();
       // Crates come back after every shot.
       const crates = s.crates.map((c) => (!c.available && c.respawnTurn <= turnId ? { ...c, available: true } : c));
       set({
@@ -466,7 +469,7 @@ export const useGame = create<GameState>((set, get) => {
       const c = s.crates[index];
       if (!c || !c.available) return;
       if (s.inventory[player].length >= MAX_CARRIED) return; // pockets full: leave it for someone else
-      const kind = crateKind(c.kind, s.players.length === 1);
+      const kind = crateKind(c.kind, s.players.length === 1, c.keep);
       const inventory = s.inventory.map((r) => r.slice());
       inventory[player].push(kind);
       const crates = s.crates.slice();

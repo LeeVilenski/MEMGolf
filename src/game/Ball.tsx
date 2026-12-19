@@ -21,7 +21,7 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { chuteAt, chuteAtPocket, chuteExit } from "./pub/rules";
+import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
 import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
@@ -431,6 +431,9 @@ export default function Ball({ player }: { player: number }) {
         nearBall,
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
+        charged: !!g.effects[player]?.charged,
+        burnt: gameRefs.websBurnt,
+        burn: (i) => void gameRefs.websBurnt.add(i),
       },
       delta,
     );
@@ -557,6 +560,15 @@ export default function Ball({ player }: { player: number }) {
       rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
       return;
     }
+    if (event === "web" && isShooter) {
+      g.showToast("🕸️ Stuck in a cobweb!");
+      play("thud", 0.3);
+    }
+    if (event === "burn") {
+      g.showToast("⚡ Burnt through the cobweb!");
+      play("bang", 0.35);
+      addShake(0.08);
+    }
     if (event === "pad") {
       g.showToast("🦘 Boing!");
       play("boing");
@@ -586,7 +598,7 @@ export default function Ball({ player }: { player: number }) {
       if (rt.restTimer > REST_TIME || stuck) {
         // Stopped somewhere that isn't the course (inside a raised floor's
         // plinth, on top of a wall or a building...): out of bounds, not a lie.
-        if (!onCourseSurface(hole, pos, radius)) {
+        if (!onCourseSurface(hole, pos, radius) && !onFlap(hole, pos, radius, gameRefs.physTime)) {
           play("thud", 0.6);
           sendBack("Out of bounds");
           return;

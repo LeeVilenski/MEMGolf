@@ -49,6 +49,7 @@ import {
 import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
 import { ThemeContext } from "./showcase";
 import { mapleTexture } from "./pub/corner/textures";
+import { cellarWallTexture, cupboardTexture, steelTexture } from "./pub/cellarTextures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
@@ -301,7 +302,18 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3)
  */
 export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [number, number, number]; bunkers?: SandPiece[] }) {
   const [cx, cy, cz] = piece.center;
-  const side = useSandstone();
+  const panelled = useSandstone();
+  // Raised cellar steps are stone all the way down; steel kitchen counters stand on cupboards.
+  const pubSide = useMemo(
+    () =>
+      piece.surface === "stone" && cy > 0.05
+        ? toonMap(repeated(cellarWallTexture(), 0.5, 0.5), "#cfc8bb")
+        : piece.surface === "steel"
+          ? toonMap(repeated(cupboardTexture(), 1.25, 1.25))
+          : null,
+    [piece.surface, cy],
+  );
+  const side = pubSide ?? panelled;
   const hasCup = containsCup(piece, cup);
   const outline = useMemo(() => floorOutline(piece), [piece]);
   const surface = piece.surface ?? "felt";
@@ -387,6 +399,8 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
+    else if (surface === "steel")
+      topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Furniture has wooden edges, not a sandstone plinth.
     const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : PALETTE.woodDark, gradientMap }) : side;
@@ -574,7 +588,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
-    if (!rock && piece.style !== "brass") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    if (!rock && piece.style !== "brass" && piece.style !== "steel") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     return {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
@@ -589,8 +603,11 @@ export function Path({ piece }: { piece: PathPiece }) {
       legs,
     };
   }, [piece]);
-  const mat =
-    piece.style === "felt"
+  const steelMat = useMemo(() => new THREE.MeshStandardMaterial({ map: repeated(steelTexture(), 1, 0.5), metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide }), []);
+  const steel = piece.style === "steel";
+  const mat = steel
+    ? steelMat
+    : piece.style === "felt"
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
       : piece.style === "rock"
         ? surfaceMaterial("ledge", ledgeTexture)
@@ -622,8 +639,8 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : lipMat} castShadow receiveShadow />
-        {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : steel ? steelMat : lipMat} castShadow receiveShadow />
+        {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {
         const h = p.y - 0.16 - DESERT_Y;

@@ -102,6 +102,7 @@ import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
+import { CRITTER_SIZE, GasFlare, MouseMesh } from "./pub/CellarPieces";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
@@ -236,6 +237,12 @@ function Strip({ piece }: { piece: StripPiece }) {
     m.side = THREE.DoubleSide;
     return m;
   }, []);
+  if (piece.style === "hidden")
+    return (
+      <RigidBody type="fixed" colliders={false} {...FELT}>
+        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
+      </RigidBody>
+    );
   return (
     <>
       {!plank && !piece.hidden && <RampBase piece={piece} />}
@@ -453,12 +460,15 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const weed = useRef<THREE.Group>(null);
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
-  const isWeed = style === "tumbleweed";
+  const isBarrel = style === "barrel";
+  const isWeed = style === "tumbleweed" || isBarrel;
   const isCloth = style === "barcloth";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || isCloth;
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || isCloth;
   const [w, h, d] =
     piece.size ??
-    (isWeed
+    (style === "mouse" || isBarrel
+      ? CRITTER_SIZE[style]
+      : isWeed
       ? [0.9, 0.9, 0.9]
       : style === "scorpion"
         ? SCORPION_SIZE
@@ -560,12 +570,12 @@ function Mover({ piece }: { piece: MoverPiece }) {
       if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
       return;
     }
-    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
     }
-    if (isCritter && b === gameRefs.ball) useGame
+    if ((isCritter || isBarrel) && b === gameRefs.ball) useGame
         .getState()
         .showToast(
           style === "scorpion"
@@ -576,6 +586,10 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 ? "🐎 Run down by the stagecoach!"
                 : style === "hearse"
                   ? "⚰️ Run down by the hearse!"
+                  : style === "mouse"
+                    ? "🐭 Squeak! A mouse ran into you"
+                  : isBarrel
+                    ? "🛢️ Flattened by a rolling barrel!"
                   : style === "dog"
                     ? "🐕 Nudged by the pub dog!"
                     : style === "cat"
@@ -602,7 +616,18 @@ function Mover({ piece }: { piece: MoverPiece }) {
         {...BUMPER}
         onCollisionEnter={({ other }) => knock(other as { rigidBody?: RapierRigidBody })}
       >
-        {isWeed ? (
+        {isBarrel ? (
+          <>
+            <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
+            <group ref={weed}>
+              <group quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), rollAxis.clone().normalize())}>
+                <group position={[0, -w * 0.55, 0]}>
+                  <BarrelMesh radius={w / 2 - 0.03} height={w * 1.1} seed={3} />
+                </group>
+              </group>
+            </group>
+          </>
+        ) : isWeed ? (
           <>
             <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
             <group ref={weed}>
@@ -640,6 +665,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <StagecoachMesh w={w} h={h} />
               ) : style === "hearse" ? (
                 <HearseMesh w={w} h={h} />
+              ) : style === "mouse" ? (
+                <MouseMesh w={w} />
               ) : style === "dog" ? (
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
@@ -1923,7 +1950,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "kickhorse":
             return <KickHorse key={i} piece={p} />;
           case "wind":
-            return <WindFans key={i} piece={p} />;
+            return p.look === "flame" ? <GasFlare key={i} piece={p} /> : <WindFans key={i} piece={p} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).
             return <PubPieceView key={i} piece={p} />;

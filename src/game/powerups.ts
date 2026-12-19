@@ -76,8 +76,8 @@ const SOLO_SWAP: Partial<Record<PowerUpId, PowerUpId>> = {
 };
 
 /** What a crate gives in this game (fixed per crate, never random). */
-export function crateKind(kind: PowerUpId, solo: boolean): PowerUpId {
-  return (solo && SOLO_SWAP[kind]) || kind;
+export function crateKind(kind: PowerUpId, solo: boolean, keep = false): PowerUpId {
+  return (solo && !keep && SOLO_SWAP[kind]) || kind;
 }
 
 /** A fixed power-up for crate `i` of a hole: the same every time you play it. */
@@ -101,6 +101,8 @@ export interface Crate {
   kind: PowerUpId;
   /** Turn number when it reappears after being collected. */
   respawnTurn: number;
+  /** Holds the same power-up in a solo game too (it's a puzzle piece, like Cobwebs' Lightning). */
+  keep?: boolean;
 }
 
 /**
@@ -109,7 +111,7 @@ export interface Crate {
  * (and the same every time you play the hole).
  */
 export function cratesFor(hole: HoleDef): Crate[] {
-  const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0 }));
+  const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0, keep: f.keep }));
   if (hole.powerups)
     return [...fixed, ...hole.powerups.map((at, i) => ({ at, kind: fixedKind(hole, i), available: true, respawnTurn: 0 }))];
 

@@ -7,6 +7,7 @@
 // lies beyond the cup (its tee near our cup), the way you'd walk a real course.
 import type { HoleDef, Vec2, Vec3 } from "./holes/types";
 import { holeBox } from "./Course";
+import { pubAreaOf } from "./pub/time";
 
 /** Gap of open desert between the hole being played and its neighbours. */
 export const NEIGHBOUR_GAP = 7;
@@ -34,7 +35,9 @@ function fullBox(hole: HoleDef) {
   return b;
 }
 
-const showable = (h: HoleDef | undefined): h is HoleDef => !!h && h.setting !== "mine";
+// The Pub's cellar and kitchen are rooms of their own: no holes next door, and they aren't seen from the bar.
+const showable = (h: HoleDef | undefined): h is HoleDef =>
+  !!h && h.setting !== "mine" && !(h.course === "pub" && (h.pubArea ?? pubAreaOf(h.number)) === "cellar");
 
 export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const here = course[index];
