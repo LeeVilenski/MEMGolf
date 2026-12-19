@@ -77,6 +77,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   stone: 1.05,
   oak: 0.85,
   slick: 0.2,
+  baize: 0.75,
 };
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
@@ -234,6 +235,7 @@ export function stripRise(p: StripPiece, t: number) {
 /** Height of the playing surface of one piece at (x, z), or null if not over it. */
 export function surfaceOf(p: Piece, x: number, z: number): number | null {
   if (p.kind === "floor") {
+    if (p.holes) for (const [hx, hz, hr] of p.holes) if ((x - hx) ** 2 + (z - hz) ** 2 < hr * hr) return null;
     if (p.shape) return pointInPoly(p.shape, x, z) ? p.center[1] : null;
     if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return p.center[1];
     return null;
@@ -455,10 +457,15 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
 /** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
 export const SPRING_KICK = 1.8;
 
-/** Up against a springy rubber rail? */
-export function onSpringWall(hole: HoleDef, x: number, z: number, r: number) {
+/** Cushion speed: a pool table cushion's extra kick (much gentler than a spring rail). */
+export const CUSHION_KICK = 0.35;
+/** How much of its into-the-cushion speed a ball keeps off a pool table cushion. */
+export const CUSHION_RESTITUTION = 0.86;
+
+/** Up against a springy rubber rail (or, with `style`, a pool table cushion)? */
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number, style: "spring" | "cushion" = "spring") {
   for (const p of hole.pieces) {
-    if (p.kind !== "wall" || p.style !== "spring") continue;
+    if (p.kind !== "wall" || p.style !== style) continue;
     const [x1, z1] = p.from;
     const dx = p.to[0] - x1;
     const dz = p.to[1] - z1;
@@ -649,7 +656,14 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   const e = lipped ? 0.3 : WALL_RESTITUTION;
   // A springy rubber rail fires it back out harder than it came in.
   const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
-  const out = spring ? Math.max(outNow, -vn * 1.05 + SPRING_KICK) : outNow > -vn * 1.05 ? outNow : -vn * e;
+  const cushion = !lipped && !spring && onSpringWall(ctx.hole, p.x, p.z, ctx.radius, "cushion");
+  const out = spring
+    ? Math.max(outNow, -vn * 1.05 + SPRING_KICK)
+    : cushion
+      ? Math.max(outNow, -vn * CUSHION_RESTITUTION + CUSHION_KICK)
+      : outNow > -vn * 1.05
+        ? outNow
+        : -vn * e;
   const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
@@ -726,7 +740,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       let surfaceK = 0;
       for (const p of hole.pieces) {
         if (p.kind !== "floor" || !p.surface) continue;
-        const k = SURFACE_RESISTANCE[p.surface];
+        const k = p.roll ?? SURFACE_RESISTANCE[p.surface];
         if (k === undefined) continue;
         const y = surfaceOf(p, pos.x, pos.z);
         if (y !== null && Math.abs(y - ground) < 0.03) surfaceK = k;
@@ -1185,3 +1199,4 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
     vel: { x: vx, y: 0, z: vz },
   };
 }
+

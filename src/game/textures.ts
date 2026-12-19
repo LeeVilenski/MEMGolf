@@ -914,3 +914,22 @@ export function dirtTexture() {
     }
   });
 }
+
+/** Pool / snooker table cloth: a fine nap with faint brushing lines (one repeat = 2 units). */
+export function baizeTexture(colour: string) {
+  return canvasTexture(`baize${colour}`, 128, 128, (ctx) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 128, 128);
+    const rand = rng(colour.length * 977 + colour.charCodeAt(1) * 31);
+    // Nap: tiny speckles, lighter and darker.
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.07)";
+      ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 2, 1);
+    }
+    // Brush strokes down the table.
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = "rgba(255,255,255,0.025)";
+      ctx.fillRect(rand() * 128, 0, 3 + rand() * 6, 128);
+    }
+  });
+}

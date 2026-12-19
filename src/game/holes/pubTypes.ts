@@ -53,4 +53,118 @@ export interface PopperPiece {
   style?: "brass";
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece;
+// ——— the games room (holes 7–9) ———
+
+/**
+ * A pocket in a pool or snooker table: a round hole in the cloth (cut in the
+ * floor it lies on). A ball that drops into it is out of bounds, unless the
+ * pocket is `open`, when it just falls through (into a chute underneath).
+ */
+export interface PocketPiece {
+  kind: "pocket";
+  /** Centre of the hole, at the height of the cloth. */
+  at: Vec3;
+  radius: number;
+  open?: boolean;
+  /** Draw a lamp-lit brass ring round it (the one to aim for). */
+  lit?: boolean;
+}
+
+/** A pool or snooker ball, too heavy to shift: the golf ball bounces off it. */
+export interface PoolBallPiece {
+  kind: "poolball";
+  /** Centre of the ball. */
+  at: Vec3;
+  radius: number;
+  colour: string;
+  /** Striped ball (white with a band of `colour`). */
+  stripe?: boolean;
+  /** Number on its spot (pool balls). */
+  number?: number;
+}
+
+/**
+ * A regular lining up a shot with his cue. Every `period` seconds he strikes:
+ * a moving ball that's crossing the chalk mark at the cue tip (`spot`) then is
+ * fired along `dir` at `speed`. Catch the tip off-centre and the shot goes off
+ * line. His elbow draws back for `tell` seconds first.
+ */
+export interface CuePiece {
+  kind: "cue";
+  /** The chalk mark the tip strikes, on the cloth. */
+  spot: Vec3;
+  /** Which way the cue fires (x, z). */
+  dir: Vec2;
+  speed: number;
+  period: number;
+  phase?: number;
+  /** How many radians a ball 0.1 off the centre of the tip is sent off line (beyond the tip's sweet spot). Default 0.25. */
+  spin?: number;
+  /** Where his feet are (he's a giant: he stands on the pub floor at this x, z). */
+  stand: Vec2;
+  /** Height of the pub floor he stands on. */
+  floorY: number;
+}
+
+/**
+ * A pool table's woodwork (rails, legs or cabinet, pocket nets) around a
+ * cloth floor of its own. Purely visual, except that a `cabinet` table is a
+ * solid box down to the floor (you can't roll under it), see-through while a
+ * ball is inside it.
+ */
+export interface TablePiece {
+  kind: "table";
+  /** Cloth rectangle (x1, z1, x2, z2), and the cloth's height. */
+  rect: [number, number, number, number];
+  y: number;
+  /** Height of the floor it stands on. */
+  floorY: number;
+  /** Width of the wooden rail outside the cushions. */
+  rail: number;
+  pockets: Vec2[];
+  colour: string;
+  cabinet?: boolean;
+  /** Ball-return slot in the cabinet's end, (x, z) on the floor. */
+  slot?: Vec2;
+  /** Hang green lampshades this far above the cloth (0 / omitted: none). */
+  lamp?: number;
+  /** "snooker": a bigger, darker table with a baulk line and D. */
+  style?: "pool" | "snooker";
+}
+
+/**
+ * A ball-return chute hidden inside a table: drop into the pocket at
+ * `entrance` and the ball rolls along `points` (inside the table, which goes
+ * see-through), then out of the end at `exitSpeed`.
+ */
+export interface ChutePiece {
+  kind: "chute";
+  /** The pocket it starts under (centre of the hole, at cloth height). */
+  entrance: Vec3;
+  radius: number;
+  /** Ball-centre line through the chute; the last point is where it comes out. */
+  points: Vec3[];
+  /** How fast it runs down the chute (units/s). */
+  speed?: number;
+  /** Speed it leaves the end at, along the chute's last leg. */
+  exitSpeed: number;
+}
+
+/** The pub dog, lying down. Its tail sweeps back and forth across `sweep` radians. */
+export interface DogPiece {
+  kind: "dog";
+  at: Vec3;
+  /** Way its nose points (radians about y, 0 = towards -z). */
+  facing: number;
+  /** Tail length (it reaches this far from the dog's rump). */
+  tail: number;
+  sweep: number;
+  /** Which way the tail points at rest, relative to the nose (radians, default π: straight back). */
+  tailBase?: number;
+  period: number;
+  phase?: number;
+  /** Dog size (1 = pub scale, a big dog to a golf ball). */
+  scale?: number;
+}
+
+export type PubPiece = CatFlapPiece | PopperPiece | PocketPiece | PoolBallPiece | CuePiece | TablePiece | DogPiece | ChutePiece;

@@ -21,6 +21,7 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
+import { chuteAt, chuteAtPocket, chuteExit } from "./pub/rules";
 import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
@@ -82,6 +83,30 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     b.setTranslation({ x: hole.cup[0], y: hole.cup[1] - radius * 1.2, z: hole.cup[2] }, true);
     b.setLinvel({ x: 0, y: -1.5, z: 0 }, true);
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    clearImpact(rt);
+  }
+}
+
+/** Rolling down the ball return inside a table: along the chute's line, then out of the end. */
+function rideChute(b: RapierRigidBody, rt: ReturnType<typeof runtime>, radius: number, dt: number) {
+  const c = rt.chute!;
+  const speed = c.piece.speed ?? 3;
+  const prev = chuteAt(c.piece, c.d);
+  c.d += speed * dt;
+  const p = chuteAt(c.piece, c.d);
+  b.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
+  const vx = (p.x - prev.x) / dt;
+  const vy = (p.y - prev.y) / dt;
+  const vz = (p.z - prev.z) / dt;
+  b.setLinvel({ x: vx, y: vy, z: vz }, true);
+  b.setAngvel({ x: vz / radius, y: 0, z: -vx / radius }, true);
+  if (p.done) {
+    const e = chuteExit(c.piece);
+    rt.chute = undefined;
+    b.setTranslation(e.pos, true);
+    b.setLinvel(e.vel, true);
+    b.setAngvel({ x: e.vel.z / radius, y: 0, z: -e.vel.x / radius }, true);
+    rt.air = 0.2;
     clearImpact(rt);
   }
 }
@@ -232,6 +257,7 @@ export default function Ball({ player }: { player: number }) {
     rt.moving = false;
     rt.cannon = undefined;
     rt.pour = undefined;
+    rt.chute = undefined;
     holedAt.current = null;
     placeAt(b, PARKED);
     b.setEnabled(false);
@@ -349,12 +375,19 @@ export default function Ball({ player }: { player: number }) {
       rt.air = 0;
       rt.cannon = undefined;
       rt.pour = undefined;
+      rt.chute = undefined;
       clearImpact(rt);
     };
 
     // Inside the giant gun: loading, then flying in a huge arc into the cup.
     if (rt.pour) {
       pourOut(b, rt, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      return;
+    }
+    if (rt.chute) {
+      rideChute(b, rt, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
       return;
@@ -401,6 +434,27 @@ export default function Ball({ player }: { player: number }) {
       buzz(30);
       sendBack("Out of bounds");
       return;
+    }
+    if (event === "pocket") {
+      play("thud");
+      buzz(30);
+      sendBack("Pocketed! Out of bounds");
+      return;
+    }
+    if (event === "chute") {
+      const ch = chuteAtPocket(hole, pos.x, pos.z);
+      if (ch) {
+        rt.chute = { d: 0, piece: ch };
+        g.showToast("🎱 Down the ball return!");
+        play("whoosh", 0.7);
+        return;
+      }
+    }
+    if (event === "cue") {
+      g.showToast("🎱 Struck by the cue!");
+      play("bang", 0.35);
+      addShake(0.08);
+      buzz(25);
     }
     if (event === "tunnel") {
       g.showToast("Down the mine shaft!");

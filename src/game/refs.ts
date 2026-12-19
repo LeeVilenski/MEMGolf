@@ -1,5 +1,6 @@
 import type { RapierRigidBody } from "@react-three/rapier";
 import type { RuleState } from "./ballRules";
+import type { Piece } from "./holes/types";
 import { BALL_RADIUS } from "./constants";
 
 /** Per-ball runtime bookkeeping (changes every physics step, so kept out of React state). */
@@ -27,6 +28,8 @@ export interface BallRuntime extends RuleState {
     kick?: boolean;
   };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
+  /** Rolling down a table's ball return: how far along it, and which one. */
+  chute?: { d: number; piece: Extract<Piece, { kind: "chute" }> };
   pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
 }
 

@@ -5,7 +5,7 @@
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
 import type { PubPiece } from "./pubTypes";
-export type { CatFlapPiece, PopperPiece, PubPiece } from "./pubTypes";
+export type { CatFlapPiece, PopperPiece, PubPiece, PocketPiece, PoolBallPiece, CuePiece, TablePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
@@ -21,7 +21,7 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
  * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
  */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick";
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "baize";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -34,6 +34,18 @@ export interface FloorPiece {
    * (a graveyard's paths): it rolls a little slower than felt.
    */
   surface?: "felt" | "water" | "boards" | "dirt" | PubSurface;
+  /**
+   * Rolling resistance relative to felt (1 = felt). A pool table's cloth is
+   * quicker than felt (about 0.75), a snooker table's a touch slower.
+   */
+  roll?: number;
+  /**
+   * How deep the floor is drawn (a slab this thick) instead of a solid plinth
+   * all the way down to the ground. For tops of furniture with their own legs.
+   */
+  thickness?: number;
+  /** Round holes right through the floor (x, z, radius): pockets. A ball over one has nothing under it. */
+  holes?: [number, number, number][];
   /**
    * Optional outline (x, z points, either winding) for non-rectangular floors.
    * `center`/`size` should still give its bounding box.
@@ -178,7 +190,8 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion";
+/** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
 export interface MoverPiece {

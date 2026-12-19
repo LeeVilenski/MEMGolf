@@ -1,11 +1,11 @@
 // Ball rules for the Pub's own pieces. stepBallRules calls stepPubRules once a
 // physics step for a ball on a Pub hole; anything that changes the ball's
 // velocity must call clearImpact so the wall-knock check doesn't undo it.
-import type { CatFlapPiece, PopperPiece } from "../holes/pubTypes";
+import type { CatFlapPiece, ChutePiece, CuePiece, PocketPiece, PopperPiece } from "../holes/pubTypes";
 import { clearImpact, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
 import { GRAVITY_SCALE } from "../constants";
 
-export type PubRuleEvent = "slapped" | "popped";
+export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute";
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -79,6 +79,124 @@ function popper(p: PopperPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRu
   return "popped";
 }
 
+// ——— the games room: pockets, the regular's cue, the ball return ———
+
+/** Pockets draw in a ball rolling within this many pocket radii of their centre... */
+export const POCKET_PULL_REACH = 2;
+/** ...this hard (units/s², at the centre). */
+export const POCKET_PULL = 6;
+
+/** How long a cue's jab lasts (seconds): a ball on the chalk mark in that time is struck. */
+export const CUE_STRIKE = 0.2;
+/** How far either side of the cue's line still counts as square on the tip. */
+export const CUE_SWEET = 0.14;
+
+/**
+ * Where a cue is in its stroke at physics time t: `draw` 0..1 as the elbow
+ * draws back (the tell), negative as it punches through and recovers, and
+ * `striking` while the tip is through the mark.
+ */
+export function cueAt(p: CuePiece, t: number) {
+  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
+  const s = u * p.period;
+  const tell = Math.min(1.1, p.period * 0.4);
+  const striking = s < CUE_STRIKE;
+  let draw = 0;
+  if (s > p.period - tell) draw = (s - (p.period - tell)) / tell;
+  else if (striking) draw = -(s / CUE_STRIKE);
+  else if (s < CUE_STRIKE + 0.5) draw = -(1 - (s - CUE_STRIKE) / 0.5);
+  return { draw, striking, untilStrike: p.period - s };
+}
+
+/** A pocket: its jaws funnel a nearby ball in; drop in and you're out (unless it's open). */
+function pocket(p: PocketPiece, b: RuleBody, ctx: RuleCtx, dt: number): PubRuleEvent | null {
+  const pos = b.translation();
+  const r = ctx.radius;
+  const pdx = p.at[0] - pos.x;
+  const pdz = p.at[2] - pos.z;
+  const pd = Math.hypot(pdx, pdz);
+  const reach = p.radius * POCKET_PULL_REACH;
+  const v = b.linvel();
+  // (Only a rolling ball: one that has come to rest by the jaws stays put.)
+  if (pd < reach && pd > 1e-4 && Math.abs(pos.y - r - p.at[1]) < 0.05 && Math.hypot(v.x, v.z) > 0.3) {
+    const w = 1 - pd / reach;
+    const a = (POCKET_PULL * w * dt) / pd;
+    b.setLinvel({ x: v.x + pdx * a, y: v.y, z: v.z + pdz * a }, true);
+  }
+  if (p.open) return null;
+  if (pd < p.radius && pos.y < p.at[1] - r * 0.4 && pos.y > p.at[1] - 1.5) return "pocket";
+  return null;
+}
+
+/** The regular's cue: cross the chalk mark as he strikes and you're fired up the table. */
+function cue(p: CuePiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRuleEvent | null {
+  if (st.shotCooldown > 0 || !cueAt(p, ctx.time).striking) return null;
+  const pos = b.translation();
+  const r = ctx.radius;
+  const l = Math.hypot(p.dir[0], p.dir[1]) || 1;
+  const ux = p.dir[0] / l;
+  const uz = p.dir[1] / l;
+  const along = (pos.x - p.spot[0]) * ux + (pos.z - p.spot[2]) * uz;
+  const side = -(pos.x - p.spot[0]) * uz + (pos.z - p.spot[2]) * ux;
+  if (Math.abs(along) > 0.36 || Math.abs(side) > 0.3 || Math.abs(pos.y - r - p.spot[1]) > 0.12) return null;
+  const v = b.linvel();
+  if (Math.hypot(v.x, v.z) < 0.25) return null; // he only plays a moving ball
+  // Square on the tip, it goes dead straight; catch the edge of it and it's sent off line.
+  const off = Math.sign(side) * Math.max(0, Math.abs(side) - CUE_SWEET);
+  const a = Math.atan2(uz, ux) - (off / 0.1) * (p.spin ?? 0.25);
+  const nx = Math.cos(a) * p.speed;
+  const nz = Math.sin(a) * p.speed;
+  b.setTranslation({ x: pos.x - along * ux, y: pos.y, z: pos.z - along * uz }, true);
+  b.setLinvel({ x: nx, y: 0, z: nz }, true);
+  b.setAngvel({ x: nz / r, y: 0, z: -nx / r }, true);
+  st.shotCooldown = 0.6;
+  clearImpact(st);
+  return "cue";
+}
+
+/** Dropped into a pocket with a ball return under it? */
+function chute(p: ChutePiece, b: RuleBody, ctx: RuleCtx): PubRuleEvent | null {
+  const pos = b.translation();
+  const [ex, ey, ez] = p.entrance;
+  if ((pos.x - ex) ** 2 + (pos.z - ez) ** 2 < p.radius * p.radius && pos.y < ey - ctx.radius * 0.3 && pos.y > ey - 1) return "chute";
+  return null;
+}
+
+/** The chute whose pocket the ball at (x, z) has just dropped into. */
+export function chuteAtPocket(hole: RuleCtx["hole"], x: number, z: number) {
+  for (const p of hole.pieces) if (p.kind === "chute" && Math.hypot(x - p.entrance[0], z - p.entrance[2]) < p.radius + 0.2) return p;
+  return undefined;
+}
+
+/** Length of a chute's line, and where along it (0..1) a ball is after `d` units. */
+export function chuteAt(p: ChutePiece, d: number) {
+  const pts = p.points;
+  let left = d;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (left <= l || i + 2 === pts.length) {
+      const k = l > 0 ? Math.min(1, left / l) : 1;
+      return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, z: a[2] + (b[2] - a[2]) * k, done: left >= l && i + 2 === pts.length };
+    }
+    left -= l;
+  }
+  const e = pts[pts.length - 1];
+  return { x: e[0], y: e[1], z: e[2], done: true };
+}
+
+/** Where a chute lets the ball out, and how fast. */
+export function chuteExit(p: ChutePiece) {
+  const n = p.points.length;
+  const a = p.points[n - 2];
+  const b = p.points[n - 1];
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const l = Math.hypot(dx, dz) || 1;
+  return { pos: { x: b[0], y: b[1], z: b[2] }, vel: { x: (dx / l) * p.exitSpeed, y: 0, z: (dz / l) * p.exitSpeed } };
+}
+
 export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: number): PubRuleEvent | null {
   for (const p of ctx.hole.pieces) {
     if (p.kind === "catflap") {
@@ -86,6 +204,15 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
       if (e) return e;
     } else if (p.kind === "popper") {
       const e = popper(p, b, st, ctx);
+      if (e) return e;
+    } else if (p.kind === "pocket") {
+      const e = pocket(p, b, ctx, _dt);
+      if (e) return e;
+    } else if (p.kind === "cue") {
+      const e = cue(p, b, st, ctx);
+      if (e) return e;
+    } else if (p.kind === "chute") {
+      const e = chute(p, b, ctx);
       if (e) return e;
     }
   }

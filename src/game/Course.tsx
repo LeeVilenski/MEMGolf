@@ -50,6 +50,7 @@ import RideCart from "./RideCart";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
+import { CushionRail } from "./pub/GamesRoom";
 
 const PROP_ITEMS = new Set<string>([
   "cow", "horse", "miner", "outhouse", "well", "hay", "campfire", "train", "anvil", "wanted",
@@ -287,6 +288,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   sleepers: sleeperTexture,
   iron: ironTexture,
   spring: wallPlanksTexture,
+  cushion: wallPlanksTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -316,6 +318,8 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
     visual = null;
   } else if (style === "spring") {
     visual = <SpringRail thickness={thickness} height={height} len={len} />;
+  } else if (style === "cushion") {
+    visual = <CushionRail thickness={thickness} height={height} len={len} />;
   } else if (style === "sandstone") {
     // Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb.
     visual = (
