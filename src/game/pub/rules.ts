@@ -195,6 +195,24 @@ export function onFlap(hole: HoleDef, pos: { x: number; y: number; z: number }, 
 /** Near a flap's sweep and rising fast? That's the flap flicking it, not a glitch: let it fly. */
 function flapFlick(b: RuleBody, st: RuleState, ctx: RuleCtx) {
   const pos = b.translation();
+  // A ball caught on a lifting trapdoor slides back to the hinge: tip it down into the hatch
+  // rather than leave it wedged against the beam.
+  for (const p of ctx.hole.pieces) {
+    if (p.kind !== "flap" || p.style !== "trapdoor" || hingeAngle(p, ctx.time) < 0.35) continue;
+    const l = Math.hypot(p.out[0], p.out[1]) || 1;
+    const ox = p.out[0] / l;
+    const oz = p.out[1] / l;
+    const u = (pos.x - p.hinge[0]) * ox + (pos.z - p.hinge[2]) * oz;
+    const w = (pos.x - p.hinge[0]) * -oz + (pos.z - p.hinge[2]) * ox;
+    if (u > -0.3 && u < 0.35 && Math.abs(w) < p.width / 2 && pos.y > p.hinge[1] - 0.05 && pos.y < p.hinge[1] + 0.6) {
+      const v = b.linvel();
+      b.setLinvel({ x: v.x * 0.5 + ox * 1.2, y: Math.min(v.y, 0) - 0.5, z: v.z * 0.5 + oz * 1.2 }, true);
+      b.setTranslation({ x: pos.x + ox * 0.02, y: pos.y, z: pos.z + oz * 0.02 }, true);
+      st.air = Math.max(st.air, 0.25);
+      clearImpact(st);
+      return;
+    }
+  }
   if (b.linvel().y < 0.35) return;
   for (const p of ctx.hole.pieces) {
     if (p.kind !== "flap") continue;

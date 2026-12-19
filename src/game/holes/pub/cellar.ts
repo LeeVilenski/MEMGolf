@@ -73,7 +73,7 @@ function downTheHatch(): HoleDef {
       // Behind the bar (floorboards), with a ledge either side of the hatch.
       { ...floor(-6, hatchS, 6, 15, bar), surface: "boards" },
       { ...floor(-6, hatchN - 0.15, -2.3, hatchS, bar), surface: "boards" },
-      { ...floor(3.1, hatchN - 0.15, 6, hatchS, bar), surface: "boards" },
+      { ...floor(2.8, hatchN - 0.15, 6, hatchS, bar), surface: "boards" },
       ...walls(
         [
           [-6, hatchN - 0.15],
@@ -88,25 +88,25 @@ function downTheHatch(): HoleDef {
       // The trapdoor lid: flat (shut) most of the time, then up on end while the landlord's down there.
       {
         kind: "flap",
-        hinge: [0.4, bar, hatchN],
+        hinge: [0.25, bar, hatchN],
         out: [0, 1],
         length: hatchS - hatchN,
-        width: 5.4,
+        width: 5.1,
         thickness: 0.08,
         shut: 0,
         open: Math.PI / 2 - 0.06,
         period: 7,
-        openFor: 0.45,
+        openFor: 0.3,
         phase: 0.15,
         style: "trapdoor",
       },
       // Stone steps: each tread catches a slow ball.
-      stone(floor(-2.3, 2.5, 1.3, hatchS, bar - step)),
-      stone(floor(-2.3, 1.3, 1.3, 2.5, bar - 2 * step)),
-      stone(floor(-2.3, 0.1, 1.3, 1.3, bar - 3 * step)),
+      stone(floor(-2.3, 2.5, 1.92, hatchS, bar - step)),
+      stone(floor(-2.3, 1.3, 1.92, 2.5, bar - 2 * step)),
+      stone(floor(-2.3, 0.1, 1.92, 1.3, bar - 3 * step)),
       // Low parapets either side of the steps (the dark is beyond them).
       ...wall([-2.3, hatchS], [-2.3, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.22, style: "stone" }),
-      ...wall([1.5, hatchS], [1.5, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.3, style: "stone" }),
+      ...wall([2.0, hatchS], [2.0, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.16, style: "stone" }),
       slide,
       // The cellar floor, with the drain gully along the back wall (out of bounds).
       stone(floor(-6, -7.2, 6, 0.1, 0)),
