@@ -250,34 +250,45 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
   return null;
 }
 
-/** Highest playing surface at (x, z) that isn't above `maxY` (the desert if none). */
-export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
-  let g = DESERT_Y;
-  let floorTop = false;
+/** Highest course surface at (x, z) that isn't above `maxY`, or null if there's none. */
+export function courseBelow(hole: HoleDef, x: number, z: number, maxY: number): number | null {
+  let g: number | null = null;
   for (const p of hole.pieces) {
-    const y = surfaceOf(p, x, z);
-    if (y !== null && y <= maxY && y > g) {
-      g = y;
-      floorTop = p.kind === "floor";
-    }
+    let y = surfaceOf(p, x, z);
+    if (y === null) continue;
+    // Bunkers are dug into the floor: the ground in one is the bottom of the bowl.
+    if (p.kind === "floor") y -= bunkerAt(hole, y, x, z);
+    if (y <= maxY && (g === null || y > g)) g = y;
   }
-  // Bunkers are dug into the floor.
-  if (floorTop)
-    for (const p of hole.pieces) {
-      if (p.kind !== "sand" || Math.abs(p.at[1] - g) > 0.02) continue;
-      const d = bunkerDip(p, x, z);
-      if (d > 0) {
-        g -= d;
-        break;
-      }
-    }
   return g;
 }
 
+/** How deep a bunker dug into a floor whose top is at `top` dips at (x, z). */
+function bunkerAt(hole: HoleDef, top: number, x: number, z: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "sand" || Math.abs(p.at[1] - top) > 0.02) continue;
+    const d = bunkerDip(p, x, z);
+    if (d > 0) return d;
+  }
+  return 0;
+}
+
+/** Highest playing surface at (x, z) that isn't above `maxY` (the desert if none). */
+export function groundAt(hole: HoleDef, x: number, z: number, maxY: number) {
+  return courseBelow(hole, x, z, maxY) ?? DESERT_Y;
+}
+
 /**
- * Fallen off the course: below the out-of-bounds line with no course surface
- * just underneath (a sunken gully still counts as course).
+ * Is the ball sitting on the course itself? Not just over it: a raised floor
+ * is drawn as a solid plinth but only its top is solid, so a ball can end up
+ * inside one, on the desert underneath the green. Nor perched on top of a
+ * wall, a building or a cart, with the course far below.
  */
+export function onCourseSurface(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+  return g !== null && g > pos.y - r - 0.12;
+}
+
 /**
  * Has the ball dropped into the cup? Inside the cup's circle, below the rim and
  * no deeper than the cup's floor — so a ball rolling underneath a raised green
@@ -288,26 +299,22 @@ export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r =
   return p.y < hole.cup[1] - r * 0.6 && p.y > hole.cup[1] - CUP_DEPTH - r * 2;
 }
 
+/**
+ * Fallen off the course: below the out-of-bounds line with no course surface
+ * just underneath (a sunken gully still counts as course). With no course
+ * underneath at all, it's out whether still falling or already lying on the
+ * floor of a ravine (a ball that drops only a little, off a low gully, lands
+ * there before it has fallen far enough to count as falling).
+ */
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
   if (y >= OUT_OF_BOUNDS_Y) return false;
-  return groundAt(hole, x, z, y) < y - r - 0.25;
+  const g = courseBelow(hole, x, z, y);
+  return g === null || g < y - r - 0.25;
 }
 
 /** Is there any course surface at all under (x, z)? */
 export function onCourse(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) if (surfaceOf(p, x, z) !== null) return true;
-  return false;
-}
-
-/**
- * Is there a course surface right under a ball resting at (x, y, z)? (Not just
- * somewhere above or below it: a ball in a ravine under a plank isn't on the course.)
- */
-export function onCourseAt(hole: HoleDef, x: number, y: number, z: number) {
-  for (const p of hole.pieces) {
-    const h = surfaceOf(p, x, z);
-    if (h !== null && Math.abs(h - y) < 0.3) return true;
-  }
   return false;
 }
 
@@ -891,8 +898,10 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     st.pv = { x: vv.x, y: vv.y, z: vv.z };
     st.pp = { x: pp.x, y: pp.y, z: pp.z };
   }
-  // Off the course and onto the desert: out of bounds.
-  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourse(hole, pos.x, pos.z) && !inPit(hole, pos.x, pos.z)) return "desert";
+  // Off the course and onto the desert: out of bounds. That includes the
+  // desert underneath a raised floor (inside its plinth), which is still
+  // "over" the course but nowhere near its surface.
+  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z)) return "desert";
   return event;
 }
 

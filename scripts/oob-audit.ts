@@ -1,0 +1,164 @@
+// Out-of-bounds audit: makes sure a ball can only be played from the course.
+//
+//   npx tsx scripts/oob-audit.ts
+//
+// Raised floors are drawn as solid plinths down to the desert, but only their
+// top is solid, so a ball can end up inside one (on the desert, "under" the
+// green), and a ball can come to rest on top of a wall or a building, "over"
+// it. Both must count as out of bounds, while every real lie on the course
+// (felt, ramps, planks, gullies, bunkers, the tee, the crates...) must not.
+//
+// For every hole this checks:
+//   1. Every course surface, flat or sloped, is a fair lie for a resting ball.
+//   2. The tee, crates, tunnel exits and minecart drop-offs are on the course.
+//   3. Every spot on the desert or in a ravine underneath the course is out.
+//   4. Every wall top a ball could sit on is out.
+// Exits with 1 if anything fails.
+import { WILD_WEST } from "../src/game/holes/wildWest";
+import { courseBelow, fellOff, hasGround, inPit, onCourseSurface, surfaceOf } from "../src/game/ballRules";
+import { BALL_RADIUS, DESERT_Y, GROUND_Y } from "../src/game/constants";
+import type { HoleDef, Piece } from "../src/game/holes/types";
+
+const SAMPLE = 0.05;
+const r = BALL_RADIUS;
+
+const surfaces = (h: HoleDef) => h.pieces.filter((p) => p.kind === "floor" || p.kind === "strip" || p.kind === "path");
+
+function bounds(h: HoleDef) {
+  let x1 = Infinity;
+  let x2 = -Infinity;
+  let z1 = Infinity;
+  let z2 = -Infinity;
+  const add = (x: number, z: number) => {
+    x1 = Math.min(x1, x);
+    x2 = Math.max(x2, x);
+    z1 = Math.min(z1, z);
+    z2 = Math.max(z2, z);
+  };
+  for (const p of h.pieces) {
+    if (p.kind === "floor") {
+      add(p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2);
+      add(p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2);
+    }
+    if (p.kind === "strip") {
+      add(Math.min(p.from[0], p.to[0]) - p.width, Math.min(p.from[2], p.to[2]) - p.width);
+      add(Math.max(p.from[0], p.to[0]) + p.width, Math.max(p.from[2], p.to[2]) + p.width);
+    }
+    if (p.kind === "path") for (const q of p.points) add(q[0] - p.width, q[2] - p.width), add(q[0] + p.width, q[2] + p.width);
+  }
+  return { x1, x2, z1, z2 };
+}
+
+/** Where a ball resting on the top surface at (x, z) has its centre (lifted for the slope). */
+function restingCentre(h: HoleDef, x: number, z: number, top: number) {
+  const e = 0.02;
+  const gx = (courseBelow(h, x + e, z, top + 0.05) ?? top) - (courseBelow(h, x - e, z, top + 0.05) ?? top);
+  const gz = (courseBelow(h, x, z + e, top + 0.05) ?? top) - (courseBelow(h, x, z - e, top + 0.05) ?? top);
+  const grad = Math.hypot(gx, gz) / (2 * e);
+  // Ignore the cliff at a floor's edge: that's two surfaces, not a slope.
+  return top + r * Math.sqrt(1 + Math.min(grad, 1) ** 2);
+}
+
+function highest(h: HoleDef, x: number, z: number) {
+  let y: number | null = null;
+  for (const p of surfaces(h)) {
+    const s = surfaceOf(p, x, z);
+    if (s !== null && (y === null || s > y)) y = s;
+  }
+  return y;
+}
+
+/** Could a ball rest at (x, z) on the desert or a ravine floor: out of bounds? */
+function outAt(h: HoleDef, x: number, z: number, floorY: number) {
+  const pos = { x, y: floorY + r, z };
+  if (fellOff(h, x, pos.y, z, r)) return true;
+  // The desert rule (see stepBallRules), then the at-rest rule.
+  if (hasGround(h) && !inPit(h, x, z) && !onCourseSurface(h, pos, r)) return true;
+  return !onCourseSurface(h, pos, r);
+}
+
+let problems = 0;
+const fail = (h: HoleDef, msg: string) => {
+  console.log(`  FAIL Hole ${h.number} ${h.name}: ${msg}`);
+  problems++;
+};
+
+for (const h of WILD_WEST) {
+  const { x1, x2, z1, z2 } = bounds(h);
+  let lies = 0;
+  let badLies = 0;
+  let firstBad = "";
+  let under = 0;
+  let underBad = 0;
+  let firstUnder = "";
+
+  for (let x = x1; x <= x2; x += SAMPLE)
+    for (let z = z1; z <= z2; z += SAMPLE) {
+      const top = highest(h, x, z);
+      if (top === null) continue;
+
+      // 1. A ball resting on the top surface here is on the course.
+      // (Skip right at the cup: that ball is holed, not lying.)
+      if (Math.hypot(x - h.cup[0], z - h.cup[2]) > 0.25) {
+        const dip = courseBelow(h, x, z, top + 0.001) ?? top; // in a bunker
+        const pos = { x, y: restingCentre(h, x, z, dip), z };
+        lies++;
+        if (!onCourseSurface(h, pos, r)) {
+          badLies++;
+          firstBad ||= `(${x.toFixed(2)}, ${z.toFixed(2)})`;
+        }
+      }
+
+      // 3. The desert (or ravine floor) underneath any course surface that's
+      // clear above it is out. A surface down at desert level isn't "over" it.
+      const floorY = hasGround(h) && !inPit(h, x, z) ? GROUND_Y : DESERT_Y;
+      const lowest = Math.min(...surfaces(h).map((p) => surfaceOf(p, x, z) ?? Infinity));
+      if (lowest > floorY + 2 * r + 0.02) {
+        under++;
+        if (!outAt(h, x, z, floorY)) {
+          underBad++;
+          firstUnder ||= `(${x.toFixed(2)}, ${z.toFixed(2)})`;
+        }
+      }
+    }
+
+  if (badLies) fail(h, `${badLies} of ${lies} spots on the course would count as out of bounds, first at ${firstBad}`);
+  if (underBad) fail(h, `${underBad} of ${under} spots under the course could be played from, first at ${firstUnder}`);
+
+  // 2. The places the game puts a ball.
+  const placed: [string, number, number, number][] = [["tee", ...h.tee]];
+  for (const c of h.powerups ?? []) placed.push(["crate", ...c]);
+  for (const c of h.fixedPowerups ?? []) placed.push(["crate", ...c.at]);
+  for (const p of h.pieces as Piece[]) {
+    if (p.kind === "tunnel") placed.push(["tunnel exit", p.exit[0] + p.exitDir[0] * 0.3, p.exit[1], p.exit[2] + p.exitDir[1] * 0.3]);
+    if (p.kind === "ridecart") placed.push(["minecart drop-off", p.to[0] + p.dumpDir[0] * 0.9, p.to[1], p.to[2] + p.dumpDir[1] * 0.9]);
+  }
+  for (const [what, x, y, z] of placed) {
+    const g = courseBelow(h, x, z, y + 0.05);
+    if (g === null || !onCourseSurface(h, { x, y: g + r, z }, r)) fail(h, `the ${what} at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}) isn't on the course`);
+  }
+
+  // 4. Wall tops.
+  let tops = 0;
+  let topsBad = 0;
+  for (const p of h.pieces) {
+    if (p.kind !== "wall") continue;
+    const len = Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]);
+    for (let t = 0; t <= len; t += SAMPLE) {
+      const u = len ? t / len : 0;
+      const x = p.from[0] + (p.to[0] - p.from[0]) * u;
+      const z = p.from[1] + (p.to[1] - p.from[1]) * u;
+      const base = (p.y ?? 0) + ((p.y2 ?? p.y ?? 0) - (p.y ?? 0)) * u;
+      const pos = { x, y: base + (p.height ?? 0.45) + r, z };
+      tops++;
+      if (onCourseSurface(h, pos, r)) topsBad++;
+    }
+  }
+  if (topsBad) fail(h, `${topsBad} of ${tops} spots on top of walls could be played from`);
+
+  console.log(
+    `Hole ${String(h.number).padStart(2)} ${h.name.padEnd(20)} ${lies} lies checked, ${under} spots under the course, ${tops} wall-top spots, ${placed.length} placements`,
+  );
+}
+console.log(problems ? `\n${problems} problem(s).` : "\nEvery hole: balls can only be played from the course.");
+process.exit(problems ? 1 : 0);
