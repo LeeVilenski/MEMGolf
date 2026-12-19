@@ -10,6 +10,7 @@ import { PALETTE, toon, toonMap } from "./materials";
 import { boardsTexture, furTexture, hideTexture, wantedTexture, type WantedFace } from "./textures";
 import { useGame } from "./store";
 import { CPU_PLAYERS } from "./players";
+import { BackBar, BrokenBottles, BrokenChair, Cards, LostHat, ToppledChair, UpturnedTable } from "./Brawl";
 
 type V3 = [number, number, number];
 interface PropProps {
@@ -136,7 +137,7 @@ export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
   );
 }
 
-export function Horse({ at, rotation = 0, scale = 1 }: PropProps) {
+export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26" }: PropProps & { colour?: string }) {
   const neck = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const ph = phase(at);
@@ -145,8 +146,8 @@ export function Horse({ at, rotation = 0, scale = 1 }: PropProps) {
     if (neck.current) neck.current.rotation.x = 0.55 + Math.sin(t * 0.7) * 0.08;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 1.6) * 0.25;
   });
-  const coat = useMemo(() => toonMap(furTexture(), "#8a542c"), []);
-  const leg = toon("#7a4a26");
+  const coat = useMemo(() => toonMap(furTexture(), colour), [colour]);
+  const leg = toon(colour);
   const sock = toon("#efe6d6");
   const mane = toon("#2b1a0e");
   const hoof = toon("#3a2a1e");
@@ -935,6 +936,20 @@ export function Prop({ item, ...p }: PropProps & { item: string; text?: string }
       return <GoldPan {...p} />;
     case "crates":
       return <Crates {...p} />;
+    case "upturnedtable":
+      return <UpturnedTable {...p} />;
+    case "chair":
+      return <ToppledChair {...p} />;
+    case "brokenchair":
+      return <BrokenChair {...p} />;
+    case "bottles":
+      return <BrokenBottles {...p} />;
+    case "hat":
+      return <LostHat {...p} />;
+    case "cards":
+      return <Cards {...p} />;
+    case "backbar":
+      return <BackBar {...p} />;
   }
   return null;
 }

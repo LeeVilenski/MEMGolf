@@ -58,10 +58,10 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const flight = c.flight ?? CANNON_FLIGHT;
   const arc = c.arc ?? CANNON_ARC;
   if (c.t === dt || c.t - dt < 0) {
-    useGame.getState().showToast(c.keg ? "💥 KABOOM!" : "💥 BANG!");
-    if (!c.keg) gameRefs.cannonFired = gameRefs.physTime;
-    play("bang");
-    addShake(c.keg ? 0.4 : 0.3);
+    useGame.getState().showToast(c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!");
+    if (!c.keg && !c.kick) gameRefs.cannonFired = gameRefs.physTime;
+    play(c.kick ? "thud" : "bang");
+    addShake(c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
   const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
@@ -413,6 +413,12 @@ export default function Ball({ player }: { player: number }) {
       addShake(0.15);
       buzz(40);
     }
+    if (event === "stung") {
+      g.showToast("🦂 Stung! Sent packing");
+      play("whoosh", 0.8);
+      addShake(0.12);
+      buzz(40);
+    }
     if (event === "grazed") {
       g.showToast("💨 Took a bullet — still rolling!");
       play("bang", 0.4);
@@ -432,6 +438,14 @@ export default function Ball({ player }: { player: number }) {
       const t = b.translation();
       gameRefs.kegBlown = gameRefs.physTime;
       rt.cannon = { t: -0.06, from: { x: t.x, y: t.y + 0.1, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.5, arc: 3.4, keg: true };
+      return;
+    }
+    if (event === "kick") {
+      // The horse bucks: a beat to wind up, then the ball is booted in a high arc into the cup.
+      const t = b.translation();
+      gameRefs.horseKicked = gameRefs.physTime;
+      g.showToast("🐴 Whoa there...");
+      rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
       return;
     }
     if (event === "pad") {

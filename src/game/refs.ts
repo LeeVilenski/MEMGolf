@@ -23,6 +23,8 @@ export interface BallRuntime extends RuleState {
     arc?: number;
     /** Blown up by a powder keg rather than fired from the gun. */
     keg?: boolean;
+    /** Kicked by a horse. */
+    kick?: boolean;
   };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
@@ -69,7 +71,10 @@ export const gameRefs: {
   cannonFired: number;
   /** Physics time the powder keg last blew (it's gone for KEG_GONE seconds). */
   kegBlown: number;
+  /** Physics time a kicking horse last let fly (for its buck). */
+  horseKicked: number;
 } = {
+  horseKicked: -100,
   cannonFired: -100,
   kegBlown: -100,
   kinematics: new Map(),

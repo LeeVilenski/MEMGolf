@@ -45,7 +45,7 @@ import {
   waterTexture,
 } from "./textures";
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
-import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
+import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
@@ -54,6 +54,7 @@ import { Cow, Horse, Prop } from "./Props";
 const PROP_ITEMS = new Set<string>([
   "cow", "horse", "miner", "outhouse", "well", "hay", "campfire", "train", "anvil", "wanted",
   "hitch", "chicken", "boardwalk", "minecartdecor", "pickaxe", "goldpan", "crates",
+  "upturnedtable", "chair", "brokenchair", "bottles", "hat", "cards", "backbar",
 ]);
 
 type Theme = "town" | "ranch" | "mine" | "trail" | "graveyard";
@@ -94,8 +95,10 @@ const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "
 import Terrain from "./Terrain";
 import { ShowcaseContext } from "./showcase";
 import type { Neighbour } from "./neighbours";
+import { Pool, Waterfall } from "./Water";
+import { KickHorse } from "./KickHorse";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
+import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
@@ -277,6 +280,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   stone: stoneTexture,
   sleepers: sleeperTexture,
   iron: ironTexture,
+  spring: wallPlanksTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -302,7 +306,11 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
   }, [style, sand]);
 
   let visual: React.ReactNode;
-  if (style === "sandstone") {
+  if (piece.hidden) {
+    visual = null;
+  } else if (style === "spring") {
+    visual = <SpringRail thickness={thickness} height={height} len={len} />;
+  } else if (style === "sandstone") {
     // Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb.
     visual = (
       <RoundedBox
@@ -364,6 +372,61 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
 }
 
 /**
+ * A springy rubber rail: a red rubber cushion on a timber footing, with steel
+ * coil springs showing at the ends. It squashes and flashes when a ball hits it.
+ */
+function SpringRail({ thickness, height, len }: { thickness: number; height: number; len: number }) {
+  const pad = useRef<THREE.Group>(null);
+  const glow = useMemo(() => new THREE.MeshToonMaterial({ color: "#e0302a", emissive: "#ff5a3a", emissiveIntensity: 0 }), []);
+  const last = useRef(-1);
+  const flash = useRef(0);
+  const me = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    // Flash when the current ball is right up against it.
+    const g = me.current;
+    const ball = gameRefs.ball;
+    if (g && ball) {
+      const p = ball.translation();
+      const local = g.worldToLocal(new THREE.Vector3(p.x, p.y, p.z));
+      const v = ball.linvel();
+      const near = Math.abs(local.x) < thickness / 2 + BALL_RADIUS + 0.05 && Math.abs(local.z) < len / 2 && Math.abs(local.y) < height;
+      if (near && Math.hypot(v.x, v.z) > 0.5 && gameRefs.physTime - last.current > 0.25) {
+        last.current = gameRefs.physTime;
+        flash.current = 1;
+      }
+    }
+    flash.current = Math.max(0, flash.current - dt * 4);
+    glow.emissiveIntensity = flash.current * 0.8;
+    if (pad.current) pad.current.scale.set(1 - flash.current * 0.25, 1, 1);
+  });
+  return (
+    <group ref={me}>
+      <mesh position={[0, -height / 2 + 0.06, 0]} material={toon(PALETTE.woodDark)} castShadow receiveShadow>
+        <boxGeometry args={[thickness + 0.06, 0.12, len]} />
+      </mesh>
+      <group ref={pad}>
+        <RoundedBox args={[thickness, height - 0.06, len - thickness * 0.5]} radius={Math.min(thickness, height) * 0.45} smoothness={3} position={[0, 0.03, 0]} material={glow} castShadow />
+        <mesh position={[0, 0.1, 0]} material={toon("#f2c230")}>
+          <boxGeometry args={[thickness + 0.015, 0.05, len - thickness * 0.8]} />
+        </mesh>
+      </group>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[0, 0, s * (len / 2 - thickness * 0.15)]}>
+          <mesh material={toon("#9aa3ad")}>
+            <cylinderGeometry args={[thickness * 0.32, thickness * 0.32, height, 10, 6, true]} />
+          </mesh>
+          {[0, 1, 2, 3].map((k) => (
+            <mesh key={k} position={[0, -height / 2 + 0.08 + k * ((height - 0.12) / 3), 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#c8d0d8")}>
+              <torusGeometry args={[thickness * 0.34, 0.018, 5, 12]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/**
  * Something that shuttles back and forth: a minecart, a tumbleweed, a
  * scorpion or a rattlesnake. Critters and tumbleweeds bat the ball out of
  * their lane (so it can't get caught going back and forth with them forever).
@@ -374,18 +437,18 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
   const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach";
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse";
   const [w, h, d] =
     piece.size ??
     (isWeed
       ? [0.9, 0.9, 0.9]
       : style === "scorpion"
-        ? [0.6, 0.2, 0.42]
+        ? SCORPION_SIZE
         : style === "snake"
           ? [1.3, 0.14, 0.16]
           : style === "cow"
             ? [1.25, 0.9, 0.55]
-            : style === "stagecoach"
+            : style === "stagecoach" || style === "hearse"
               ? [3.0, 1.1, 1.1]
               : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
@@ -417,7 +480,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (!body.current) return;
     // Tumbleweeds run on the game's physics clock, so the wind blowing them
     // (which the ball rules time off the same clock) always matches.
-    if (isWeed) time.current = gameRefs.physTime;
+    if (isWeed || piece.sting) time.current = gameRefs.physTime;
     else time.current += PHYSICS_STEP;
     const { k, forward } = ease(time.current);
     tmp.copy(from).lerp(to, k);
@@ -451,6 +514,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const knock = (other: { rigidBody?: RapierRigidBody }) => {
     const b = other.rigidBody;
     if (!b || !b.isDynamic() || !body.current) return;
+    // A sting is dealt with by the ball rules (so the CPU's practice putts feel it too).
+    if (piece.sting) return;
     const c = body.current.translation();
     const p = b.translation();
     const lx = to.x - from.x;
@@ -462,7 +527,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (side === 0) side = 1;
     const v = b.linvel();
     const out = (v.x * nx + v.z * nz) * side;
-    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
@@ -476,7 +541,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
               ? "🐄 Moo! Out of the way!"
               : style === "stagecoach"
                 ? "🐎 Run down by the stagecoach!"
-                : "🐍 Rattlesnake!",
+                : style === "hearse"
+                  ? "⚰️ Run down by the hearse!"
+                  : "🐍 Rattlesnake!",
         );
   };
 
@@ -524,13 +591,16 @@ function Mover({ piece }: { piece: MoverPiece }) {
           <>
             {/* local x = direction of travel */}
             <CuboidCollider args={[w / 2, Math.max(h, 0.16) / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
-            <group ref={critter}>
+            {/* A big scorpion is the same beast, scaled up (tail, claws and all). */}
+            <group ref={critter} scale={style === "scorpion" ? w / SCORPION_SIZE[0] : 1}>
               {style === "scorpion" ? (
-                <ScorpionMesh w={w} d={d} />
+                <ScorpionMesh w={SCORPION_SIZE[0]} d={(d * SCORPION_SIZE[0]) / w} />
               ) : style === "cow" ? (
                 <Cow at={[0, -h / 2, 0]} rotation={Math.PI / 2} scale={0.8} />
               ) : style === "stagecoach" ? (
                 <StagecoachMesh w={w} h={h} />
+              ) : style === "hearse" ? (
+                <HearseMesh w={w} h={h} />
               ) : (
                 <SnakeMesh w={w} />
               )}
@@ -634,6 +704,69 @@ function StagecoachMesh({ w, h }: { w: number; h: number }) {
         </mesh>
       ))}
       <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} />
+    </group>
+  );
+}
+
+/** The undertaker's glass-sided hearse, coffin and all, drawn by a black horse. */
+function HearseMesh({ w, h }: { w: number; h: number }) {
+  const body = toon("#1c191f");
+  const trim = toon("#c9c3b4");
+  const glass = toon("#8fb3c4");
+  const wheel = toon("#141214");
+  const coffin = toon("#6b3d1f");
+  const cx = -w / 2 + 0.85;
+  const base = -h / 2;
+  return (
+    <group>
+      {/* chassis and roof, with the glass sides between */}
+      <mesh position={[cx, base + 0.6, 0]} material={body} castShadow>
+        <boxGeometry args={[1.5, 0.22, 0.95]} />
+      </mesh>
+      <mesh position={[cx, base + 1.36, 0]} material={body} castShadow>
+        <boxGeometry args={[1.62, 0.12, 1.05]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={`g${s}`} position={[cx, base + 1.0, s * 0.45]} material={glass}>
+          <boxGeometry args={[1.36, 0.5, 0.03]} />
+        </mesh>
+      ))}
+      {/* corner posts */}
+      {[-0.7, 0.7].flatMap((x) =>
+        [-0.45, 0.45].map((z) => (
+          <mesh key={`p${x}${z}`} position={[cx + x, base + 1.0, z]} material={trim}>
+            <boxGeometry args={[0.06, 0.62, 0.06]} />
+          </mesh>
+        )),
+      )}
+      {/* the coffin inside */}
+      <mesh position={[cx, base + 0.82, 0]} material={coffin}>
+        <boxGeometry args={[1.1, 0.2, 0.42]} />
+      </mesh>
+      {/* black plumes on the roof */}
+      {[-0.6, 0.6].flatMap((x) =>
+        [-0.42, 0.42].map((z) => (
+          <mesh key={`f${x}${z}`} position={[cx + x, base + 1.56, z]} material={body}>
+            <coneGeometry args={[0.08, 0.32, 6]} />
+          </mesh>
+        )),
+      )}
+      {[-1, 1].map((s) =>
+        [cx - 0.5, cx + 0.5].map((x, i) => (
+          <mesh key={`w${s}${x}`} position={[x, base + (i ? 0.3 : 0.38), s * 0.56]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
+            <torusGeometry args={[i ? 0.28 : 0.36, 0.045, 5, 14]} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[cx + 0.85, base + 1.05, 0]} material={body}>
+        <boxGeometry args={[0.25, 0.08, 0.9]} />
+      </mesh>
+      {[-0.3, 0.3].map((z) => (
+        <mesh key={z} position={[cx + 1.3, base + 0.75, z]} rotation={[0, 0, Math.PI / 2]} material={body}>
+          <cylinderGeometry args={[0.025, 0.025, 1.1, 5]} />
+        </mesh>
+      ))}
+      <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} colour="#3b2a20" />
     </group>
   );
 }
@@ -834,10 +967,80 @@ function MineFrame({ at, dir, isExit }: { at: [number, number, number]; dir: [nu
   );
 }
 
+let glowTex: THREE.Texture | null = null;
+/** A soft blob with no edge to it (so a glow never shows exactly where it stops). */
+function softGlowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(64, 32, 0, 64, 32, 64);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.45, "rgba(255,255,255,0.45)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
+/** A faint, slowly breathing ghostly glow on a wall face: something's not quite solid here. */
+function WallGlow({ piece }: { piece: DecorPiece }) {
+  const [w, h] = piece.size ?? [2, 0.6];
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: "#bff6ff",
+        map: softGlowTexture(),
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    mat.opacity = 0.3 + 0.15 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 1.3));
+  });
+  return (
+    <mesh position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} material={mat} renderOrder={2}>
+      <planeGeometry args={[w, h]} />
+    </mesh>
+  );
+}
+
+/** A mine shaft sunk straight down into the ground: a timber collar round a black hole, low enough to hide behind a wall. */
+function ShaftHead({ at, dir }: { at: [number, number, number]; dir: [number, number] }) {
+  const yaw = Math.atan2(dir[0], dir[1]);
+  const wood = toon(PALETTE.wood);
+  const s = 0.5; // inside width of the shaft
+  return (
+    <group position={at} rotation={[0, yaw, 0]}>
+      {/* the black drop */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} material={toon("#0b0704")}>
+        <planeGeometry args={[s, s]} />
+      </mesh>
+      {/* collar: four flat timbers round the mouth, flush with the ground */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <mesh position={[k * (s / 2 + 0.06), 0.012, 0]} material={wood} receiveShadow>
+            <boxGeometry args={[0.12, 0.024, s + 0.24]} />
+          </mesh>
+          <mesh position={[0, 0.013, k * (s / 2 + 0.06)]} material={wood} receiveShadow>
+            <boxGeometry args={[s, 0.026, 0.12]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function Tunnel({ piece }: { piece: TunnelPiece }) {
   return (
     <>
-      <MineFrame at={piece.entrance} dir={piece.entranceDir} />
+      {piece.shaft ? <ShaftHead at={piece.entrance} dir={piece.entranceDir} /> : <MineFrame at={piece.entrance} dir={piece.entranceDir} />}
       <MineFrame at={piece.exit} dir={piece.exitDir} isExit />
     </>
   );
@@ -929,6 +1132,8 @@ function Post({ piece }: { piece: PostPiece }) {
             <torusGeometry args={[radius * 0.97, 0.03, 6, 20]} />
           </mesh>
         </group>
+      ) : piece.style === "tombstone" ? (
+        <TombstoneMesh radius={radius} height={height} rotation={piece.rotation ?? 0} />
       ) : piece.style === "rock" ? (
         <mesh position={[0, height * 0.4, 0]} scale={[1, height / (radius * 2), 1]} material={toon("#8d7966")} castShadow>
           <dodecahedronGeometry args={[radius * 1.05, 0]} />
@@ -937,6 +1142,39 @@ function Post({ piece }: { piece: PostPiece }) {
         <BarrelMesh radius={radius} height={height} seed={x * 7.1 + z * 3.3} />
       )}
     </RigidBody>
+  );
+}
+
+/**
+ * A weathered headstone on a round stone footing (the footing fills the
+ * post's whole circle, so the ball bounces off what it can see).
+ */
+function TombstoneMesh({ radius, height, rotation }: { radius: number; height: number; rotation: number }) {
+  const stone = toon("#9a958c");
+  const dark = toon("#6f6a62");
+  const sw = radius * 1.5;
+  const sh = Math.max(0.2, height - 0.14 - sw / 2);
+  return (
+    <group rotation={[0, rotation, 0]}>
+      <mesh position={[0, 0.07, 0]} material={dark} castShadow receiveShadow>
+        <cylinderGeometry args={[radius * 0.96, radius, 0.14, 12]} />
+      </mesh>
+      <mesh position={[0, 0.14 + sh / 2, 0]} material={stone} castShadow>
+        <boxGeometry args={[sw, sh, 0.17]} />
+      </mesh>
+      <mesh position={[0, 0.14 + sh, 0]} rotation={[Math.PI / 2, 0, 0]} material={stone} castShadow>
+        <cylinderGeometry args={[sw / 2, sw / 2, 0.17, 14, 1, false, -Math.PI / 2, Math.PI]} />
+      </mesh>
+      {/* an engraved cross */}
+      {[
+        [0.06, sh * 0.5],
+        [sw * 0.45, 0.05],
+      ].map(([w, h], i) => (
+        <mesh key={i} position={[0, 0.14 + sh * 0.72, 0.09]} material={dark}>
+          <boxGeometry args={[w, h, 0.01]} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -1019,37 +1257,6 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
  * sheet (width = size[0], drop = height) with foam at the foot. Faces +z
  * before rotation (the water falls away from the course towards +z).
  */
-function Waterfall({ piece }: { piece: DecorPiece }) {
-  const [w] = piece.size ?? [4, 0];
-  const drop = piece.height ?? 1.2;
-  const mat = useMemo(() => {
-    const map = repeated(waterTexture(), w / 1.5, drop / 0.8);
-    return new THREE.MeshBasicMaterial({ map, color: "#bfe8ff", transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-  }, [w, drop]);
-  const foam = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.75 }), []);
-  const foamRef = useRef<THREE.Group>(null);
-  useFrame(({ clock }, dt) => {
-    if (mat.map) mat.map.offset.y += dt * 1.6;
-    const f = foamRef.current;
-    if (f) f.children.forEach((c, i) => c.scale.setScalar(0.8 + 0.25 * Math.sin(clock.elapsedTime * 5 + i * 1.7)));
-  });
-  return (
-    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
-      {/* the sheet curls over the lip, then falls */}
-      <mesh position={[0, -drop / 2, 0.12]} rotation={[0.12, 0, 0]} material={mat}>
-        <planeGeometry args={[w, drop]} />
-      </mesh>
-      <group ref={foamRef} position={[0, -drop, 0.35]}>
-        {Array.from({ length: Math.max(3, Math.round(w / 0.5)) }, (_, i) => (
-          <mesh key={i} position={[-w / 2 + (w * (i + 0.5)) / Math.max(3, Math.round(w / 0.5)), 0.05, (i % 2) * 0.15]} material={foam}>
-            <sphereGeometry args={[0.22, 8, 6]} />
-          </mesh>
-        ))}
-      </group>
-    </group>
-  );
-}
-
 function Decor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
@@ -1095,6 +1302,39 @@ function Decor({ piece }: { piece: DecorPiece }) {
     );
   }
   if (piece.item === "waterfall") return <Waterfall piece={piece} />;
+  if (piece.item === "wallglow") return <WallGlow piece={piece} />;
+  if (piece.item === "trough") {
+    const [l, w] = piece.size ?? [4, 1];
+    const wood = toon(PALETTE.wood);
+    const dark = toon(PALETTE.woodDark);
+    const depth = 0.5;
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        {/* water a little below the rim (the ball sinks straight through it) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.16, 0]} material={toon(PALETTE.water)}>
+          <planeGeometry args={[l, w]} />
+        </mesh>
+        {/* plank sides, lining the drop, and a flat rim flush with the ground */}
+        {[-1, 1].map((k) => (
+          <group key={k}>
+            <mesh position={[0, -depth / 2, k * (w / 2)]} material={dark}>
+              <boxGeometry args={[l, depth, 0.04]} />
+            </mesh>
+            <mesh position={[k * (l / 2), -depth / 2, 0]} material={dark}>
+              <boxGeometry args={[0.04, depth, w]} />
+            </mesh>
+            <mesh position={[0, 0.012, k * (w / 2 + 0.05)]} material={wood} receiveShadow>
+              <boxGeometry args={[l + 0.2, 0.024, 0.1]} />
+            </mesh>
+            <mesh position={[k * (l / 2 + 0.05), 0.012, 0]} material={wood} receiveShadow>
+              <boxGeometry args={[0.1, 0.024, w + 0.2]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (piece.item === "pool") return <Pool piece={piece} />;
   if (piece.item === "cliff") {
     const [w, d] = piece.size ?? [4, 3];
     const h = piece.height ?? 6;
@@ -1377,6 +1617,19 @@ function autoParSign(hole: HoleDef, rects: Rect[]) {
   return null;
 }
 
+/**
+ * Is (x, z) in the lane behind the tee, where the camera sits for the first
+ * shot? Nothing tall is put there, so it never stands between you and the ball.
+ */
+function behindTee(hole: HoleDef, x: number, z: number, room: number) {
+  const [ax, az] = teeAimDir(hole);
+  const dx = x - hole.tee[0];
+  const dz = z - hole.tee[2];
+  const along = dx * ax + dz * az;
+  const side = Math.abs(-dx * az + dz * ax);
+  return along < room && along > -(10 + room) && side < 3.2 + room;
+}
+
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   if (hole.noScenery) return [];
@@ -1447,7 +1700,7 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const r = radius * 0.4 + 2 + rnd() * (radius + 8);
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
-    if (!clear(rects, x, z, 1.6)) continue;
+    if (!clear(rects, x, z, 1.6) || behindTee(hole, x, z, 0.4)) continue;
     out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale: 0.9 + rnd() * 0.8, rotation: rnd() * 6 });
     placed++;
   }
@@ -1460,7 +1713,7 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
     const w = 3 + rnd() * 2;
-    if (!clear(rects, x, z, w * 0.8 + 1.2)) continue;
+    if (!clear(rects, x, z, w * 0.8 + 1.2) || behindTee(hole, x, z, w * 0.6)) continue;
     // Face the course.
     out.push({
       kind: "decor",
@@ -1483,7 +1736,7 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const item = props[propped];
     const big = BIG_PROPS.has(item);
     const room = item === "train" ? 5 : big ? 3 : 1.6;
-    if (!clear(rects, x, z, room)) continue;
+    if (!clear(rects, x, z, room) || behindTee(hole, x, z, room)) continue;
     if (taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + room)) continue;
     taken.push([x, z, room]);
     // Animals and folk face somewhere sensible; trains and boardwalks line up with the course.
@@ -1491,26 +1744,46 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation, scale: item === "rocks" ? 0.8 + rnd() : 1 });
     propped++;
   }
-  // A river off to one side.
+  // A river off to one side, running right out to the horizon (the fog swallows
+  // its ends, so it never just stops in the middle of the desert).
   const side = rnd() > 0.5 ? 1 : -1;
-  const river: DecorPiece = {
-    kind: "decor",
-    item: "water",
-    at: [cx + side * (radius + 9 + rnd() * 6), DESERT_Y + 0.01, cz],
-    size: [7, 90],
-    rotation: (rnd() - 0.5) * 0.5,
+  const riverX = cx + side * (radius + 9 + rnd() * 6);
+  const riverRot = (rnd() - 0.5) * 0.5;
+  const RIVER_W = 7;
+  // Nothing stands in it: clear away anything placed across its line.
+  const across = (x: number, z: number) => Math.abs((x - riverX) * Math.cos(riverRot) - (z - cz) * Math.sin(riverRot));
+  const reach = (d: DecorPiece) =>
+    d.item === "mesa" ? (d.scale ?? 1) * 3 : d.item === "dune" ? (d.scale ?? 1) : d.item === "building" ? 4 : d.item === "train" ? 5 : 2;
+  // ...nor down in a ravine.
+  const inPit = (d: DecorPiece) => {
+    const k = reach(d) * 0.5;
+    return (hole.pits ?? []).some((pit) =>
+      [
+        [0, 0],
+        [k, 0],
+        [-k, 0],
+        [0, k],
+        [0, -k],
+      ].some(([ox, oz]) => pointInPoly(pit, d.at[0] + ox, d.at[2] + oz)),
+    );
   };
-  // Not if it would run under a neighbouring hole.
-  const rx = river.at[0];
-  const rot = river.rotation ?? 0;
+  // No river at all if its line would run under a neighbouring hole.
   const crosses = avoid.some((b) =>
     [b.z1, b.z2, (b.z1 + b.z2) / 2].some((z) => {
-      const x = rx + Math.tan(rot) * (z - cz);
+      const x = riverX + Math.tan(riverRot) * (z - cz);
       return x > b.x1 - 5 && x < b.x2 + 5;
     }),
   );
-  if (!crosses) out.push(river);
-  return out;
+  if (crosses) return out.filter((d) => !inPit(d));
+  const kept = out.filter((d) => across(d.at[0], d.at[2]) > RIVER_W / 2 + 0.8 + reach(d) && !inPit(d));
+  kept.push({
+    kind: "decor",
+    item: "water",
+    at: [riverX, DESERT_Y + 0.01, cz],
+    size: [RIVER_W, DESERT_SIZE],
+    rotation: riverRot,
+  });
+  return kept;
 }
 
 /** Scenery placed "on the desert" (at the old desert depth) stands on whatever ground is there. */
@@ -1590,6 +1863,8 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <Cannon key={i} piece={p} />;
           case "keg":
             return <Keg key={i} piece={p} />;
+          case "kickhorse":
+            return <KickHorse key={i} piece={p} />;
           case "wind":
             return <WindFans key={i} piece={p} />;
         }

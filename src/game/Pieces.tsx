@@ -32,6 +32,8 @@ import {
   bandTexture,
   boardsTexture,
   checkerTexture,
+  dirtTexture,
+  ledgeTexture,
   plankTexture,
   repeated,
   sandTexture,
@@ -336,6 +338,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       return t;
     };
     if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "dirt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dirtTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     return [topMat, side];
@@ -476,10 +479,31 @@ export function Path({ piece }: { piece: PathPiece }) {
     const skirt = new THREE.BufferGeometry();
     const kv: number[] = [];
     const ki: number[] = [];
+    const ku: number[] = [];
+    const rock = piece.style === "rock";
+    run = 0;
     for (let i = 0; i < n; i++) {
+      if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
       kv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
-      kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+      if (rock) {
+        // A natural fin: it flares out, unevenly, all the way down to the ravine floor.
+        const flare = 0.45 + 0.18 * Math.sin(run * 2.3) + 0.1 * Math.sin(run * 5.1 + 1);
+        const fl = flare + 0.08 * Math.sin(run * 3.7);
+        const fr = flare + 0.08 * Math.cos(run * 4.3);
+        kv.push(
+          L[i].x - right[i].x * fl,
+          DESERT_Y,
+          L[i].z - right[i].y * fl,
+          R[i].x + right[i].x * fr,
+          DESERT_Y,
+          R[i].z + right[i].y * fr,
+        );
+        ku.push(run, L[i].y, run, R[i].y, run, DESERT_Y, run, DESERT_Y);
+      } else {
+        kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+      }
     }
+    if (rock) skirt.setAttribute("uv", new THREE.Float32BufferAttribute(ku, 2));
     for (let i = 0; i + 1 < n; i++) {
       const a = i * 4;
       const b = a + 4;
@@ -494,7 +518,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
-    for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    if (!rock) for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     return {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
@@ -512,9 +536,16 @@ export function Path({ piece }: { piece: PathPiece }) {
   const mat =
     piece.style === "felt"
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
-      : surfaceMaterial("plank", plankTexture);
+      : piece.style === "rock"
+        ? surfaceMaterial("ledge", ledgeTexture)
+        : surfaceMaterial("plank", plankTexture);
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  const rockMat = useMemo(() => {
+    const m = toonMap(repeated(bandTexture(SANDSTONE), 0.6, 0.9)).clone();
     m.side = THREE.DoubleSide;
     return m;
   }, []);
@@ -533,7 +564,7 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={lipMat} castShadow receiveShadow />
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : lipMat} castShadow receiveShadow />
         {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {
@@ -608,31 +639,25 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
     () => new THREE.MeshBasicMaterial({ color: "#d9b27c", transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
     [],
   );
-  const floorMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: "#b98b4e", transparent: true, opacity: 0.35, depthWrite: false }),
-    [],
-  );
-  const edgeMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: "#6b3f18",
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }),
-    [],
-  );
-  const edge = useRef<THREE.Group>(null);
+  // A soft patch of dust kicked up underneath it, fading out to nothing: no
+  // hard edge to show exactly how far its reach goes.
+  const floorMat = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d")!;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,0.9)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.45)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ color: "#b98b4e", alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false });
+  }, []);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;
     const c = devilAt(piece, gameRefs.physTime);
     g.position.set(c.x, c.y, c.z);
-    // The dashes round its reach turn the way it swirls a ball (+x towards +z).
-    if (edge.current) edge.current.rotation.y = -clock.elapsedTime * 2.2;
     rings.current.forEach((m, i) => {
       if (!m) return;
       m.rotation.y = clock.elapsedTime * (4 + i) * (i % 2 ? -1 : 1);
@@ -643,16 +668,8 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
   return (
     <group ref={group}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
-        <circleGeometry args={[r, 32]} />
+        <planeGeometry args={[r * 2.2, r * 2.2]} />
       </mesh>
-      {/* Its reach: a ring of dust dashes swirling round the edge. */}
-      <group ref={edge} position={[0, 0.015, 0]}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} material={edgeMat}>
-            <ringGeometry args={[r - 0.13, r, 8, 1, (i / 6) * Math.PI * 2, ((Math.PI * 2) / 6) * 0.6]} />
-          </mesh>
-        ))}
-      </group>
       {Array.from({ length: 6 }, (_, i) => (
         <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.25 + i * 0.32, 0]} material={mat}>
           <cylinderGeometry args={[r * (0.35 + i * 0.13), r * (0.25 + i * 0.12), 0.3, 12, 1, true]} />
@@ -663,6 +680,90 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
 }
 
 /** Hinged door that swings open and shut. */
+/**
+ * One leaf of a saloon batwing door: a painted frame (stiles and rails, with
+ * the classic scalloped top rail) round a panel of louvres, finished the same
+ * on both faces so it looks right whichever way it's seen or swung.
+ */
+function BatwingLeaf({ h, length }: { h: number; length: number }) {
+  const frame = toon(PALETTE.wood);
+  const louvre = toon(PALETTE.woodDark);
+  const panel = toon("#5a3418");
+  const trim = toon("#e0b860");
+  const n = Math.max(3, Math.round((h * 0.62) / 0.055));
+  const rail = 0.05;
+  const inner = length - rail * 2;
+  return (
+    <group position={[0, h / 2 + 0.05, length / 2]}>
+      {/* dark panel behind the louvres */}
+      <mesh material={panel}>
+        <boxGeometry args={[0.025, h * 0.82, inner]} />
+      </mesh>
+      {/* stiles (the upright edges) */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, 0, s * (length / 2 - rail / 2)]} material={frame} castShadow>
+          <boxGeometry args={[0.07, h, rail]} />
+        </mesh>
+      ))}
+      {/* bottom rail, middle rail and the scalloped top rail */}
+      <mesh position={[0, -h / 2 + 0.04, 0]} material={frame} castShadow>
+        <boxGeometry args={[0.07, 0.08, inner]} />
+      </mesh>
+      <mesh position={[0, -h * 0.12, 0]} material={frame}>
+        <boxGeometry args={[0.07, 0.05, inner]} />
+      </mesh>
+      <mesh position={[0, h / 2 - 0.03, 0]} material={frame} castShadow>
+        <boxGeometry args={[0.07, 0.06, inner]} />
+      </mesh>
+      <mesh position={[0, h / 2, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.32, 1, inner / 0.5]} material={frame}>
+        <cylinderGeometry args={[0.25, 0.25, 0.07, 16, 1, false, 0, Math.PI]} />
+      </mesh>
+      {/* louvres on both faces, above and below the middle rail */}
+      {[-1, 1].map((face) =>
+        Array.from({ length: n }, (_, i) => {
+          const y = -h / 2 + 0.1 + ((i + 0.5) * (h * 0.78)) / n;
+          if (Math.abs(y + h * 0.12) < 0.035) return null;
+          return (
+            <mesh key={`${face}${i}`} position={[face * 0.024, y, 0]} rotation={[0, 0, face * 0.5]} material={louvre}>
+              <boxGeometry args={[0.012, 0.04, inner * 0.96]} />
+            </mesh>
+          );
+        }),
+      )}
+      {/* brass kick plate */}
+      {[-1, 1].map((face) => (
+        <mesh key={`k${face}`} position={[face * 0.037, -h / 2 + 0.04, 0]} material={trim}>
+          <boxGeometry args={[0.004, 0.05, inner * 0.9]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** A five-bar ranch gate with a diagonal brace. */
+function RanchGate({ h, length }: { h: number; length: number }) {
+  const wood = toon("#b98a52");
+  const dark = toon(PALETTE.woodDark);
+  const diag = Math.hypot(length - 0.1, h * 0.75);
+  return (
+    <group position={[0, h / 2 + 0.03, length / 2]}>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, 0, s * (length / 2 - 0.03)]} material={dark} castShadow>
+          <boxGeometry args={[0.07, h + 0.06, 0.06]} />
+        </mesh>
+      ))}
+      {[0, 1, 2, 3].map((k) => (
+        <mesh key={k} position={[0, -h / 2 + 0.06 + (k * (h - 0.1)) / 3, 0]} material={wood} castShadow>
+          <boxGeometry args={[0.05, 0.05, length - 0.06]} />
+        </mesh>
+      ))}
+      <mesh rotation={[Math.atan2(h * 0.75, length - 0.1), 0, 0]} material={wood}>
+        <boxGeometry args={[0.055, 0.05, diag]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Door({ piece }: { piece: DoorPiece }) {
   const body = useRef<RapierRigidBody>(null);
   const time = useRef(0);
@@ -729,21 +830,10 @@ export function Door({ piece }: { piece: DoorPiece }) {
             </mesh>
           ))}
         </group>
+      ) : piece.style === "ranch" ? (
+        <RanchGate h={h} length={piece.length} />
       ) : (
-        <group position={[0, h / 2 + 0.05, piece.length / 2]}>
-          <mesh material={toon(PALETTE.wood)} castShadow>
-            <boxGeometry args={[0.06, h, piece.length]} />
-          </mesh>
-          {Array.from({ length: Math.max(2, Math.floor(piece.length / 0.12)) }, (_, i) => (
-            <mesh
-              key={i}
-              position={[0.035, 0, -piece.length / 2 + ((i + 0.5) * piece.length) / Math.max(2, Math.floor(piece.length / 0.12))]}
-              material={toon(PALETTE.woodDark)}
-            >
-              <boxGeometry args={[0.01, h * 0.8, 0.03]} />
-            </mesh>
-          ))}
-        </group>
+        <BatwingLeaf h={h} length={piece.length} />
       )}
       {/* hinge post */}
       <mesh position={[0, h / 2 + 0.05, 0]} material={toon(PALETTE.woodDark)}>
@@ -783,6 +873,59 @@ const BUILDING_COLOURS = ["#b5651d", "#9c6b3a", "#c98b4c", "#8f5f3a", "#a0522d",
  * pieces you play through (facade with a doorway, side walls, roof beams, no
  * roof in the way of the camera). Collision comes from the hole's walls.
  */
+/**
+ * A stretch of an open building's facade with a window smashed out of it:
+ * the wall round the hole, a splintered frame, jagged glass left in the
+ * corners and one shutter hanging off its hinge.
+ */
+function SmashedPanel({ x0, x1, h, z, win, wall }: { x0: number; x1: number; h: number; z: number; win: { x: number; y: number; w: number; h: number }; wall: THREE.Material }) {
+  const wx0 = win.x - win.w / 2;
+  const wx1 = win.x + win.w / 2;
+  const top = win.y + win.h;
+  const box = (key: string, a: number, b: number, y0: number, y1: number) =>
+    b - a > 0.01 && y1 - y0 > 0.01 ? (
+      <mesh key={key} position={[(a + b) / 2, (y0 + y1) / 2, z]} material={wall} castShadow>
+        <boxGeometry args={[b - a, y1 - y0, 0.16]} />
+      </mesh>
+    ) : null;
+  const trim = toon("#f4e4c1");
+  const glass = new THREE.MeshBasicMaterial({ color: "#bfe3f0", transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const shard = (key: string, x: number, y: number, s: number, rot: number) => (
+    <mesh key={key} position={[x, y, z]} rotation={[0, 0, rot]} material={glass}>
+      <circleGeometry args={[s, 3]} />
+    </mesh>
+  );
+  return (
+    <group>
+      {box("l", x0, wx0, 0, h)}
+      {box("r", wx1, x1, 0, h)}
+      {box("b", wx0, wx1, 0, win.y)}
+      {box("t", wx0, wx1, top, h)}
+      {/* the frame, with its top rail snapped */}
+      {[wx0, wx1].map((x, i) => (
+        <mesh key={`f${i}`} position={[x, win.y + win.h / 2, z]} material={trim}>
+          <boxGeometry args={[0.06, win.h, 0.2]} />
+        </mesh>
+      ))}
+      <mesh position={[win.x, win.y, z]} material={trim}>
+        <boxGeometry args={[win.w, 0.06, 0.22]} />
+      </mesh>
+      <mesh position={[wx0 + win.w * 0.22, top - 0.05, z + 0.04]} rotation={[0, 0, -0.35]} material={trim}>
+        <boxGeometry args={[win.w * 0.45, 0.05, 0.2]} />
+      </mesh>
+      {/* jagged glass left in the corners */}
+      {shard("g1", wx0 + 0.09, top - 0.1, 0.12, 0.4)}
+      {shard("g2", wx1 - 0.08, top - 0.14, 0.15, 2.1)}
+      {shard("g3", wx0 + 0.07, win.y + 0.09, 0.1, 1.2)}
+      {shard("g4", wx1 - 0.1, win.y + 0.07, 0.09, 3.6)}
+      {/* a shutter hanging off one hinge */}
+      <mesh position={[wx1 + 0.1, win.y + win.h * 0.35, z + 0.14]} rotation={[0, 0.5, 0.45]} material={toon("#5c3a1e")}>
+        <boxGeometry args={[win.w * 0.45, win.h * 0.9, 0.03]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Building({ piece }: { piece: BuildingPiece }) {
   const [w, h, d] = piece.size;
   const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
@@ -811,11 +954,18 @@ export function Building({ piece }: { piece: BuildingPiece }) {
     return (
       <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
         {/* facade with doorway, at the +z end */}
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * (doorW / 2 + side / 2), facadeH / 2, d / 2]} material={wall} castShadow>
-            <boxGeometry args={[side, facadeH, 0.16]} />
-          </mesh>
-        ))}
+        {[-1, 1].map((s) => {
+          const cx = s * (doorW / 2 + side / 2);
+          const win = piece.brokenWindow;
+          if (!win || Math.abs(win.x - cx) > side / 2) {
+            return (
+              <mesh key={s} position={[cx, facadeH / 2, d / 2]} material={wall} castShadow>
+                <boxGeometry args={[side, facadeH, 0.16]} />
+              </mesh>
+            );
+          }
+          return <SmashedPanel key={s} x0={cx - side / 2} x1={cx + side / 2} h={facadeH} z={d / 2} win={win} wall={wall} />;
+        })}
         <mesh position={[0, (facadeH + 1.4) / 2, d / 2]} material={wall} castShadow>
           <boxGeometry args={[doorW, facadeH - 1.4, 0.16]} />
         </mesh>

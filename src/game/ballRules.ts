@@ -4,6 +4,7 @@
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
 import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import { hoofSpot } from "./holes/build";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -59,6 +60,9 @@ export interface RuleState {
   /** Seconds before a revolver can knock this ball again. */
   shotCooldown: number;
 }
+
+/** How much more rolling resistance bare dirt has than felt. */
+const DIRT_RESISTANCE = 1.6;
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
@@ -433,6 +437,23 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
   return false;
 }
 
+/** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
+export const SPRING_KICK = 1.8;
+
+/** Up against a springy rubber rail? */
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "wall" || p.style !== "spring") continue;
+    const [x1, z1] = p.from;
+    const dx = p.to[0] - x1;
+    const dz = p.to[1] - z1;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+    if (Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < (p.thickness ?? 0.34) / 2 + r + 0.08) return true;
+  }
+  return false;
+}
+
 /** Inside a kicker's take-off zone? */
 function onKicker(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) {
@@ -493,7 +514,25 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "cannon" | "keg" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | null;
+
+/** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
+export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
+
+/**
+ * Where something shuttling along a lane is at physics time t (the same
+ * easing the course uses to move it), and which way it's heading.
+ */
+export function moverAt(p: Extract<Piece, { kind: "mover" }>, t: number) {
+  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  const k = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+  return {
+    x: p.from[0] + (p.to[0] - p.from[0]) * k,
+    y: p.from[1] + (p.to[1] - p.from[1]) * k,
+    z: p.from[2] + (p.to[2] - p.from[2]) * k,
+    forward: u < 0.5,
+  };
+}
 
 /**
  * The wind along a gusty lane at time t: which way it blows (+1 from→to, -1
@@ -503,6 +542,13 @@ export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | 
  */
 export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
+  if (p.pulse) {
+    // One fan, on then off: spins up and down over a fifth of a second.
+    const s = u * p.period;
+    const on = p.pulse * p.period;
+    const k = s < on ? Math.min(1, s / 0.2, (on - s) / 0.2) : 0;
+    return { sign: 1, gust: k * k * (3 - 2 * k) };
+  }
   const s = Math.sin(u * Math.PI * 2);
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
 }
@@ -586,7 +632,9 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // nearly all its speed along the wall. (Something that kicked it harder
   // than it came in, a bumper or a swinging door, keeps its kick.)
   const e = lipped ? 0.3 : WALL_RESTITUTION;
-  const out = outNow > -vn * 1.05 ? outNow : -vn * e;
+  // A springy rubber rail fires it back out harder than it came in.
+  const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
+  const out = spring ? Math.max(outNow, -vn * 1.05 + SPRING_KICK) : outNow > -vn * 1.05 ? outNow : -vn * e;
   const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
@@ -657,6 +705,15 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
           damp = Math.exp(BALL_LINEAR_DAMPING * dt);
         }
         break;
+      }
+      // Bare dirt drags a little more than felt.
+      for (const p of hole.pieces) {
+        if (p.kind !== "floor" || p.surface !== "dirt") continue;
+        const y = surfaceOf(p, pos.x, pos.z);
+        if (y !== null && Math.abs(y - ground) < 0.03) {
+          resist *= DIRT_RESISTANCE;
+          break;
+        }
       }
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
@@ -761,6 +818,37 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       event = tough > 0.6 ? "grazed" : "shot";
       continue;
     }
+    // A scorpion with a sting: touch it and the ball is flung back away from the cup.
+    if (p.kind === "mover" && p.sting) {
+      if (st.shotCooldown > 0) continue;
+      const c = moverAt(p, ctx.time);
+      const [w, h, d] = p.size ?? SCORPION_SIZE;
+      const lx = p.to[0] - p.from[0];
+      const lz = p.to[2] - p.from[2];
+      const l = Math.hypot(lx, lz) || 1;
+      const rx = pos.x - c.x;
+      const rz = pos.z - c.z;
+      const along = (rx * lx + rz * lz) / l;
+      const side = (-rx * lz + rz * lx) / l;
+      if (Math.abs(along) > w / 2 + r + 0.04 || Math.abs(side) > d / 2 + r + 0.04) continue;
+      if (pos.y - r > c.y + Math.max(h, 0.16) + 0.1 || pos.y < c.y - 0.2) continue;
+      let ax = pos.x - hole.cup[0];
+      let az = pos.z - hole.cup[2];
+      if (Math.hypot(ax, az) < 0.25) {
+        ax = hole.tee[0] - hole.cup[0];
+        az = hole.tee[2] - hole.cup[2];
+      }
+      const al = Math.hypot(ax, az) || 1;
+      const nx = (ax / al) * p.sting;
+      const nz = (az / al) * p.sting;
+      b.setLinvel({ x: nx, y: 2.6 * Math.sqrt(GRAVITY_SCALE), z: nz }, true);
+      rollWith(b, nx, nz, r);
+      st.air = 0.35;
+      st.shotCooldown = 0.8;
+      clearImpact(st);
+      event = "stung";
+      continue;
+    }
     // The giant gun: roll into its breech and it'll do the rest.
     if (p.kind === "cannon") {
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) return "cannon";
@@ -770,6 +858,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     if (p.kind === "keg") {
       if (ctx.kegReady === false) continue;
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius + r + 0.05 && pos.y - r < p.at[1] + 0.6 && pos.y > p.at[1] - 0.1) return "keg";
+      continue;
+    }
+    // A kicking horse: roll into its hind hooves and it boots you at the cup.
+    if (p.kind === "kickhorse") {
+      const h = hoofSpot(p);
+      if (Math.hypot(pos.x - h.x, pos.z - h.z) < h.r + r && pos.y - r < p.at[1] + 0.3 && pos.y > p.at[1] - 0.1) return "kick";
       continue;
     }
     // Gusts along a windy lane push a rolling ball the way the wind blows.
