@@ -1,0 +1,261 @@
+"use client";
+
+// Dressing for holes 1 to 3: the front door, the inglenook and the window seat
+// in the snug. Daylight through leaded windows, the fire lit, one old regular
+// asleep in his armchair.
+import { useMemo } from "react";
+import * as THREE from "three";
+import type { DressingProps } from "./index";
+import { toon, toonMap } from "../../materials";
+import { repeated } from "../../textures";
+import { Armchair, Cat, Chalkboard, CoatStand, HideInOverview, HorseBrass, LogBasket, Pint, SnoozingRegular, UmbrellaStand } from "../Props";
+import { Fire, LeadedWindow } from "../PubRoom";
+import { brassTexture, flagstoneTexture, oakTexture, wainscotTexture } from "../textures";
+import { FRONT_PROPS } from "../../holes/pub/front";
+import { DESERT_Y } from "../../constants";
+
+/** A tall panelled partition (local: runs along x from 0 to len, faces +z). */
+function Partition({ len, height, holes = [] }: { len: number; height: number; holes?: { x: number; w: number; h: number }[] }) {
+  const geom = useMemo(() => {
+    const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(len, 0), new THREE.Vector2(len, height), new THREE.Vector2(0, height)]);
+    for (const o of holes)
+      s.holes.push(new THREE.Path([new THREE.Vector2(o.x - o.w / 2, 0.02), new THREE.Vector2(o.x + o.w / 2, 0.02), new THREE.Vector2(o.x + o.w / 2, o.h), new THREE.Vector2(o.x - o.w / 2, o.h)]));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false });
+    g.translate(0, 0, -0.15);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 2.2);
+    return g;
+  }, [len, height, holes]);
+  const mat = useMemo(() => toonMap(repeated(wainscotTexture(), 1, 1)), []);
+  return <mesh geometry={geom} material={mat} castShadow receiveShadow />;
+}
+
+/** Bright daylight outside the front door: the lane, a low wall and the pub sign swinging. */
+function Outside() {
+  const sky = useMemo(() => new THREE.MeshBasicMaterial({ color: "#f3f7ff", fog: false }), []);
+  const cobbles = useMemo(() => toonMap(repeated(flagstoneTexture(), 3, 1)), []);
+  return (
+    <group>
+      {/* The lane below the step. */}
+      <mesh position={[0, DESERT_Y + 0.01, 10.7]} rotation={[-Math.PI / 2, 0, 0]} material={cobbles} receiveShadow>
+        <planeGeometry args={[16, 4.6]} />
+      </mesh>
+      {/* The doorway out to the street, blazing with lunchtime light. */}
+      <mesh position={[0, 6, 14.6]} rotation={[0, Math.PI, 0]} material={sky}>
+        <planeGeometry args={[18, 14]} />
+      </mesh>
+      <HideInOverview>
+      {/* Door frame, and the front door itself swung open against the wall. */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 9.4, 7, 13.2]} material={toon("#24130a")} castShadow>
+          <boxGeometry args={[1.2, 14, 1.2]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 14.4, 13.2]} material={toon("#24130a")}>
+        <boxGeometry args={[20, 1.4, 1.4]} />
+      </mesh>
+      <mesh position={[-9.6, 6.6, 9.6]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
+        <boxGeometry args={[7, 13, 0.5]} />
+      </mesh>
+      </HideInOverview>
+      {/* A muddy welly and a boot scraper by the step. */}
+      <group position={[4.4, 0, 6.2]} rotation={[0, -0.5, 0]}>
+        <mesh position={[0, 1.4, 0]} material={toon("#24402a")} castShadow>
+          <cylinderGeometry args={[0.6, 0.65, 2.8, 12]} />
+        </mesh>
+        <mesh position={[0.5, 0.3, 0]} material={toon("#24402a")} castShadow>
+          <boxGeometry args={[1.6, 0.6, 1.1]} />
+        </mesh>
+        <mesh position={[0, 0.25, 0]} material={toon("#5a3a20")}>
+          <cylinderGeometry args={[0.7, 0.72, 0.3, 12]} />
+        </mesh>
+      </group>
+      <group position={[-4.3, 0, 7.8]}>
+        {[-0.8, 0.8].map((x) => (
+          <mesh key={x} position={[x, 0.6, 0]} material={toon("#1a1a1a")}>
+            <boxGeometry args={[0.15, 1.2, 0.15]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.15, 0]} material={toon("#1a1a1a")}>
+          <boxGeometry args={[1.75, 0.12, 0.12]} />
+        </mesh>
+      </group>
+      {/* The chalkboard on the step. */}
+      <Chalkboard at={[-6.8, 0, 3]} rotation={0.6} text={"SUNDAY\nROAST\n£12"} scale={1.6} />
+      {/* Hanging baskets either side of the door. */}
+      {[-7.5, 7.5].map((x) => (
+        <group key={x} position={[x, 10, 11.6]}>
+          <mesh material={toon("#4a3a2a")}>
+            <sphereGeometry args={[1.2, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+          </mesh>
+          {[0, 1, 2, 3, 4].map((k) => (
+            <mesh key={k} position={[Math.cos(k * 1.3) * 0.9, 0.2, Math.sin(k * 1.3) * 0.9]} material={toon(["#d8406a", "#f2d24a", "#ffffff", "#5a9a3a", "#a04ad8"][k])}>
+              <icosahedronGeometry args={[0.45, 0]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function HoleOne() {
+  const { umbrella, coatStand } = FRONT_PROPS.hole1;
+  return (
+    <group>
+      <HideInOverview>
+      {/* The inner door's partition, with the cat flap low on the left (the flap is drawn by its piece). */}
+      <group position={[-4.8, 0, 0]}>
+        <Partition len={6.9} height={8} holes={[{ x: 3.6, w: 0.92, h: 0.62 }]} />
+      </group>
+      {/* Lintel over the open doorway and the wall beyond it. */}
+      <mesh position={[3.9, 7.5, 0]} material={toon("#2b170b")} castShadow>
+        <boxGeometry args={[3.8, 1, 0.4]} />
+      </mesh>
+      {/* The inner door, standing open: its leaf is the short wall along x = 2.1. */}
+      <mesh position={[2.1, 3.6, -1.65]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
+        <boxGeometry args={[3.3, 7, 0.18]} />
+      </mesh>
+      <mesh position={[2.3, 3.4, -3]} material={toon("#d6a83e")}>
+        <sphereGeometry args={[0.16, 8, 6]} />
+      </mesh>
+      </HideInOverview>
+      <UmbrellaStand at={umbrella} scale={0.8} />
+      <CoatStand at={coatStand} scale={0.75} />
+      {/* Coat hooks on the wall by the cup. */}
+      <mesh position={[-2, 3.4, -7.85]} material={toonMap(oakTexture())}>
+        <boxGeometry args={[5, 0.5, 0.2]} />
+      </mesh>
+      {[-3.6, -2.4, -1.2, 0].map((x) => (
+        <mesh key={x} position={[x, 3.2, -7.65]} material={toonMap(brassTexture())}>
+          <sphereGeometry args={[0.12, 6, 5]} />
+        </mesh>
+      ))}
+      <mesh position={[-3, 2.3, -7.55]} material={toon("#6a3a2a")} castShadow>
+        <capsuleGeometry args={[0.5, 1.4, 4, 8]} />
+      </mesh>
+      <Outside />
+    </group>
+  );
+}
+
+function HoleTwo({ fire }: { fire: number }) {
+  const { chairs, basket } = FRONT_PROPS.hole2;
+  const stone = toon("#7d7266");
+  return (
+    <group>
+      {/* The armchairs straddle the fairway: from above they'd hide it, so they step aside for the overview. */}
+      <HideInOverview>
+        {chairs.map((c, i) => (
+          <Armchair key={i} at={c.at} rotation={c.rotation} scale={c.scale} colour={i ? "#5a2a20" : "#7a2e22"} />
+        ))}
+      </HideInOverview>
+      {/* The far armchair, and its snoring regular. */}
+      <Armchair at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} colour="#4a3a5a" />
+      <SnoozingRegular at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} />
+      <LogBasket at={basket} scale={0.32} />
+      <HideInOverview>
+      {/* The inglenook: stone chimney breast and cheeks round the fire, the beam over it. */}
+      <mesh position={[8.2, 10, 2.8]} material={stone} castShadow receiveShadow>
+        <boxGeometry args={[3.6, 22.4, 12.6]} />
+      </mesh>
+      {[-3.4, 8.9].map((z) => (
+        <mesh key={z} position={[4.6, 4.5, z]} material={stone} castShadow receiveShadow>
+          <boxGeometry args={[4, 11.4, 1.2]} />
+        </mesh>
+      ))}
+      <mesh position={[3.4, 10.4, 2.8]} material={toonMap(oakTexture())} castShadow>
+        <boxGeometry args={[6.4, 1.6, 13]} />
+      </mesh>
+      {[-1, 2, 5, 8].map((z) => (
+        <HorseBrass key={z} at={[0.15, 9.4, z - 1]} rotation={-Math.PI / 2} scale={0.7} />
+      ))}
+      </HideInOverview>
+      {/* Inside the fender: the ash pan and the fire. */}
+      <mesh position={[0, DESERT_Y + 0.02, 2.8]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#2a2522")}>
+        <planeGeometry args={[3, 11]} />
+      </mesh>
+      <Fire at={[4.2, DESERT_Y, 3.2]} strength={fire} scale={0.9} />
+      {/* Fire irons and a copper kettle on the hearth. */}
+      <group position={[5.6, DESERT_Y, -1.6]}>
+        {[0, 0.3, 0.6].map((x) => (
+          <mesh key={x} position={[x, 2, 0]} rotation={[0, 0, (x - 0.3) * 0.2]} material={toon("#2a2a2a")}>
+            <cylinderGeometry args={[0.06, 0.06, 4, 5]} />
+          </mesh>
+        ))}
+      </group>
+      <mesh position={[5.4, DESERT_Y + 0.9, 7.6]} material={toon("#c0703a")} castShadow>
+        <sphereGeometry args={[0.9, 12, 10]} />
+      </mesh>
+      {/* A stuffed pheasant on the beam. */}
+      <HideInOverview>
+      <group position={[3.2, 11.4, 6]} rotation={[0, -0.8, 0]}>
+        <mesh scale={[1.4, 0.8, 0.8]} material={toon("#8a4a20")} castShadow>
+          <sphereGeometry args={[0.8, 10, 8]} />
+        </mesh>
+        <mesh position={[1, 0.6, 0]} material={toon("#2a5a3a")}>
+          <sphereGeometry args={[0.35, 8, 6]} />
+        </mesh>
+        <mesh position={[1.1, 0.6, 0]} material={toon("#c02a2a")}>
+          <sphereGeometry args={[0.18, 6, 5]} />
+        </mesh>
+        <mesh position={[-1.6, 0.3, 0]} rotation={[0, 0, 0.3]} material={toon("#6a3a1a")}>
+          <boxGeometry args={[2.2, 0.12, 0.3]} />
+        </mesh>
+      </group>
+      </HideInOverview>
+    </group>
+  );
+}
+
+function HoleThree({ glass }: { glass: DressingProps["look"] }) {
+  const { pint } = FRONT_PROPS.hole3;
+  const oak = toonMap(oakTexture());
+  return (
+    <group>
+      {/* The window seat's tall panelled front, the settle ends and the window above. */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 5.75, 1.8, -4.5]} material={oak} castShadow receiveShadow>
+          <boxGeometry args={[0.5, 3.6 - 0 + 0, 6.4]} />
+        </mesh>
+      ))}
+      <HideInOverview>
+      <group position={[0, 0, -9.25]}>
+        <mesh position={[0, 4.6, 0]} material={oak}>
+          <boxGeometry args={[12.4, 0.5, 0.5]} />
+        </mesh>
+        <group position={[0, 7.4, 0.2]}>
+          <LeadedWindow w={10} h={5} look={glass} />
+        </group>
+        <mesh position={[0, 11, 0]} material={oak}>
+          <boxGeometry args={[12.4, 1, 0.6]} />
+        </mesh>
+      </group>
+      </HideInOverview>
+      <Pint at={pint} scale={0.3} full={0.55} />
+      {/* Dried hops strung along the beam above the seat. */}
+      {Array.from({ length: 14 }, (_, i) => (
+        <mesh key={i} position={[-5.6 + i * 0.86, 9.6 - Math.sin((i / 13) * Math.PI) * 0.9, -8]} material={toon(i % 2 ? "#a8b45a" : "#c9c27a")}>
+          <icosahedronGeometry args={[0.34, 0]} />
+        </mesh>
+      ))}
+      {/* A folded newspaper and a box of dominoes on the seat, out at the far end. */}
+      <mesh position={[-4.4, SEAT_TOP + 0.02, -6.8]} rotation={[-Math.PI / 2, 0, 0.3]} material={toon("#e8e4d8")}>
+        <planeGeometry args={[1.2, 0.8]} />
+      </mesh>
+      <mesh position={[-4.6, SEAT_TOP + 0.25, -5.6]} material={toon("#2a1a10")}>
+        <boxGeometry args={[0.9, 0.5, 0.4]} />
+      </mesh>
+      <Cat at={[7.6, 0, 6]} rotation={2.4} scale={0.6} colour="#2e2a28" />
+    </group>
+  );
+}
+
+const SEAT_TOP = 0.75;
+
+export default function FrontDressing({ hole, look }: DressingProps) {
+  if (hole.number === 1) return <HoleOne />;
+  if (hole.number === 2) return <HoleTwo fire={look.fire} />;
+  if (hole.number === 3) return <HoleThree glass={look} />;
+  return null;
+}

@@ -3,8 +3,9 @@
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
-import type { HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import type { FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
+import { stepPubRules, type PubRuleEvent } from "./pub/rules";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -63,6 +64,20 @@ export interface RuleState {
 
 /** How much more rolling resistance bare dirt has than felt. */
 const DIRT_RESISTANCE = 1.6;
+/**
+ * Rolling resistance of each floor surface, relative to felt. Add a surface
+ * here (and its look in Pieces' Floor) to give a floor its own pace.
+ */
+export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"]>, number>> = {
+  dirt: DIRT_RESISTANCE,
+  carpet: 1,
+  rug: 3.2,
+  cushion: 2.1,
+  mat: 2.2,
+  stone: 1.05,
+  oak: 0.85,
+  slick: 0.2,
+};
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
@@ -514,7 +529,7 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -706,15 +721,17 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         }
         break;
       }
-      // Bare dirt drags a little more than felt.
+      // Bare dirt, rugs and cushions drag more than felt; spilt beer hardly at all.
+      // (Later floors win where they overlap, so a rug can lie on the boards.)
+      let surfaceK = 0;
       for (const p of hole.pieces) {
-        if (p.kind !== "floor" || p.surface !== "dirt") continue;
+        if (p.kind !== "floor" || !p.surface) continue;
+        const k = SURFACE_RESISTANCE[p.surface];
+        if (k === undefined) continue;
         const y = surfaceOf(p, pos.x, pos.z);
-        if (y !== null && Math.abs(y - ground) < 0.03) {
-          resist *= DIRT_RESISTANCE;
-          break;
-        }
+        if (y !== null && Math.abs(y - ground) < 0.03) surfaceK = k;
       }
+      if (surfaceK) resist *= surfaceK;
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
@@ -739,6 +756,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   }
 
   if (!ctx.riding && onGround) hugLips(hole, b, r);
+
+  // The Pub's own pieces (cat flaps, poppers...): see pub/rules.ts.
+  if (hole.course === "pub" && !ctx.riding) {
+    const e = stepPubRules(b, st, ctx, dt);
+    if (e) return e;
+  }
 
   for (const p of hole.pieces) {
     // Flowing water: drag the ball towards the current's speed and direction.

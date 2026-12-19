@@ -8,6 +8,7 @@
 // Steps bigger than STEP_MAX are treated as deliberate (tiers, kicker lips,
 // drops into a ravine) and are not reported. Exits with 1 if anything is found.
 import { WILD_WEST } from "../src/game/holes/wildWest";
+import { PUB } from "../src/game/holes/pub";
 import { surfaceOf } from "../src/game/ballRules";
 import type { HoleDef } from "../src/game/holes/types";
 
@@ -81,7 +82,7 @@ function top(h: HoleDef, x: number, z: number) {
 }
 
 let problems = 0;
-for (const h of WILD_WEST) {
+for (const h of [...WILD_WEST, ...PUB]) {
   const { x1, x2, z1, z2 } = bounds(h);
   const found = new Map<string, { n: number; max: number; at: string }>();
   for (let x = x1; x <= x2; x += SAMPLE)

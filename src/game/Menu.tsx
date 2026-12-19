@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
 import {
   CPU_PLAYERS,
@@ -260,6 +261,9 @@ function HolePreview() {
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
   const course = useGame((s) => s.course);
+  const courseId = useGame((s) => s.courseId);
+  const setCourse = useGame((s) => s.setCourse);
+  const courseName = COURSES[courseId].name;
   const [screen, setScreen] = useState<Screen>("home");
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
@@ -268,8 +272,15 @@ export default function Menu() {
   const [level, setLevel] = useState<CpuLevel>("medium");
   const [best, setBest] = useState<{ total: number; diff: number } | null>(null);
 
+  useEffect(() => setBest(loadBest(courseId)), [courseId]);
+
   useEffect(() => {
-    setBest(loadBest("wild-west"));
+    try {
+      const saved = localStorage.getItem("memgolf.course.v1");
+      if (isCourseId(saved)) setCourse(saved);
+    } catch {
+      /* ignore */
+    }
     try {
       const c = JSON.parse(localStorage.getItem("memgolf.cpu.v1") ?? "null");
       if (c) {
@@ -320,7 +331,7 @@ export default function Menu() {
 
   const levelName = level[0].toUpperCase() + level.slice(1);
   const singleSub =
-    cpus === 0 ? "Just you · 18 holes" : `vs ${cpus} ${levelName} CPU${cpus > 1 ? "s" : ""} · 18 holes`;
+    cpus === 0 ? `Just you · ${course.length} holes` : `vs ${cpus} ${levelName} CPU${cpus > 1 ? "s" : ""} · ${course.length} holes`;
   const bestText = best
     ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) ${medalFor(best.diff).icon}`
     : "No round yet";
@@ -343,10 +354,32 @@ export default function Menu() {
               </span>
               <span className="mplayer-text">
                 <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
-                <span className="mplayer-sub">Wild West · {bestText}</span>
+                <span className="mplayer-sub">{courseName} · {bestText}</span>
               </span>
               <span className="mplayer-change">Change ›</span>
             </button>
+
+            <div className="mcourse" role="radiogroup" aria-label="Course">
+              {COURSE_ORDER.filter((id) => COURSES[id].holes.length).map((id) => (
+                <button
+                  key={id}
+                  role="radio"
+                  aria-checked={id === courseId}
+                  className={`mcourse-btn ${id === courseId ? "on" : ""}`}
+                  onClick={() => {
+                    setCourse(id);
+                    try {
+                      localStorage.setItem("memgolf.course.v1", id);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                >
+                  <span className="mcourse-ic">{id === "pub" ? "🍺" : "🌵"}</span>
+                  {COURSES[id].name}
+                </button>
+              ))}
+            </div>
 
             <div className="mgrid">
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub={singleSub} onClick={() => go("single")} />
@@ -364,7 +397,7 @@ export default function Menu() {
               </button>
             </div>
             <div className="mnote">
-              Wild West · {course.length} holes · Par {totalPar}
+              {courseName} · {course.length} holes · Par {totalPar}
             </div>
           </>
         )}
@@ -395,7 +428,7 @@ export default function Menu() {
             <div className="mfield">
               <span className="mlabel">Course</span>
               <span className="mvalue">
-                Wild West · {course.length} holes · Par {totalPar} · {bestText}
+                {courseName} · {course.length} holes · Par {totalPar} · {bestText}
               </span>
             </div>
             <button className="mgo blue" onClick={startSingle}>

@@ -17,6 +17,7 @@ import { bunkerOnFloor, bunkerRim } from "./Pieces";
 import type { FloorPiece } from "./holes/types";
 import { CUP_RADIUS } from "./constants";
 import type { Neighbour } from "./neighbours";
+import { flagstoneTexture, oakTexture, pubFloorTexture } from "./pub/textures";
 
 /**
  * Holes in the desert surface under the course where something goes below
@@ -73,6 +74,7 @@ function pitWalls(pit: Vec2[]) {
 
 export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?: Neighbour[] }) {
   const ground = hasGround(hole);
+  const pub = hole.course === "pub";
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
   const extra = useMemo(() => {
     const pits: Vec2[][] = [];
@@ -109,11 +111,19 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
 
   const mats = useMemo(() => {
     const gm = gradientOf();
+    if (pub) {
+      // The pub's own floor: giant oak boards (a ball that rolls off the course onto them is out of bounds),
+      // with dark gaps and stone cellar walls where something drops below it.
+      const sand = new THREE.MeshToonMaterial({ map: repeated(pubFloorTexture(), 1 / 7, 1 / 7), gradientMap: gm });
+      const bed = new THREE.MeshToonMaterial({ map: repeated(flagstoneTexture(), 1 / 3, 1 / 3), color: "#6d6258", gradientMap: gm });
+      const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
+      return { sand, bed, rock };
+    }
     const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 9, 1 / 9), gradientMap: gm });
     const bed = new THREE.MeshToonMaterial({ map: repeated(riverbedTexture(), 1 / 3, 1 / 3), gradientMap: gm });
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
     return { sand, bed, rock };
-  }, []);
+  }, [pub]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {

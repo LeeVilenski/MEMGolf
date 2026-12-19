@@ -1,9 +1,10 @@
 // Lists chamfered corners per hole and any short diagonal wall that looks like
 // a chamfer but didn't square off a floor (felt would poke out past it).
 import { WILD_WEST } from "../src/game/holes/wildWest";
+import { PUB } from "../src/game/holes/pub";
 import type { FloorPiece, WallPiece } from "../src/game/holes/types";
 
-for (const h of WILD_WEST) {
+for (const h of [...WILD_WEST, ...PUB]) {
   const floors = h.pieces.filter((p): p is FloorPiece => p.kind === "floor");
   const squared = floors.filter((f) => f.squared);
   const cuts = squared.reduce((n, f) => n + (f.shape!.length - 4), 0);
