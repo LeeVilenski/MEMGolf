@@ -1165,7 +1165,7 @@ function horseshoe(): HoleDef {
     number: 14,
     name: "Horseshoe",
     wallStyle: "iron",
-    par: 4,
+    par: 3,
     tee,
     cup,
     teeAim: [mid * Math.cos(180 * deg), 0, mid * Math.sin(180 * deg) - 1.5],
