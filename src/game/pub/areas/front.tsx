@@ -144,9 +144,12 @@ function HoleTwo({ fire }: { fire: number }) {
   const stone = toon("#7d7266");
   return (
     <group>
-      {chairs.map((c, i) => (
-        <Armchair key={i} at={c.at} rotation={c.rotation} scale={c.scale} colour={i ? "#5a2a20" : "#7a2e22"} />
-      ))}
+      {/* The armchairs straddle the fairway: from above they'd hide it, so they step aside for the overview. */}
+      <HideInOverview>
+        {chairs.map((c, i) => (
+          <Armchair key={i} at={c.at} rotation={c.rotation} scale={c.scale} colour={i ? "#5a2a20" : "#7a2e22"} />
+        ))}
+      </HideInOverview>
       {/* The far armchair, and its snoring regular. */}
       <Armchair at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} colour="#4a3a5a" />
       <SnoozingRegular at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} />
