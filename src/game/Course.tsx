@@ -45,7 +45,7 @@ import {
   waterTexture,
 } from "./textures";
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
-import { pathSamples, stripRise, stripSloped, terrainY } from "./ballRules";
+import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
@@ -93,7 +93,7 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
+import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
@@ -372,18 +372,18 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
   const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach";
+  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse";
   const [w, h, d] =
     piece.size ??
     (isWeed
       ? [0.9, 0.9, 0.9]
       : style === "scorpion"
-        ? [0.6, 0.2, 0.42]
+        ? SCORPION_SIZE
         : style === "snake"
           ? [1.3, 0.14, 0.16]
           : style === "cow"
             ? [1.25, 0.9, 0.55]
-            : style === "stagecoach"
+            : style === "stagecoach" || style === "hearse"
               ? [3.0, 1.1, 1.1]
               : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
@@ -415,7 +415,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (!body.current) return;
     // Tumbleweeds run on the game's physics clock, so the wind blowing them
     // (which the ball rules time off the same clock) always matches.
-    if (isWeed) time.current = gameRefs.physTime;
+    if (isWeed || piece.sting) time.current = gameRefs.physTime;
     else time.current += PHYSICS_STEP;
     const { k, forward } = ease(time.current);
     tmp.copy(from).lerp(to, k);
@@ -449,6 +449,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const knock = (other: { rigidBody?: RapierRigidBody }) => {
     const b = other.rigidBody;
     if (!b || !b.isDynamic() || !body.current) return;
+    // A sting is dealt with by the ball rules (so the CPU's practice putts feel it too).
+    if (piece.sting) return;
     const c = body.current.translation();
     const p = b.translation();
     const lx = to.x - from.x;
@@ -460,7 +462,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (side === 0) side = 1;
     const v = b.linvel();
     const out = (v.x * nx + v.z * nz) * side;
-    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
@@ -474,7 +476,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
               ? "🐄 Moo! Out of the way!"
               : style === "stagecoach"
                 ? "🐎 Run down by the stagecoach!"
-                : "🐍 Rattlesnake!",
+                : style === "hearse"
+                  ? "⚰️ Run down by the hearse!"
+                  : "🐍 Rattlesnake!",
         );
   };
 
@@ -522,13 +526,16 @@ function Mover({ piece }: { piece: MoverPiece }) {
           <>
             {/* local x = direction of travel */}
             <CuboidCollider args={[w / 2, Math.max(h, 0.16) / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
-            <group ref={critter}>
+            {/* A big scorpion is the same beast, scaled up (tail, claws and all). */}
+            <group ref={critter} scale={style === "scorpion" ? w / SCORPION_SIZE[0] : 1}>
               {style === "scorpion" ? (
-                <ScorpionMesh w={w} d={d} />
+                <ScorpionMesh w={SCORPION_SIZE[0]} d={(d * SCORPION_SIZE[0]) / w} />
               ) : style === "cow" ? (
                 <Cow at={[0, -h / 2, 0]} rotation={Math.PI / 2} scale={0.8} />
               ) : style === "stagecoach" ? (
                 <StagecoachMesh w={w} h={h} />
+              ) : style === "hearse" ? (
+                <HearseMesh w={w} h={h} />
               ) : (
                 <SnakeMesh w={w} />
               )}
@@ -632,6 +639,69 @@ function StagecoachMesh({ w, h }: { w: number; h: number }) {
         </mesh>
       ))}
       <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} />
+    </group>
+  );
+}
+
+/** The undertaker's glass-sided hearse, coffin and all, drawn by a black horse. */
+function HearseMesh({ w, h }: { w: number; h: number }) {
+  const body = toon("#1c191f");
+  const trim = toon("#c9c3b4");
+  const glass = toon("#8fb3c4");
+  const wheel = toon("#141214");
+  const coffin = toon("#6b3d1f");
+  const cx = -w / 2 + 0.85;
+  const base = -h / 2;
+  return (
+    <group>
+      {/* chassis and roof, with the glass sides between */}
+      <mesh position={[cx, base + 0.6, 0]} material={body} castShadow>
+        <boxGeometry args={[1.5, 0.22, 0.95]} />
+      </mesh>
+      <mesh position={[cx, base + 1.36, 0]} material={body} castShadow>
+        <boxGeometry args={[1.62, 0.12, 1.05]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={`g${s}`} position={[cx, base + 1.0, s * 0.45]} material={glass}>
+          <boxGeometry args={[1.36, 0.5, 0.03]} />
+        </mesh>
+      ))}
+      {/* corner posts */}
+      {[-0.7, 0.7].flatMap((x) =>
+        [-0.45, 0.45].map((z) => (
+          <mesh key={`p${x}${z}`} position={[cx + x, base + 1.0, z]} material={trim}>
+            <boxGeometry args={[0.06, 0.62, 0.06]} />
+          </mesh>
+        )),
+      )}
+      {/* the coffin inside */}
+      <mesh position={[cx, base + 0.82, 0]} material={coffin}>
+        <boxGeometry args={[1.1, 0.2, 0.42]} />
+      </mesh>
+      {/* black plumes on the roof */}
+      {[-0.6, 0.6].flatMap((x) =>
+        [-0.42, 0.42].map((z) => (
+          <mesh key={`f${x}${z}`} position={[cx + x, base + 1.56, z]} material={body}>
+            <coneGeometry args={[0.08, 0.32, 6]} />
+          </mesh>
+        )),
+      )}
+      {[-1, 1].map((s) =>
+        [cx - 0.5, cx + 0.5].map((x, i) => (
+          <mesh key={`w${s}${x}`} position={[x, base + (i ? 0.3 : 0.38), s * 0.56]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
+            <torusGeometry args={[i ? 0.28 : 0.36, 0.045, 5, 14]} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[cx + 0.85, base + 1.05, 0]} material={body}>
+        <boxGeometry args={[0.25, 0.08, 0.9]} />
+      </mesh>
+      {[-0.3, 0.3].map((z) => (
+        <mesh key={z} position={[cx + 1.3, base + 0.75, z]} rotation={[0, 0, Math.PI / 2]} material={body}>
+          <cylinderGeometry args={[0.025, 0.025, 1.1, 5]} />
+        </mesh>
+      ))}
+      <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} colour="#3b2a20" />
     </group>
   );
 }
@@ -906,6 +976,8 @@ function Post({ piece }: { piece: PostPiece }) {
             <torusGeometry args={[radius * 0.97, 0.03, 6, 20]} />
           </mesh>
         </group>
+      ) : piece.style === "tombstone" ? (
+        <TombstoneMesh radius={radius} height={height} rotation={piece.rotation ?? 0} />
       ) : piece.style === "rock" ? (
         <mesh position={[0, height * 0.4, 0]} scale={[1, height / (radius * 2), 1]} material={toon("#8d7966")} castShadow>
           <dodecahedronGeometry args={[radius * 1.05, 0]} />
@@ -914,6 +986,39 @@ function Post({ piece }: { piece: PostPiece }) {
         <BarrelMesh radius={radius} height={height} seed={x * 7.1 + z * 3.3} />
       )}
     </RigidBody>
+  );
+}
+
+/**
+ * A weathered headstone on a round stone footing (the footing fills the
+ * post's whole circle, so the ball bounces off what it can see).
+ */
+function TombstoneMesh({ radius, height, rotation }: { radius: number; height: number; rotation: number }) {
+  const stone = toon("#9a958c");
+  const dark = toon("#6f6a62");
+  const sw = radius * 1.5;
+  const sh = Math.max(0.2, height - 0.14 - sw / 2);
+  return (
+    <group rotation={[0, rotation, 0]}>
+      <mesh position={[0, 0.07, 0]} material={dark} castShadow receiveShadow>
+        <cylinderGeometry args={[radius * 0.96, radius, 0.14, 12]} />
+      </mesh>
+      <mesh position={[0, 0.14 + sh / 2, 0]} material={stone} castShadow>
+        <boxGeometry args={[sw, sh, 0.17]} />
+      </mesh>
+      <mesh position={[0, 0.14 + sh, 0]} rotation={[Math.PI / 2, 0, 0]} material={stone} castShadow>
+        <cylinderGeometry args={[sw / 2, sw / 2, 0.17, 14, 1, false, -Math.PI / 2, Math.PI]} />
+      </mesh>
+      {/* an engraved cross */}
+      {[
+        [0.06, sh * 0.5],
+        [sw * 0.45, 0.05],
+      ].map(([w, h], i) => (
+        <mesh key={i} position={[0, 0.14 + sh * 0.72, 0.09]} material={dark}>
+          <boxGeometry args={[w, h, 0.01]} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -1458,16 +1563,38 @@ function autoScenery(hole: HoleDef, rects: Rect[]): DecorPiece[] {
     out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation, scale: item === "rocks" ? 0.8 + rnd() : 1 });
     propped++;
   }
-  // A river off to one side.
+  // A river off to one side, running right out to the horizon (the fog swallows
+  // its ends, so it never just stops in the middle of the desert).
   const side = rnd() > 0.5 ? 1 : -1;
-  out.push({
+  const riverX = cx + side * (radius + 9 + rnd() * 6);
+  const riverRot = (rnd() - 0.5) * 0.5;
+  const RIVER_W = 7;
+  // Nothing stands in it: clear away anything placed across its line.
+  const across = (x: number, z: number) => Math.abs((x - riverX) * Math.cos(riverRot) - (z - cz) * Math.sin(riverRot));
+  const reach = (d: DecorPiece) =>
+    d.item === "mesa" ? (d.scale ?? 1) * 3 : d.item === "dune" ? (d.scale ?? 1) : d.item === "building" ? 4 : d.item === "train" ? 5 : 2;
+  // ...nor down in a ravine.
+  const inPit = (d: DecorPiece) => {
+    const k = reach(d) * 0.5;
+    return (hole.pits ?? []).some((pit) =>
+      [
+        [0, 0],
+        [k, 0],
+        [-k, 0],
+        [0, k],
+        [0, -k],
+      ].some(([ox, oz]) => pointInPoly(pit, d.at[0] + ox, d.at[2] + oz)),
+    );
+  };
+  const kept = out.filter((d) => across(d.at[0], d.at[2]) > RIVER_W / 2 + 0.8 + reach(d) && !inPit(d));
+  kept.push({
     kind: "decor",
     item: "water",
-    at: [cx + side * (radius + 9 + rnd() * 6), DESERT_Y + 0.01, cz],
-    size: [7, 90],
-    rotation: (rnd() - 0.5) * 0.5,
+    at: [riverX, DESERT_Y + 0.01, cz],
+    size: [RIVER_W, DESERT_SIZE],
+    rotation: riverRot,
   });
-  return out;
+  return kept;
 }
 
 /** Scenery placed "on the desert" (at the old desert depth) stands on whatever ground is there. */

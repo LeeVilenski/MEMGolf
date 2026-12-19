@@ -89,9 +89,9 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 7 | Canyon Leap | 4 | Kicker onto a small ledge across the canyon, then a plank to a ridged green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
 | 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; fans at either end of each tumbleweed lane gust on and off, blowing the weed — and your ball — across the street. Overshoot and it runs down the back past a tumbleweed |
 | 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a narrow tilted plank over the canyon — or a firm putt into the narrow mouth of a lipped gully, round behind the tee past four six-shooters (a lamp and a line of fire warn of each volley; a fast ball shrugs off a bullet, a slow one gets shot off), into a giant gun that fires you across town into the cup |
-| 10 | The Mine Shaft | 3 | U-shaped hole; bank it off the timber behind the tee and down a long, narrow, tilted chute into the mine shaft — it needs a perfect line and plenty of pace |
-| 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a scorpion |
-| 12 | Boot Hill | 3 | Jump the open grave and climb to the summit: too soft rolls back, the summit drops away behind |
+| 10 | The Mine Shaft | 3 | U-shaped hole round a rocky ravine; bank it off the angled corner behind the tee and along a long, narrow, tilted rock ledge across the ravine into the mine shaft — it needs a perfect line and plenty of pace |
+| 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a big scorpion patrolling across the front of the cup: touch it and you're stung, flung back down among the cacti |
+| 12 | Boot Hill | 4 | Up into a graveyard of bare, slow dirt: thread the headstones, dodge the undertaker's hearse, jump the open grave off the boot and climb to the summit by the chapel — too soft rolls back, the summit drops away behind |
 | 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both over waterfalls into a gorge |
 | 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the swinging ranch gate between the heels (time it: it's wide open for under a second) |
 | 15 | Saloon Brawl | 3 | Through the swinging batwing doors, off the tables, past the bar |

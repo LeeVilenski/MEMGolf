@@ -795,11 +795,61 @@ function mineShaftHole(): HoleDef {
   const dx = entrance[0] - mouth[0];
   const dz = entrance[2] - mouth[2];
   const l = Math.hypot(dx, dz);
-  // A long, narrow, lipless chute (under two ball widths) into the shaft: line it up or fall off.
-  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, { bank: 0.07, unbanked: [1.2, 0] });
-  // The tee isn't in line with it: the only way on in one is off the timber bank
-  // behind the tee, angled to send a well-judged ball straight down the chute.
+  // A long, narrow, lipless rock ledge (under two ball widths) across the
+  // ravine into the shaft: line it up or fall off.
+  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, {
+    bank: 0.07,
+    unbanked: [1.2, 0],
+    style: "rock",
+  });
+  // The tee isn't in line with it: the only way on in one is off the angled
+  // corner of the course behind the tee, which sends a well-judged ball
+  // straight down the ledge. The corner runs along the bank line
+  // (-5.22, 7.76) → (-6.36, 6.96), carried on to the edges of the course.
+  const bankA: Vec2 = [-3.453, 9];
+  const bankB: Vec2 = [-7, 6.511];
   const tee: Vec3 = [-5.2, 0, 4.0];
+  // The ravine fills the whole gap between the two arms and runs out into the
+  // desert past the foot of the course, with a ragged, rocky edge.
+  const ravine: Vec2[] = [
+    [-2.35, -5.35],
+    [-1.3, -5.55],
+    [-0.2, -5.25],
+    [0.9, -5.5],
+    [1.9, -5.4],
+    [2.5, -4.6],
+    [2.3, -3.4],
+    [2.55, -2.2],
+    [2.35, -0.9],
+    [2.55, 0.5],
+    [2.3, 1.8],
+    [2.55, 3.1],
+    [2.4, 4.6],
+    [2.55, 6.1],
+    [2.35, 7.5],
+    [2.6, 8.8],
+    [3.3, 9.9],
+    [4.1, 10.7],
+    [3.8, 11.8],
+    [2.6, 12.6],
+    [1.2, 12.3],
+    [0, 13.1],
+    [-1.5, 12.7],
+    [-2.9, 12.9],
+    [-3.8, 12.0],
+    [-3.5, 10.9],
+    [-2.65, 10.0],
+    [-2.4, 8.6],
+    [-2.55, 7.2],
+    [-2.3, 5.8],
+    [-2.55, 4.3],
+    [-2.35, 2.9],
+    [-2.55, 1.4],
+    [-2.3, 0],
+    [-2.55, -1.5],
+    [-2.35, -2.9],
+    [-2.55, -4.2],
+  ];
   return {
     id: "ww-10",
     course,
@@ -810,18 +860,20 @@ function mineShaftHole(): HoleDef {
     tee,
     cup: [5, 0, 6.5],
     teeAim: [-5, 0, -6],
-    shortcutHint: "Bank it off the timber behind the tee and straight down the long, tilted chute into the mine shaft",
-    pits: [pitUnder({ kind: "strip", from: mouth, to: entrance, width: 0.27 }, 1.4)],
+    shortcutHint: "Bank it off the angled corner behind the tee and straight down the long, tilted rock ledge into the mine shaft",
+    pits: [ravine],
     pieces: [
-      floor(-7, -6, -3, 9),
+      polyFloor([[-7, -6], [-3, -6], [-3, 9], bankA, bankB]),
       floor(-7, -10, 7, -6),
       floor(3, -6, 7, 9),
       chute,
       mineShaft(entrance, [dx / l, dz / l], [3.8, 0, 4.2], [5, 0, 6.5], 0.7),
+      // The bank is part of the outside wall: no stray wall standing on its own.
+      ...wall([-3, 9], bankA),
+      ...wall(bankA, bankB),
       ...walls(
         [
-          [-3, 9],
-          [-7, 9],
+          bankB,
           [-7, -10],
           [7, -10],
           [7, 9],
@@ -830,8 +882,6 @@ function mineShaftHole(): HoleDef {
         { chamfer: CH },
       ),
       ...wall([-3, 9], [-3, -6], { cut: [chute] }),
-      // The bank.
-      ...wall([-5.22, 7.76], [-6.36, 6.96], { height: 0.3 }),
       ...wall([-3, -6], [3, -6]),
       ...wall([3, -6], [3, 9]),
       spinner(0, -8, 1.6, 1.2),
@@ -840,6 +890,14 @@ function mineShaftHole(): HoleDef {
       barrel(5.6, -4.5),
       sand(5, 1.2, 0.8, 1.1),
       { kind: "decor", item: "timber", at: [0, -1.2, -12], size: [3, 0], height: 2.4 },
+      // Down in the ravine: fallen rock, old mine timbers and a lost cart.
+      decor("rocks", -1.4, -3.6, -1.2, 0.4, 1.3),
+      decor("rocks", 1.5, -1.2, -1.2, 2.1, 1.1),
+      decor("rocks", -1.2, 9.6, -1.2, 1.2, 1.5),
+      decor("rocks", 2.2, 11.4, -1.2, 0.3, 1.2),
+      decor("minecartdecor", -0.6, 0.6, -1.2, 0.9),
+      decor("pickaxe", 1.3, 7.6, -1.2, 2.4),
+      { kind: "decor", item: "timber", at: [0.6, -1.2, -4.2], size: [2.2, 0], height: 1.6, rotation: 0.3 },
     ],
   };
 }
@@ -869,7 +927,7 @@ function pricklyPear(): HoleDef {
     par: 3,
     tee: [0, 0, 11.5],
     cup: [1, 0, -9.5],
-    shortcutHint: "The cacti block the straight line: find a gap and bank it",
+    shortcutHint: "The cacti block the straight line: find a gap, bank it, and time it past the scorpion guarding the cup",
     pieces: [
       polyFloor(outline),
       ...walls(outline, { closed: true, chamfer: 0.8 }),
@@ -892,66 +950,112 @@ function pricklyPear(): HoleDef {
       c(-2.4, -7.6, 0.3, 1.3),
       c(-1.4, 8.8, 0.28, 1.0),
       c(2.0, 9.4),
-      sand(-0.9, -8.0, 0.8, 0.55),
-      scorpion([-1.6, 0, -11.2], [2.4, 0, -11.6], 4.6),
+      sand(-0.9, -7.8, 0.8, 0.5),
+      // A big desert scorpion patrols right across the front of the cup: touch
+      // it and you're stung, flung back down among the cacti.
+      { ...scorpion([-3.2, 0, -8.85], [3.1, 0, -8.85], 5.2), size: [0.95, 0.3, 0.62], sting: 5.5 },
     ],
   };
 }
 
 // ---------------------------------------------------------------- 12
 function bootHill(): HoleDef {
-  const up = ramp([0, 0, 9], [0, 0.6, 6], 7);
+  const up = ramp([0, 0, 18], [0, 0.6, 15], 7);
   // "The boot": a little kicker in front of an open grave.
-  const boot = kicker([0, 0.6, 5.7], [0, 0.88, 4.4], 1.2);
+  const boot = kicker([0, 0.6, 5.1], [0, 0.88, 3.8], 1.2);
   const climb = ramp([0, 0.6, 0], [0, 1.4, -4.5], 7);
+  const y = 0.6;
+  // The graveyard itself: bare, packed earth (slower than felt), wider than the ramps.
+  const dirt = (x1: number, z1: number, x2: number, z2: number) => ({ ...floor(x1, z1, x2, z2, y), surface: "dirt" as const });
+  const stone = (x: number, z: number, rot = 0): Piece => ({ kind: "post", at: [x, y, z], radius: 0.3, height: 0.78, style: "tombstone", rotation: rot });
   return {
     id: "ww-12",
     course,
     number: 12,
     name: "Boot Hill",
     wallStyle: "planks",
-    par: 3,
-    tee: [0, 0, 12],
-    cup: [0, 1.4, -5.9],
-    shortcutHint: "Jump the open grave with just enough pace to stop on the summit",
+    par: 4,
+    tee: [0, 0, 22],
+    cup: [0, 1.4, -6.4],
+    // The open grave goes all the way down.
+    pits: [
+      [
+        [-1.2, 2.4],
+        [1.2, 2.4],
+        [1.2, 3.6],
+        [-1.2, 3.6],
+      ],
+    ],
+    shortcutHint: "Straight up the middle: between the headstones, behind the hearse, off the boot and over the open grave, with just enough pace to stop on the summit",
     pieces: [
-      floor(-3.5, 9, 3.5, 14),
+      floor(-3.5, 18, 3.5, 24),
       up,
       // Burial ground, with an open grave in the middle.
-      floor(-3.5, 0, -1.2, 6, 0.6),
-      floor(1.2, 0, 3.5, 6, 0.6),
-      floor(-1.2, 4.2, 1.2, 6, 0.6),
-      floor(-1.2, 0, 1.2, 3.0, 0.6),
+      dirt(-5, 3.6, 5, 15),
+      dirt(-5, 0, -1.2, 3.6),
+      dirt(1.2, 0, 5, 3.6),
+      dirt(-1.2, 0, 1.2, 2.4),
       boot,
       climb,
-      // Summit: falls away behind the flag.
-      floor(-3.5, -7.2, 3.5, -4.5, 1.4),
+      // Summit: falls away behind the flag, towards the chapel.
+      floor(-3.5, -8.4, 3.5, -4.5, 1.4),
       ...walls(
         [
-          [-3.5, 9],
-          [-3.5, 14],
-          [3.5, 14],
-          [3.5, 9],
+          [-3.5, 18],
+          [-3.5, 24],
+          [3.5, 24],
+          [3.5, 18],
         ],
         { chamfer: 0.8 },
       ),
       ...rampWalls(up),
-      ...wall([-3.5, 6], [-3.5, 0], { y: 0.6 }),
-      ...wall([3.5, 6], [3.5, 0], { y: 0.6 }),
+      ...walls(
+        [
+          [-3.5, 15],
+          [-5, 15],
+          [-5, 0],
+          [-3.5, 0],
+        ],
+        { y, chamfer: 0.8 },
+      ),
+      ...walls(
+        [
+          [3.5, 15],
+          [5, 15],
+          [5, 0],
+          [3.5, 0],
+        ],
+        { y, chamfer: 0.8 },
+      ),
       ...rampWalls(climb),
-      ...wall([-3.5, -4.5], [-3.5, -7.2], { y: 1.4 }),
-      ...wall([3.5, -4.5], [3.5, -7.2], { y: 1.4 }),
-      rock(-2.4, 1.6, 0.6, 0.3),
-      rock(2.3, 3.4, 0.6, 0.3),
-      // Headstones and crosses on the hill.
-      decor("tombstone", -5, 3, -1.2, 0.3),
-      decor("tombstone", 5.2, 1.5, -1.2, -0.2),
-      decor("cross", -5.4, -1, -1.2, 0.1),
-      decor("cross", 5.6, 4.5, -1.2, -0.3),
-      decor("tombstone", -5.2, -6, -1.2, 0.2, 1.2),
-      decor("cross", 5.5, -6.5, -1.2, 0),
-      decor("skull", 0, 3.4, -1.2, 0.4, 1.2),
-      sign(-5, 10, "BOOT HILL", 0.4),
+      ...wall([-3.5, -4.5], [-3.5, -8.4], { y: 1.4 }),
+      ...wall([3.5, -4.5], [3.5, -8.4], { y: 1.4 }),
+      // Two rows of headstones to thread.
+      stone(-3.5, 11.8, 0.1),
+      stone(-1.15, 12.1, -0.08),
+      stone(1.15, 12.1, 0.06),
+      stone(3.5, 11.8, -0.12),
+      stone(-3.7, 6.3, -0.05),
+      stone(-2.0, 6.5, 0.12),
+      stone(2.0, 6.5, -0.1),
+      stone(3.7, 6.3, 0.07),
+      // The set piece: the undertaker's hearse rolls across the burial ground.
+      { kind: "mover", from: [-3.2, y, 8.9], to: [3.2, y, 8.9], period: 7.5, phase: 0.15, style: "hearse" },
+      rock(-2.6, 1.5, y, 0.3),
+      rock(2.5, 1.3, y, 0.3),
+      // The chapel on the far side of the hill, and the rest of Boot Hill around it.
+      building(0, -12.4, [5, 3.4, 3.6], { sign: "CHAPEL", colour: "#e6dcc4" }),
+      decor("cross", 0, -14.6, -1.2, 0, 1.6),
+      decor("tombstone", -6.6, 3, -1.2, 0.3),
+      decor("tombstone", 6.6, 1.5, -1.2, -0.2),
+      decor("cross", -6.8, -1, -1.2, 0.1),
+      decor("cross", 6.9, 4.5, -1.2, -0.3),
+      decor("tombstone", -6.8, 9, -1.2, 0.2, 1.2),
+      decor("cross", 6.8, 10.5, -1.2, 0),
+      decor("tombstone", -5.6, -6.5, -1.2, 0.2, 1.2),
+      decor("cross", 5.5, -7, -1.2, 0),
+      decor("skull", 0, 3.0, -1.2, 0.4, 1.2),
+      sign(-5, 20, "BOOT HILL", 0.4),
     ],
   };
 }

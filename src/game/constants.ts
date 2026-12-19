@@ -65,6 +65,8 @@ export const GRAB_RADIUS_PX = 70;
 
 /** Floor of ravines, canyons and pits (and the open-pit mine). */
 export const DESERT_Y = -1.2;
+/** How far the desert stretches (a square this wide, centred on the hole). */
+export const DESERT_SIZE = 420;
 /** The desert around the course: just below the felt, so the course is set into the ground. */
 export const GROUND_Y = -0.07;
 

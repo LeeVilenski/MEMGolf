@@ -560,3 +560,84 @@ export function barrelHeadTexture() {
     ctx.stroke();
   });
 }
+
+/**
+ * Weathered sandstone, seen from above: the top of a natural rock ledge.
+ * Mottled tones, pits and a few cracks; u across the ledge, v along it.
+ */
+export function ledgeTexture() {
+  return canvasTexture("ledge", 128, 128, (ctx) => {
+    ctx.fillStyle = "#d39a62";
+    ctx.fillRect(0, 0, 128, 128);
+    const tones = ["#e2ad74", "#c98a52", "#dba26a", "#bf7d47", "#e8b880"];
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 53) % 128;
+      const y = (i * 97 + (i % 7) * 11) % 128;
+      ctx.fillStyle = tones[i % tones.length];
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5 + (i % 5) * 2, 3 + (i % 3) * 2, (i % 6) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Pits.
+    ctx.fillStyle = "rgba(110, 60, 25, 0.35)";
+    for (let i = 0; i < 26; i++) {
+      ctx.beginPath();
+      ctx.arc((i * 41 + 7) % 128, (i * 73 + 19) % 128, 1 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cracks.
+    ctx.strokeStyle = "rgba(95, 50, 20, 0.45)";
+    ctx.lineWidth = 1.2;
+    for (let c = 0; c < 4; c++) {
+      let x = (c * 37 + 10) % 128;
+      let y = (c * 59) % 128;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 6; k++) {
+        x += ((k * 13 + c * 7) % 11) - 5;
+        y += 5 + ((k + c) % 4) * 2;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
+/** Bare, packed graveyard earth: brown dirt with pebbles, tufts of dry grass and boot scuffs. */
+export function dirtTexture() {
+  return canvasTexture("dirt", 128, 128, (ctx) => {
+    ctx.fillStyle = "#9a6a42";
+    ctx.fillRect(0, 0, 128, 128);
+    const tones = ["#a8774c", "#8c5f3a", "#b0814f", "#94653e"];
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = tones[i % tones.length];
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.ellipse((i * 59) % 128, (i * 83 + (i % 5) * 9) % 128, 6 + (i % 4) * 2, 4 + (i % 3) * 2, i * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Pebbles.
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = i % 3 ? "#c9a57c" : "#6e4a2c";
+      ctx.beginPath();
+      ctx.ellipse((i * 37 + 5) % 128, (i * 71 + 13) % 128, 1.6 + (i % 3) * 0.6, 1.2 + (i % 2) * 0.5, i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Dry grass tufts.
+    ctx.strokeStyle = "#7d8a3a";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 12; i++) {
+      const x = (i * 47 + 20) % 128;
+      const y = (i * 29 + 60) % 128;
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + k * 1.6, y - 4 - (k & 1) * 2);
+        ctx.stroke();
+      }
+    }
+  });
+}

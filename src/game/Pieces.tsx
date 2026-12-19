@@ -32,6 +32,8 @@ import {
   bandTexture,
   boardsTexture,
   checkerTexture,
+  dirtTexture,
+  ledgeTexture,
   plankTexture,
   repeated,
   sandTexture,
@@ -336,6 +338,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       return t;
     };
     if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "dirt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dirtTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     return [topMat, side];
@@ -476,10 +479,31 @@ export function Path({ piece }: { piece: PathPiece }) {
     const skirt = new THREE.BufferGeometry();
     const kv: number[] = [];
     const ki: number[] = [];
+    const ku: number[] = [];
+    const rock = piece.style === "rock";
+    run = 0;
     for (let i = 0; i < n; i++) {
+      if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
       kv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
-      kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+      if (rock) {
+        // A natural fin: it flares out, unevenly, all the way down to the ravine floor.
+        const flare = 0.45 + 0.18 * Math.sin(run * 2.3) + 0.1 * Math.sin(run * 5.1 + 1);
+        const fl = flare + 0.08 * Math.sin(run * 3.7);
+        const fr = flare + 0.08 * Math.cos(run * 4.3);
+        kv.push(
+          L[i].x - right[i].x * fl,
+          DESERT_Y,
+          L[i].z - right[i].y * fl,
+          R[i].x + right[i].x * fr,
+          DESERT_Y,
+          R[i].z + right[i].y * fr,
+        );
+        ku.push(run, L[i].y, run, R[i].y, run, DESERT_Y, run, DESERT_Y);
+      } else {
+        kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
+      }
     }
+    if (rock) skirt.setAttribute("uv", new THREE.Float32BufferAttribute(ku, 2));
     for (let i = 0; i + 1 < n; i++) {
       const a = i * 4;
       const b = a + 4;
@@ -494,7 +518,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
-    for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    if (!rock) for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     return {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
@@ -512,9 +536,16 @@ export function Path({ piece }: { piece: PathPiece }) {
   const mat =
     piece.style === "felt"
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
-      : surfaceMaterial("plank", plankTexture);
+      : piece.style === "rock"
+        ? surfaceMaterial("ledge", ledgeTexture)
+        : surfaceMaterial("plank", plankTexture);
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  const rockMat = useMemo(() => {
+    const m = toonMap(repeated(bandTexture(SANDSTONE), 0.6, 0.9)).clone();
     m.side = THREE.DoubleSide;
     return m;
   }, []);
@@ -533,7 +564,7 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={lipMat} castShadow receiveShadow />
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : lipMat} castShadow receiveShadow />
         {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {

@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import type { HoleDef, Vec2 } from "./holes/types";
-import { DESERT_Y, GROUND_Y } from "./constants";
+import { DESERT_SIZE, DESERT_Y, GROUND_Y } from "./constants";
 import { PALETTE, SANDSTONE, toon } from "./materials";
 import { bandTexture, desertTexture, repeated, riverbedTexture } from "./textures";
 import { hasGround } from "./ballRules";
@@ -40,7 +40,7 @@ function sunkenHoles(hole: HoleDef): Vec2[][] {
   return out;
 }
 
-const SIZE = 420;
+const SIZE = DESERT_SIZE;
 
 function gradientOf() {
   return (toon("#ffffff") as THREE.MeshToonMaterial).gradientMap;
