@@ -914,3 +914,119 @@ export function dirtTexture() {
     }
   });
 }
+
+// ---------------------------------------------------------------- the pub's bar
+
+/**
+ * Polished mahogany bar top: long boards running along v (the length of the
+ * bar), deep red-brown with dark grain and a soft varnish sheen.
+ */
+export function barTopTexture() {
+  return canvasTexture("bartop", 256, 256, (ctx) => {
+    const tones = ["#6e2a17", "#76301b", "#682614", "#7b331d"];
+    const rand = rng(41);
+    for (let i = 0; i < 4; i++) {
+      const x = i * 64;
+      ctx.fillStyle = tones[i];
+      ctx.fillRect(x, 0, 64, 256);
+      // Grain: long wavy streaks along the board.
+      for (let g = 0; g < 9; g++) {
+        ctx.strokeStyle = `rgba(${rand() < 0.5 ? "40, 12, 4" : "150, 70, 40"}, ${0.12 + rand() * 0.16})`;
+        ctx.lineWidth = 1 + rand() * 1.5;
+        const gx = x + 4 + rand() * 56;
+        const ph = rand() * 6;
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        for (let y = 0; y <= 256; y += 8) ctx.lineTo(gx + Math.sin(y / 23 + ph) * 2.2 + Math.sin(y / 61 + ph * 2) * 1.5, y);
+        ctx.stroke();
+      }
+      // Seam between boards.
+      ctx.fillStyle = "#2a0d05";
+      ctx.fillRect(x + 62, 0, 2, 256);
+    }
+    // Varnish sheen and the odd old ring mark from a pint glass.
+    const sheen = ctx.createLinearGradient(0, 0, 256, 0);
+    sheen.addColorStop(0, "rgba(255, 210, 170, 0)");
+    sheen.addColorStop(0.45, "rgba(255, 210, 170, 0.08)");
+    sheen.addColorStop(0.55, "rgba(255, 210, 170, 0.12)");
+    sheen.addColorStop(1, "rgba(255, 210, 170, 0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 3; r++) {
+      ctx.strokeStyle = "rgba(30, 8, 2, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(30 + rand() * 196, 30 + rand() * 196, 12 + rand() * 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  });
+}
+
+/** Spilt beer: a glossy amber film with bright highlights and froth at the edges. */
+export function beerSpillTexture() {
+  return canvasTexture("beerspill", 128, 128, (ctx) => {
+    ctx.fillStyle = "#e0a52c";
+    ctx.fillRect(0, 0, 128, 128);
+    const rand = rng(7);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = `rgba(255, ${200 + Math.floor(rand() * 55)}, 120, ${0.15 + rand() * 0.35})`;
+      ctx.beginPath();
+      ctx.ellipse(rand() * 128, rand() * 128, 2 + rand() * 10, 1 + rand() * 3, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 25; i++) {
+      ctx.fillStyle = `rgba(255, 252, 235, ${0.4 + rand() * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(rand() * 128, rand() * 128, 0.6 + rand() * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** A stainless drip tray: a grille of slots over a dark well. */
+export function dripTrayTexture() {
+  return canvasTexture("driptray", 64, 64, (ctx) => {
+    ctx.fillStyle = "#c9ced3";
+    ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = "#3b3326";
+      ctx.fillRect(i * 16 + 4, 0, 8, 64);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.fillRect(i * 16 + 2, 0, 2, 64);
+    }
+  });
+}
+
+/** A striped cotton bar towel. */
+export function towelTexture() {
+  return canvasTexture("bartowel", 64, 64, (ctx) => {
+    ctx.fillStyle = "#efe6d2";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = "#2f4f8a";
+    ctx.fillRect(0, 6, 64, 8);
+    ctx.fillRect(0, 50, 64, 8);
+    ctx.fillStyle = "#b8322b";
+    ctx.fillRect(0, 18, 64, 3);
+    ctx.fillRect(0, 43, 64, 3);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.06)";
+    for (let x = 0; x < 64; x += 2) ctx.fillRect(x, 0, 1, 64);
+  });
+}
+/** Pool / snooker table cloth: a fine nap with faint brushing lines (one repeat = 2 units). */
+export function baizeTexture(colour: string) {
+  return canvasTexture(`baize${colour}`, 128, 128, (ctx) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 128, 128);
+    const rand = rng(colour.length * 977 + colour.charCodeAt(1) * 31);
+    // Nap: tiny speckles, lighter and darker.
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.07)";
+      ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 2, 1);
+    }
+    // Brush strokes down the table.
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = "rgba(255,255,255,0.025)";
+      ctx.fillRect(rand() * 128, 0, 3 + rand() * 6, 128);
+    }
+  });
+}

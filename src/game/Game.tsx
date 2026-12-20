@@ -23,6 +23,7 @@ import { GRAVITY, PHYSICS_STEP } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play } from "./sfx";
 import PubRoom from "./pub/PubRoom";
+import { BeerGarden } from "./pub/areas/garden";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
 
@@ -196,7 +197,8 @@ export default function Game() {
         <SceneFog colour={sky.fog} indoor={pub} />
         {!mine && !pub && <SkyDome top={sky.top} horizon={sky.horizon} />}
         {!mine && !pub && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
-        {pub && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
           key={mine ? "mine" : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}

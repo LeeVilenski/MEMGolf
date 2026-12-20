@@ -344,6 +344,12 @@ function faded(m: THREE.Material) {
   return f;
 }
 
+/** The group tagged to fade when it blocks the view ahead of the ball (`userData.fadeAhead`) that this mesh is part of. */
+function fadesAhead(o: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.fadeAhead) return p;
+  return null;
+}
+
 /** Should this mesh fade when it's in the way? (Not the golfer, balls, glass or the ground under the ball.) */
 function fadeable(o: THREE.Object3D) {
   const m = o as THREE.Mesh;
@@ -353,7 +359,7 @@ function fadeable(o: THREE.Object3D) {
   let fade = false;
   for (let p: THREE.Object3D | null = o; p; p = p.parent) {
     if (!p.visible || p.userData.noFade) return false;
-    if (p.userData.fade) fade = true;
+    if (p.userData.fade || p.userData.fadeAhead) fade = true;
     if (p.userData.noCam && !fade) return false;
   }
   return true;
@@ -385,7 +391,7 @@ export function SeeThrough() {
     const focus = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
       ball.set(focus.x, focus.y, focus.z);
-      const cast = (to: THREE.Vector3) => {
+      const cast = (to: THREE.Vector3, ahead = false) => {
         dir.subVectors(to, camera.position);
         const len = dir.length();
         if (len < 0.3) return;
@@ -395,6 +401,15 @@ export function SeeThrough() {
         for (const h of raycaster.intersectObjects(scene.children, true)) {
           const m = h.object as THREE.Mesh;
           if (now.has(m) || !fadeable(m)) continue;
+          if (ahead) {
+            // A whole piece of furniture fades together, not just the bit the ray caught.
+            const grp = fadesAhead(m);
+            if (!grp) continue;
+            grp.traverse((c) => {
+              if (fadeable(c)) now.add(c as THREE.Mesh);
+            });
+            continue;
+          }
           // Only things standing up between us and the ball: never the floor,
           // ramps or planks the ball is rolling on.
           if (h.point.y < ball.y + 0.1) continue;
@@ -417,6 +432,22 @@ export function SeeThrough() {
       ]) {
         aimAt.set(ball.x + sx * ox, ball.y + oy, ball.z + sz * ox);
         cast(aimAt);
+      }
+      // Big furniture just beyond the ball (an armchair on the fairway) fades
+      // too, so you can see the line you're playing past it.
+      const al = Math.hypot(gameRefs.aimDir.x, gameRefs.aimDir.z) || 1;
+      const ax = gameRefs.aimDir.x / al;
+      const az = gameRefs.aimDir.z / al;
+      for (const [k, oy] of [
+        [2.5, 0.3],
+        [4, 0.35],
+        [5.5, 0.4],
+        [8, 0.5],
+      ]) {
+        for (const side of [-0.6, 0, 0.6]) {
+          aimAt.set(ball.x + ax * k - az * side, ball.y + oy, ball.z + az * k + ax * side);
+          cast(aimAt, true);
+        }
       }
     }
     for (const m of now) lastHit.current.set(m, t);

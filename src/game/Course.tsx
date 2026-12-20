@@ -29,6 +29,8 @@ import type {
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
+import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
+import { Clapper, Landlord } from "./pub/gardenPieces";
 import {
   adobeTexture,
   bandTexture,
@@ -47,9 +49,11 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
+import { BarClothMesh, Barman, BeerSurge, BootMesh, BootRegular, HandFan, PubPostMesh } from "./pub/BarPieces";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
+import { CushionRail } from "./pub/GamesRoom";
 
 const PROP_ITEMS = new Set<string>([
   "cow", "horse", "miner", "outhouse", "well", "hay", "campfire", "train", "anvil", "wanted",
@@ -95,11 +99,12 @@ const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "
 import Terrain from "./Terrain";
 import { ShowcaseContext, ThemeContext } from "./showcase";
 import { brassTexture, oakTexture } from "./pub/textures";
-import { Cat, Chalkboard, SleepingDog } from "./pub/Props";
+import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
 import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
+import { CRITTER_SIZE, GasFlare, MouseMesh } from "./pub/CellarPieces";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
@@ -120,7 +125,7 @@ function useSandstone() {
  * a box where it meets the next floor catches a rolling ball and kicks it up.
  */
 function Strip({ piece }: { piece: StripPiece }) {
-  const plank = piece.style === "plank" || piece.style === "rail";
+  const plank = piece.style === "plank" || piece.style === "rail" || piece.style === "brass" || piece.style === "board" || piece.style === "stick";
   const { top, topGeom, sideGeom, kickerSides, supports } = useMemo(() => {
     const [fx, fy, fz] = piece.from;
     const dx = piece.to[0] - fx;
@@ -221,23 +226,35 @@ function Strip({ piece }: { piece: StripPiece }) {
   const topMat = plank
     ? piece.style === "rail"
       ? toon(PALETTE.rail)
-      : surfaceMaterial("plank", plankTexture)
+      : piece.style === "brass"
+        ? toon("#e2b33c")
+        : piece.style === "board"
+          ? toon("#d9b07a")
+          : piece.style === "stick"
+            ? toon("#5a2e14")
+            : surfaceMaterial("plank", plankTexture)
     : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
     return m;
   }, []);
+  if (piece.style === "hidden")
+    return (
+      <RigidBody type="fixed" colliders={false} {...FELT}>
+        <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
+      </RigidBody>
+    );
   return (
     <>
-      {!plank && <RampBase piece={piece} />}
+      {!plank && !piece.hidden && <RampBase piece={piece} />}
       <RigidBody type="fixed" colliders={false} {...FELT}>
         <TrimeshCollider args={[top.vertices, top.indices, 144] as unknown as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
         {kickerSides && (
           <TrimeshCollider args={[kickerSides.vertices, kickerSides.indices] as [Float32Array, Uint32Array]} friction={0.1} restitution={0.5} collisionGroups={OBSTACLE_GROUPS} />
         )}
-        <mesh geometry={topGeom} material={topMat} receiveShadow castShadow />
-        <mesh geometry={sideGeom} material={sideMat} castShadow />
+        {!piece.hidden && <mesh geometry={topGeom} material={topMat} receiveShadow castShadow />}
+        {!piece.hidden && <mesh geometry={sideGeom} material={sideMat} castShadow />}
       </RigidBody>
       {supports.map((p, i) => {
         const h = p.y - 0.2 - DESERT_Y;
@@ -287,6 +304,9 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   sleepers: sleeperTexture,
   iron: ironTexture,
   spring: wallPlanksTexture,
+  cushion: wallPlanksTexture,
+  brick: brickTexture,
+  hedge: hedgeTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -316,6 +336,8 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
     visual = null;
   } else if (style === "spring") {
     visual = <SpringRail thickness={thickness} height={height} len={len} />;
+  } else if (style === "cushion") {
+    visual = <CushionRail thickness={thickness} height={height} len={len} />;
   } else if (style === "sandstone") {
     // Rounded sandstone bumper; it sits a touch lower so the top bulges like a kerb.
     visual = (
@@ -345,13 +367,13 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       </mesh>
     ));
   } else {
-    const cap = style === "adobe" || style === "stone";
+    const cap = style === "adobe" || style === "stone" || style === "brick";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
       <>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : "#8a7d6e")} castShadow>
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
@@ -442,11 +464,17 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const weed = useRef<THREE.Group>(null);
   const critter = useRef<THREE.Group>(null);
   const style = piece.style ?? "minecart";
-  const isWeed = style === "tumbleweed";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat";
+  const isBarrel = style === "barrel";
+  const isWeed = style === "tumbleweed" || isBarrel;
+  const isCloth = style === "barcloth";
+  // A regular's boot, put up on the foot rail and taken down again (it doesn't turn round).
+  const isBoot = style === "boot";
+  const isCritter = isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
-    (isWeed
+    (style === "mouse" || isBarrel
+      ? CRITTER_SIZE[style]
+      : isWeed
       ? [0.9, 0.9, 0.9]
       : style === "scorpion"
         ? SCORPION_SIZE
@@ -460,7 +488,13 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 ? [3.0, 0.8, 1.1]
                 : style === "cat"
                   ? [1.4, 0.6, 0.7]
-                  : [1.1, 0.55, 0.8]);
+                  : style === "landlord"
+                    ? [0.5, 1.9, 0.5]
+                    : style === "clapper"
+                      ? [0.22, 0.5, 0.22]
+                      : isBoot
+                        ? [0.95, 0.5, 0.5]
+                      : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
   const yaw = Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2;
@@ -481,7 +515,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   useKinematicTrack(body, time, (tt) => {
     const { k, forward } = ease(tt);
     const p = from.clone().lerp(to, k);
-    const q = isCritter ? facing(forward) : null;
+    const q = isCritter && !isBoot ? facing(forward) : null;
     return { p: { x: p.x, y: p.y + lift, z: p.z }, ...(q ? { q: { x: q.x, y: q.y, z: q.z, w: q.w } } : {}) };
   });
   const qTmp = useMemo(() => new THREE.Quaternion(), []);
@@ -496,7 +530,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     tmp.copy(from).lerp(to, k);
     tmp.y += lift;
     body.current.setNextKinematicTranslation(tmp);
-    if (isCritter) {
+    if (isCritter && !isBoot) {
       eTmp.set(0, yaw + (forward ? 0 : Math.PI), 0);
       qTmp.setFromEuler(eTmp);
       body.current.setNextKinematicRotation(qTmp);
@@ -537,12 +571,30 @@ function Mover({ piece }: { piece: MoverPiece }) {
     if (side === 0) side = 1;
     const v = b.linvel();
     const out = (v.x * nx + v.z * nz) * side;
-    const want = style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    // The barman's cloth sweeps a ball along with it, the way it's wiping.
+    if (isCloth) {
+      const k = ease(time.current);
+      const dir = k.forward ? 1 : -1;
+      const ux = (lx / l) * dir;
+      const uz = (lz / l) * dir;
+      const vv = b.linvel();
+      b.setLinvel({ x: ux * 2.6 + nx * side * 0.6, y: Math.min(vv.y, 0.2), z: uz * 2.6 + nz * side * 0.6 }, true);
+      if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
+      return;
+    }
+    // The boot kicks a ball off the way it's stepping (off the rail).
+    if (isBoot) {
+      if (!ease(time.current).forward) return;
+      b.setLinvel({ x: v.x + (lx / l) * 2.4, y: Math.min(v.y, 0.3), z: v.z * 0.5 + (lz / l) * 2.4 }, true);
+      if (b === gameRefs.ball) useGame.getState().showToast("🥾 Booted off the rail!");
+      return;
+    }
+    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
     }
-    if (isCritter && b === gameRefs.ball) useGame
+    if ((isCritter || isBarrel) && b === gameRefs.ball) useGame
         .getState()
         .showToast(
           style === "scorpion"
@@ -553,11 +605,19 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 ? "🐎 Run down by the stagecoach!"
                 : style === "hearse"
                   ? "⚰️ Run down by the hearse!"
+                  : style === "mouse"
+                    ? "🐭 Squeak! A mouse ran into you"
+                  : isBarrel
+                    ? "🛢️ Flattened by a rolling barrel!"
                   : style === "dog"
                     ? "🐕 Nudged by the pub dog!"
                     : style === "cat"
                       ? "🐈 The cat's in the way!"
-                      : "🐍 Rattlesnake!",
+                      : style === "landlord"
+                        ? "🧹 Mind the mop!"
+                        : style === "clapper"
+                          ? "🔔 DING! Clanged by the bell"
+                          : "🐍 Rattlesnake!",
         );
   };
 
@@ -568,6 +628,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
 
   if (isWeed || isCritter) {
     return (
+      <>
+      {isCloth && <Barman body={body} piece={piece} />}
+      {isBoot && <BootRegular body={body} piece={piece} />}
       <RigidBody
         ref={body}
         type="kinematicPosition"
@@ -577,7 +640,18 @@ function Mover({ piece }: { piece: MoverPiece }) {
         {...BUMPER}
         onCollisionEnter={({ other }) => knock(other as { rigidBody?: RapierRigidBody })}
       >
-        {isWeed ? (
+        {isBarrel ? (
+          <>
+            <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
+            <group ref={weed}>
+              <group quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), rollAxis.clone().normalize())}>
+                <group position={[0, -w * 0.55, 0]}>
+                  <BarrelMesh radius={w / 2 - 0.03} height={w * 1.1} seed={3} />
+                </group>
+              </group>
+            </group>
+          </>
+        ) : isWeed ? (
           <>
             <BallCollider args={[w / 2]} collisionGroups={OBSTACLE_GROUPS} />
             <group ref={weed}>
@@ -615,10 +689,20 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <StagecoachMesh w={w} h={h} />
               ) : style === "hearse" ? (
                 <HearseMesh w={w} h={h} />
+              ) : style === "mouse" ? (
+                <MouseMesh w={w} />
               ) : style === "dog" ? (
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
-                <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
+                <WalkingCat at={[0, -h / 2, 0]} scale={w / 2.9} />
+              ) : isCloth ? (
+                <BarClothMesh w={w} h={h} d={d} />
+              ) : isBoot ? (
+                <BootMesh w={w} h={h} d={d} />
+              ) : style === "landlord" ? (
+                <Landlord h={h} />
+              ) : style === "clapper" ? (
+                <Clapper h={h} pivot={[(piece.from[0] + piece.to[0]) / 2, Math.max(piece.from[1], piece.to[1]) + 1.7, (piece.from[2] + piece.to[2]) / 2]} />
               ) : (
                 <SnakeMesh w={w} />
               )}
@@ -626,6 +710,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
           </>
         )}
       </RigidBody>
+      </>
     );
   }
 
@@ -1096,6 +1181,7 @@ function Post({ piece }: { piece: PostPiece }) {
   const flash = useRef(0);
   const cap = useRef<THREE.Mesh>(null);
   const isBumper = piece.style === "bumper";
+  const pub = piece.style === "beermat" || piece.style === "pint" || piece.style === "peanuts" || piece.style === "pump" || piece.style === "till";
 
   useFrame((_, dt) => {
     if (!isBumper || !cap.current) return;
@@ -1110,7 +1196,7 @@ function Post({ piece }: { piece: PostPiece }) {
       colliders={false}
       position={[x, y, z]}
       {...BUMPER}
-      restitution={isBumper ? 1 : BUMPER.restitution}
+      restitution={isBumper ? 1 : piece.style === "pint" ? 0.55 : BUMPER.restitution}
       onCollisionEnter={
         isBumper
           ? ({ other }) => {
@@ -1133,7 +1219,9 @@ function Post({ piece }: { piece: PostPiece }) {
       }
     >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
-      {piece.hidden ? null : piece.style === "cactus" ? (
+      {piece.hidden ? null : pub ? (
+        <PubPostMesh piece={piece} />
+      ) : piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
       ) : isBumper ? (
         <group>
@@ -1868,7 +1956,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "ridecart":
             return <RideCart key={i} piece={p} />;
           case "current":
-            return <Current key={i} piece={p} />;
+            return p.look === "beer" ? <BeerSurge key={i} piece={p} /> : <Current key={i} piece={p} />;
           case "decor":
             return <Decor key={i} piece={grounded(hole, p)} />;
           case "path":
@@ -1892,7 +1980,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "kickhorse":
             return <KickHorse key={i} piece={p} />;
           case "wind":
-            return <WindFans key={i} piece={p} />;
+            return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).
             return <PubPieceView key={i} piece={p} />;

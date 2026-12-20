@@ -86,7 +86,7 @@ export function Crates() {
         c.available ? (
           <group key={i} position={[c.at[0], c.at[1], c.at[2]]}>
             <group ref={(el) => void (refs.current[i] = el)} position={[0, 0.34, 0]}>
-              <mesh material={matFor(crateKind(c.kind, solo))} castShadow rotation={[0.25, 0, 0.25]}>
+              <mesh material={matFor(crateKind(c.kind, solo, c.keep))} castShadow rotation={[0.25, 0, 0.25]}>
                 <boxGeometry args={[0.32, 0.32, 0.32]} />
               </mesh>
             </group>

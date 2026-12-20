@@ -33,6 +33,7 @@ function wake(p: number, air = 0) {
   rt.air = Math.max(rt.air, air);
   rt.cannon = undefined;
   rt.pour = undefined;
+  rt.chute = undefined;
   clearImpact(rt);
 }
 
@@ -99,6 +100,7 @@ export function sendToTee(p: number, tee: Vec3) {
   rt.air = 0;
   rt.cannon = undefined;
   rt.pour = undefined;
+  rt.chute = undefined;
 }
 
 export function applySwap(me: number, target: number) {
@@ -199,7 +201,7 @@ export function stepTrails(dt: number) {
     for (const kind of ["fire", "glue"] as TrailKind[]) {
       const key = `${p}:${kind}`;
       const b = body(p);
-      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour) {
+      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour || rt.chute) {
         lastDrop.delete(key);
         continue;
       }
@@ -244,7 +246,7 @@ export function stepTrails(dt: number) {
   // Anyone touching someone else's trail?
   for (const [p, rt] of gameRefs.balls) {
     const b = body(p);
-    if (!b || g.balls[p]?.holed || g.effects[p]?.shield || rt.cannon || rt.pour) continue;
+    if (!b || g.balls[p]?.holed || g.effects[p]?.shield || rt.cannon || rt.pour || rt.chute) continue;
     const cool = (fireCooldown.get(p) ?? 0) - dt;
     fireCooldown.set(p, cool);
     const t = b.translation();

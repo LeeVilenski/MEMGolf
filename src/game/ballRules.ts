@@ -3,9 +3,9 @@
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
 import * as THREE from "three";
-import type { FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
+import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
-import { stepPubRules, type PubRuleEvent } from "./pub/rules";
+import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -60,10 +60,14 @@ export interface RuleState {
   inSand: boolean;
   /** Seconds before a revolver can knock this ball again. */
   shotCooldown: number;
+  /** Held fast in a cobweb (last step). */
+  inWeb?: boolean;
 }
 
 /** How much more rolling resistance bare dirt has than felt. */
 const DIRT_RESISTANCE = 1.6;
+/** Impulse per unit of the ball's speed given to something loose it runs into (a skittle). */
+const LOOSE_SHOVE = 0.0012;
 /**
  * Rolling resistance of each floor surface, relative to felt. Add a surface
  * here (and its look in Pieces' Floor) to give a floor its own pace.
@@ -77,7 +81,31 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   stone: 1.05,
   oak: 0.85,
   slick: 0.2,
+  bar: 0.9,
+  driptray: 2.6,
+  towel: 3.4,
+  baize: 0.75,
+  maple: 0.3,
+  steel: 0.8,
+  lawn: 1.25,
 };
+
+/** How much of the body's air drag spilt beer gives back (1 = none left). */
+const SLICK_DRAG_BACK = 0.85;
+
+/** Is a surge current (beer from a pump) flowing at time t? A steady current always is. */
+export function currentFlowing(p: CurrentPiece, t: number) {
+  if (!p.period || p.on === undefined) return true;
+  const m = (((t / p.period - (p.phase ?? 0)) % 1) + 1) % 1;
+  return m * p.period < p.on;
+}
+
+/** Seconds until a surge current next starts flowing (0 while it is). */
+export function currentUntilNext(p: CurrentPiece, t: number) {
+  if (!p.period || p.on === undefined) return 0;
+  const m = (((t / p.period - (p.phase ?? 0)) % 1) + 1) % 1;
+  return m * p.period < p.on ? 0 : p.period - m * p.period;
+}
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
@@ -231,11 +259,39 @@ export function stripRise(p: StripPiece, t: number) {
   return m * (b / 2 + t - b);
 }
 
+/** How far a cambered surface has fallen below its crown height at (x, z). */
+export function camberDrop(c: Camber, x: number, z: number) {
+  let tilt = 0;
+  if (c.tilt) {
+    const { from, to, drop } = c.tilt;
+    tilt = drop * Math.min(1, Math.max(0, (x - from) / (to - from)));
+  }
+  return tilt + crownDrop(c, x, z);
+}
+
+function crownDrop(c: Camber, x: number, z: number) {
+  const flat = c.flat ?? 0;
+  const off = x - (c.crown + (c.lean ?? 0) * z);
+  const d = Math.max(0, Math.abs(off) - flat);
+  if (d <= 0) return 0;
+  let k = 1;
+  if (c.zRange) {
+    const fade = c.fade ?? 1.5;
+    const [a, b] = c.zRange[0] < c.zRange[1] ? c.zRange : [c.zRange[1], c.zRange[0]];
+    const out = z < a ? a - z : z > b ? z - b : 0;
+    const e = Math.max(0, 1 - out / Math.max(1e-6, fade));
+    k = e * e * (3 - 2 * e);
+  }
+  return k * (off < 0 ? c.left : c.right) * d * d;
+}
+
 /** Height of the playing surface of one piece at (x, z), or null if not over it. */
 export function surfaceOf(p: Piece, x: number, z: number): number | null {
   if (p.kind === "floor") {
-    if (p.shape) return pointInPoly(p.shape, x, z) ? p.center[1] : null;
-    if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return p.center[1];
+    if (p.holes) for (const [hx, hz, hr] of p.holes) if ((x - hx) ** 2 + (z - hz) ** 2 < hr * hr) return null;
+    const y = p.camber ? p.center[1] - camberDrop(p.camber, x, z) : p.center[1];
+    if (p.shape) return pointInPoly(p.shape, x, z) ? y : null;
+    if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return y;
     return null;
   }
   if (p.kind === "strip") {
@@ -347,6 +403,15 @@ export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: numbe
   return g === null || g < y - r - 0.25;
 }
 
+/**
+ * Hopping over a bunker dug into a ground-level floor: the ground there has
+ * been dug away, so a ball in the air above the bowl isn't on the desert.
+ */
+function overSunkenCourse(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
+  const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+  return g !== null && g < GROUND_Y - 0.01;
+}
+
 /** Is there any course surface at all under (x, z)? */
 export function onCourse(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) if (surfaceOf(p, x, z) !== null) return true;
@@ -455,10 +520,15 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
 /** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
 export const SPRING_KICK = 1.8;
 
-/** Up against a springy rubber rail? */
-export function onSpringWall(hole: HoleDef, x: number, z: number, r: number) {
+/** Cushion speed: a pool table cushion's extra kick (much gentler than a spring rail). */
+export const CUSHION_KICK = 0.35;
+/** How much of its into-the-cushion speed a ball keeps off a pool table cushion. */
+export const CUSHION_RESTITUTION = 0.86;
+
+/** Up against a springy rubber rail (or, with `style`, a pool table cushion)? */
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number, style: "spring" | "cushion" = "spring") {
   for (const p of hole.pieces) {
-    if (p.kind !== "wall" || p.style !== "spring") continue;
+    if (p.kind !== "wall" || p.style !== style) continue;
     const [x1, z1] = p.from;
     const dx = p.to[0] - x1;
     const dz = p.to[1] - z1;
@@ -520,13 +590,21 @@ export interface RuleCtx {
    * out towards the ball), {x: 0, z: 0} if touching but the normal is unknown,
    * or null if nothing is there.
    */
-  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number } | null;
+  nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number; loose?: boolean; bowl?: (ix: number, iz: number, lift: number) => void } | null;
   /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
   nearBall?: boolean;
   /** Is the powder keg (if the hole has one) standing, rather than just blown up? Default yes. */
   kegReady?: boolean;
   /** Told when the ball bounces off a wall or obstacle, with its into-the-wall speed (real balls only: sounds). */
   onWall?: (speed: number) => void;
+  /** Lightning-charged this shot: burns through cobwebs. */
+  charged?: boolean;
+  /** A Ghost ball: slips through the cat flap as it does through walls. */
+  ghost?: boolean;
+  /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
+  burnt?: ReadonlySet<number>;
+  /** Called when a charged ball burns a web. */
+  burn?: (index: number) => void;
 }
 
 export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | null;
@@ -567,6 +645,9 @@ export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   const s = Math.sin(u * Math.PI * 2);
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
 }
+
+/** A ball on spilt beer moving faster than this is past being steered by a fan's draught. */
+const WIND_HERD_MAX = 1.0;
 
 /** Is this revolver mid-volley at physics time t? */
 export function revolverFiring(p: Extract<Piece, { kind: "revolver" }>, t: number) {
@@ -619,6 +700,15 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // Another ball right there: a ball-on-ball knock, which ballCollisions has already dealt with.
   if (ctx.nearBall) return;
   const hit = ctx.nearObstacle ? ctx.nearObstacle(p, ctx.radius) : { x: 0, z: 0 };
+  // Knocked into something loose (a skittle): bowl it over and carry on
+  // through, a little slower, rather than bouncing off it like a wall.
+  if (hit?.loose) {
+    const keep = Math.hypot(pv.x, pv.z) > 1.2 ? 0.72 : 0.3;
+    b.setLinvel({ x: pv.x * keep, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z * keep }, true);
+    rollWith(b, pv.x * keep, pv.z * keep, ctx.radius);
+    hit.bowl?.(pv.x * LOOSE_SHOVE, pv.z * LOOSE_SHOVE, 0.45);
+    return;
+  }
   if (!hit) {
     // Floor seam: keep going the way it was.
     b.setLinvel({ x: pv.x, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z }, true);
@@ -649,7 +739,14 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   const e = lipped ? 0.3 : WALL_RESTITUTION;
   // A springy rubber rail fires it back out harder than it came in.
   const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
-  const out = spring ? Math.max(outNow, -vn * 1.05 + SPRING_KICK) : outNow > -vn * 1.05 ? outNow : -vn * e;
+  const cushion = !lipped && !spring && onSpringWall(ctx.hole, p.x, p.z, ctx.radius, "cushion");
+  const out = spring
+    ? Math.max(outNow, -vn * 1.05 + SPRING_KICK)
+    : cushion
+      ? Math.max(outNow, -vn * CUSHION_RESTITUTION + CUSHION_KICK)
+      : outNow > -vn * 1.05
+        ? outNow
+        : -vn * e;
   const keep = lipped ? 1 : WALL_GLANCE_KEEP;
   const ox = tx * keep + nx * out;
   const oz = tz * keep + nz * out;
@@ -724,14 +821,25 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // Bare dirt, rugs and cushions drag more than felt; spilt beer hardly at all.
       // (Later floors win where they overlap, so a rug can lie on the boards.)
       let surfaceK = 0;
+      let slick = false;
       for (const p of hole.pieces) {
         if (p.kind !== "floor" || !p.surface) continue;
-        const k = SURFACE_RESISTANCE[p.surface];
+        const k = p.roll ?? SURFACE_RESISTANCE[p.surface];
         if (k === undefined) continue;
         const y = surfaceOf(p, pos.x, pos.z);
-        if (y !== null && Math.abs(y - ground) < 0.03) surfaceK = k;
+        if (y !== null && Math.abs(y - ground) < 0.03) {
+          surfaceK = k;
+          slick = p.surface === "slick";
+        }
       }
       if (surfaceK) resist *= surfaceK;
+      // Spilt beer barely slows a ball at all: hardly any air drag either.
+      if (slick) damp = Math.exp(BALL_LINEAR_DAMPING * SLICK_DRAG_BACK * dt);
+      // Drip puddles and oily boards lying on a floor (the Pub cellar and kitchen).
+      if (hole.course === "pub" && slickPatchAt(hole, pos.x, pos.z, ground)) {
+        resist *= 0.15;
+        damp = Math.exp(BALL_LINEAR_DAMPING * 0.85 * dt);
+      }
       for (const p of hole.pieces) {
         if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
@@ -766,12 +874,16 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   for (const p of hole.pieces) {
     // Flowing water: drag the ball towards the current's speed and direction.
     if (p.kind === "current") {
+      if (!currentFlowing(p, ctx.time)) continue;
       const [x1, z1] = p.from;
       const [x2, z2] = p.to;
       if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
       if (pos.y > p.y + r + 0.03) continue; // airborne / above the water
       if (onBridge(hole.pieces, pos.x, pos.z)) continue;
       const vv = b.linvel();
+      // A surge only catches a ball on the move: one already lying in the
+      // channel (someone else's, from an earlier turn) is left where it is.
+      if (p.period && Math.hypot(vv.x, vv.z) < 0.2 && st.stuckInWater === 0) continue;
       const k = Math.min(1, (p.drag ?? 1.4) * dt);
       const nx = vv.x + (p.dir[0] * p.speed - vv.x) * k;
       const nz = vv.z + (p.dir[1] * p.speed - vv.z) * k;
@@ -907,10 +1019,37 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       const vv = b.linvel();
       // It catches a rolling ball; one that's dying lets go, so it can settle
       // (rather than being blown to and fro across the lane for ever).
-      const catchK = Math.min(1, Math.hypot(vv.x, vv.z) / 2.2);
+      let catchK = Math.min(1, Math.hypot(vv.x, vv.z) / 2.2);
+      // A draught that only shifts a ball on spilt beer (where it shifts it even from rest).
+      if (p.slickOnly) {
+        const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+        if (g === null || !onGround || !slickPatchAt(hole, pos.x, pos.z, g)) continue;
+        // Too quick and it skates straight through: a draught can't turn it
+        // (unless it's already running down the trail, which it keeps doing).
+        const sp = Math.hypot(vv.x, vv.z);
+        const tx = p.to[0] - pos.x;
+        const tz = p.to[2] - pos.z;
+        const along = (vv.x * tx + vv.z * tz) / (Math.hypot(tx, tz) || 1);
+        if (sp > WIND_HERD_MAX && !(along > 0.985 * sp && sp < 2.2)) continue;
+        catchK = 1;
+      }
       const a = p.strength * w.gust * edge * w.sign * catchK * dt;
-      const nx = vv.x + ux * a;
-      const nz = vv.z + uz * a;
+      let nx = vv.x + ux * a;
+      let nz = vv.z + uz * a;
+      if (p.slickOnly) {
+        // Down a trail of spilt beer the draught herds the ball to the far
+        // end of the lane: it blows towards it, and the wet trail soaks up
+        // any drift across the way.
+        const tx = p.to[0] - pos.x;
+        const tz = p.to[2] - pos.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        const ax = tx / tl;
+        const az = tz / tl;
+        const vAlong = vv.x * ax + vv.z * az;
+        const keep = Math.exp(-2.5 * dt);
+        nx = ax * (vAlong + p.strength * w.gust * dt) + (vv.x - ax * vAlong) * keep;
+        nz = az * (vAlong + p.strength * w.gust * dt) + (vv.z - az * vAlong) * keep;
+      }
       b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
       if (onGround) rollWith(b, nx, nz, r);
       continue;
@@ -1055,7 +1194,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   // Off the course and onto the desert: out of bounds. That includes the
   // desert underneath a raised floor (inside its plinth), which is still
   // "over" the course but nowhere near its surface.
-  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z)) return "desert";
+  if (hasGround(hole) && pos.y - r < GROUND_Y + 0.04 && !onCourseSurface(hole, pos, r) && !inPit(hole, pos.x, pos.z) && !overSunkenCourse(hole, pos, r))
+    return "desert";
   return event;
 }
 
@@ -1119,6 +1259,10 @@ export function ballCollisions(
 
 /** Ride-on cart size (local: x along the track, z across, origin at the rim centre). */
 export const CART = { L: 1.3, W: 1.0, H: 0.45, T: 0.12 };
+/** A barmaid's serving tray: wider and much shallower than a minecart. */
+export const TRAY = { L: 1.5, W: 1.1, H: 0.14, T: 0.06 };
+/** Size of a ride-on cart or tray. */
+export const cartSize = (piece: RideCartPiece) => (piece.style === "tray" ? TRAY : CART);
 
 /** Where a cart at `cartPos` (track yaw from the piece) sees a ball: local coordinates. */
 export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }) {
@@ -1134,12 +1278,12 @@ export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number;
 }
 
 /** Is a ball at local position `c` sitting inside the cart? */
-export const inCart = (c: { x: number; y: number; z: number }) =>
-  Math.abs(c.x) < CART.L / 2 - CART.T && Math.abs(c.z) < CART.W / 2 - CART.T && c.y < 0.02 && c.y > -CART.H - 0.05;
+export const inCart = (c: { x: number; y: number; z: number }, K = CART) =>
+  Math.abs(c.x) < K.L / 2 - K.T && Math.abs(c.z) < K.W / 2 - K.T && c.y < 0.02 && c.y > -K.H - 0.05;
 
 /** Is a ball at local position `c` coming in over the rim? */
-export const overCart = (c: { x: number; y: number; z: number }) =>
-  Math.abs(c.x) < CART.L / 2 + 0.05 && Math.abs(c.z) < CART.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
+export const overCart = (c: { x: number; y: number; z: number }, K = CART) =>
+  Math.abs(c.x) < K.L / 2 + 0.05 && Math.abs(c.z) < K.W / 2 + 0.05 && c.y > -0.05 && c.y < 0.45;
 
 /**
  * Should a ball's velocity over a cart's rim be taken as how it came in? Only
@@ -1166,6 +1310,11 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
   const dl = Math.hypot(dx, dz) || 1;
   const ux = dx / dl;
   const uz = dz / dl;
+  const K = cartSize(piece);
+  const k = K.W / 2 + 0.2;
+  const pos = { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k };
+  // A tray just tips the ball out, gently, the way it's tipped.
+  if (piece.pour !== undefined) return { pos, vel: { x: ux * piece.pour, y: 0, z: uz * piece.pour } };
   const v = entry ?? { x: ux * 1.5, z: uz * 1.5 };
   let vx = v.x;
   let vz = v.z;
@@ -1179,9 +1328,6 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
     vx += (1.2 - out) * ux;
     vz += (1.2 - out) * uz;
   }
-  const k = CART.W / 2 + 0.2;
-  return {
-    pos: { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k },
-    vel: { x: vx, y: 0, z: vz },
-  };
+  return { pos, vel: { x: vx, y: 0, z: vz } };
 }
+

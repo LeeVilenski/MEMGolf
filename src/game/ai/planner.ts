@@ -19,9 +19,11 @@ import {
   REST_SPEED,
   REST_TIME,
 } from "../constants";
-import { ballCollisions, cartLocal, cartRelease, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
+import { chuteAtPocket, chuteExit, onFlap } from "../pub/rules";
+import { ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
 import { obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
+import { tubeExit } from "../pub/yard";
 
 type RapierNS = { World: { restoreSnapshot(data: Uint8Array): World }; Ball: new (r: number) => unknown };
 type Body = ReturnType<World["getRigidBody"]>;
@@ -73,6 +75,10 @@ export interface SimExtras {
   time0: number;
   /** Crates still on the course that this CPU has room to pick up. */
   crates: [number, number, number][];
+  /** Cobwebs already burnt away this turn (indices into the hole's pieces). */
+  burnt?: number[];
+  /** The ball is a Ghost (slips through the cat flap). */
+  ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
   trace?: [number, number, number][];
 }
@@ -135,6 +141,7 @@ export function simulate(
     let rollTime = 0;
     let rest = 0;
     let crate = false;
+    const burnt = new Set(extras.burnt ?? []);
     const steps = Math.round(MAX_SIM_TIME / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
@@ -154,21 +161,43 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt, ghost: extras.ghost },
         PHYSICS_STEP,
       );
-      if (ev === "washed" || ev === "desert") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
-      if (ev === "cannon" || ev === "keg" || ev === "kick") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      // Down a table's ball return: out of the far end.
+      if (ev === "chute") {
+        const ch = chuteAtPocket(hole, pos.x, pos.z);
+        if (ch) {
+          const e = chuteExit(ch);
+          b.setTranslation(e.pos, true);
+          b.setLinvel(e.vel, true);
+          b.setAngvel({ x: e.vel.z / extras.radius, y: 0, z: -e.vel.x / extras.radius }, true);
+          rollTime = 0.1;
+          rest = 0;
+        }
+      }
+      if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      // The yard of ale: straight to the end of it (or back out, out of bounds).
+      if (ev === "tube") {
+        const tube = hole.pieces.find((p) => p.kind === "tube");
+        const v = b.linvel();
+        const o = tube && tube.kind === "tube" ? tubeExit(tube, Math.hypot(v.x, v.z), extras.radius) : { back: true as const };
+        if (o.back) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+        b.setTranslation(o.pos, true);
+        b.setLinvel(o.vel, true);
+        b.setAngvel({ x: o.vel.z / extras.radius, y: 0, z: -o.vel.x / extras.radius }, true);
+      }
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {
         const cp = c.body.translation();
         const loc = cartLocal(c.piece, cp, pos);
-        if (overCart(loc)) {
+        if (overCart(loc, cartSize(c.piece))) {
           const v = b.linvel();
           if (keepEntry(c.entry, v)) c.entry = { x: v.x, z: v.z };
         }
-        if (inCart(loc)) {
+        if (inCart(loc, cartSize(c.piece))) {
           rollTime = 0.1;
           rest = 0;
           if (Math.hypot(cp.x - c.piece.to[0], cp.z - c.piece.to[2]) < 0.02) {
@@ -184,13 +213,14 @@ export function simulate(
       const inWater = hole.pieces.some(
         (p) =>
           p.kind === "current" &&
+          currentFlowing(p, extras.time0 + lead + simT) &&
           pos.x > Math.min(p.from[0], p.to[0]) &&
           pos.x < Math.max(p.from[0], p.to[0]) &&
           pos.z > Math.min(p.from[1], p.to[1]) &&
           pos.z < Math.max(p.from[1], p.to[1]) &&
           pos.y < p.y + extras.radius + 0.03,
       );
-      if (inWater || ev === "tunnel") {
+      if (inWater || ev === "tunnel" || ev === "lemons" || ev === "bell") {
         rollTime = 0.1;
         rest = 0;
       }
@@ -198,7 +228,7 @@ export function simulate(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
-        if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
+        if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) || onFlap(hole, pos, extras.radius, extras.time0 + lead + simT) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 
       simT += PHYSICS_STEP;

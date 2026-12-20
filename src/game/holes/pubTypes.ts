@@ -3,6 +3,7 @@
 // pub/rules.ts, so each new Pub mechanic is one entry here, one in each of
 // those two files, and nothing else to touch.
 import type { Vec2, Vec3 } from "./types";
+import type { CornerPiece } from "./pubCornerTypes";
 
 /**
  * A cat flap in a wall gap: a small flap hinged along its top edge that swings
@@ -55,4 +56,241 @@ export interface PopperPiece {
   style?: "brass";
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece;
+/**
+ * A dog (or any critter) that chases the nearest moving ball inside its yard
+ * and noses it off line, then wanders back to its spot when everything is still.
+ */
+export interface ChaserPiece {
+  kind: "chaser";
+  /** Where it waits (on the ground). */
+  home: Vec3;
+  /** The yard it may roam: x1, z1, x2, z2. */
+  yard: [number, number, number, number];
+  /** Top running speed (units/s). Default 2.2. */
+  speed?: number;
+  style?: "dog";
+}
+
+/**
+ * A roller shutter (or any panel) that slides down to close a gap and back up
+ * to open it, on the game's physics clock. A lamp glows just before it drops.
+ */
+export interface ShutterPiece {
+  kind: "shutter";
+  /** The line it closes (x, z), at base height `y`. */
+  from: Vec2;
+  to: Vec2;
+  y: number;
+  /** Height of the gap left under it when it's up. */
+  open: number;
+  period: number;
+  /** Fraction of each period it spends shut (including the slide down and up). Default 0.4. */
+  shut?: number;
+  phase?: number;
+  /** Where the warning lamp hangs. */
+  lamp?: Vec3;
+}
+
+/**
+ * A long see-through tube (the yard of ale): a ball that rolls into the funnel
+ * at `points[0]` rattles along it, and must have the pace to climb out of the
+ * bulb at the far end. Too slow and it rolls all the way back out of the
+ * funnel; with pace to spare it shoots out of the bulb along `exitDir`.
+ */
+export interface TubePiece {
+  kind: "tube";
+  /** Centre line, from the funnel mouth to the bulb. */
+  points: Vec3[];
+  /** Radius of the funnel mouth (where the ball is caught). */
+  mouth: number;
+  /** Direction (x, z) the ball rolls in through the mouth. */
+  inDir: Vec2;
+  /** Direction (x, z) the ball leaves the bulb. */
+  exitDir: Vec2;
+  /** Speed the ball needs at the funnel to make it out of the bulb at all. */
+  minSpeed: number;
+  /** Exit speed out of the bulb per unit of speed beyond `minSpeed`. Default 2. */
+  keep?: number;
+}
+
+/** A timed dimming of the lights (the last-orders bell): like a short fog for everyone. */
+export interface DimPiece {
+  kind: "dim";
+  period: number;
+  /** Seconds the lights stay down each time. */
+  length: number;
+  phase?: number;
+  /** Where the bell hangs (rung just before the lights go). */
+  bell?: Vec3;
+}
+
+/**
+ * A leaf on a horizontal hinge (the cellar trapdoor, the chef's cleaver, a
+ * bell clapper). At angle 0 it lies flat, pointing `out` from the hinge; at
+ * +π/2 it stands straight up, at -π/2 it hangs straight down.
+ */
+export interface FlapPiece {
+  kind: "flap";
+  /** Middle of the hinge line. For a lid, the leaf's top face is level with this. */
+  hinge: Vec3;
+  /** Direction (x, z) the leaf points at angle 0. The hinge runs across it. */
+  out: Vec2;
+  /** Hinge to free edge. */
+  length: number;
+  /** Along the hinge. */
+  width: number;
+  thickness?: number;
+  /** "door": rests at `shut`, swings quickly to `open` and back. "pendulum": swings smoothly between the two. */
+  motion?: "door" | "pendulum";
+  shut: number;
+  open: number;
+  period: number;
+  phase?: number;
+  /** Fraction of each period it spends at `open` (door motion). Default 0.5. */
+  openFor?: number;
+  /** "trapdoor" is a surface you can roll over when it lies flat; the others are obstacles. */
+  style?: "trapdoor" | "cleaver" | "plain";
+}
+
+/**
+ * Cobweb: grabs and holds a ball (a stuck ball has a horrible next shot),
+ * unless the ball is Lightning-charged, which burns it away until the next turn.
+ */
+export interface CobwebPiece {
+  kind: "cobweb";
+  /** Centre, on the surface the ball rolls on. */
+  at: Vec3;
+  /** Half-size (across, along) of the sticky patch, turned by `rotation` about y (like a three.js group). */
+  half: Vec2;
+  rotation?: number;
+  /** How tall the web is drawn (default 0.5). */
+  height?: number;
+}
+
+/** A slick patch lying on a floor (a drip puddle, a film of oil): almost no rolling resistance. */
+export interface SlickPiece {
+  kind: "slick";
+  at: Vec3;
+  /** Half-widths of the patch (an ellipse, or a rectangle with `rect`). */
+  radii: Vec2;
+  rotation?: number;
+  rect?: boolean;
+  look?: "water" | "beer" | "oil";
+}
+
+// ——— the games room (holes 7–9) ———
+
+/**
+ * A pocket in a pool or snooker table: a round hole in the cloth (cut in the
+ * floor it lies on). A ball that drops into it is out of bounds, unless the
+ * pocket is `open`, when it just falls through (into a chute underneath).
+ */
+export interface PocketPiece {
+  kind: "pocket";
+  /** Centre of the hole, at the height of the cloth. */
+  at: Vec3;
+  radius: number;
+  open?: boolean;
+  /** Draw a lamp-lit brass ring round it (the one to aim for). */
+  lit?: boolean;
+}
+
+/** A pool or snooker ball, too heavy to shift: the golf ball bounces off it. */
+export interface PoolBallPiece {
+  kind: "poolball";
+  /** Centre of the ball. */
+  at: Vec3;
+  radius: number;
+  colour: string;
+  /** Striped ball (white with a band of `colour`). */
+  stripe?: boolean;
+  /** Number on its spot (pool balls). */
+  number?: number;
+}
+
+/**
+ * A regular lining up a shot with his cue. Every `period` seconds he strikes:
+ * a moving ball that's crossing the chalk mark at the cue tip (`spot`) then is
+ * fired along `dir` at `speed`. Catch the tip off-centre and the shot goes off
+ * line. His elbow draws back for `tell` seconds first.
+ */
+export interface CuePiece {
+  kind: "cue";
+  /** The chalk mark the tip strikes, on the cloth. */
+  spot: Vec3;
+  /** Which way the cue fires (x, z). */
+  dir: Vec2;
+  speed: number;
+  period: number;
+  phase?: number;
+  /** How many radians a ball 0.1 off the centre of the tip is sent off line (beyond the tip's sweet spot). Default 0.25. */
+  spin?: number;
+  /** Where his feet are (he's a giant: he stands on the pub floor at this x, z). */
+  stand: Vec2;
+  /** Height of the pub floor he stands on. */
+  floorY: number;
+}
+
+/**
+ * A pool table's woodwork (rails, legs or cabinet, pocket nets) around a
+ * cloth floor of its own. Purely visual, except that a `cabinet` table is a
+ * solid box down to the floor (you can't roll under it), see-through while a
+ * ball is inside it.
+ */
+export interface TablePiece {
+  kind: "table";
+  /** Cloth rectangle (x1, z1, x2, z2), and the cloth's height. */
+  rect: [number, number, number, number];
+  y: number;
+  /** Height of the floor it stands on. */
+  floorY: number;
+  /** Width of the wooden rail outside the cushions. */
+  rail: number;
+  pockets: Vec2[];
+  colour: string;
+  cabinet?: boolean;
+  /** Ball-return slot in the cabinet's end, (x, z) on the floor. */
+  slot?: Vec2;
+  /** Hang green lampshades this far above the cloth (0 / omitted: none). */
+  lamp?: number;
+  /** "snooker": a bigger, darker table with a baulk line and D. */
+  style?: "pool" | "snooker";
+}
+
+/**
+ * A ball-return chute hidden inside a table: drop into the pocket at
+ * `entrance` and the ball rolls along `points` (inside the table, which goes
+ * see-through), then out of the end at `exitSpeed`.
+ */
+export interface ChutePiece {
+  kind: "chute";
+  /** The pocket it starts under (centre of the hole, at cloth height). */
+  entrance: Vec3;
+  radius: number;
+  /** Ball-centre line through the chute; the last point is where it comes out. */
+  points: Vec3[];
+  /** How fast it runs down the chute (units/s). */
+  speed?: number;
+  /** Speed it leaves the end at, along the chute's last leg. */
+  exitSpeed: number;
+}
+
+/** The pub dog, lying down. Its tail sweeps back and forth across `sweep` radians. */
+export interface DogPiece {
+  kind: "dog";
+  at: Vec3;
+  /** Way its nose points (radians about y, 0 = towards -z). */
+  facing: number;
+  /** Tail length (it reaches this far from the dog's rump). */
+  tail: number;
+  sweep: number;
+  /** Which way the tail points at rest, relative to the nose (radians, default π: straight back). */
+  tailBase?: number;
+  period: number;
+  phase?: number;
+  /** Dog size (1 = pub scale, a big dog to a golf ball). */
+  scale?: number;
+}
+
+export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | TablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
+// Holes 10 to 12 (darts, fruit machine, jukebox, skittles): see ./pubCornerTypes.

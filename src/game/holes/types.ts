@@ -5,7 +5,7 @@
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
 import type { PubPiece } from "./pubTypes";
-export type { CatFlapPiece, PopperPiece, PubPiece } from "./pubTypes";
+export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, TablePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
@@ -19,9 +19,12 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
  * Pub floor surfaces. Each rolls at its own pace (see SURFACE_RESISTANCE in
  * ballRules): "carpet" (swirly pub carpet) rolls like felt, "rug" is slow like a soft bunker, "cushion" (velvet) a touch
  * slower than felt, "mat" (coir doormat) slowish, "stone" (flagstones) and
- * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip.
+ * "oak" (polished wood) like felt, "slick" (spilt beer) has hardly any grip,
+ * "steel" (kitchen counters) a little faster than felt,
+ * "maple" (the polished skittle alley) is fast as glass.
  */
-export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick";
+/** "bar": polished mahogany (a touch quicker than felt); "driptray": a steel grille; "towel": a bar towel (slow). */
+export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel" | "lawn";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -35,13 +38,55 @@ export interface FloorPiece {
    */
   surface?: "felt" | "water" | "boards" | "dirt" | PubSurface;
   /**
+   * Rolling resistance relative to felt (1 = felt). A pool table's cloth is
+   * quicker than felt (about 0.75), a snooker table's a touch slower.
+   */
+  roll?: number;
+  /** Round holes right through the floor (x, z, radius): pockets. A ball over one has nothing under it. */
+  holes?: [number, number, number][];
+  /**
    * Optional outline (x, z points, either winding) for non-rectangular floors.
    * `center`/`size` should still give its bounding box.
    */
   shape?: Vec2[];
   /** Set when `shape` is just the rectangle with chamfered corners cut off (see squareCorners). */
   squared?: boolean;
+  /**
+   * A slab this thick (furniture: a bar top, a table, a bench seat) instead of
+   * a plinth running all the way down to the ground. Its sides are wood.
+   */
+  thickness?: number;
+  /** A warped top that falls away from a crown line (an old bar top): see Camber. */
+  camber?: Camber;
 }
+
+/**
+ * A crowned surface: highest along a crown line running north–south (along z)
+ * at x = `crown`, falling away to both sides. The fall is `left`·d² to the west
+ * and `right`·d² to the east, d being the distance from the crown (beyond a
+ * level band `flat` wide either side of it), so it is gentle near the crown and
+ * steepens towards the edges, like a warped old counter. The camber applies
+ * fully between z = zRange[0] and zRange[1] and eases out over `fade` beyond,
+ * so a green at either end can be level.
+ */
+export interface Camber {
+  /** x of the crown line at z = 0. */
+  crown: number;
+  /** How far the crown line moves in x per unit of z (0 = it runs due north). */
+  lean?: number;
+  left: number;
+  right: number;
+  flat?: number;
+  zRange?: [number, number];
+  fade?: number;
+  /**
+   * A lean along the length too: the top falls `drop` in a straight line from
+   * x = `from` (level) to x = `to` (and stays there beyond), so things on it
+   * run downhill that way (beer along the back of a bar, towards the cup).
+   */
+  tilt?: { from: number; to: number; drop: number };
+}
+
 
 /**
  * A strip of surface between two points (top surface goes from `from` to `to`).
@@ -52,11 +97,14 @@ export interface StripPiece {
   from: Vec3;
   to: Vec3;
   width: number;
-  style?: "felt" | "plank" | "rail";
+  /** "brass" (a polished foot rail), "board" (a breadboard) and "stick" (a walking stick) stand on nothing: no legs. "hidden": collision only (something else, like a ladle, is drawn there). */
+  style?: "felt" | "plank" | "rail" | "brass" | "board" | "stick" | "hidden";
   /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
   launch?: boolean;
+  /** Collision only (something else, like a giant dart, is drawn there). */
+  hidden?: boolean;
   /**
    * Length (along the strip) kept level at each end before a sloped strip
    * starts to climb, so its ends can tuck flush onto the floors it joins.
@@ -79,7 +127,8 @@ export interface PathPiece {
   bank?: number;
   /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
   /** "brass": a polished brass fender rail (the Pub). */
-  style?: "felt" | "plank" | "rock" | "brass";
+  /** "steel": a polished steel chute (the Pub cellar's barrel slide). */
+  style?: "felt" | "plank" | "rock" | "brass" | "steel";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
@@ -99,6 +148,8 @@ export interface SandPiece {
   /** Half-widths (x, z) of the ellipse. */
   radii: Vec2;
   rotation?: number;
+  /** What it looks like: a sand bunker (default) or the Pub's glass washer run-off. */
+  look?: "sand" | "glasswasher";
   /**
    * How deep the bunker is dug into the floor (a smooth bowl). Default 0.14;
    * 0 = a flat patch of sand (e.g. where the grass has worn away).
@@ -178,7 +229,8 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge";
+/** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
 export interface MoverPiece {
@@ -188,7 +240,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "boot";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -213,6 +265,16 @@ export interface RideCartPiece {
   dumpDir: Vec2;
   travel: number; // seconds one way
   wait?: number; // seconds parked at each end
+  /**
+   * A serving tray carried by a barmaid instead of a minecart: shallow, at
+   * hand height, and it tips the ball gently out along `dumpDir` at `pour`
+   * speed (rather than with the speed it came in with).
+   */
+  style?: "minecart" | "tray";
+  /** Fixed release speed along `dumpDir` (default: keep the entry speed). */
+  pour?: number;
+  /** Trays: how far out from the tray the barmaid stands (default 4.2); negative puts her on the other side. */
+  stand?: number;
 }
 
 /** Flowing water: carries the ball along `dir` while it's in the water. */
@@ -226,6 +288,22 @@ export interface CurrentPiece {
   speed: number; // flow speed the ball is dragged towards
   /** How strongly the water grips the ball (per second). Default 1.4. */
   drag?: number;
+  /**
+   * A surge that comes and goes (beer gushing from a pump) instead of a steady
+   * stream: it flows for `on` seconds out of every `period`, starting `phase`
+   * (0..1) of the way into the cycle. Off, the channel is just surface.
+   */
+  period?: number;
+  on?: number;
+  phase?: number;
+  /** How it's drawn: water (default) or beer. */
+  look?: "water" | "beer";
+  /**
+   * Beer surges: a big glass standing here (on a ledge above the channel's
+   * upstream end) that wobbles, tips over to start each surge and is stood
+   * back up when it ends.
+   */
+  glass?: Vec3;
 }
 
 /**
@@ -252,7 +330,7 @@ export interface PostPiece {
   at: Vec3;
   radius: number;
   height: number;
-  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone";
+  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone" | "beermat" | "pint" | "peanuts" | "pump" | "till";
   /** Collision only (something else is drawn there, like a chair leg or a pint glass). */
   hidden?: boolean;
   /** Which way a tombstone faces (radians about y). */
@@ -336,6 +414,14 @@ export interface WindPiece {
    * blows from→to for this fraction of each period, then stands idle.
    */
   pulse?: number;
+  /** "flame": a gas ring on a hob that flares (no fans drawn; the flames show the push). "handfan": a regular fanning himself with a paper fan (`fans[0]` is where the fan is held). */
+  look?: "fans" | "flame" | "handfan";
+  /**
+   * Only on spilt beer (a slick patch), and it moves a ball lying still there
+   * too: the draught is too weak to shift a ball on the dry bar, but on the
+   * spill it slides one along.
+   */
+  slickOnly?: boolean;
 }
 
 /**
@@ -463,7 +549,7 @@ export interface HoleDef {
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
   powerups?: Vec3[];
   /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
-  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind" }[];
+  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean }[];
   /**
    * Ravines and canyons cut into the desert (x, z outlines). Everywhere else
    * the desert is level with the course, and a ball that rolls off the course
@@ -476,4 +562,6 @@ export interface HoleDef {
   scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
   /** Pub course: which room this hole is in (defaults by hole number: 1-3 front, 4-6 bar, ...). Picks the room dressing. */
   pubArea?: PubArea;
+  /** Pub: played outside (the beer garden), under the sky, instead of inside the room. */
+  outdoors?: boolean;
 }

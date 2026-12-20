@@ -1,5 +1,6 @@
 import type { RapierRigidBody } from "@react-three/rapier";
 import type { RuleState } from "./ballRules";
+import type { Piece } from "./holes/types";
 import { BALL_RADIUS } from "./constants";
 
 /** Per-ball runtime bookkeeping (changes every physics step, so kept out of React state). */
@@ -13,6 +14,8 @@ export interface BallRuntime extends RuleState {
   radius: number;
   /** Physics time it was last sent back after leaving the course (to catch a bad return spot). */
   sentBackAt: number;
+  /** Hole and stroke count just after that (no shot since = it rolled off the spot it was put back on). */
+  sentBackStrokes?: string;
   /** Loaded into (t < 0) or flying out of (t >= 0) a giant gun. */
   cannon?: {
     t: number;
@@ -25,8 +28,15 @@ export interface BallRuntime extends RuleState {
     keg?: boolean;
     /** Kicked by a horse. */
     kick?: boolean;
+    /** Something else doing the lobbing (a fruit machine paying out): its toast and sound. */
+    toast?: string;
+    sound?: import("./sfx").Sfx;
   };
+  /** Riding the yard of ale: `s` units along it, going in at `speed`, on the way back out if `back`. */
+  tube?: { s: number; speed: number; back: boolean };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
+  /** Rolling down a table's ball return: how far along it, and which one. */
+  chute?: { d: number; piece: Extract<Piece, { kind: "chute" }> };
   pour?: { t: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
 }
 
@@ -73,7 +83,10 @@ export const gameRefs: {
   kegBlown: number;
   /** Physics time a kicking horse last let fly (for its buck). */
   horseKicked: number;
+  /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. */
+  websBurnt: Set<number>;
 } = {
+  websBurnt: new Set(),
   horseKicked: -100,
   cannonFired: -100,
   kegBlown: -100,

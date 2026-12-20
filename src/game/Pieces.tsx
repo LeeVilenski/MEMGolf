@@ -29,7 +29,11 @@ import type {
 } from "./holes/types";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
+  baizeTexture,
   bandTexture,
+  barTopTexture,
+  dripTrayTexture,
+  towelTexture,
   boardsTexture,
   checkerTexture,
   dirtTexture,
@@ -44,16 +48,22 @@ import {
 } from "./textures";
 import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
 import { ThemeContext } from "./showcase";
+import { mapleTexture } from "./pub/corner/textures";
+import { cellarWallTexture, cupboardTexture, steelTexture } from "./pub/cellarTextures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
+import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
+import { washerTexture } from "./pub/gardenPieces";
+import { lawnTexture } from "./pub/gardenTextures";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
 
 /** Planks are drawn this far above their collider, so they never flicker against felt they lie on. */
 export const PLANK_LIFT = 0.004;
+/** Draws nothing (for the flat cap of a floor whose top is drawn separately). */
+const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
 /** Rapier TriMeshFlags.FIX_INTERNAL_EDGES: no bumps where triangles meet. */
@@ -294,7 +304,18 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3)
  */
 export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [number, number, number]; bunkers?: SandPiece[] }) {
   const [cx, cy, cz] = piece.center;
-  const side = useSandstone();
+  const panelled = useSandstone();
+  // Raised cellar steps are stone all the way down; steel kitchen counters stand on cupboards.
+  const pubSide = useMemo(
+    () =>
+      piece.surface === "stone" && cy > 0.05
+        ? toonMap(repeated(cellarWallTexture(), 0.5, 0.5), "#cfc8bb")
+        : piece.surface === "steel"
+          ? toonMap(repeated(cupboardTexture(), 1.25, 1.25))
+          : null,
+    [piece.surface, cy],
+  );
+  const side = pubSide ?? panelled;
   const hasCup = containsCup(piece, cup);
   const outline = useMemo(() => floorOutline(piece), [piece]);
   const surface = piece.surface ?? "felt";
@@ -302,7 +323,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
 
-  const { geom, top, wall, bowls, bowlMeshes } = useMemo(() => {
+  const { geom, top, topGeom, wall, bowls, bowlMeshes } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
     if (hasCup) {
       const hole = new THREE.Path();
@@ -310,7 +331,12 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.holes.push(hole);
     }
     for (const b of bunkers) shape.holes.push(new THREE.Path(bunkerRim(b).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
-    const depth = cy - DESERT_Y + 0.02;
+    for (const [px, pz, pr] of piece.holes ?? []) {
+      const h = new THREE.Path();
+      h.absarc(px - cx, -(pz - cz), pr, 0, Math.PI * 2, true);
+      shape.holes.push(h);
+    }
+    const depth = piece.thickness ?? cy - DESERT_Y + 0.02;
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
@@ -323,14 +349,33 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.getPoints(48),
       shape.holes.map((h) => h.getPoints(48)),
     );
+    // A cambered top: drop the grid (collider and drawn top alike) and the top
+    // edge of the sides to follow the warp.
+    let topGeom: THREE.BufferGeometry | null = null;
+    const cam = piece.camber;
+    if (cam) {
+      const v = top.vertices;
+      for (let i = 0; i < v.length; i += 3) v[i + 1] -= camberDrop(cam, v[i] + cx, v[i + 2] + cz);
+      const pa = geom.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > -0.001) pa.setY(i, pa.getY(i) - camberDrop(cam, pa.getX(i) + cx, pa.getZ(i) + cz));
+      pa.needsUpdate = true;
+      geom.computeVertexNormals();
+      topGeom = new THREE.BufferGeometry();
+      topGeom.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+      const uv: number[] = [];
+      for (let i = 0; i < v.length; i += 3) uv.push(v[i], -v[i + 2]);
+      topGeom.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      topGeom.setIndex(Array.from(top.indices));
+      topGeom.computeVertexNormals();
+    }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
     const bowlMeshes = bowls.map((g) => meshArrays(g));
-    return { geom, top, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, bunkers]);
+    return { geom, top, topGeom, wall, bowls, bowlMeshes };
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.thickness, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -342,6 +387,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       return t;
     };
     if (surface === "boards") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(boardsTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "bar") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(barTopTexture(), 0.35, 0.35), 0.35), gradientMap });
+    else if (surface === "driptray") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dripTrayTexture(), 2, 2), 2), gradientMap });
+    else if (surface === "towel") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(towelTexture(), 1.2, 1.2), 1.2), gradientMap });
     else if (surface === "dirt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(dirtTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "carpet") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(carpetTexture(), 0.45, 0.45), 0.45), gradientMap });
     else if (surface === "rug") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(rugTexture(), 0.5, 0.5), 0.5), gradientMap });
@@ -349,11 +397,18 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "mat") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(matTexture(), 0.8, 0.8), 0.8), gradientMap });
     else if (surface === "stone") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagstoneTexture(), 0.35, 0.35), 0.35), gradientMap });
     else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(), 0.6, 0.6), 0.6), gradientMap });
+    else if (surface === "maple") topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(mapleTexture(), 0.5, 0.5), 0.5), roughness: 0.25, metalness: 0.05 });
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
+    else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
+    else if (surface === "steel")
+      topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
-    return [topMat, side];
-  }, [piece.color, side, surface, cx, cz]);
+    // Furniture has wooden edges, not a sandstone plinth.
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : PALETTE.woodDark, gradientMap }) : side;
+    return [topMat, edge];
+  }, [piece.color, side, surface, cx, cz, piece.thickness]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),
@@ -362,6 +417,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const friction = surface === "water" ? 0.3 : FELT.friction;
   const bunkerMat = useMemo(
     () => new THREE.MeshToonMaterial({ map: repeated(sandTexture(), 2, 2), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
+    [side],
+  );
+
+  const washerMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: washerTexture(), gradientMap: (side as THREE.MeshToonMaterial).gradientMap, side: THREE.DoubleSide }),
     [side],
   );
 
@@ -380,9 +440,16 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
           <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
         </>
       )}
-      <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      {topGeom ? (
+        <>
+          <mesh geometry={geom} material={[HIDDEN, mats[1]]} castShadow />
+          <mesh geometry={topGeom} material={mats[0]} receiveShadow />
+        </>
+      ) : (
+        <mesh geometry={geom} material={mats} receiveShadow castShadow />
+      )}
       {bowls.map((g, i) => (
-        <mesh key={i} geometry={g} material={bunkerMat} receiveShadow />
+        <mesh key={i} geometry={g} material={bunkers[i].look === "glasswasher" ? washerMat : bunkerMat} receiveShadow />
       ))}
       {hasCup && (
         <>
@@ -529,7 +596,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
-    if (!rock && piece.style !== "brass") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    if (!rock && piece.style !== "brass" && piece.style !== "steel") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     return {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
@@ -544,8 +611,11 @@ export function Path({ piece }: { piece: PathPiece }) {
       legs,
     };
   }, [piece]);
-  const mat =
-    piece.style === "felt"
+  const steelMat = useMemo(() => new THREE.MeshStandardMaterial({ map: repeated(steelTexture(), 1, 0.5), metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide }), []);
+  const steel = piece.style === "steel";
+  const mat = steel
+    ? steelMat
+    : piece.style === "felt"
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
       : piece.style === "rock"
         ? surfaceMaterial("ledge", ledgeTexture)
@@ -577,8 +647,8 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : lipMat} castShadow receiveShadow />
-        {lips && <mesh geometry={lips.geom} material={lipMat} castShadow />}
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : steel ? steelMat : lipMat} castShadow receiveShadow />
+        {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {
         const h = p.y - 0.16 - DESERT_Y;

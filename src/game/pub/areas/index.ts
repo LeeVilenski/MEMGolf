@@ -6,6 +6,10 @@ import type { HoleDef, PubArea } from "../../holes/types";
 import type { PubLook } from "../time";
 import type { RoomFrame } from "../PubRoom";
 import FrontDressing from "./front";
+import BarDressing from "./bar";
+import GamesDressing from "./games";
+import CellarDressing from "./cellar";
+import GardenDressing from "./garden";
 
 export interface DressingProps {
   hole: HoleDef;
@@ -15,4 +19,8 @@ export interface DressingProps {
 
 export const AREA_DRESSING: Partial<Record<PubArea, ComponentType<DressingProps>>> = {
   front: FrontDressing,
+  bar: BarDressing,
+  games: GamesDressing,
+  cellar: CellarDressing,
+  garden: GardenDressing,
 };

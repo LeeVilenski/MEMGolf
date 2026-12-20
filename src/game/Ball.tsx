@@ -21,14 +21,17 @@ import {
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
-import { ballCollisions, clearImpact, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
+import { cornerFx, dropBellCrate } from "./pub/corner/state";
+import { enterTube, rideTube } from "./pub/rideTube";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
   for (const p of hole.pieces) {
-    if (p.kind !== "current") continue;
+    if (p.kind !== "current" || !currentFlowing(p, gameRefs.physTime)) continue;
     const [x1, z1] = p.from;
     const [x2, z2] = p.to;
     if (pos.x < Math.min(x1, x2) || pos.x > Math.max(x1, x2) || pos.z < Math.min(z1, z2) || pos.z > Math.max(z1, z2)) continue;
@@ -58,10 +61,10 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const flight = c.flight ?? CANNON_FLIGHT;
   const arc = c.arc ?? CANNON_ARC;
   if (c.t === dt || c.t - dt < 0) {
-    useGame.getState().showToast(c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!");
-    if (!c.keg && !c.kick) gameRefs.cannonFired = gameRefs.physTime;
-    play(c.kick ? "thud" : "bang");
-    addShake(c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
+    useGame.getState().showToast(c.toast ?? (c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!"));
+    if (!c.keg && !c.kick && !c.toast) gameRefs.cannonFired = gameRefs.physTime;
+    play(c.sound ?? (c.kick ? "thud" : "bang"));
+    addShake(c.toast ? 0.08 : c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
   const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
@@ -82,6 +85,30 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     b.setTranslation({ x: hole.cup[0], y: hole.cup[1] - radius * 1.2, z: hole.cup[2] }, true);
     b.setLinvel({ x: 0, y: -1.5, z: 0 }, true);
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    clearImpact(rt);
+  }
+}
+
+/** Rolling down the ball return inside a table: along the chute's line, then out of the end. */
+function rideChute(b: RapierRigidBody, rt: ReturnType<typeof runtime>, radius: number, dt: number) {
+  const c = rt.chute!;
+  const speed = c.piece.speed ?? 3;
+  const prev = chuteAt(c.piece, c.d);
+  c.d += speed * dt;
+  const p = chuteAt(c.piece, c.d);
+  b.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
+  const vx = (p.x - prev.x) / dt;
+  const vy = (p.y - prev.y) / dt;
+  const vz = (p.z - prev.z) / dt;
+  b.setLinvel({ x: vx, y: vy, z: vz }, true);
+  b.setAngvel({ x: vz / radius, y: 0, z: -vx / radius }, true);
+  if (p.done) {
+    const e = chuteExit(c.piece);
+    rt.chute = undefined;
+    b.setTranslation(e.pos, true);
+    b.setLinvel(e.vel, true);
+    b.setAngvel({ x: e.vel.z / radius, y: 0, z: -e.vel.x / radius }, true);
+    rt.air = 0.2;
     clearImpact(rt);
   }
 }
@@ -119,6 +146,12 @@ const WAKE_SPEED = 0.2;
 const PARKED: Vec3 = [0, -50, 0];
 /** Balls closer than this to the tee spot are in the way of the next tee shot. */
 const TEE_CLEAR = 0.34;
+
+/** Which hole a ball is on and how many strokes it has taken there. */
+function strokesKey(player: number) {
+  const s = useGame.getState();
+  return `${s.holeIndex}:${s.balls[player]?.strokes}`;
+}
 
 function placeAt(body: RapierRigidBody, p: Vec3, radius = BALL_RADIUS) {
   body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, true);
@@ -232,6 +265,8 @@ export default function Ball({ player }: { player: number }) {
     rt.moving = false;
     rt.cannon = undefined;
     rt.pour = undefined;
+    rt.chute = undefined;
+    rt.tube = undefined;
     holedAt.current = null;
     placeAt(b, PARKED);
     b.setEnabled(false);
@@ -336,9 +371,13 @@ export default function Ball({ player }: { player: number }) {
       const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
       // Sent straight back off the spot it was just put on? That spot is no
       // good: go to the tee instead, and don't charge again for it.
-      const again = gameRefs.physTime - rt.sentBackAt < 0.5;
+      // Or it was put back on a spot that wouldn't hold it (the very edge of a
+      // slope) and rolled off again without being hit: no second charge either.
+      const again =
+        gameRefs.physTime - rt.sentBackAt < 0.5 || strokesKey(player) === rt.sentBackStrokes;
       rt.sentBackAt = gameRefs.physTime;
       if (!again) g.penalty(player, 1, `${who}${text}  +1`);
+      rt.sentBackStrokes = strokesKey(player);
       // (Never back onto a spot that's off the course itself: that would loop.)
       const [rx, ry, rz] = state.lastRest;
       const back = !again && onCourseSurface(hole, { x: rx, y: ry + radius, z: rz }, radius) ? state.lastRest : hole.tee;
@@ -349,6 +388,8 @@ export default function Ball({ player }: { player: number }) {
       rt.air = 0;
       rt.cannon = undefined;
       rt.pour = undefined;
+      rt.chute = undefined;
+      rt.tube = undefined;
       clearImpact(rt);
     };
 
@@ -357,6 +398,25 @@ export default function Ball({ player }: { player: number }) {
       pourOut(b, rt, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
+      return;
+    }
+    if (rt.chute) {
+      rideChute(b, rt, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      return;
+    }
+    if (rt.tube) {
+      const ride = rideTube(b, rt, hole, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      if (ride === "back") {
+        play("thud", 0.6);
+        sendBack("Too slow! Rolled back out of the yard");
+      } else if (ride === "out") {
+        g.showToast("🍺 Out of the bulb!");
+        play("whoosh", 0.7);
+      }
       return;
     }
     if (rt.cannon) {
@@ -387,6 +447,10 @@ export default function Ball({ player }: { player: number }) {
         nearBall,
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
+        charged: !!g.effects[player]?.charged,
+        ghost: !!g.effects[player]?.ghost,
+        burnt: gameRefs.websBurnt,
+        burn: (i) => void gameRefs.websBurnt.add(i),
       },
       delta,
     );
@@ -401,6 +465,62 @@ export default function Ball({ player }: { player: number }) {
       buzz(30);
       sendBack("Out of bounds");
       return;
+    }
+    if (event === "pocket") {
+      play("thud");
+      buzz(30);
+      sendBack("Pocketed! Out of bounds");
+      return;
+    }
+    if (event === "chute") {
+      const ch = chuteAtPocket(hole, pos.x, pos.z);
+      if (ch) {
+        rt.chute = { d: 0, piece: ch };
+        g.showToast("🎱 Down the ball return!");
+        play("whoosh", 0.7);
+        return;
+      }
+    }
+    if (event === "cue") {
+      g.showToast("🎱 Struck by the cue!");
+      play("bang", 0.35);
+      addShake(0.08);
+      buzz(25);
+    }
+    // Holes 10 to 12: the fruit machine and the regular's skittle ball.
+    if (event === "binned" || event === "jackpot" || event === "lemons" || event === "bell") {
+      cornerFx.slotAt = gameRefs.physTime;
+      cornerFx.symbol = event === "binned" ? "bars" : event === "jackpot" ? "cherries" : event === "bell" ? "bell" : "lemons";
+    }
+    if (event === "binned") {
+      play("thud");
+      buzz(30);
+      sendBack("BAR BAR BAR: in the bin");
+      return;
+    }
+    if (event === "jackpot") {
+      // Held in the machine while the reels spin, then paid out of the tray into the cup.
+      const fm = hole.pieces.find((p) => p.kind === "fruitmachine");
+      if (fm && fm.kind === "fruitmachine") {
+        const t = b.translation();
+        rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "🍒🍒🍒 JACKPOT!", sound: "boing" };
+        g.showToast("🎰 Spinning...");
+        return;
+      }
+    }
+    if (event === "lemons" || event === "bell") {
+      g.showToast(event === "bell" ? "🔔🔔🔔 Three bells! A crate drops out too" : "🍋 Lemons: out you pop");
+      play("whoosh", 0.7);
+      if (event === "bell") dropBellCrate(hole);
+      rt.restTimer = 0;
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+    }
+    if (event === "bowled") {
+      cornerFx.bowledAt = gameRefs.physTime;
+      g.showToast("🎳 Flattened by the skittle ball!");
+      play("thud", 0.9);
+      addShake(0.12);
+      buzz(40);
     }
     if (event === "tunnel") {
       g.showToast("Down the mine shaft!");
@@ -442,6 +562,12 @@ export default function Ball({ player }: { player: number }) {
         return;
       }
     }
+    if (event === "tube") {
+      enterTube(b, rt);
+      g.showToast("🍺 Down the yard of ale...");
+      play("whoosh");
+      return;
+    }
     if (event === "keg") {
       // Up goes the keg, and the ball with it: a short, high lob into the cup.
       const t = b.translation();
@@ -456,6 +582,15 @@ export default function Ball({ player }: { player: number }) {
       g.showToast("🐴 Whoa there...");
       rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
       return;
+    }
+    if (event === "web" && isShooter) {
+      g.showToast("🕸️ Stuck in a cobweb!");
+      play("thud", 0.3);
+    }
+    if (event === "burn") {
+      g.showToast("⚡ Burnt through the cobweb!");
+      play("bang", 0.35);
+      addShake(0.08);
     }
     if (event === "pad") {
       g.showToast("🦘 Boing!");
@@ -486,7 +621,7 @@ export default function Ball({ player }: { player: number }) {
       if (rt.restTimer > REST_TIME || stuck) {
         // Stopped somewhere that isn't the course (inside a raised floor's
         // plinth, on top of a wall or a building...): out of bounds, not a lie.
-        if (!onCourseSurface(hole, pos, radius)) {
+        if (!onCourseSurface(hole, pos, radius) && !onFlap(hole, pos, radius, gameRefs.physTime)) {
           play("thud", 0.6);
           sendBack("Out of bounds");
           return;
