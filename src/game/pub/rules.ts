@@ -36,7 +36,7 @@ function catFlap(p: CatFlapPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): Pub
   const n = -dx * az + dz * ax;
   if (Math.abs(u) > p.width / 2 || Math.abs(n) > r + 0.05) return null;
   if (pos.y - r > p.at[1] + (p.height ?? 0.6) || pos.y < p.at[1] - 0.2) return null;
-  if (flapOpen(p, ctx.time)) return null;
+  if (ctx.ghost || flapOpen(p, ctx.time)) return null;
   const v = b.linvel();
   const vn = -v.x * az + v.z * ax;
   // Only a ball heading through it (from either side) gets slapped.

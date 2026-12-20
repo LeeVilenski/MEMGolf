@@ -99,7 +99,7 @@ const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "
 import Terrain from "./Terrain";
 import { ShowcaseContext, ThemeContext } from "./showcase";
 import { brassTexture, oakTexture } from "./pub/textures";
-import { Cat, Chalkboard, SleepingDog } from "./pub/Props";
+import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
 import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
@@ -682,7 +682,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
               ) : style === "dog" ? (
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
-                <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
+                <WalkingCat at={[0, -h / 2, 0]} scale={w / 2.9} />
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
               ) : style === "landlord" ? (

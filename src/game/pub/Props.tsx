@@ -383,3 +383,116 @@ export function HideInOverview({ children }: { children: React.ReactNode }) {
   });
   return <group ref={g}>{children}</group>;
 }
+
+/**
+ * A ginger tom on the prowl (local +x is the way he walks): long body, legs
+ * that step, pointed ears, green eyes, whiskers and a tail held up in a hook.
+ * About 2.6 long and 1.6 to the ear tips at scale 1.
+ */
+export function WalkingCat({ at, rotation = 0, scale = 1, colour = "#c9822e" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+  const fur = toon(colour);
+  const stripe = toon("#9a5a1c");
+  const pale = toon("#f3dcc0");
+  const pink = toon("#e88a9a");
+  const eye = toon("#7ad040");
+  const pupil = toon("#101010");
+  const legs = useRef<(THREE.Group | null)[]>([]);
+  const tail = useRef<THREE.Group>(null);
+  const head = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime * 7;
+    legs.current.forEach((l, i) => {
+      // Diagonal pairs step together.
+      if (l) l.rotation.z = Math.sin(t + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45;
+    });
+    if (tail.current) tail.current.rotation.x = Math.sin(clock.elapsedTime * 2.2) * 0.35;
+    if (head.current) head.current.rotation.y = Math.sin(clock.elapsedTime * 0.9) * 0.25;
+  });
+  const legAt: [number, number][] = [
+    [0.75, 0.3],
+    [0.75, -0.3],
+    [-0.75, 0.3],
+    [-0.75, -0.3],
+  ];
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      {/* body */}
+      <mesh position={[0, 0.95, 0]} scale={[1.25, 0.42, 0.42]} material={fur} castShadow>
+        <sphereGeometry args={[1, 16, 10]} />
+      </mesh>
+      {/* tabby stripes over the back */}
+      {[-0.6, -0.2, 0.2, 0.6].map((x) => (
+        <mesh key={x} position={[x, 1.08, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={stripe}>
+          <torusGeometry args={[0.36, 0.05, 4, 12, Math.PI]} />
+        </mesh>
+      ))}
+      {/* pale chest */}
+      <mesh position={[1.0, 0.85, 0]} scale={[0.3, 0.32, 0.3]} material={pale}>
+        <sphereGeometry args={[1, 10, 8]} />
+      </mesh>
+      {/* legs, pivoting at the hip */}
+      {legAt.map(([x, z], i) => (
+        <group key={i} position={[x, 0.85, z]} ref={(g) => void (legs.current[i] = g)}>
+          <mesh position={[0, -0.42, 0]} material={fur} castShadow>
+            <cylinderGeometry args={[0.11, 0.09, 0.85, 8]} />
+          </mesh>
+          <mesh position={[0.04, -0.84, 0]} scale={[1.3, 0.6, 1]} material={pale}>
+            <sphereGeometry args={[0.11, 8, 6]} />
+          </mesh>
+        </group>
+      ))}
+      {/* head */}
+      <group ref={head} position={[1.35, 1.3, 0]}>
+        <mesh scale={[0.42, 0.38, 0.45]} material={fur} castShadow>
+          <sphereGeometry args={[1, 14, 10]} />
+        </mesh>
+        {/* muzzle and nose */}
+        <mesh position={[0.32, -0.1, 0]} scale={[0.16, 0.13, 0.22]} material={pale}>
+          <sphereGeometry args={[1, 10, 8]} />
+        </mesh>
+        <mesh position={[0.46, -0.04, 0]} material={pink}>
+          <sphereGeometry args={[0.05, 6, 5]} />
+        </mesh>
+        {/* ears */}
+        {[-1, 1].map((k) => (
+          <group key={k} position={[0.02, 0.34, k * 0.22]} rotation={[k * -0.25, 0, -0.1]}>
+            <mesh material={fur}>
+              <coneGeometry args={[0.14, 0.3, 4]} />
+            </mesh>
+            <mesh position={[0.04, -0.02, 0]} scale={[0.6, 0.7, 0.6]} material={pink}>
+              <coneGeometry args={[0.14, 0.3, 4]} />
+            </mesh>
+          </group>
+        ))}
+        {/* eyes */}
+        {[-1, 1].map((k) => (
+          <group key={k} position={[0.33, 0.08, k * 0.17]}>
+            <mesh scale={[0.5, 1, 1]} material={eye}>
+              <sphereGeometry args={[0.085, 8, 6]} />
+            </mesh>
+            <mesh position={[0.035, 0, 0]} scale={[0.4, 1, 0.35]} material={pupil}>
+              <sphereGeometry args={[0.07, 6, 5]} />
+            </mesh>
+          </group>
+        ))}
+        {/* whiskers */}
+        {[-1, 1].flatMap((k) =>
+          [-0.05, 0.05].map((dy) => (
+            <mesh key={`${k}${dy}`} position={[0.4, -0.1 + dy, k * 0.25]} rotation={[k * 0.25 + dy * 3, k * 1.4, 0]} material={pale}>
+              <cylinderGeometry args={[0.008, 0.008, 0.4, 3]} />
+            </mesh>
+          )),
+        )}
+      </group>
+      {/* tail: up from the rump and hooked over at the tip */}
+      <group ref={tail} position={[-1.15, 1.05, 0]}>
+        <mesh position={[-0.15, 0.45, 0]} rotation={[0, 0, 0.35]} material={fur} castShadow>
+          <cylinderGeometry args={[0.07, 0.1, 0.95, 8]} />
+        </mesh>
+        <mesh position={[-0.12, 1.0, 0]} rotation={[0, 0, -0.9]} material={stripe}>
+          <cylinderGeometry args={[0.06, 0.07, 0.4, 8]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}

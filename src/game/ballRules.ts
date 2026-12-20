@@ -590,6 +590,8 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
   /** Lightning-charged this shot: burns through cobwebs. */
   charged?: boolean;
+  /** A Ghost ball: slips through the cat flap as it does through walls. */
+  ghost?: boolean;
   /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
   burnt?: ReadonlySet<number>;
   /** Called when a charged ball burns a web. */

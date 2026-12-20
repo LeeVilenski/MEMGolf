@@ -77,6 +77,8 @@ export interface SimExtras {
   crates: [number, number, number][];
   /** Cobwebs already burnt away this turn (indices into the hole's pieces). */
   burnt?: number[];
+  /** The ball is a Ghost (slips through the cat flap). */
+  ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
   trace?: [number, number, number][];
 }
@@ -159,7 +161,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt, ghost: extras.ghost },
         PHYSICS_STEP,
       );
       if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
