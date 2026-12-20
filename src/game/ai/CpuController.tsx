@@ -59,6 +59,7 @@ export default function CpuController() {
         radius: BALL_RADIUS,
         time0: gameRefs.physTime,
         burnt: [...gameRefs.websBurnt],
+        ghost: !!g.effects[g.current]?.ghost,
         crates: [],
         trace,
       });
@@ -165,7 +166,7 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
-            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt] },
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost },
           );
         }
         const done = s.planner.step(7);

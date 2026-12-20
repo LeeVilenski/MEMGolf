@@ -6,7 +6,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { CylinderCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import type { CatFlapPiece, PopperPiece, PubPiece } from "../holes/pubTypes";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
@@ -77,15 +77,32 @@ function Popper({ piece }: { piece: PopperPiece }) {
     if (g.current) g.current.scale.setScalar(1 + (k < 0.4 ? Math.sin(k * 40) * 0.12 * (1 - k / 0.4) : 0));
   });
   const r = piece.radius;
+  // Which way it throws the ball, for the launch lip and the arrows on the floor.
+  const yawOut = Math.atan2(piece.out[0], piece.out[1]);
+  const oak = toonMap(oakTexture());
+  const lip = [0.12, 0.3, 0.5, 0.72];
   return (
     <group position={piece.at}>
       <RigidBody type="fixed" colliders={false} friction={0.1} restitution={0.9}>
         <CylinderCollider args={[0.3, r]} position={[0, 0.3, 0]} collisionGroups={OBSTACLE_GROUPS} />
+        {/* The oak spring box it's mounted in, built back into the panelling. */}
+        <CuboidCollider args={[r * 1.3, 0.55, 0.55]} position={[-Math.sin(yaw) * (r * 0.4 + 0.55), 0.55, -Math.cos(yaw) * (r * 0.4 + 0.55)]} rotation={[0, yaw, 0]} collisionGroups={OBSTACLE_GROUPS} />
       </RigidBody>
       <group rotation={[0, yaw, 0]}>
-        {/* Oak backing block, then the brass: a crescent and a boss on a strap. */}
-        <mesh position={[0, 0.45, -r * 0.55]} material={toonMap(oakTexture())} castShadow>
-          <boxGeometry args={[r * 2.4, 0.9, r * 0.9]} />
+        <mesh position={[0, 0.55, -(r * 0.4 + 0.55)]} material={oak} castShadow receiveShadow>
+          <boxGeometry args={[r * 2.6, 1.1, 1.1]} />
+        </mesh>
+        {/* brass corner straps and a little hanging horse brass on top */}
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * r * 1.3, 0.55, -r * 0.4]} material={brass}>
+            <boxGeometry args={[0.06, 1.12, 0.06]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.12, -(r * 0.4 + 0.55)]} material={brass}>
+          <boxGeometry args={[r * 2.7, 0.05, 1.15]} />
+        </mesh>
+        <mesh position={[0, 0.92, -r * 0.38]} material={brass}>
+          <torusGeometry args={[0.13, 0.03, 6, 16]} />
         </mesh>
         <group ref={g} position={[0, 0.34, 0]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} material={brass} castShadow>
@@ -98,6 +115,24 @@ function Popper({ piece }: { piece: PopperPiece }) {
             <cylinderGeometry args={[r * 0.35, r * 0.35, 0.08, 14]} />
           </mesh>
         </group>
+      </group>
+      <group rotation={[0, yawOut, 0]}>
+        {/* A brass launch lip curling up off the side of the box, the way it throws you... */}
+        {lip.map((a, i) => (
+          <mesh key={i} position={[0, 0.05 + i * 0.07 + i * i * 0.025, r + 0.12 + i * 0.17]} rotation={[-a, 0, 0]} material={brass} castShadow>
+            <boxGeometry args={[r * 1.5, 0.035, 0.2]} />
+          </mesh>
+        ))}
+        {/* ...and brass arrows let into the floor, pointing at the window seat. */}
+        {[1.4, 2.1, 2.8].map((d) => (
+          <group key={d} position={[0, 0.008, d]}>
+            {[-1, 1].map((k) => (
+              <mesh key={k} position={[k * 0.17, 0, -0.12]} rotation={[-Math.PI / 2, 0, k * 0.8]} material={toon("#ffd75e")}>
+                <planeGeometry args={[0.11, 0.56]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       </group>
     </group>
   );

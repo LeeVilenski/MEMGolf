@@ -50,7 +50,7 @@ export const FRONT_PROPS = {
 function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
-  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 3.6, swing: 1.3, openAngle: 0.8, slap: 7.5 };
+  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
   const { umbrella, coatStand } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",
@@ -111,7 +111,7 @@ function wipeYourFeet(): HoleDef {
 const BANK = 0.19;
 function theInglenook(): HoleDef {
   const tee: Vec3 = [-3.75, 0, 7.3];
-  const cup: Vec3 = [4.5, 0, -5.7];
+  const cup: Vec3 = [4.45, 0, -6.85];
   // The curved brass fender round the front of the fire: it starts on the
   // fairway, bends left round the hearth and comes down onto the green past the rug.
   // A long, gently curving fender: it runs from the fairway across the front
@@ -171,8 +171,9 @@ function theInglenook(): HoleDef {
     ...legs.map(([x, z]) => hiddenPost(x, z, 0.17, 0.9)),
     // The log basket by the cup.
     hiddenPost(basket[0], basket[2], 0.66, 0.8),
-    // The pub dog, asleep on the rug, rolls over now and then.
-    { kind: "mover", from: [-4.7, 0, -7.55], to: [-1.9, 0, -7.55], period: 17, phase: 0.2, size: [3.0, 0.8, 1.1], style: "dog" },
+    // The pub dog, curled up in the corner where the fairway turns, thumping its
+    // tail across the way round to the green.
+    { kind: "dog", at: [-4.1, 0, -7.45], facing: Math.PI / 2, tail: 2.3, tailBase: Math.PI - 0.62, sweep: 0.75, period: 2.2, scale: 0.6 },
   ];
   return {
     id: "pub-02",
@@ -232,7 +233,7 @@ function theSettle(): HoleDef {
     cup,
     teeAim: [-2, 0, -3],
     wallStyle: "oak",
-    shortcutHint: "Hit the big horse brass on the right firmly in the middle: it pops you up onto the window seat. Too hard and you clear the cushions",
+    shortcutHint: "Hit the brass spring box on the right firmly in the middle: it throws you up the way the floor arrows point, onto the window seat. Too hard and you clear the cushions",
     parSign: { at: [-6.6, 0, 6.6], rotation: 0.5 },
     // The gap between the back of the cushions and the window.
     pits: [
@@ -263,12 +264,16 @@ function theSettle(): HoleDef {
       // Settle ends either side of the cushion.
       ...wall([-5.4, -1.6], [-5.4, -7.5], { y: SEAT, height: 0.5 }),
       ...wall([5.4, -1.6], [5.4, -7.5], { y: SEAT, height: 0.5 }),
+      // The settle's high back, along the ramp end only: play up the footstool
+      // firmly and it holds you on the cushions. The brass end is still open
+      // behind, so an over-hit pop clears the seat.
+      ...wall([-5.4, -7.5], [0.6, -7.5], { y: SEAT, height: 1.4, thickness: 0.3 }),
       // The window behind: a ball that clears the cushions drops into the gap below it.
       ...wall([-5.8, -9.1], [5.8, -9.1], { y: -1.2, height: 3.4, thickness: 0.3 }),
       brass,
       hiddenPost(pint[0], pint[2], 0.22, 0.8, SEAT),
-      // The cat gets up, stretches, and lies back down across the line.
-      { kind: "mover", from: [-3.3, SEAT, -4.6], to: [1.3, SEAT, -4.6], period: 11, phase: 0.35, style: "cat" },
+      // The pub cat prowls up and down the cushions, right across the line.
+      { kind: "mover", from: [-3.7, SEAT, -4.5], to: [1.9, SEAT, -4.5], period: 5.5, phase: 0.35, style: "cat" },
     ],
   };
 }

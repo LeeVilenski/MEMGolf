@@ -448,6 +448,7 @@ export default function Ball({ player }: { player: number }) {
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
         charged: !!g.effects[player]?.charged,
+        ghost: !!g.effects[player]?.ghost,
         burnt: gameRefs.websBurnt,
         burn: (i) => void gameRefs.websBurnt.add(i),
       },

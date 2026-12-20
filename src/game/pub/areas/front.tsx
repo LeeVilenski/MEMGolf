@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import type { DressingProps } from "./index";
 import { toon, toonMap } from "../../materials";
-import { repeated } from "../../textures";
+import { canvasTexture, repeated } from "../../textures";
 import { Armchair, Cat, Chalkboard, CoatStand, HideInOverview, HorseBrass, LogBasket, Pint, SnoozingRegular, UmbrellaStand } from "../Props";
 import { Fire, LeadedWindow } from "../PubRoom";
 import { brassTexture, flagstoneTexture, oakTexture, wainscotTexture } from "../textures";
@@ -30,15 +30,94 @@ function Partition({ len, height, holes = [] }: { len: number; height: number; h
   return <mesh geometry={geom} material={mat} castShadow receiveShadow />;
 }
 
+/** The view out of the front door: the village green on a sunny lunchtime. */
+function villageView() {
+  return canvasTexture("pub-village-view", 768, 600, (c) => {
+    const W = 768;
+    const H = 600;
+    const sky = c.createLinearGradient(0, 0, 0, H * 0.6);
+    sky.addColorStop(0, "#8fc4f2");
+    sky.addColorStop(1, "#e4f1fb");
+    c.fillStyle = sky;
+    c.fillRect(0, 0, W, H);
+    // Clouds.
+    c.fillStyle = "rgba(255,255,255,0.9)";
+    for (const [x, y, r] of [[120, 90, 34], [160, 80, 44], [205, 95, 30], [520, 60, 30], [560, 52, 40], [600, 66, 28]])
+      c.beginPath(), c.arc(x, y, r, 0, Math.PI * 2), c.fill();
+    // Rolling hills far off.
+    c.fillStyle = "#9cc07a";
+    c.beginPath();
+    c.moveTo(0, 300);
+    for (let x = 0; x <= W; x += 16) c.lineTo(x, 290 - Math.sin(x / 120) * 26 - Math.sin(x / 47) * 8);
+    c.lineTo(W, H);
+    c.lineTo(0, H);
+    c.fill();
+    // The church tower.
+    c.fillStyle = "#b8ab92";
+    c.fillRect(560, 170, 54, 140);
+    c.beginPath();
+    c.moveTo(552, 172);
+    c.lineTo(587, 120);
+    c.lineTo(622, 172);
+    c.fillStyle = "#6b5a48";
+    c.fill();
+    // Cottages across the green: whitewash, black timbers, thatch or tile.
+    const cottage = (x: number, w: number, roof: string) => {
+      const y = 300;
+      const h = 90;
+      c.fillStyle = "#f4efe2";
+      c.fillRect(x, y, w, h);
+      c.strokeStyle = "#2a2018";
+      c.lineWidth = 5;
+      for (let k = x + 18; k < x + w; k += 36) c.beginPath(), c.moveTo(k, y), c.lineTo(k, y + h), c.stroke();
+      c.beginPath(), c.moveTo(x, y + 45), c.lineTo(x + w, y + 45), c.stroke();
+      c.fillStyle = roof;
+      c.beginPath();
+      c.moveTo(x - 12, y + 4);
+      c.lineTo(x + w / 2, y - 60);
+      c.lineTo(x + w + 12, y + 4);
+      c.fill();
+      c.fillStyle = "#3a5a78";
+      for (let k = x + 26; k < x + w - 20; k += 54) c.fillRect(k, y + 56, 20, 22);
+      c.fillStyle = "#5a3220";
+      c.fillRect(x + w / 2 - 11, y + 52, 22, 38);
+    };
+    cottage(40, 170, "#c9a45a");
+    cottage(250, 130, "#8a3a2a");
+    cottage(410, 120, "#c9a45a");
+    cottage(640, 140, "#8a3a2a");
+    // The green, a hedge and the lane in front.
+    c.fillStyle = "#6fae4a";
+    c.fillRect(0, 390, W, 120);
+    c.fillStyle = "#3e7a34";
+    for (let x = -10; x < W; x += 28) c.beginPath(), c.arc(x, 392, 22, Math.PI, 0), c.fill();
+    c.fillStyle = "#b9ad97";
+    c.fillRect(0, 510, W, 90);
+    // An oak on the green.
+    c.fillStyle = "#5a3a22";
+    c.fillRect(330, 330, 16, 90);
+    c.fillStyle = "#4f8a3a";
+    c.beginPath(), c.arc(338, 315, 52, 0, Math.PI * 2), c.fill();
+  });
+}
+
 /** Bright daylight outside the front door: the lane, a low wall and the pub sign swinging. */
 function Outside() {
-  const sky = useMemo(() => new THREE.MeshBasicMaterial({ color: "#f3f7ff", fog: false }), []);
-  const cobbles = useMemo(() => toonMap(repeated(flagstoneTexture(), 3, 1)), []);
+  const sky = useMemo(() => new THREE.MeshBasicMaterial({ map: villageView(), fog: false }), []);
+  const cobbles = useMemo(() => {
+    // Worn, rain-darkened setts: the lane shouldn't glare like a white slab behind the tee.
+    return toonMap(repeated(flagstoneTexture(), 6, 2), "#6f675c");
+  }, []);
+  const verge = useMemo(() => toon("#4f7f3a"), []);
   return (
     <group>
       {/* The lane below the step. */}
       <mesh position={[0, DESERT_Y + 0.01, 10.7]} rotation={[-Math.PI / 2, 0, 0]} material={cobbles} receiveShadow>
         <planeGeometry args={[16, 4.6]} />
+      </mesh>
+      {/* The grass verge on the far side of the lane, under the doorway. */}
+      <mesh position={[0, DESERT_Y + 0.02, 12.6]} rotation={[-Math.PI / 2, 0, 0]} material={verge} receiveShadow>
+        <planeGeometry args={[16, 1.2]} />
       </mesh>
       {/* The doorway out to the street, blazing with lunchtime light. */}
       <mesh position={[0, 6, 14.6]} rotation={[0, Math.PI, 0]} material={sky}>
@@ -147,7 +226,9 @@ function HoleTwo({ fire }: { fire: number }) {
       {/* The armchairs straddle the fairway: from above they'd hide it, so they step aside for the overview. */}
       <HideInOverview>
         {chairs.map((c, i) => (
-          <Armchair key={i} at={c.at} rotation={c.rotation} scale={c.scale} colour={i ? "#5a2a20" : "#7a2e22"} />
+          <group key={i} userData={{ fadeAhead: true }}>
+            <Armchair at={c.at} rotation={c.rotation} scale={c.scale} colour={i ? "#5a2a20" : "#7a2e22"} />
+          </group>
         ))}
       </HideInOverview>
       {/* The far armchair, and its snoring regular. */}
