@@ -111,7 +111,7 @@ function beerMatAlley(): HoleDef {
 
 // ---------------------------------------------------------------- 5
 /** Hole 5's bar top leans down to the west along the back, so the beer runs to the cup. */
-const H5_LEAN = { from: 3.0, to: -2.4, drop: 0.22 };
+const H5_LEAN = { from: 0.9, to: -2.4, drop: 0.22 };
 const h5y = (x: number) => BAR_Y - H5_LEAN.drop * Math.min(1, Math.max(0, (x - H5_LEAN.from) / (H5_LEAN.to - H5_LEAN.from)));
 
 function pullAPint(): HoleDef {
