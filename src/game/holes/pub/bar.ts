@@ -49,58 +49,86 @@ export const barCloth = (from: Vec3, to: Vec3, period: number, phase = 0): Mover
 
 // ---------------------------------------------------------------- 4
 function beerMatAlley(): HoleDef {
-  // The bar top runs north, 4.7 wide, open down both sides (only a brass rail at the far end). Its warp crowns along a
-  // line from the tee to the flag, which sits near the right-hand edge, and a
-  // pint has been spilt right along the crown. Either side of it the old wood
-  // falls away (gently to the wide west, sharply to the narrow east).
-  const tee: Vec3 = [0.2, BAR_Y, 6.7];
-  const cup: Vec3 = [1.3, BAR_Y, -6.9];
-  // The crown (and the spill along it) runs dead straight from the tee to the cup.
-  const lean = (cup[0] - tee[0]) / (cup[2] - tee[2]);
-  const crownAt = (z: number) => tee[0] + (z - tee[2]) * lean;
-  const streak = (z1: number, z2: number, half: number): Vec2[] => [
-    [crownAt(z1) - half, z1],
-    [crownAt(z1) + half, z1],
-    [crownAt(z2) + half, z2],
-    [crownAt(z2) - half, z2],
-  ];
+  // The bar top runs north, 4.7 wide, open down both sides (only a brass rail
+  // at the far end). The old wood is crowned and falls away to both edges,
+  // more sharply to the east. The cup is at the far end on the left, and the
+  // straight line to it is cluttered with beer mats and pints.
+  //
+  // Out on the right, someone has spilt a pint: a puddle halfway up and a
+  // trail of beer running from it to the cup. A regular sitting at the bar
+  // fans herself with a paper fan, and the draught slides anything lying in
+  // the beer up the trail and into the cup. The trick is the weight: stop
+  // the ball dead in the puddle. Too firm and it skates straight through.
+  const tee: Vec3 = [0.3, BAR_Y, 6.7];
+  const cup: Vec3 = [-1.3, BAR_Y, -6.6];
+  const pool: Vec3 = [1.15, BAR_Y, 0.0];
+  // The trail of beer from the puddle to the cup.
+  const t1: Vec2 = [pool[0], pool[2]];
+  const t2: Vec2 = [cup[0], cup[2]];
+  const tl = Math.hypot(t2[0] - t1[0], t2[1] - t1[1]);
   return {
     id: "pub-04",
     course,
     number: 4,
     name: "Beer Mat Alley",
-    par: 3,
+    par: 2,
     tee,
     cup,
-    shortcutHint: "The spilt-beer streak on the crown runs straight to the flag: one soft, dead-straight putt",
+    shortcutHint: "Stop the ball dead in the spilt beer on the right: her fan blows it up the trail and into the cup",
     pieces: [
-      { ...top(-2.3, -8.2, 2.4, 8.0, BAR_Y, "bar", 0.35), camber: { crown: crownAt(0), lean, flat: 0.3, left: 0.006, right: 0.045, zRange: [-4.6, 8.0], fade: 1.6 } },
-      // A brass rail across the far end, where the bar meets the wall: a run-on putt stays on.
+      { ...top(-2.3, -8.2, 2.4, 8.0, BAR_Y, "bar", 0.35), camber: { crown: 0.3, flat: 1.2, left: 0.012, right: 0.07, zRange: [-5.0, 8.0], fade: 1.2 } },
+      // (The far end, round the cup, is level: a ball that stops there stays put.)
+      // A brass rail across the far end, where the bar meets the wall.
       { kind: "wall", from: [-2.3, -8.2], to: [2.4, -8.2], y: BAR_Y, height: 0.3, thickness: 0.2, style: "brass" },
-      // The spill: a gleaming streak along the crown (laid on its level band), from just ahead of the tee to a putt's length short of the cup.
-      { ...polyFloor(streak(6.1, -6.25, 0.3), BAR_Y), surface: "slick" },
-      // The drip tray at the far end on the left (slow), on the level end of the bar.
-      top(-2.1, -7.7, -0.8, -6.6, BAR_Y, "driptray"),
-      // Clutter up the middle of the bar.
-      beerMat(-1.05, 3.1),
-      beerMat(-0.15, 0.7),
-      beerMat(-1.5, -1.3),
-      pint(-0.35, -2.9),
-      peanuts(-1.45, -4.9),
-      beerMat(0.15, -5.35, BAR_Y, 0.34),
+      // The spill: a puddle on the right, and its trail up to the cup.
+      { kind: "slick", at: pool, radii: [0.72, 1.65], rotation: 0.12, look: "beer" },
+      { kind: "slick", at: [(t1[0] + t2[0]) / 2, BAR_Y, (t1[1] + t2[1]) / 2], radii: [0.45, tl / 2], rect: true, rotation: Math.atan2(t2[0] - t1[0], t2[1] - t1[1]), look: "beer" },
+      // The draught from her fan, along the puddle and the trail to the cup.
+      {
+        kind: "wind",
+        from: [1.4, BAR_Y, 1.8],
+        to: [cup[0], BAR_Y, cup[2]],
+        width: 2.2,
+        overhang: 0.3,
+        period: 3,
+        pulse: 0.98,
+        strength: 2.2,
+        fans: [[2.1, BAR_Y + 1.8, 2.2]],
+        look: "handfan",
+        slickOnly: true,
+      },
+      // The drip tray at the far end on the right (slow).
+      top(0.7, -7.95, 2.1, -6.9, BAR_Y, "driptray"),
+      // Clutter up the middle, right across the straight line to the cup.
+      beerMat(-1.2, 3.3),
+      beerMat(-0.45, 0.6),
+      pint(-0.6, -1.7),
+      pint(-1.15, -3.7),
+      peanuts(1.75, -4.9),
     ],
   };
 }
 
 // ---------------------------------------------------------------- 5
+/** Hole 5's bar top leans down to the west along the back, so the beer runs to the cup. */
+const H5_LEAN = { from: 3.0, to: -2.4, drop: 0.22 };
+const h5y = (x: number) => BAR_Y - H5_LEAN.drop * Math.min(1, Math.max(0, (x - H5_LEAN.from) / (H5_LEAN.to - H5_LEAN.from)));
+
 function pullAPint(): HoleDef {
   // The bar turns a corner: up the long run past the till and the peanuts,
-  // left at the pumps, and along the back of the bar to the cup. A brass foot
-  // rail runs up the outside on the right, from the flap by the tee to the
-  // drip tray under the pumps. When the barman pulls a pint, beer floods the
-  // tray and gushes along the gutter at the back of the bar towards the cup.
+  // left at the pumps, and along the back of the bar to the cup. The back of
+  // the bar leans (the old floor has sunk at that end), so anything there
+  // runs downhill to the cup, and a brass end rail stops it running off.
+  //
+  // A brass foot rail runs up the outside on the right, from the flap by the
+  // tee to the drip tray under the pumps. A regular on a stool keeps putting
+  // his boot up on it. On a ledge at the top of the gutter a big glass rocks
+  // and topples every few seconds: the beer floods the drip tray and gushes
+  // down the gutter to the cup. Ride the rail past the boot and into the tray
+  // while it gushes, and it carries you all the way.
   const tee: Vec3 = [4.95, BAR_Y, 6.25];
-  const cup: Vec3 = [-3.5, BAR_Y, -5.7];
+  const low = h5y(-10);
+  const cup: Vec3 = [-3.5, low, -5.7];
   const surge = {
     ...current(-2.9, -6.25, 5.35, -5.05, BAR_Y, [-1, 0], 2.8),
     drag: 5,
@@ -108,6 +136,7 @@ function pullAPint(): HoleDef {
     on: 4.6,
     phase: 0.35,
     look: "beer" as const,
+    glass: [5.95, BAR_Y + 1.0, -5.65] as Vec3,
   };
   return {
     id: "pub-05",
@@ -118,7 +147,7 @@ function pullAPint(): HoleDef {
     tee,
     cup,
     teeAim: [2.4, 0, -2],
-    shortcutHint: "Ride the brass rail up the right into the drip tray just as the barman pulls a pint",
+    shortcutHint: "Ride the brass rail up the right, past the boot, into the drip tray just as the glass tips over",
     pieces: [
       // The hinged flap end of the bar, where you tee off (wide enough to reach the rail).
       top(0.9, 5.25, 5.35, 7.0, BAR_Y, "bar", 0.35),
@@ -126,11 +155,19 @@ function pullAPint(): HoleDef {
       top(0.9, -3.6, 4.3, 5.25, BAR_Y, "bar", 0.35),
       // The brass foot rail, beyond a gap off the right-hand edge.
       { kind: "strip", from: [4.95, BAR_Y, 5.3], to: [4.95, BAR_Y, -4.6], width: 0.5, style: "brass" },
-      // Along the back: the top of the bar running west, with the pump corner on the right.
-      top(-4.4, -6.6, 5.35, -3.6, BAR_Y, "bar", 0.35),
+      // Along the back: the top of the bar running west and leaning down that way, with the pump corner on the right.
+      { ...top(-2.4, -6.6, 6.4, -3.6, BAR_Y, "bar", 0.35), camber: { crown: 0, left: 0, right: 0, tilt: H5_LEAN } },
+      // The low end by the cup, and its brass end rail.
+      top(-4.4, -6.6, -2.4, -3.6, low, "bar", 0.35),
+      { kind: "wall", from: [-4.4, -6.6], to: [-4.4, -3.6], y: low, height: 0.3, thickness: 0.2, style: "brass" },
+      // A low brass gallery rail along the back edge, short of the drip tray (arrive there early and you still go off the back).
+      { kind: "wall", from: [-4.4, -6.6], to: [-2.4, -6.6], y: low, height: 0.25, thickness: 0.16, style: "brass" },
+      { kind: "wall", from: [-2.4, -6.6], to: [3.0, -6.6], y: low, height: 0.25 + (BAR_Y - low), thickness: 0.16, style: "brass" },
       // Drip tray under the pumps: a steel grille, as quick as the bar (the beer runs through it).
       top(3.35, -6.05, 5.25, -4.75, BAR_Y, "driptray"),
       surge,
+      // The ledge the big glass stands on, past the end of the rail.
+      { kind: "wall", from: [5.95, -6.6], to: [5.95, -4.95], y: BAR_Y, height: 1.0, thickness: 0.9, style: "planks" },
       // Pumps along the back edge (the rail's line runs clear past their end, off the back).
       pumpBase(3.55, -6.35),
       pumpBase(4.2, -6.35),
@@ -138,9 +175,11 @@ function pullAPint(): HoleDef {
       { kind: "post", at: [1.75, BAR_Y, 0.2], radius: 0.6, height: 1.1, style: "till" },
       peanuts(3.4, 2.6),
       beerMat(2.3, -2.4),
+      // The regular's boot, up on the rail and down again (twice for every glass).
+      { kind: "mover", from: [6.6, BAR_Y, 0.6], to: [4.95, BAR_Y, 0.6], period: 4.5, phase: 0.1, style: "boot", size: [0.95, 0.5, 0.5] },
       // The barman wiping the bar along the back.
-      barCloth([-2.4, BAR_Y, -4.3], [2.0, BAR_Y, -4.3], 6.5, 0.2),
-      pint(-1.0, -6.05),
+      barCloth([-2.4, h5y(-2.4), -4.3], [2.0, h5y(2.0), -4.3], 6.5, 0.2),
+      pint(-1.0, -6.05, h5y(-1.0)),
     ],
   };
 }
@@ -168,16 +207,19 @@ function roundOfDrinks(): HoleDef {
     pieces: [
       // The bar.
       top(-4.8, 3.85, 5.0, 6.7, BAR_Y, "bar", 0.35),
-      // A brass end rail at the far end of the bar stops a ball rolling off it.
-      { kind: "wall", from: [-4.8, 3.85], to: [-4.8, 6.7], y: BAR_Y, height: 0.35, thickness: 0.2, style: "brass" },
+      // A brass end rail at the far end of the bar, angled across the corner
+      // so a putt down the bar is turned onto the breadboard.
+      { kind: "wall", from: [-4.8, 3.85], to: [-4.8, 4.45], y: BAR_Y, height: 0.35, thickness: 0.2, style: "brass" },
+      { kind: "wall", from: [-4.8, 4.45], to: [-2.91, 6.7], y: BAR_Y, height: 0.35, thickness: 0.2, style: "brass" },
       // The breadboard leaning off the end of the bar down onto the bench.
-      { kind: "strip", from: [-3.85, BAR_Y, 4.1], to: [-3.85, BENCH_Y, 0.85], width: 1.35, style: "board", flat: 0.5 },
+      { kind: "strip", from: [-3.85, BAR_Y, 4.1], to: [-3.85, BENCH_Y, 0.85], width: 1.6, style: "board", flat: 0.5 },
       // The long high-backed bench, with a seat pad down its length (it slows the ball off the breadboard).
       top(-4.75, -5.0, -2.95, 1.35, BENCH_Y, "rug", 0.3),
-      // Its high arm at the far end stops a ball running off the end.
+      // Its high back (west) and arm (far end) keep a ball on it; the carpet side is open.
+      { kind: "wall", from: [-4.75, 1.35], to: [-4.75, -5.0], y: BENCH_Y, height: 0.8, thickness: 0.3, style: "planks" },
       { kind: "wall", from: [-4.75, -5.0], to: [-2.95, -5.0], y: BENCH_Y, height: 0.6, thickness: 0.3, style: "planks" },
       // The walking stick bridge, up onto the table.
-      { kind: "strip", from: [-3.4, BENCH_Y, -4.0], to: [0.35, TABLE_Y, -4.0], width: 0.6, style: "stick", flat: 0.45 },
+      { kind: "strip", from: [-3.4, BENCH_Y, -4.0], to: [0.35, TABLE_Y, -4.0], width: 1.1, style: "stick", flat: 0.45 },
       // The table.
       top(-0.1, -6.7, 5.0, -2.65, TABLE_Y, "oak", 0.35),
       pint(0.9, -5.9, TABLE_Y),
@@ -185,10 +227,10 @@ function roundOfDrinks(): HoleDef {
       pint(1.4, -3.3, TABLE_Y),
       beerMat(3.9, -4.4, TABLE_Y),
       // The barmaid's tray: picks up beside the bar's front edge, sets down by the cup.
-      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.8), style: "tray", pour: 1.15 },
+      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.8), style: "tray", pour: 1.15, stand: -3.2 },
       // Things on the bar.
       beerMat(0.9, 6.25),
-      peanuts(-2.2, 6.15),
+      peanuts(-1.0, 6.2),
     ],
   };
 }

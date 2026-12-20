@@ -261,7 +261,8 @@ function HoleFour() {
     <group>
       {/* Behind the bar to the west: the back bar and its mirror. */}
       <ScaledBackBar x1={-11} x2={11} z={0} faceZ={1} rotation={Math.PI / 2} at={[-15, 0, -1]} />
-      {[-5.5, -1.5, 2.5, 6.5].map((z) => (
+      {/* (She stands where the third stool would be, fanning herself.) */}
+      {[-5.5, -1.5, 6.5].map((z) => (
         <Stool key={z} at={[5.2, 0, z]} height={7.4} />
       ))}
       <Elbow at={[2.9, BAR_Y + 0.02, -10.2]} rotation={Math.PI * 0.62} />

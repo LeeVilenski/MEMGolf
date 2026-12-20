@@ -49,7 +49,7 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
-import { BarClothMesh, Barman, BeerSurge, PubPostMesh } from "./pub/BarPieces";
+import { BarClothMesh, Barman, BeerSurge, BootMesh, BootRegular, HandFan, PubPostMesh } from "./pub/BarPieces";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
@@ -467,7 +467,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isBarrel = style === "barrel";
   const isWeed = style === "tumbleweed" || isBarrel;
   const isCloth = style === "barcloth";
-  const isCritter = style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
+  // A regular's boot, put up on the foot rail and taken down again (it doesn't turn round).
+  const isBoot = style === "boot";
+  const isCritter = isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
     (style === "mouse" || isBarrel
@@ -490,6 +492,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                     ? [0.5, 1.9, 0.5]
                     : style === "clapper"
                       ? [0.22, 0.5, 0.22]
+                      : isBoot
+                        ? [0.95, 0.5, 0.5]
                       : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
@@ -511,7 +515,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   useKinematicTrack(body, time, (tt) => {
     const { k, forward } = ease(tt);
     const p = from.clone().lerp(to, k);
-    const q = isCritter ? facing(forward) : null;
+    const q = isCritter && !isBoot ? facing(forward) : null;
     return { p: { x: p.x, y: p.y + lift, z: p.z }, ...(q ? { q: { x: q.x, y: q.y, z: q.z, w: q.w } } : {}) };
   });
   const qTmp = useMemo(() => new THREE.Quaternion(), []);
@@ -526,7 +530,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     tmp.copy(from).lerp(to, k);
     tmp.y += lift;
     body.current.setNextKinematicTranslation(tmp);
-    if (isCritter) {
+    if (isCritter && !isBoot) {
       eTmp.set(0, yaw + (forward ? 0 : Math.PI), 0);
       qTmp.setFromEuler(eTmp);
       body.current.setNextKinematicRotation(qTmp);
@@ -578,6 +582,13 @@ function Mover({ piece }: { piece: MoverPiece }) {
       if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
       return;
     }
+    // The boot kicks a ball off the way it's stepping (off the rail).
+    if (isBoot) {
+      if (!ease(time.current).forward) return;
+      b.setLinvel({ x: v.x + (lx / l) * 2.4, y: Math.min(v.y, 0.3), z: v.z * 0.5 + (lz / l) * 2.4 }, true);
+      if (b === gameRefs.ball) useGame.getState().showToast("🥾 Booted off the rail!");
+      return;
+    }
     const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
@@ -619,6 +630,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     return (
       <>
       {isCloth && <Barman body={body} piece={piece} />}
+      {isBoot && <BootRegular body={body} piece={piece} />}
       <RigidBody
         ref={body}
         type="kinematicPosition"
@@ -685,6 +697,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <Cat at={[-0.05 * w, -h / 2, 0]} scale={w / 2.6} colour="#c9822e" />
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
+              ) : isBoot ? (
+                <BootMesh w={w} h={h} d={d} />
               ) : style === "landlord" ? (
                 <Landlord h={h} />
               ) : style === "clapper" ? (
@@ -1966,7 +1980,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "kickhorse":
             return <KickHorse key={i} piece={p} />;
           case "wind":
-            return p.look === "flame" ? <GasFlare key={i} piece={p} /> : <WindFans key={i} piece={p} />;
+            return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).
             return <PubPieceView key={i} piece={p} />;

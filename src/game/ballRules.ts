@@ -261,6 +261,15 @@ export function stripRise(p: StripPiece, t: number) {
 
 /** How far a cambered surface has fallen below its crown height at (x, z). */
 export function camberDrop(c: Camber, x: number, z: number) {
+  let tilt = 0;
+  if (c.tilt) {
+    const { from, to, drop } = c.tilt;
+    tilt = drop * Math.min(1, Math.max(0, (x - from) / (to - from)));
+  }
+  return tilt + crownDrop(c, x, z);
+}
+
+function crownDrop(c: Camber, x: number, z: number) {
   const flat = c.flat ?? 0;
   const off = x - (c.crown + (c.lean ?? 0) * z);
   const d = Math.max(0, Math.abs(off) - flat);
@@ -635,6 +644,9 @@ export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
 }
 
+/** A ball on spilt beer moving faster than this is past being steered by a fan's draught. */
+const WIND_HERD_MAX = 1.0;
+
 /** Is this revolver mid-volley at physics time t? */
 export function revolverFiring(p: Extract<Piece, { kind: "revolver" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
@@ -1005,10 +1017,37 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       const vv = b.linvel();
       // It catches a rolling ball; one that's dying lets go, so it can settle
       // (rather than being blown to and fro across the lane for ever).
-      const catchK = Math.min(1, Math.hypot(vv.x, vv.z) / 2.2);
+      let catchK = Math.min(1, Math.hypot(vv.x, vv.z) / 2.2);
+      // A draught that only shifts a ball on spilt beer (where it shifts it even from rest).
+      if (p.slickOnly) {
+        const g = courseBelow(hole, pos.x, pos.z, pos.y - r + 0.05);
+        if (g === null || !onGround || !slickPatchAt(hole, pos.x, pos.z, g)) continue;
+        // Too quick and it skates straight through: a draught can't turn it
+        // (unless it's already running down the trail, which it keeps doing).
+        const sp = Math.hypot(vv.x, vv.z);
+        const tx = p.to[0] - pos.x;
+        const tz = p.to[2] - pos.z;
+        const along = (vv.x * tx + vv.z * tz) / (Math.hypot(tx, tz) || 1);
+        if (sp > WIND_HERD_MAX && !(along > 0.985 * sp && sp < 2.2)) continue;
+        catchK = 1;
+      }
       const a = p.strength * w.gust * edge * w.sign * catchK * dt;
-      const nx = vv.x + ux * a;
-      const nz = vv.z + uz * a;
+      let nx = vv.x + ux * a;
+      let nz = vv.z + uz * a;
+      if (p.slickOnly) {
+        // Down a trail of spilt beer the draught herds the ball to the far
+        // end of the lane: it blows towards it, and the wet trail soaks up
+        // any drift across the way.
+        const tx = p.to[0] - pos.x;
+        const tz = p.to[2] - pos.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        const ax = tx / tl;
+        const az = tz / tl;
+        const vAlong = vv.x * ax + vv.z * az;
+        const keep = Math.exp(-2.5 * dt);
+        nx = ax * (vAlong + p.strength * w.gust * dt) + (vv.x - ax * vAlong) * keep;
+        nz = az * (vAlong + p.strength * w.gust * dt) + (vv.z - az * vAlong) * keep;
+      }
       b.setLinvel({ x: nx, y: vv.y, z: nz }, true);
       if (onGround) rollWith(b, nx, nz, r);
       continue;

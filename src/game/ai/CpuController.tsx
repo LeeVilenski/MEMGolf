@@ -57,7 +57,7 @@ export default function CpuController() {
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, {
         others: [],
         radius: BALL_RADIUS,
-        time0: gameRefs.physTime + (opts.lead ?? 0),
+        time0: gameRefs.physTime,
         burnt: [...gameRefs.websBurnt],
         crates: [],
         trace,

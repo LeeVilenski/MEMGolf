@@ -14,10 +14,12 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { RapierRigidBody } from "@react-three/rapier";
-import type { CurrentPiece, MoverPiece, PostPiece } from "../holes/types";
+import type { CurrentPiece, MoverPiece, PostPiece, WindPiece } from "../holes/types";
 import { toon, toonMap } from "../materials";
 import { beerSpillTexture, repeated, towelTexture } from "../textures";
-import { currentFlowing, currentUntilNext } from "../ballRules";
+import { courseBelow, currentFlowing, currentUntilNext } from "../ballRules";
+import { useGame } from "../store";
+import { Stool } from "./Props";
 import { gameRefs } from "../refs";
 
 /** The pub floor (the ground), far below the bar top. */
@@ -183,17 +185,10 @@ function PeanutBowl({ r, h }: { r: number; h: number }) {
 
 // ---------------------------------------------------------------- the surge and the pumps
 
-/** The surge current on this hole, if any (the pumps lean back before it gushes). */
-const bar = { surge: null as CurrentPiece | null };
-
-/** How far back a pump handle is pulled (0 upright, 1 fully pulled) at time t. */
+/** How far back a pump handle is pulled (0 upright, 1 fully pulled) at time t: the barman pulls one now and then. */
 function pumpPull(t: number) {
-  const s = bar.surge;
-  if (!s) return 0.15 + 0.1 * Math.sin(t);
-  if (currentFlowing(s, t)) return 1;
-  // The tell: it starts to lean back a second or so before the gush.
-  const next = currentUntilNext(s, t);
-  return next < 1.2 ? 1 - next / 1.2 : 0;
+  const u = (t % 7) / 7;
+  return u < 0.15 ? Math.sin((u / 0.15) * Math.PI) * 0.8 : 0.05;
 }
 
 const CLIPS = ["Pheasant\nPlucker", "Old\nRuin", "Village\nIdiot"];
@@ -282,11 +277,12 @@ function Till({ r, h }: { r: number; h: number }) {
 }
 
 /**
- * Beer gushing along the gutter while a pint is pulled. Off, nothing shows
- * but a damp sheen; flowing, a foaming amber flood streams towards the cup.
+ * Beer gushing along the gutter after the big glass on the ledge tips over.
+ * Off, nothing shows but a damp sheen; flowing, a foaming amber flood streams
+ * downhill towards the cup. The sheet follows the bar top (which leans).
  */
 export function BeerSurge({ piece }: { piece: CurrentPiece }) {
-  bar.surge = piece;
+  const hole = useGame((s) => s.hole);
   const [x1, z1] = piece.from;
   const [x2, z2] = piece.to;
   const w = Math.abs(x2 - x1);
@@ -295,6 +291,23 @@ export function BeerSurge({ piece }: { piece: CurrentPiece }) {
     const map = repeated(beerSpillTexture(), w / 1.2, d / 1.2);
     return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false });
   }, [w, d]);
+  const sheet = useMemo(() => {
+    const segs = Math.max(2, Math.ceil(w / 0.5));
+    const g = new THREE.PlaneGeometry(w, d, segs, 2);
+    g.rotateX(-Math.PI / 2);
+    const cx = (x1 + x2) / 2;
+    const cz = (z1 + z2) / 2;
+    const pa = g.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i) + cx;
+      const z = pa.getZ(i) + cz;
+      const y = courseBelow(hole, x, z, piece.y + 0.3) ?? piece.y;
+      pa.setY(i, y + 0.01);
+    }
+    g.translate(cx, 0, cz);
+    g.computeVertexNormals();
+    return g;
+  }, [hole, w, d, x1, x2, z1, z2, piece.y]);
   const foam = useRef<THREE.Mesh>(null);
   const level = useRef(0);
   useFrame((_, dt) => {
@@ -314,14 +327,94 @@ export function BeerSurge({ piece }: { piece: CurrentPiece }) {
   const fx = piece.dir[0] > 0 ? Math.min(x1, x2) : piece.dir[0] < 0 ? Math.max(x1, x2) : (x1 + x2) / 2;
   return (
     <group>
-      <mesh position={[(x1 + x2) / 2, piece.y + 0.008, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={flow}>
-        <planeGeometry args={[w, d]} />
-      </mesh>
-      {/* Froth where it gushes from under the pumps. */}
-      <mesh ref={foam} position={[fx + piece.dir[0] * 0.4, piece.y + 0.05, (z1 + z2) / 2]} material={toon("#fbf1d6")}>
+      <mesh geometry={sheet} material={flow} renderOrder={2} />
+      {/* Froth where it splashes down. */}
+      <mesh ref={foam} position={[fx + piece.dir[0] * 0.6, piece.y + 0.05, (z1 + z2) / 2]} material={toon("#fbf1d6")}>
         <sphereGeometry args={[0.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
+      {piece.glass && <TippingGlass piece={piece} />}
     </group>
+  );
+}
+
+/**
+ * The big pint glass on the ledge at the top of the gutter. It starts to
+ * rock about a second and a half before each surge (the tell), topples over
+ * and empties itself down onto the bar, and is stood back up (refilled, as if
+ * by magic) when the flood dies away.
+ */
+function TippingGlass({ piece }: { piece: CurrentPiece }) {
+  const at = piece.glass!;
+  const r = 0.55;
+  const h = 1.9;
+  const [dx, dz] = piece.dir;
+  const pivot = useRef<THREE.Group>(null);
+  const beer = useRef<THREE.Mesh>(null);
+  const stream = useRef<THREE.Mesh>(null);
+  const angle = useRef(0);
+  const full = useRef(1);
+  const axis = useMemo(() => new THREE.Vector3(dz, 0, -dx).normalize(), [dx, dz]);
+  const tmpA = useMemo(() => new THREE.Vector3(), []);
+  const tmpB = useMemo(() => new THREE.Vector3(), []);
+  const [x1, z1] = piece.from;
+  const [x2, z2] = piece.to;
+  const fx = dx > 0 ? Math.min(x1, x2) : dx < 0 ? Math.max(x1, x2) : (x1 + x2) / 2;
+  const splash = useMemo(() => new THREE.Vector3(fx + dx * 0.6, piece.y, (z1 + z2) / 2), [fx, dx, piece.y, z1, z2]);
+  useFrame((_, dt) => {
+    const t = gameRefs.physTime;
+    const on = currentFlowing(piece, t);
+    const next = on ? 0 : currentUntilNext(piece, t);
+    let want = 0;
+    if (on) want = 1.95;
+    else if (next < 1.5) {
+      // Rocking, harder and harder, as it's about to go.
+      const k = 1 - next / 1.5;
+      want = (0.05 + 0.2 * k) * Math.max(0, Math.sin(t * (9 + 8 * k)));
+    }
+    // Topples fast, is righted slowly.
+    angle.current += (want - angle.current) * Math.min(1, dt * (on ? 7 : want > angle.current ? 25 : 2.2));
+    full.current += ((on ? 0.05 : angle.current < 0.3 ? 1 : full.current) - full.current) * Math.min(1, dt * (on ? 1.2 : 0.8));
+    if (pivot.current) pivot.current.quaternion.setFromAxisAngle(axis, angle.current);
+    if (beer.current) {
+      beer.current.scale.y = Math.max(0.02, full.current);
+      beer.current.position.y = (h * 0.82 * full.current) / 2 + 0.02;
+    }
+    if (stream.current) {
+      const pouring = angle.current > 1.2 && on;
+      stream.current.visible = pouring;
+      if (pouring && pivot.current) {
+        // From the rim down to where it splashes onto the bar.
+        tmpA.set(-dx * r, h, -dz * r).applyQuaternion(pivot.current.quaternion).add(pivot.current.position).add(tmpB.set(at[0], at[1], at[2]));
+        aim(stream.current, tmpA, splash);
+        stream.current.scale.x = stream.current.scale.z = 0.6 + 0.4 * Math.sin(t * 23);
+      }
+    }
+  });
+  return (
+    <>
+      <group position={at}>
+        {/* Pivot on the downstream edge of the base. */}
+        <group ref={pivot} position={[dx * r, 0, dz * r]}>
+          <group position={[-dx * r, 0, -dz * r]}>
+            <mesh ref={beer} position={[0, (h * 0.82) / 2, 0]} material={beerMat()}>
+              <cylinderGeometry args={[r * 0.9, r * 0.8, h * 0.82, 20]} />
+            </mesh>
+            <mesh position={[0, h / 2, 0]} material={glass()}>
+              <cylinderGeometry args={[r, r * 0.86, h, 20, 1, true]} />
+            </mesh>
+            <mesh position={[0, h * 0.8, 0]} material={glass()}>
+              <torusGeometry args={[r * 0.98, 0.04, 6, 20]} />
+            </mesh>
+            <mesh position={[0, 0.02, 0]} material={glass()}>
+              <cylinderGeometry args={[r * 0.86, r * 0.86, 0.04, 20]} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+      <mesh ref={stream} visible={false} material={beerMat()}>
+        <cylinderGeometry args={[0.16, 0.24, 1, 10, 1, true]} />
+      </mesh>
+    </>
   );
 }
 
@@ -442,7 +535,7 @@ const BARMAN: Look = { shirt: "#e8e4d8", legs: "#222226", skin: SKIN[1], hair: "
  * the pub floor on the far side of the tray from where it tips, holding it
  * out at hand height, and takes a step whenever it moves.
  */
-export function Barmaid({ body, yaw, side }: { body: React.RefObject<RapierRigidBody | null>; yaw: number; side: number }) {
+export function Barmaid({ body, yaw, side, stand: standOut = 4.2 }: { body: React.RefObject<RapierRigidBody | null>; yaw: number; side: number; stand?: number }) {
   const root = useRef<THREE.Group>(null);
   const legs = useRef(0);
   const last = useMemo(() => new THREE.Vector3(NaN, 0, 0), []);
@@ -458,12 +551,12 @@ export function Barmaid({ body, yaw, side }: { body: React.RefObject<RapierRigid
     const p = b.translation();
     // Track direction (local +x of the tray) and the side she stands on.
     fwd.set(Math.cos(yaw), 0, -Math.sin(yaw));
-    out.set(-fwd.z, 0, fwd.x).multiplyScalar(-side);
+    out.set(-fwd.z, 0, fwd.x).multiplyScalar(-side * Math.sign(standOut));
     const moved = isNaN(last.x) ? 0 : Math.hypot(p.x - last.x, p.z - last.z);
     last.set(p.x, p.y, p.z);
     legs.current += moved * 1.6;
     swing.current += ((moved > 0.002 ? 0.35 : 0) - swing.current) * Math.min(1, dt * 6);
-    const stand = 4.2;
+    const stand = Math.abs(standOut);
     root.current.position.set(p.x + out.x * stand, PUB_FLOOR_Y, p.z + out.z * stand);
     root.current.rotation.y = Math.atan2(-out.x, -out.z);
     // Hands under the near corners of the tray.
@@ -590,3 +683,183 @@ export function Barman({ body, piece }: { body: React.RefObject<RapierRigidBody 
   );
 }
 
+
+// ---------------------------------------------------------------- the regular's boot
+
+const BOOTED: Look = { shirt: "#5a6b3a", legs: "#3a3026", skin: SKIN[1], hair: "#9a9a9a" };
+
+/** A big work boot (drawn inside the mover's body; local x = the way it steps, toe first). */
+export function BootMesh({ w, h, d }: { w: number; h: number; d: number }) {
+  const leather = toon("#4a2c18");
+  return (
+    <group position={[0, -h / 2, 0]}>
+      <mesh position={[0, 0.05, 0]} material={toon("#1d140e")} castShadow>
+        <boxGeometry args={[w, 0.1, d]} />
+      </mesh>
+      <mesh position={[-w * 0.12, h * 0.42, 0]} material={leather} castShadow>
+        <boxGeometry args={[w * 0.72, h * 0.7, d * 0.92]} />
+      </mesh>
+      <mesh position={[w * 0.3, h * 0.24, 0]} scale={[1.2, 0.8, 1]} material={leather} castShadow>
+        <sphereGeometry args={[d * 0.46, 12, 8]} />
+      </mesh>
+      {/* Laces. */}
+      {[0, 1, 2].map((k) => (
+        <mesh key={k} position={[w * (0.05 - k * 0.12), h * 0.78, 0]} material={toon("#d8c8a0")}>
+          <boxGeometry args={[0.04, 0.03, d * 0.7]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * The regular whose boot it is: perched on a tall stool beyond the rail, his
+ * leg out to the boot, which he puts up on the rail and takes down again.
+ */
+export function BootRegular({ body, piece }: { body: React.RefObject<RapierRigidBody | null>; piece: MoverPiece }) {
+  const thigh = useRef<THREE.Mesh>(null);
+  const shin = useRef<THREE.Mesh>(null);
+  const torso = useRef<THREE.Group>(null);
+  // Away from the rail: from `to` (on the rail) back past `from`.
+  const ex = piece.from[0] - piece.to[0];
+  const ez = piece.from[2] - piece.to[2];
+  const l = Math.hypot(ex, ez) || 1;
+  const ux = ex / l;
+  const uz = ez / l;
+  const seat: V3 = [piece.from[0] + ux * 3.2, 7.4, piece.from[2] + uz * 3.2];
+  const hip = useMemo(() => new THREE.Vector3(seat[0] - ux * 0.6, seat[1] + 0.7, seat[2] - uz * 0.6), [seat, ux, uz]);
+  const knee = useMemo(() => new THREE.Vector3(), []);
+  const heel = useMemo(() => new THREE.Vector3(), []);
+  const yaw = Math.atan2(-ux, -uz);
+  useFrame(({ clock }) => {
+    const b = body.current;
+    if (!b) return;
+    const p = b.translation();
+    heel.set(p.x + ux * 0.25, p.y + 0.15, p.z + uz * 0.25);
+    knee.copy(hip).add(heel).multiplyScalar(0.5);
+    knee.y += 1.1;
+    if (thigh.current) aim(thigh.current, hip, knee);
+    if (shin.current) aim(shin.current, knee, heel);
+    if (torso.current) torso.current.rotation.x = -0.12 + Math.sin(clock.elapsedTime * 0.8) * 0.03;
+  });
+  const legs = toon(BOOTED.legs);
+  return (
+    <>
+      <Stool at={[seat[0], 0, seat[2]]} height={seat[1]} />
+      <group position={[hip.x, hip.y, hip.z]} rotation={[0, yaw, 0]}>
+        <group ref={torso}>
+          <mesh position={[0, 2.4, 0]} material={toon(BOOTED.shirt)} castShadow>
+            <capsuleGeometry args={[1.7, 2.8, 4, 12]} />
+          </mesh>
+          <mesh position={[0, 5.6, 0.1]} material={toon(BOOTED.skin)} castShadow>
+            <sphereGeometry args={[1.3, 14, 10]} />
+          </mesh>
+          <mesh position={[0, 6.15, -0.1]} material={toon(BOOTED.hair)}>
+            <sphereGeometry args={[1.32, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4]} />
+          </mesh>
+          {/* Arms folded on his belly. */}
+          <mesh position={[0, 2.6, 1.5]} rotation={[0, 0, Math.PI / 2]} material={toon(BOOTED.shirt)} castShadow>
+            <capsuleGeometry args={[0.55, 2.4, 4, 8]} />
+          </mesh>
+        </group>
+        {/* The other leg, hooked on the stool. */}
+        <mesh position={[0.9, -1.6, 0.6]} rotation={[0.5, 0, 0]} material={legs} castShadow>
+          <cylinderGeometry args={[0.62, 0.55, 3.8, 10]} />
+        </mesh>
+      </group>
+      <mesh ref={thigh} material={legs} castShadow>
+        <cylinderGeometry args={[0.66, 0.58, 1, 10]} />
+      </mesh>
+      <mesh ref={shin} material={legs} castShadow>
+        <cylinderGeometry args={[0.56, 0.46, 1, 10]} />
+      </mesh>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- the paper fan
+
+const FANNER: Look = { shirt: "#8a3b5a", legs: "#2d2a38", skin: SKIN[0], hair: "#c9c0b0", skirt: true };
+
+/**
+ * A regular fanning herself with a big pleated paper fan, held out over the
+ * bar. Its draught blows along the lane from the fan towards the cup (strong
+ * enough to slide a ball along spilt beer; the dry bar holds one still).
+ */
+export function HandFan({ piece }: { piece: WindPiece }) {
+  const fan = useRef<THREE.Group>(null);
+  const root = useRef<THREE.Group>(null);
+  const arm = useArm();
+  const streaks = useRef<THREE.Group>(null);
+  const [fx, fy, fz] = piece.fans[0];
+  const dx = piece.to[0] - piece.from[0];
+  const dz = piece.to[2] - piece.from[2];
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len;
+  const uz = dz / len;
+  // She stands to the right of the draught (looking along it), on the floor.
+  const sx = -uz;
+  const sz = ux;
+  const standAt = useMemo(() => new THREE.Vector3(fx + sx * 4.6, PUB_FLOOR_Y, fz + sz * 4.6), [fx, fz, sx, sz]);
+  const shoulder = useMemo(() => new THREE.Vector3(), []);
+  const hand = useMemo(() => new THREE.Vector3(), []);
+  const fanYaw = Math.atan2(ux, uz);
+  const leaves = 9;
+  const R = 1.3;
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const wave = Math.sin(t * 7);
+    if (fan.current) {
+      fan.current.position.set(fx, fy + wave * 0.15, fz);
+      fan.current.rotation.set(0.25 + wave * 0.35, fanYaw, 0);
+    }
+    if (root.current) {
+      root.current.position.copy(standAt);
+      root.current.rotation.y = Math.atan2(fx - standAt.x, fz - standAt.z);
+    }
+    const toFan = Math.atan2(fx - standAt.x, fz - standAt.z);
+    shoulder.set(standAt.x + Math.cos(toFan) * 1.4 * PERSON, PUB_FLOOR_Y + 8.6 * PERSON, standAt.z - Math.sin(toFan) * 1.4 * PERSON);
+    hand.set(fx, fy - 0.5 + wave * 0.15, fz);
+    arm.set(shoulder, hand, false);
+    // Draught streaks drifting from the fan along the lane.
+    const g = streaks.current;
+    if (g) {
+      g.children.forEach((c, i) => {
+        const u = (t * 0.45 + i / g.children.length) % 1;
+        c.position.set(piece.from[0] + dx * u + sx * ((i % 3) - 1) * piece.width * 0.25, piece.from[1] + 0.25 + (i % 2) * 0.15, piece.from[2] + dz * u + sz * ((i % 3) - 1) * piece.width * 0.25);
+        ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 * Math.sin(u * Math.PI);
+      });
+    }
+  });
+  const paper = useMemo(() => [toon("#f2e6c8"), toon("#c0392b")], []);
+  return (
+    <>
+      <group ref={fan}>
+        {/* Pleated leaves in a half circle, on a handle pointing down to her hand. */}
+        {Array.from({ length: leaves }, (_, k) => {
+          const a = -Math.PI / 2 + ((k + 0.5) / leaves) * Math.PI;
+          return (
+            <mesh key={k} position={[Math.sin(a) * R * 0.5, Math.cos(a) * R * 0.5, (k % 2) * 0.03]} rotation={[0, 0, -a]} material={paper[k % 2]} castShadow>
+              <boxGeometry args={[(Math.PI * R) / leaves * 0.98, R, 0.03]} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, -0.25, 0]} material={toon("#5a3519")}>
+          <cylinderGeometry args={[0.08, 0.08, 0.7, 6]} />
+        </mesh>
+      </group>
+      <group ref={root}>
+        <Body look={FANNER} />
+      </group>
+      <Arm arm={arm} sleeve={FANNER.shirt} skin={FANNER.skin} />
+      <group ref={streaks}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, fanYaw]}>
+            <planeGeometry args={[0.05, 0.9]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}

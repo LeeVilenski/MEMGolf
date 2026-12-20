@@ -79,6 +79,12 @@ export interface Camber {
   flat?: number;
   zRange?: [number, number];
   fade?: number;
+  /**
+   * A lean along the length too: the top falls `drop` in a straight line from
+   * x = `from` (level) to x = `to` (and stays there beyond), so things on it
+   * run downhill that way (beer along the back of a bar, towards the cup).
+   */
+  tilt?: { from: number; to: number; drop: number };
 }
 
 
@@ -234,7 +240,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "boot";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -267,6 +273,8 @@ export interface RideCartPiece {
   style?: "minecart" | "tray";
   /** Fixed release speed along `dumpDir` (default: keep the entry speed). */
   pour?: number;
+  /** Trays: how far out from the tray the barmaid stands (default 4.2); negative puts her on the other side. */
+  stand?: number;
 }
 
 /** Flowing water: carries the ball along `dir` while it's in the water. */
@@ -290,6 +298,12 @@ export interface CurrentPiece {
   phase?: number;
   /** How it's drawn: water (default) or beer. */
   look?: "water" | "beer";
+  /**
+   * Beer surges: a big glass standing here (on a ledge above the channel's
+   * upstream end) that wobbles, tips over to start each surge and is stood
+   * back up when it ends.
+   */
+  glass?: Vec3;
 }
 
 /**
@@ -400,8 +414,14 @@ export interface WindPiece {
    * blows from→to for this fraction of each period, then stands idle.
    */
   pulse?: number;
-  /** "flame": a gas ring on a hob that flares (no fans drawn; the flames show the push). */
-  look?: "fans" | "flame";
+  /** "flame": a gas ring on a hob that flares (no fans drawn; the flames show the push). "handfan": a regular fanning himself with a paper fan (`fans[0]` is where the fan is held). */
+  look?: "fans" | "flame" | "handfan";
+  /**
+   * Only on spilt beer (a slick patch), and it moves a ball lying still there
+   * too: the draught is too weak to shift a ball on the dry bar, but on the
+   * spill it slides one along.
+   */
+  slickOnly?: boolean;
 }
 
 /**
