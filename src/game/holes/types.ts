@@ -58,6 +58,8 @@ export interface FloorPiece {
   thickness?: number;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
+  /** Collision only: something else (a shared snooker table) draws the surface. The cup is still drawn. */
+  invisible?: boolean;
 }
 
 /**
@@ -224,6 +226,8 @@ export interface WallPiece {
   style?: WallStyle;
   /** Collision only (something else, like an upturned table, is drawn there). */
   hidden?: boolean;
+  /** Restitution, overriding the bumper default (a snooker pocket's dead back). */
+  bounce?: number;
 }
 
 /** What a hole's bumper walls are made of. */

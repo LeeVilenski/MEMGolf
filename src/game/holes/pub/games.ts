@@ -3,12 +3,15 @@
 // lampshades. Holes 7 and 8 are played on top of the tables (fall off and
 // you're on the pub floor: out of bounds); hole 9 is down on the floor.
 //
-// Tables are built for play more than to scale (a pool table's cloth is about
-// 6.4 × 12.8, its balls 0.36 across).
+// The tables on holes 7 and 8 are the cue sports game's own (see realTable),
+// scaled up evenly to about 6.2 × 12.5 (pool) and 8.3 × 16.6 (snooker), and
+// standing on longer legs. Hole 9's is still built here, for play more than to
+// scale (its cloth is 6.4 × 12.8, its balls 0.36 across).
 
 import type { HoleDef, Piece, PocketPiece, PoolBallPiece, TablePiece, Vec2, Vec3, WallPiece } from "../types";
 import type { TableCushion } from "../pubTypes";
 import { wall } from "../build";
+import { realCupInCorner, realSpot, realTable } from "./realTable";
 
 const course = "pub" as const;
 
@@ -16,6 +19,10 @@ const course = "pub" as const;
 export const GAMES_FLOOR_Y = 0;
 /** Height of the cloth of the tables you play on top of (holes 7 and 8). */
 export const TABLE_TOP = 6;
+
+/** Holes 7 and 8's tables (shared with the cue sports game): which table, the cloth's centre, and course units per metre. */
+export const POOL_TABLE = { table: "pool" as const, at: [0, TABLE_TOP, 0] as Vec3, scale: 6.3 };
+export const SNOOKER_TABLE = { table: "snooker" as const, at: [0, TABLE_TOP, 0] as Vec3, scale: 4.65 };
 
 export const POOL_CLOTH = "#176a3f";
 export const SNOOKER_CLOTH = "#135a33";
@@ -57,15 +64,6 @@ export function pocketSpots(rect: [number, number, number, number]): Record<Pock
     sw: [x1 + 0.02, z2 - 0.02],
     se: [x2 - 0.02, z2 - 0.02],
   };
-}
-
-/** Where to put the cup in a corner pocket (just in from the corner, clear of the cushions). */
-export function cupInCorner(rect: [number, number, number, number], name: "nw" | "ne" | "sw" | "se", y: number): Vec3 {
-  const [x1, z1, x2, z2] = rect;
-  const i = CUSHION_T + 0.12;
-  const x = name.endsWith("w") ? x1 + i : x2 - i;
-  const z = name.startsWith("n") ? z1 + i : z2 - i;
-  return [x, y, z];
 }
 
 /** How deep a table's body is under the cloth, and where its legs stand. */
@@ -232,10 +230,10 @@ function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] 
 
 /** Hole 7: on top of a pool table mid-game. Bank off the right cushion, just short of the middle pocket. */
 function pocketRocket(): HoleDef {
-  const y = TABLE_TOP;
-  const rect: [number, number, number, number] = [-3.2, -6.4, 3.2, 6.4];
+  const y = POOL_TABLE.at[1];
   const R = 0.18;
-  const cup = cupInCorner(rect, "nw", y);
+  // No pocket in the cup's corner: the cushions close it off square behind the cup.
+  const cup = realCupInCorner(POOL_TABLE, "nw", 0.13);
   return {
     id: "pub-07",
     course,
@@ -247,7 +245,7 @@ function pocketRocket(): HoleDef {
     wallStyle: "oak",
     shortcutHint: "Bank off the right cushion just short of the middle pocket: it comes back across the top of the rack into the lit corner pocket.",
     pieces: [
-      ...poolTable({ rect, y, floorY: GAMES_FLOOR_Y, cup: "nw", lamp: 9 }),
+      ...realTable({ ...POOL_TABLE, floorY: GAMES_FLOOR_Y, closed: "nw", cup: [cup[0], cup[2]], lamp: 9 }),
       { kind: "pocket", at: [cup[0], y, cup[2]], radius: 0.26, open: true, lit: true },
       // The rack blocks the straight line from the tee.
       ...rack([-2.2, -0.2], [-1.5, 5.3], y, R),
@@ -259,8 +257,7 @@ function pocketRocket(): HoleDef {
 
 /** Hole 8: a full-size snooker table, reds in two clumps and a regular lining up a long pot. */
 function chalkAndCue(): HoleDef {
-  const y = TABLE_TOP;
-  const rect: [number, number, number, number] = [-4, -8.5, 4, 8.5];
+  const y = SNOOKER_TABLE.at[1];
   const cup: Vec3 = [2.5, y, -6.5];
   const spot: Vec3 = [-2.7, y, 3.8];
   const dx = cup[0] - spot[0];
@@ -291,15 +288,15 @@ function chalkAndCue(): HoleDef {
     wallStyle: "oak",
     shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
     pieces: [
-      ...poolTable({ rect, y, floorY: GAMES_FLOOR_Y, style: "snooker", lamp: 9.5 }),
+      ...realTable({ ...SNOOKER_TABLE, floorY: GAMES_FLOOR_Y, cup: [cup[0], cup[2]], lamp: 9.5 }),
       // Left clump (west of the line), right clump (east), and more reds spread to block the direct line.
       ...clump(at(0.42, 0.75), 7, 0.3),
       ...clump(at(0.42, -0.85), 7, 1.1),
       ...clump([1.2, -1.6], 3, 2.0),
-      // The brown, pink and black on their spots (see Markings), the blue knocked off its.
-      ball([0, 5.0], "#6b3d1c"),
-      ball([0, -4.25], "#e87aa8"),
-      ball([0, -6.95], "#111111"),
+      // The brown, pink and black on their spots (the table's own markings), the blue knocked off its.
+      ball(realSpot(SNOOKER_TABLE, "brown"), "#6b3d1c"),
+      ball(realSpot(SNOOKER_TABLE, "pink"), "#e87aa8"),
+      ball(realSpot(SNOOKER_TABLE, "black"), "#111111"),
       ball([-1.6, -3.4], "#3a8ad6"),
       {
         kind: "cue",

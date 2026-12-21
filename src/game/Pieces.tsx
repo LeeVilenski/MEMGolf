@@ -440,7 +440,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
           <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
         </>
       )}
-      {topGeom ? (
+      {piece.invisible ? null : topGeom ? (
         <>
           <mesh geometry={geom} material={[HIDDEN, mats[1]]} castShadow />
           <mesh geometry={topGeom} material={mats[0]} receiveShadow />

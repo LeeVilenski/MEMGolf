@@ -392,6 +392,7 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       position={[(x1 + x2) / 2, (y1 + y2) / 2 + height / 2, (z1 + z2) / 2]}
       quaternion={quaternion}
       {...BUMPER}
+      restitution={piece.bounce ?? BUMPER.restitution}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
       {visual}
