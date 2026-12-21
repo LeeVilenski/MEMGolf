@@ -144,29 +144,108 @@ function CueCase({ at, rotation = 0, colour = "#1c1c22" }: { at: V3; rotation?: 
   );
 }
 
-/** A beer crate (open top, bottles showing) of a given size. */
-function Crate({ at, size, rotation = 0, colour = "#b8342a" }: { at: V3; size: V3; rotation?: number; colour?: string }) {
+/**
+ * A plastic beer crate: four walls with hand-holes and ribs, a brewery panel on
+ * the side. Upturned (the kicker): its solid base on top, with drain holes.
+ * Upright (empties): open, with dividers and the necks of the empties showing.
+ */
+function Crate({ at, size, rotation = 0, colour = "#b8342a", upturned = false }: { at: V3; size: V3; rotation?: number; colour?: string; upturned?: boolean }) {
   const [w, h, d] = size;
-  const slats = toon(colour);
+  const body = toon(colour);
+  const dark = toon("#1a0a08");
+  const wall = 0.07;
+  const label = useMemo(
+    () =>
+      canvasTexture(`crate:${colour}`, 256, 96, (ctx) => {
+        ctx.fillStyle = "#f1e6c8";
+        ctx.fillRect(0, 0, 256, 96);
+        ctx.fillStyle = colour;
+        ctx.font = "bold 38px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText("PHEASANT", 128, 52);
+        ctx.font = "bold 22px Georgia, serif";
+        ctx.fillText("ALES · EST. 1781", 128, 84);
+      }),
+    [colour],
+  );
+  const bottles = upturned ? [] : Array.from({ length: 12 }, (_, i) => [((i % 4) - 1.5) * (w / 4), (Math.floor(i / 4) - 1) * (d / 3)] as const);
   return (
     <group position={at} rotation={[0, rotation, 0]}>
-      <mesh position={[0, h / 2, 0]} material={slats} castShadow receiveShadow>
-        <boxGeometry args={[w, h, d]} />
-      </mesh>
-      {/* Hand-holes and ribs on the sides. */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[0, h * 0.75, (s * d) / 2]} material={toon("#2a0c08")}>
-          <boxGeometry args={[w * 0.35, h * 0.12, 0.02]} />
+      {/* the four walls */}
+      {[-1, 1].map((k) => (
+        <group key={`x${k}`}>
+          <mesh position={[0, h / 2, (k * (d - wall)) / 2]} material={body} castShadow receiveShadow>
+            <boxGeometry args={[w, h, wall]} />
+          </mesh>
+          <mesh position={[(k * (w - wall)) / 2, h / 2, 0]} material={body} castShadow receiveShadow>
+            <boxGeometry args={[wall, h, d - wall * 2]} />
+          </mesh>
+          {/* hand-holes near the top of the short ends (the bottom, upturned) */}
+          <mesh position={[(k * w) / 2 + k * 0.006, upturned ? h * 0.22 : h * 0.78, 0]} material={dark}>
+            <boxGeometry args={[0.02, h * 0.13, d * 0.38]} />
+          </mesh>
+          {/* the brewery's panel on the long sides */}
+          <mesh position={[0, h * 0.48, (k * d) / 2 + k * 0.01]} rotation={[0, k > 0 ? 0 : Math.PI, 0]}>
+            <planeGeometry args={[w * 0.62, h * 0.3]} />
+            <meshBasicMaterial map={label} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+      {/* ribs round the outside */}
+      {[0.06, 0.94].map((k) => (
+        <mesh key={k} position={[0, h * k, 0]} material={body}>
+          <boxGeometry args={[w + 0.06, 0.1, d + 0.06]} />
         </mesh>
       ))}
-      {[0.3, 0.55].map((k) => (
-        <mesh key={k} position={[0, h * k, 0]} material={toon("#8e231b")}>
-          <boxGeometry args={[w + 0.03, h * 0.05, d + 0.03]} />
+      {[-0.25, 0.25].map((k) => (
+        <mesh key={k} position={[w * k, h / 2, 0]} material={body}>
+          <boxGeometry args={[0.07, h * 0.86, d + 0.04]} />
         </mesh>
       ))}
-      <mesh position={[0, h + 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#e8e0cc")}>
-        <planeGeometry args={[w * 0.96, d * 0.96]} />
-      </mesh>
+      {upturned ? (
+        <group position={[0, h - 0.04, 0]}>
+          {/* the base, now on top, with its grid of drain holes */}
+          <mesh material={body} receiveShadow>
+            <boxGeometry args={[w - 0.02, 0.08, d - 0.02]} />
+          </mesh>
+          {Array.from({ length: 12 }, (_, i) => (
+            <mesh key={i} position={[((i % 4) - 1.5) * (w / 4.4), 0.045, (Math.floor(i / 4) - 1) * (d / 3.4)]} rotation={[-Math.PI / 2, 0, 0]} material={dark}>
+              <planeGeometry args={[w * 0.12, d * 0.13]} />
+            </mesh>
+          ))}
+        </group>
+      ) : (
+        <group>
+          <mesh position={[0, 0.04, 0]} material={body}>
+            <boxGeometry args={[w - 0.02, 0.08, d - 0.02]} />
+          </mesh>
+          {/* dividers */}
+          {[-0.25, 0, 0.25].map((k) => (
+            <mesh key={`dx${k}`} position={[w * k, h * 0.4, 0]} material={body}>
+              <boxGeometry args={[0.04, h * 0.7, d - 0.1]} />
+            </mesh>
+          ))}
+          {[-1 / 6, 1 / 6].map((k) => (
+            <mesh key={`dz${k}`} position={[0, h * 0.4, d * k]} material={body}>
+              <boxGeometry args={[w - 0.1, h * 0.7, 0.04]} />
+            </mesh>
+          ))}
+          {/* the empties: brown bottles, necks up */}
+          {bottles.map(([bx, bz], i) => (
+            <group key={i} position={[bx, 0, bz]}>
+              <mesh position={[0, h * 0.5, 0]} material={toon(i % 5 === 2 ? "#2f5a2a" : "#5a2f12")}>
+                <cylinderGeometry args={[w * 0.09, w * 0.09, h * 0.9, 10]} />
+              </mesh>
+              <mesh position={[0, h * 1.02, 0]} material={toon(i % 5 === 2 ? "#2f5a2a" : "#5a2f12")}>
+                <cylinderGeometry args={[w * 0.035, w * 0.08, h * 0.25, 8]} />
+              </mesh>
+              <mesh position={[0, h * 1.17, 0]} material={toon("#c9a13a")}>
+                <cylinderGeometry args={[w * 0.04, w * 0.04, h * 0.05, 8]} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
     </group>
   );
 }
@@ -195,28 +274,6 @@ function StackedChairs({ x1, x2, z }: { x1: number; x2: number; z: number }) {
           </mesh>
         </group>
       ))}
-    </group>
-  );
-}
-
-/** A long oak settle bench along the wall. */
-function Bench({ x, z1, z2 }: { x: number; z1: number; z2: number }) {
-  const wood = toonMap(oakTexture());
-  const len = z2 - z1;
-  return (
-    <group position={[x + 0.85, 0, (z1 + z2) / 2]}>
-      <mesh position={[0, 1.25, 0]} material={wood} castShadow receiveShadow>
-        <boxGeometry args={[2.1, 0.3, len + 0.4]} />
-      </mesh>
-      <mesh position={[-0.95, 0.55, 0]} material={wood}>
-        <boxGeometry args={[0.2, 1.1, len]} />
-      </mesh>
-      <mesh position={[0.9, 3.2, 0]} material={wood} castShadow>
-        <boxGeometry args={[0.3, 4.2, len + 0.4]} />
-      </mesh>
-      <mesh position={[0, 1.42, 0]} material={toon("#6e1f26")}>
-        <boxGeometry args={[1.9, 0.06, len]} />
-      </mesh>
     </group>
   );
 }
@@ -303,22 +360,16 @@ function SnookerHole() {
 function FloorHole() {
   const p = GAMES_PROPS.hole9;
   const c = p.crates;
-  // The plank's foot and the stack under its top: crates stepping up to the lid.
-  const steps = 3;
-  const dx = c.top[0] - c.foot[0];
-  const dz = c.top[1] - c.foot[1];
+  const e = p.empties;
+  const ex = (e.x1 + 6.4) / 2;
   return (
     <group>
-      {/* the stack the springy lid sits on */}
-      <Crate at={[c.pad[0], 0, c.pad[1] + 0.05]} size={[1.55, c.h / 2, 1.55]} rotation={c.yaw} />
-      <Crate at={[c.pad[0], c.h / 2, c.pad[1] + 0.05]} size={[1.5, c.h / 2 - 0.01, 1.5]} rotation={c.yaw + 0.05} colour="#2f5a8a" />
-      {/* smaller crates under the plank */}
-      {Array.from({ length: steps }, (_, i) => {
-        const t = (i + 0.6) / (steps + 0.4);
-        const h = c.h * t - 0.12;
-        return <Crate key={i} at={[c.foot[0] + dx * t, 0, c.foot[1] + dz * t]} size={[1.1, Math.max(0.2, h), 0.9]} rotation={c.yaw} colour={i % 2 ? "#b8342a" : "#2f5a8a"} />;
-      })}
-      <Bench x={p.benches.x} z1={p.benches.z1} z2={p.benches.z2} />
+      {/* the upturned crate the springy lid sits on (the plank itself is the course's strip) */}
+      <Crate at={[c.pad[0], 0, c.pad[1] + 0.05]} size={[1.62, c.h, 1.62]} rotation={c.yaw} upturned />
+      {/* crates of empties against the right-hand wall, two high */}
+      {[0, 1].map((k) => (
+        <Crate key={k} at={[ex + k * 0.06, k * 1.27, e.z + k * 0.05]} size={[1.7, 1.25, e.d - 0.05]} rotation={k * 0.05} colour={k ? "#2f5a8a" : "#b8342a"} />
+      ))}
       <StackedChairs x1={p.chairs.x1} x2={p.chairs.x2} z={p.chairs.z} />
       <HideInOverview>
         <Stool at={p.stool} rotation={0.4} />
@@ -329,7 +380,6 @@ function FloorHole() {
       <Dust at={[0.4, 0, 6.2]} r={0.9} />
       <Dust at={[-3.5, 0, -6.9]} r={1.2} />
       <Dust at={[3.2, 0, 10.8]} r={0.7} />
-      <Pint at={[5.6, 1.4, -2]} scale={0.8} full={0.15} />
       <CueRack at={[-9.5, 0, 7]} rotation={Math.PI / 2} />
       <Onlookers spots={[{ at: [12.5, 0, 9], face: -Math.PI / 2 - 0.4, coat: "#5c2c2c" }]} />
     </group>

@@ -7,6 +7,7 @@
 // 6.4 × 12.8, its balls 0.36 across).
 
 import type { HoleDef, Piece, PocketPiece, PoolBallPiece, TablePiece, Vec2, Vec3, WallPiece } from "../types";
+import type { TableCushion } from "../pubTypes";
 import { wall } from "../build";
 
 const course = "pub" as const;
@@ -32,8 +33,10 @@ export interface TableOpts {
   /** Pockets by name; each is out of bounds unless listed in `open` or `cup`. */
   cup?: PocketName;
   open?: PocketName[];
-  cabinet?: boolean;
+  /** Ball-return window in the body's end. */
   slot?: Vec2;
+  /** The floor under it is in play: give the legs colliders, and turn the body see-through when a ball's inside. */
+  under?: boolean;
   /** Rolling resistance relative to felt. */
   roll?: number;
   lamp?: number;
@@ -65,6 +68,30 @@ export function cupInCorner(rect: [number, number, number, number], name: "nw" |
   return [x, y, z];
 }
 
+/** How deep a table's body is under the cloth, and where its legs stand. */
+export function tableFrame(o: { rect: [number, number, number, number]; y: number; floorY: number; style?: "pool" | "snooker"; rail?: number }) {
+  const [x1, z1, x2, z2] = o.rect;
+  const rail = o.rail ?? 0.62;
+  const sn = o.style === "snooker";
+  // English pub pool tables have a deep box body on four chunky square legs;
+  // a snooker table a shallow apron on six big turned legs.
+  const body = sn ? 0.95 : (o.y - o.floorY) * 0.36;
+  const size = sn ? 0.8 : 0.95;
+  const inset = rail - size / 2 - 0.12;
+  const lx1 = x1 - inset;
+  const lx2 = x2 + inset;
+  const lz1 = z1 - inset;
+  const lz2 = z2 + inset;
+  const at: Vec2[] = [
+    [lx1, lz1],
+    [lx2, lz1],
+    [lx1, lz2],
+    [lx2, lz2],
+  ];
+  if (sn) at.push([lx1, (z1 + z2) / 2], [lx2, (z1 + z2) / 2]);
+  return { rail, body, legs: { at, size } };
+}
+
 /**
  * A pool (or snooker) table: cloth with real pocket holes, cushions between
  * the pockets, the woodwork, and a pocket piece for each hole (out of bounds
@@ -73,7 +100,7 @@ export function cupInCorner(rect: [number, number, number, number], name: "nw" |
  */
 export function poolTable(o: TableOpts): Piece[] {
   const [x1, z1, x2, z2] = o.rect;
-  const rail = o.rail ?? 0.62;
+  const { rail, body, legs } = tableFrame(o);
   const spots = pocketSpots(o.rect);
   const names = Object.keys(spots) as PocketName[];
   const holes = names.filter((n) => n !== o.cup);
@@ -83,7 +110,8 @@ export function poolTable(o: TableOpts): Piece[] {
   pieces.push({
     kind: "floor",
     center: [(x1 + x2) / 2, o.y, (z1 + z2) / 2],
-    size: [x2 - x1 + rail * 2, z2 - z1 + rail * 2],
+    // (A touch inside the rail's outer edge, so its dark edge doesn't show between rail and body.)
+    size: [x2 - x1 + rail * 2 - 0.12, z2 - z1 + rail * 2 - 0.12],
     surface: "baize",
     color: cloth,
     roll: o.roll ?? (o.style === "snooker" ? 1.1 : 0.75),
@@ -95,24 +123,39 @@ export function poolTable(o: TableOpts): Piece[] {
     pieces.push({ kind: "pocket", at: [spots[n][0], o.y, spots[n][1]], radius: pr, open } as PocketPiece);
   }
   // Cushions: along each side, stopping short of the pockets (the jaws).
+  // Colliders are hidden walls; the table draws the cushions over them.
   const t = CUSHION_T / 2;
   const jawC = pr + 0.12;
   const jawM = pr + 0.02;
-  const cush = (a: Vec2, b: Vec2): WallPiece[] => wall(a, b, { y: o.y, height: CUSHION_H, thickness: CUSHION_T, style: "cushion" });
+  const cushions: TableCushion[] = [];
+  const cush = (a: Vec2, b: Vec2, inward: Vec2, jawA: boolean, jawB: boolean) => {
+    pieces.push(...hidden(wall(a, b, { y: o.y, height: CUSHION_H, thickness: CUSHION_T, style: "cushion" })));
+    // The collider runs t past each end; its back is on the cloth's edge.
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / l;
+    const uz = (b[1] - a[1]) / l;
+    cushions.push({
+      a: [a[0] - ux * t - inward[0] * t, a[1] - uz * t - inward[1] * t],
+      b: [b[0] + ux * t - inward[0] * t, b[1] + uz * t - inward[1] * t],
+      inward,
+      jawA,
+      jawB,
+    });
+  };
   const cz = (z1 + z2) / 2;
   const cupC = o.cup;
   const endN = (side: "w" | "e") => (cupC === `n${side}` ? t : jawC);
   const endS = (side: "w" | "e") => (cupC === `s${side}` ? t : jawC);
   // Short ends (north z1, south z2).
-  pieces.push(...cush([x1 + (cupC === "nw" ? t : jawC), z1 + t], [x2 - (cupC === "ne" ? t : jawC), z1 + t]));
-  pieces.push(...cush([x1 + (cupC === "sw" ? t : jawC), z2 - t], [x2 - (cupC === "se" ? t : jawC), z2 - t]));
+  cush([x1 + (cupC === "nw" ? t : jawC), z1 + t], [x2 - (cupC === "ne" ? t : jawC), z1 + t], [0, 1], cupC !== "nw", cupC !== "ne");
+  cush([x1 + (cupC === "sw" ? t : jawC), z2 - t], [x2 - (cupC === "se" ? t : jawC), z2 - t], [0, -1], cupC !== "sw", cupC !== "se");
   // Long sides, in two halves round the middle pockets.
-  for (const [x, side] of [
-    [x1 + t, "w"],
-    [x2 - t, "e"],
+  for (const [x, side, inX] of [
+    [x1 + t, "w", 1],
+    [x2 - t, "e", -1],
   ] as const) {
-    pieces.push(...cush([x, z1 + endN(side)], [x, cz - jawM]));
-    pieces.push(...cush([x, cz + jawM], [x, z2 - endS(side)]));
+    cush([x, z1 + endN(side)], [x, cz - jawM], [inX, 0], cupC !== `n${side}`, true);
+    cush([x, cz + jawM], [x, z2 - endS(side)], [inX, 0], true, cupC !== `s${side}`);
   }
   pieces.push({
     kind: "table",
@@ -120,25 +163,23 @@ export function poolTable(o: TableOpts): Piece[] {
     y: o.y,
     floorY: o.floorY,
     rail,
-    pockets: names.map((n) => spots[n]),
+    pockets: holes.map((n) => spots[n]),
+    pocketR: pr,
+    cup: cupC ? spots[cupC] : undefined,
+    cushions,
+    cushionDepth: CUSHION_T,
     colour: cloth,
-    cabinet: o.cabinet,
+    body,
+    legs,
+    seeThrough: o.under,
     slot: o.slot,
     style: o.style,
     lamp: o.lamp,
   } as TablePiece);
-  if (o.cabinet) {
-    // You can't roll under it: a solid cabinet down to the floor (gap for the ball-return slot).
-    const ox1 = x1 - rail * 0.8;
-    const ox2 = x2 + rail * 0.8;
-    const oz1 = z1 - rail * 0.8;
-    const oz2 = z2 + rail * 0.8;
-    const h = o.y - o.floorY - 0.3;
-    const side = (a: Vec2, b: Vec2) => wall(a, b, { y: o.floorY, height: h, thickness: 0.2, style: "oak" }).map((w) => ({ ...w, hidden: true }));
-    pieces.push(...side([ox1, oz1], [ox1, oz2]), ...side([ox2, oz1], [ox2, oz2]), ...side([ox1, oz2], [ox2, oz2]));
-    if (o.slot) {
-      pieces.push(...side([ox1, oz1], [o.slot[0] - 0.6, oz1]), ...side([o.slot[0] + 0.6, oz1], [ox2, oz1]));
-    } else pieces.push(...side([ox1, oz1], [ox2, oz1]));
+  if (o.under) {
+    // The floor underneath is in play: the legs are in the way.
+    for (const [lx, lz] of legs.at)
+      pieces.push({ kind: "post", at: [lx, o.floorY, lz], radius: legs.size * 0.56, height: o.y - body - o.floorY, style: "post", hidden: true });
   }
   return pieces;
 }
@@ -152,13 +193,14 @@ export const GAMES_PROPS = {
     stool: [-4.6, 0, 4.6] as Vec3,
     stoolLegs: [0, 1, 2].map((k) => [-4.6 + Math.cos((k * Math.PI * 2) / 3) * 1.1, 4.6 + Math.sin((k * Math.PI * 2) / 3) * 1.1] as Vec2),
     chairs: { x1: -6.4, x2: -4.4, z: 0.4 },
-    benches: { x: 4.75, z1: -6.4, z2: 3.2 },
+    /** Crates of empties along the right-hand wall: from x1 to the wall, centred on z, d deep. */
+    empties: { x1: 4.6, z: -0.6, d: 1.6 },
     /** The crate stack and its plank (filled in when hole 9 is built). */
     crates: { pad: [0, 0] as Vec2, foot: [0, 0] as Vec2, top: [0, 0] as Vec2, h: 0, yaw: 0 },
   },
 };
 
-/** A triangle of pool balls, apex pointing towards `towards`. */
+/** A triangle of English pool balls (reds, yellows and the black), apex pointing towards `towards`. */
 function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] {
   const dx = towards[0] - apex[0];
   const dz = towards[1] - apex[1];
@@ -168,20 +210,20 @@ function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] 
   const sx = -fz;
   const sz = fx;
   const out: PoolBallPiece[] = [];
-  const colours = ["#f2c21b", "#2a54c4", "#d63a2f", "#7a3fa6", "#e8792a", "#1e8a4a", "#8a2a1e", "#111111", "#f2c21b", "#2a54c4"];
+  // English pool: reds and yellows, and the black in the middle of the third row.
+  const RED = "#c8261c";
+  const YELLOW = "#f2c21b";
+  const order = [RED, YELLOW, RED, YELLOW, "#111111", RED, RED, YELLOW, RED, YELLOW];
   let n = 0;
   for (let row = 0; row < 4; row++)
     for (let j = 0; j <= row; j++) {
-      const along = row * r * 2 * 0.866 + 0.0;
+      const along = row * r * 2 * 0.866;
       const across = (j - row / 2) * r * 2.02;
-      const num = [1, 10, 3, 8, 12, 5, 14, 7, 9, 11][n];
       out.push({
         kind: "poolball",
         at: [apex[0] + fx * along + sx * across, y + r, apex[1] + fz * along + sz * across],
         radius: r,
-        colour: num === 8 ? "#111111" : colours[n],
-        stripe: num > 8,
-        number: num,
+        colour: order[n],
       });
       n++;
     }
@@ -229,7 +271,9 @@ function chalkAndCue(): HoleDef {
   const r = 0.15;
   // Two clumps of reds either side of the cue's line, with the gap on it.
   const at = (t: number, off: number): Vec2 => [spot[0] + ux * l * t - uz * off, spot[2] + uz * l * t + ux * off];
-  const red = (p: Vec2): PoolBallPiece => ({ kind: "poolball", at: [p[0], y + r, p[1]], radius: r, colour: "#c8281e" });
+  // Snooker balls are loose: a golf ball can nudge one a ball or two (into an opponent's way, say).
+  const ball = (p: Vec2, colour: string): PoolBallPiece => ({ kind: "poolball", at: [p[0], y + r, p[1]], radius: r, colour, loose: true });
+  const red = (p: Vec2) => ball(p, "#c8281e");
   const clump = (c: Vec2, n: number, seed: number) =>
     Array.from({ length: n }, (_, i) => {
       const a = i * 2.4 + seed;
@@ -241,27 +285,29 @@ function chalkAndCue(): HoleDef {
     course,
     number: 8,
     name: "Chalk and Cue",
-    par: 4,
+    par: 3,
     tee: [-0.4, y, 7.3],
     cup,
     wallStyle: "oak",
-    shortcutHint: "Roll across the chalk mark in front of the regular's cue just as he strikes: he fires you up the gap in the reds into the cup.",
+    shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
     pieces: [
       ...poolTable({ rect, y, floorY: GAMES_FLOOR_Y, style: "snooker", lamp: 9.5 }),
       // Left clump (west of the line), right clump (east), and more reds spread to block the direct line.
       ...clump(at(0.42, 0.75), 7, 0.3),
       ...clump(at(0.42, -0.85), 7, 1.1),
       ...clump([1.2, -1.6], 3, 2.0),
-      // The brown, on its spot.
-      { kind: "poolball", at: [0, y + r, 5.1], radius: r, colour: "#6b3d1c" },
-      { kind: "poolball", at: [0, y + r, -5.3], radius: r, colour: "#111111" },
-      { kind: "poolball", at: [-1.6, y + r, -3.4], radius: r, colour: "#3a8ad6" },
+      // The brown, pink and black on their spots (see Markings), the blue knocked off its.
+      ball([0, 5.0], "#6b3d1c"),
+      ball([0, -4.25], "#e87aa8"),
+      ball([0, -6.95], "#111111"),
+      ball([-1.6, -3.4], "#3a8ad6"),
       {
         kind: "cue",
         spot,
         dir: [ux, uz],
         speed: 8.3,
         period: 3.6,
+        spin: 0.18,
         stand: [spot[0] - ux * 6.6, spot[2] - uz * 6.6],
         floorY: GAMES_FLOOR_Y,
       },
@@ -269,26 +315,39 @@ function chalkAndCue(): HoleDef {
   };
 }
 
-/** Hole 9: down on the floor beside a pool table. Kick up onto it, roll the length of the cloth, down the ball return. */
 /** The springy crate lid on hole 9: how high and how hard it throws the ball onto the table. */
 const PAD_LIFT = 20;
 const PAD_PUSH = 8.6;
 
+/**
+ * Hole 9: down on the floor round an English pool table on its four legs.
+ * The normal way is under it, past the pub dog asleep in the middle with its
+ * tail wagging across both gaps. The ace: kick off the upturned beer crate onto
+ * the table, roll its length into the far right pocket, rattle down the ball
+ * return inside the body and drop out of the return window into the cup.
+ */
 function underTheTable(): HoleDef {
   const y = 0;
   const top = TABLE_TOP;
   const rect: [number, number, number, number] = [-1.3, -6.3, 4.0, 4.6];
   const spots = pocketSpots(rect);
-  const slot: Vec2 = [1.35, rect[1] - 0.5];
-  const cup: Vec3 = [1.35, y, -7.75];
+  const { rail, body } = tableFrame({ rect, y: top, floorY: y });
+  const slot: Vec2 = [1.35, rect[1] - rail];
+  // The return window (see Table): its lip, and the ball's line out of it.
+  const bodyBottom = top - body;
+  const lip = bodyBottom + (top - 0.3 - bodyBottom) * 0.42 - 0.3;
+  const out = 0.072 + lip + 0.02;
+  const face = rect[1] - rail + 0.05;
+  const EXIT = 1.15;
+  const drop = Math.sqrt((2 * (out - 0.072)) / 22);
+  const cup: Vec3 = [slot[0], y, face - 0.2 - EXIT * drop];
   const tee: Vec3 = [0, y, 13.7];
   const ne = spots.ne;
-  // A stack of beer crates against the near end of the table, a plank up it,
+  // An upturned beer crate against the near end of the table, a plank up it,
   // and a springy crate lid on top, all on the line from the tee to the far right pocket.
   const CRATE_H = 1.8;
   const lx = ne[0] - tee[0];
   const lz = ne[1] - tee[2];
-  const ll = Math.hypot(lx, lz);
   const along = (z: number): Vec2 => [tee[0] + (lx * (z - tee[2])) / lz, z];
   const pad = along(8.2);
   const crateTop = along(8.9);
@@ -299,43 +358,43 @@ function underTheTable(): HoleDef {
   const Z1 = -8.8;
   const Z2 = 14.6;
   const room = (a: Vec2, b: Vec2) => wall(a, b, { height: 0.6, thickness: 0.3, style: "oak" });
+  const E = GAMES_PROPS.hole9.empties;
   return {
     id: "pub-09",
     course,
     number: 9,
     name: "Under the Table",
-    par: 4,
+    par: 3,
     tee,
     cup,
     wallStyle: "oak",
     teeAim: [pad[0], y, pad[1] - 2],
-    shortcutHint: "Hit the upturned crate on the line of the far right pocket: you fly onto the table, roll its length, drop down the ball return and pop out by the cup.",
+    shortcutHint: "Hit the upturned crate on the line of the far right pocket: you fly onto the table, roll its length, rattle down the ball return and drop out of the window into the cup.",
     pieces: [
       { kind: "floor", center: [(X1 + X2) / 2, y, (Z1 + Z2) / 2], size: [X2 - X1, Z2 - Z1], surface: "oak" },
       ...room([X1, Z1], [X2, Z1]),
       ...room([X2, Z1], [X2, Z2]),
       ...room([X2, Z2], [X1, Z2]),
       ...room([X1, Z2], [X1, Z1]),
-      ...poolTable({ rect, y: top, floorY: y, cabinet: true, slot, open: ["ne"], lamp: 7.5, roll: 0.35 }),
+      ...poolTable({ rect, y: top, floorY: y, under: true, slot, open: ["ne"], lamp: 7.5, roll: 0.35 }),
       {
         kind: "chute",
         entrance: [ne[0], top, ne[1]],
         radius: 0.37,
-        speed: 4,
-        // Down inside the table along the right side, back across, and out of the slot in the end.
+        speed: 2.2,
+        // Down the pocket's drop, along the inside of the end of the table, and out of the return window.
         points: [
           [ne[0], top - 0.35, ne[1]],
-          [ne[0] - 0.2, top - 1.4, ne[1] + 1.6],
-          [ne[0] - 0.5, top - 2.6, ne[1] + 3.6],
-          [ne[0] - 1.6, top - 3.6, ne[1] + 4.2],
-          [slot[0] + 0.3, 1.5, ne[1] + 3.0],
-          [slot[0], 0.5, ne[1] + 1.2],
-          [slot[0], 0.072, slot[1] + 0.25],
-          [slot[0], 0.072, slot[1] - 0.25],
+          [ne[0] - 0.25, top - 0.75, ne[1] + 0.25],
+          [ne[0] - 1.0, top - 0.95, ne[1] + 0.3],
+          [slot[0] + 0.9, out + 0.25, ne[1] + 0.2],
+          [slot[0] + 0.15, out + 0.08, ne[1] - 0.05],
+          [slot[0], out, face + 0.1],
+          [slot[0], out, face - 0.2],
         ],
-        exitSpeed: 1.5,
+        exitSpeed: EXIT,
       },
-      // The plank up the crates, and the springy lid on top that throws you onto the table.
+      // The plank up the crate, and the springy lid on top that throws you onto the table.
       {
         kind: "strip",
         from: [crateFoot[0], y, crateFoot[1]],
@@ -346,15 +405,13 @@ function underTheTable(): HoleDef {
       },
       { kind: "floor", center: [pad[0], CRATE_H, pad[1] + 0.05], size: [1.5, 1.5], surface: "oak", thickness: CRATE_H },
       { kind: "jumppad", at: [pad[0], CRATE_H, pad[1]], lift: PAD_LIFT, push: PAD_PUSH, dir: [ne[0] - 0.3 - pad[0], ne[1] + 0.3 - pad[1]] },
-      // Benches block the right-hand aisle (drawn by the games room dressing).
-      ...hidden(wall([4.75, -6.4], [4.75, 3.2], { height: 1.4, thickness: 0.3 })),
-      ...hidden(wall([4.75, 3.2], [X2, 3.2], { height: 1.4, thickness: 0.3 })),
-      ...hidden(wall([4.75, -6.4], [X2, -6.4], { height: 1.4, thickness: 0.3 })),
+      // Crates of empties stacked against the right-hand wall, waiting to go down to the cellar.
+      ...hidden(wall([E.x1, E.z], [X2, E.z], { height: 2.4, thickness: E.d })),
       // Stacked chairs and a bar stool's three legs in the left aisle.
       ...hidden(wall([X1, 0.4], [-4.4, 0.4], { height: 1.2, thickness: 1.2 })),
       ...GAMES_PROPS.hole9.stoolLegs.map(([x, z]): Piece => ({ kind: "post", at: [x, y, z], radius: 0.24, height: 5.5, style: "post", hidden: true })),
-      // The pub dog, lying against the wall, its tail sweeping across the aisle.
-      { kind: "dog", at: [-5.3, y, -3.4], facing: 0, tail: 2.4, tailBase: -Math.PI / 2 - 0.15, sweep: 0.85, period: 2.6 },
+      // The pub dog, asleep under the table, its tail wagging across both ways past it.
+      { kind: "dog", at: [1.35, y, -1.2], facing: 0, tail: 2.9, tailBase: Math.PI, sweep: 0.95, period: 2.4 },
     ],
   };
 }

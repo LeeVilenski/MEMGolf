@@ -8,7 +8,7 @@ import { GRAVITY_SCALE } from "../constants";
 import { cornerRule, type CornerEvent } from "./corner/rules";
 import { tubeEntry } from "./yard";
 
-export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
+export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -122,6 +122,12 @@ export const POCKET_PULL = 6;
 export const CUE_STRIKE = 0.2;
 /** How far either side of the cue's line still counts as square on the tip. */
 export const CUE_SWEET = 0.14;
+/** The chalk mark: a circle this big, centred this far ahead of where the tip stops. */
+export const CUE_ZONE = 0.42;
+export const CUE_ZONE_AHEAD = 0.1;
+/** The cloth is worn into a dip round the mark (he always plays from there): a slow ball this near is drawn in and settles. */
+export const CUE_DIP = 0.8;
+const CUE_DIP_PULL = 2.4;
 
 /**
  * Where a cue is in its stroke at physics time t: `draw` 0..1 as the elbow
@@ -160,19 +166,43 @@ function pocket(p: PocketPiece, b: RuleBody, ctx: RuleCtx, dt: number): PubRuleE
   return null;
 }
 
-/** The regular's cue: cross the chalk mark as he strikes and you're fired up the table. */
-function cue(p: CuePiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRuleEvent | null {
-  if (st.shotCooldown > 0 || !cueAt(p, ctx.time).striking) return null;
-  const pos = b.translation();
-  const r = ctx.radius;
+/** Is the ball on the chalk mark in front of the cue (in reach of the tip)? */
+export function onCueSpot(p: CuePiece, pos: { x: number; y: number; z: number }, r: number) {
   const l = Math.hypot(p.dir[0], p.dir[1]) || 1;
   const ux = p.dir[0] / l;
   const uz = p.dir[1] / l;
   const along = (pos.x - p.spot[0]) * ux + (pos.z - p.spot[2]) * uz;
   const side = -(pos.x - p.spot[0]) * uz + (pos.z - p.spot[2]) * ux;
-  if (Math.abs(along) > 0.36 || Math.abs(side) > 0.3 || Math.abs(pos.y - r - p.spot[1]) > 0.12) return null;
-  const v = b.linvel();
-  if (Math.hypot(v.x, v.z) < 0.25) return null; // he only plays a moving ball
+  const on = Math.hypot(along - CUE_ZONE_AHEAD, side) < CUE_ZONE && Math.abs(pos.y - r - p.spot[1]) < 0.12;
+  return { on, along, side, ux, uz };
+}
+
+/**
+ * The regular's cue: be on the chalk mark as he strikes and you're fired up
+ * the table. A ball that stops on the mark waits there for his next shot
+ * ("cueWait": the turn doesn't end until he's played it).
+ */
+function cue(p: CuePiece, b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): PubRuleEvent | null {
+  if (st.shotCooldown > 0) return null;
+  const pos = b.translation();
+  const r = ctx.radius;
+  const { on, along, side, ux, uz } = onCueSpot(p, pos, r);
+  // The worn dip: a slow ball near the mark is drawn into it, and slowed once there.
+  const dc = Math.hypot(along - CUE_ZONE_AHEAD, side);
+  const v0 = b.linvel();
+  const sp = Math.hypot(v0.x, v0.z);
+  if (dc < CUE_DIP && sp < 2.6 && Math.abs(pos.y - r - p.spot[1]) < 0.05 && !cueAt(p, ctx.time).striking) {
+    const cx = p.spot[0] + ux * CUE_ZONE_AHEAD - pos.x;
+    const cz = p.spot[2] + uz * CUE_ZONE_AHEAD - pos.z;
+    const k = (CUE_DIP_PULL * (1 - dc / CUE_DIP) * dt) / (dc || 1);
+    const damp = on ? Math.max(0, 1 - 2.5 * dt) : 1;
+    b.setLinvel({ x: (v0.x + cx * k) * damp, y: v0.y, z: (v0.z + cz * k) * damp }, true);
+  }
+  if (!on) return null;
+  if (!cueAt(p, ctx.time).striking) {
+    const v = b.linvel();
+    return Math.hypot(v.x, v.z) < 0.6 ? "cueWait" : null;
+  }
   // Square on the tip, it goes dead straight; catch the edge of it and it's sent off line.
   const off = Math.sign(side) * Math.max(0, Math.abs(side) - CUE_SWEET);
   const a = Math.atan2(uz, ux) - (off / 0.1) * (p.spin ?? 0.25);
@@ -393,7 +423,7 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
       const e = pocket(p, b, ctx, _dt);
       if (e) return e;
     } else if (p.kind === "cue") {
-      const e = cue(p, b, st, ctx);
+      const e = cue(p, b, st, ctx, _dt);
       if (e) return e;
     } else if (p.kind === "chute") {
       const e = chute(p, b, ctx);

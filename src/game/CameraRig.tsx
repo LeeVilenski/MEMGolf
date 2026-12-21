@@ -8,6 +8,7 @@ import { gameRefs } from "./refs";
 import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
 import { shake } from "./sfx";
+import { chuteExit } from "./pub/rules";
 
 type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
 
@@ -93,6 +94,8 @@ export default function CameraRig() {
   const introTimer = useRef(0);
   const prevPhase = useRef<Phase>("ready");
   const savedOffset = useRef<THREE.Vector3 | null>(null);
+  /** The ball return being watched, and until when (physics time: a little after the ball drops out). */
+  const chuteCam = useRef<{ piece: Parameters<typeof chuteExit>[0]; until: number } | null>(null);
 
   const overviewPose = useMemo(() => {
     const box = holeBounds(hole);
@@ -305,7 +308,22 @@ export default function CameraRig() {
     }
 
     // Track: chase the ball smoothly, keeping the player's chosen angle.
-    if (g.phase === "rolling") {
+    const riding = g.phase === "rolling" ? gameRefs.balls.get(g.current)?.chute : undefined;
+    if (riding) chuteCam.current = { piece: riding.piece, until: gameRefs.physTime + 1.6 };
+    if (chuteCam.current && (g.phase !== "rolling" || gameRefs.physTime > chuteCam.current.until)) chuteCam.current = null;
+    if (chuteCam.current) {
+      // Down a ball return (inside a pool table): watch from just outside the
+      // window it comes out of, looking in through the see-through table, and
+      // on as it drops out.
+      const e = chuteExit(chuteCam.current.piece);
+      const l = Math.hypot(e.vel.x, e.vel.z) || 1;
+      const ox = e.vel.x / l;
+      const oz = e.vel.z / l;
+      goalCam.set(e.pos.x + ox * 3.4 - oz * 1.6, e.pos.y + 1.1, e.pos.z + oz * 3.4 + ox * 1.6);
+      const k = 1 - Math.exp(-dt * 5);
+      camera.position.lerp(goalCam, k);
+      controls.target.lerp(ballPos, k);
+    } else if (g.phase === "rolling") {
       delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
       controls.target.add(delta);
       camera.position.add(delta);
