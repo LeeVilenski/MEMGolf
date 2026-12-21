@@ -234,51 +234,6 @@ export interface CuePiece {
   floorY: number;
 }
 
-/** One cushion along a table's edge: its back runs along the cloth's edge from `a` to `b`, the nose `depth` in towards `inward`. */
-export interface TableCushion {
-  a: Vec2;
-  b: Vec2;
-  inward: Vec2;
-  /** Cut back at an angle at each end (a pocket's jaw), or square (a closed corner). */
-  jawA: boolean;
-  jawB: boolean;
-}
-
-/**
- * A pool table's woodwork (rails, cushions, pockets, body and legs) round a
- * cloth floor of its own. Purely visual: colliders (cushions, legs) are
- * separate hidden walls.
- */
-export interface TablePiece {
-  kind: "table";
-  /** Cloth rectangle (x1, z1, x2, z2), and the cloth's height. */
-  rect: [number, number, number, number];
-  y: number;
-  /** Height of the floor it stands on. */
-  floorY: number;
-  /** Width of the wooden rail outside the cushions. */
-  rail: number;
-  pockets: Vec2[];
-  pocketR: number;
-  /** The corner the cup sits in (no pocket there). */
-  cup?: Vec2;
-  cushions: TableCushion[];
-  cushionDepth: number;
-  colour: string;
-  /** How deep the body (below the cloth) is; legs carry it down to the floor. */
-  body: number;
-  /** Legs: x, z of each leg's centre, and its width at the top. */
-  legs: { at: Vec2[]; size: number };
-  /** Body turns see-through while a ball is inside it (riding the ball return). */
-  seeThrough?: boolean;
-  /** Ball-return window in the body's end, (x, z) on the body's face. */
-  slot?: Vec2;
-  /** Hang green lampshades this far above the cloth (0 / omitted: none). */
-  lamp?: number;
-  /** "snooker": a bigger, darker table with a baulk line, D and spots; "pool": English pool, baulk line and black spot. */
-  style?: "pool" | "snooker";
-}
-
 /** The tables shared with the cue sports game: its 12 ft snooker table and 7 ft English pool table. */
 export type RealTableKind = "snooker" | "pool";
 
@@ -293,6 +248,10 @@ export interface RealTablePiece {
   table: RealTableKind;
   /** A corner with no pocket (the cup's): its cushions close off square. */
   closed?: "nw" | "ne" | "sw" | "se";
+  /** The woodwork turns see-through while a ball is inside the table (riding its ball return). */
+  seeThrough?: boolean;
+  /** The ball-return window on the end of the table: its centre on the end face, and which way the face looks (-1: -z, 1: +z). */
+  window?: { at: Vec3; facing: -1 | 1 };
   /** Centre of the cloth; the table's length runs along z, the baulk end towards +z. */
   at: Vec3;
   /** Course units per metre. */
@@ -339,5 +298,5 @@ export interface DogPiece {
   scale?: number;
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | TablePiece | RealTablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
+export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | RealTablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
 // Holes 10 to 12 (darts, fruit machine, jukebox, skittles): see ./pubCornerTypes.

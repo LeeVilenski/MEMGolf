@@ -5,11 +5,13 @@
 // to the course's axes, scaled up, and given the course's toon shading in
 // place of its physically based materials (keeping their colours and textures).
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { gameRefs } from "../refs";
 import type { RealTablePiece } from "../holes/pubTypes";
 import { CUP_RADIUS } from "../constants";
-import { courseToReal, realTableSpec } from "../holes/pub/realTable";
+import { WINDOW, courseToReal, realTableSpec } from "../holes/pub/realTable";
 import { tableTrim } from "./cuesports/geometry";
 import { buildTableView } from "./cuesports/table-view";
 import { Lampshade } from "./GamesRoom";
@@ -54,9 +56,17 @@ export function RealTable({ piece }: { piece: RealTablePiece }) {
     });
     const gradientMap = toon("#ffffff").gradientMap;
     const swapped = new Map<THREE.Material, THREE.Material>();
+    // The woodwork and the pocket wells, which turn see-through while a ball rides the ball return.
+    const fading: THREE.Material[] = [];
     const swap = (m: THREE.Material) => {
       let s = swapped.get(m);
-      if (!s) swapped.set(m, (s = toToon(m, gradientMap)));
+      if (!s) {
+        swapped.set(m, (s = toToon(m, gradientMap)));
+        if (piece.seeThrough && (m.name === "wood" || m.name === "well")) {
+          s.transparent = true;
+          fading.push(s);
+        }
+      }
       return s;
     };
     v.group.traverse((o) => {
@@ -71,7 +81,7 @@ export function RealTable({ piece }: { piece: RealTablePiece }) {
     v.group.quaternion.setFromRotationMatrix(turn);
     v.group.scale.setScalar(k);
     v.group.position.set(at[0], at[1], at[2]);
-    return { v, swapped };
+    return { v, swapped, fading };
   }, [at, k, floorY, piece]);
 
   useEffect(
@@ -82,17 +92,79 @@ export function RealTable({ piece }: { piece: RealTablePiece }) {
     [view],
   );
 
+  // See-through while a ball is inside the table (riding the ball return).
+  const spec = realTableSpec(piece.table);
+  const trim = tableTrim(spec);
+  const outL = (spec.playfield.length / 2 + trim.cushionWidth + trim.railWidth) * k;
+  const outW = (spec.playfield.width / 2 + trim.cushionWidth + trim.railWidth) * k;
+  const fade = useRef(1);
+  useFrame((_, dt) => {
+    if (!piece.seeThrough) return;
+    let inside = false;
+    for (const [, rt] of gameRefs.balls) {
+      const b = rt.body;
+      if (!b || !b.isEnabled()) continue;
+      const p = b.translation();
+      if (Math.abs(p.x - at[0]) < outW && Math.abs(p.z - at[2]) < outL && p.y < at[1] - 0.1 && p.y > at[1] - 2) inside = true;
+    }
+    const f = fade.current + ((inside ? 0.18 : 1) - fade.current) * Math.min(1, dt * 6);
+    fade.current = f;
+    for (const m of view.fading) {
+      m.opacity = f;
+      m.depthWrite = f > 0.95;
+    }
+  });
+
   // A long snooker table has two lampshades over it, a pool table one.
   const sn = piece.table === "snooker";
-  const length = realTableSpec(piece.table).playfield.length * k;
+  const length = spec.playfield.length * k;
   return (
     <group>
       <primitive object={view.v.group} />
+      {piece.window && <ReturnWindow at={piece.window.at} facing={piece.window.facing} />}
       {piece.lamp
         ? (sn ? [-0.25, 0.25] : [0]).map((f) => (
             <Lampshade key={f} at={[at[0], at[1] + piece.lamp!, at[2] + length * f]} cloth={at[1]} length={sn ? 1.2 : 1.6} />
           ))
         : null}
+    </group>
+  );
+}
+
+const CHROME = "#c9ccd2";
+
+/**
+ * The ball-return window on the end of a coin-op pool table (balls you pot
+ * roll out here), with its chrome trims, and the coin slide beside it. `at`
+ * is the window's centre on the apron's face, which looks along `facing` z.
+ */
+function ReturnWindow({ at, facing }: { at: [number, number, number]; facing: -1 | 1 }) {
+  const { half, bar, width } = WINDOW;
+  return (
+    <group position={at}>
+      <mesh position={[0, 0, facing * 0.01]} material={toon("#0b0908")}>
+        <boxGeometry args={[width, half * 2, 0.04]} />
+      </mesh>
+      <mesh position={[0, half + bar / 2, facing * 0.03]} material={toon(CHROME)}>
+        <boxGeometry args={[width + 0.2, bar, 0.06]} />
+      </mesh>
+      {/* the lip the ball rolls out over */}
+      <mesh position={[0, -half + bar / 2, facing * 0.06]} material={toon(CHROME)}>
+        <boxGeometry args={[width + 0.2, bar, 0.14]} />
+      </mesh>
+      <group position={[1.6, half + 0.2, 0]}>
+        <mesh position={[0, 0, facing * 0.03]} material={toon(CHROME)}>
+          <boxGeometry args={[0.9, 0.55, 0.06]} />
+        </mesh>
+        {[-0.18, 0.18].map((x) => (
+          <mesh key={x} position={[x, 0.06, facing * 0.07]} material={toon("#222")}>
+            <boxGeometry args={[0.06, 0.24, 0.04]} />
+          </mesh>
+        ))}
+        <mesh position={[0, -0.14, facing * 0.12]} material={toon("#8f8f95")}>
+          <boxGeometry args={[0.66, 0.11, 0.2]} />
+        </mesh>
+      </group>
     </group>
   );
 }

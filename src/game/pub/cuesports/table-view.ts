@@ -442,6 +442,8 @@ export function buildTableView(
   const linerMat = new MeshStandardMaterial({ color: '#141414', roughness: 0.38, metalness: 0 });
   const wallMat = new MeshStandardMaterial({ color: '#0b0b0b', roughness: 0.9, side: BackSide });
   const floorMat = new MeshStandardMaterial({ color: '#151210', roughness: 1 });
+  // (MEMGolf: named so the golf game can fade them with the wood while a ball rides inside.)
+  linerMat.name = wallMat.name = floorMat.name = 'well';
   const hidden = new MeshBasicMaterial({ visible: false });
   const rest = new Map<string, Vec2>();
   let runners = new Map<string, Vec3[]>();
