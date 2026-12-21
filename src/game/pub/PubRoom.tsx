@@ -36,8 +36,8 @@ export interface RoomFrame {
 
 export function roomFrame(hole: HoleDef): RoomFrame {
   const b = holeBox(hole);
-  const cx = Number.isFinite(b.x1) ? (b.x1 + b.x2) / 2 : 0;
-  const cz = Number.isFinite(b.z1) ? (b.z1 + b.z2) / 2 : 0;
+  const cx = hole.room?.cx ?? (Number.isFinite(b.x1) ? (b.x1 + b.x2) / 2 : 0);
+  const cz = hole.room?.cz ?? (Number.isFinite(b.z1) ? (b.z1 + b.z2) / 2 : 0);
   return { cx, cz, west: cx - ROOM.halfX, east: cx + ROOM.halfX, north: cz - ROOM.halfZ, south: cz + ROOM.halfZ };
 }
 
@@ -75,6 +75,26 @@ function WallFace({ len, holes = [] }: { len: number; holes?: { x: number; y: nu
       </mesh>
       <mesh position={[0, 0.5, 0.2]} material={rail}>
         <boxGeometry args={[len, 1, 0.4]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A wall (like WallFace) with a full-height doorway cut in it at `x` (along the wall). */
+function DoorwayWall({ len, door }: { len: number; door: { x: number; w: number; h: number } }) {
+  const left = door.x - door.w / 2 + len / 2;
+  const right = len / 2 - (door.x + door.w / 2);
+  const plaster = useMemo(() => toonMap(repeated(plasterTexture(), door.w / 22, (ROOM.height - door.h) / 22)), [door]);
+  return (
+    <group>
+      <group position={[-len / 2 + left / 2, 0, 0]}>
+        <WallFace len={left} />
+      </group>
+      <group position={[len / 2 - right / 2, 0, 0]}>
+        <WallFace len={right} />
+      </group>
+      <mesh position={[door.x, (ROOM.height + door.h) / 2, 0]} material={plaster} receiveShadow>
+        <planeGeometry args={[door.w, ROOM.height - door.h]} />
       </mesh>
     </group>
   );
@@ -167,42 +187,79 @@ export function Fire({ at, strength = 1, scale = 1 }: { at: [number, number, num
     if (light.current) light.current.intensity = 140 * strength * f * scale * scale;
     if (flames.current)
       flames.current.children.forEach((c, i) => {
-        c.scale.y = 0.75 + Math.sin(t * (7 + i * 2.3) + i) * 0.25;
-        c.rotation.y = t * (1 + i * 0.3);
+        const base = c.userData.h ?? (c.userData.h = c.scale.y);
+        c.scale.y = base * (0.8 + Math.sin(t * (7 + i * 2.3) + i) * 0.2);
+        c.rotation.z = Math.sin(t * (3.1 + i) + i * 2) * 0.12;
+        c.rotation.x = Math.sin(t * (2.7 + i * 0.7) + i) * 0.1;
       });
   });
   if (strength <= 0) return null;
-  const hot = new THREE.MeshBasicMaterial({ color: "#ffb43c", fog: false });
-  const core = new THREE.MeshBasicMaterial({ color: "#fff1a6", fog: false });
   return (
     <group position={at} scale={scale}>
       <pointLight ref={light} position={[0, 2.5, 1.5]} color="#ff9a4a" distance={60} decay={1.4} />
-      {/* Logs and embers. */}
-      {[-0.9, 0.9].map((x) => (
-        <mesh key={x} position={[x, 0.45, 0]} rotation={[0, 0.3 * Math.sign(x), Math.PI / 2]} material={toon("#3a2414")}>
-          <cylinderGeometry args={[0.45, 0.45, 3.6, 8]} />
+      {/* Fire dogs, then a stack of split logs crossed over the grate. */}
+      {[-1.3, 1.3].map((x) => (
+        <mesh key={x} position={[x, 0.5, 0]} material={toon("#1c1a18")}>
+          <boxGeometry args={[0.18, 1, 2.4]} />
         </mesh>
       ))}
-      <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshBasicMaterial({ color: "#ff5a1a", fog: false })}>
-        <circleGeometry args={[2, 16]} />
-      </mesh>
-      <group ref={flames} position={[0, 0.8, 0]}>
-        {[
-          [-0.7, 0, 1.0, 2.6],
-          [0.6, 0.2, 0.9, 2.2],
-          [0, -0.3, 1.2, 3.2],
-        ].map(([x, z, r, h], i) => (
-          <mesh key={i} position={[x, h / 2, z]} material={hot}>
-            <coneGeometry args={[r, h, 6]} />
+      {[
+        [-0.7, 0.45, 0, 0.25, 0.48],
+        [0.7, 0.45, 0, -0.25, 0.45],
+        [0, 1.1, 0.2, Math.PI / 2 - 0.15, 0.4],
+        [0.2, 1.05, -0.5, Math.PI / 2 + 0.3, 0.35],
+      ].map(([x, y, z, turn, r], i) => (
+        <group key={i} position={[x, y, z]} rotation={[0, turn, Math.PI / 2]}>
+          <mesh material={toon("#3a2414")} castShadow>
+            <cylinderGeometry args={[r, r, 3.4, 8]} />
           </mesh>
+          {/* Glowing cut ends. */}
+          {[-1, 1].map((e) => (
+            <mesh key={e} position={[0, e * 1.71, 0]} rotation={[e > 0 ? 0 : Math.PI, 0, 0]} material={EMBER}>
+              <circleGeometry args={[r * 0.85, 8]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* The bed of embers. */}
+      <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]} material={EMBER}>
+        <circleGeometry args={[1.9, 18]} />
+      </mesh>
+      {/* Licking flames: soft teardrops, deep orange outside and yellow in the heart. */}
+      <group ref={flames} position={[0, 0.9, 0]}>
+        {[
+          [-0.7, 0, 0.9, 1.1, FLAME_OUTER],
+          [0.65, 0.15, 0.8, 0.95, FLAME_OUTER],
+          [0, -0.25, 1.1, 1.4, FLAME_OUTER],
+          [-0.3, 0.1, 0.6, 0.95, FLAME_INNER],
+          [0.35, -0.1, 0.55, 0.8, FLAME_INNER],
+          [0, 0, 0.45, 1.1, FLAME_CORE],
+        ].map(([x, z, w, h, m], i) => (
+          <mesh key={i} position={[x as number, 0, z as number]} scale={[w as number, h as number, w as number]} geometry={FLAME_GEOM} material={m as THREE.Material} />
         ))}
-        <mesh position={[0, 0.9, 0]} material={core}>
-          <coneGeometry args={[0.6, 1.8, 6]} />
-        </mesh>
       </group>
     </group>
   );
 }
+
+/** A flame's teardrop, turned on a lathe: round at the foot, licking up to a point. */
+const FLAME_GEOM = new THREE.LatheGeometry(
+  [
+    [0, 0],
+    [0.55, 0.2],
+    [0.72, 0.55],
+    [0.62, 0.95],
+    [0.4, 1.4],
+    [0.18, 1.85],
+    [0, 2.25],
+  ].map(([r, y]) => new THREE.Vector2(r, y)),
+  12,
+);
+const flameMat = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const FLAME_OUTER = flameMat("#ff5a14", 0.75);
+const FLAME_INNER = flameMat("#ff9a28", 0.8);
+const FLAME_CORE = flameMat("#ffe27a", 0.9);
+const EMBER = new THREE.MeshBasicMaterial({ color: "#ff5a1a", fog: false });
 
 /** Big stone inglenook in the east wall, with a beam mantel, brasses and a copper kettle. */
 function Inglenook({ look }: { look: PubLook }) {
@@ -442,10 +499,17 @@ export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }
       </group>
       {/* South wall: the front door. */}
       <group position={[frame.cx, 0, frame.south]} rotation={[0, Math.PI, 0]}>
-        <WallFace len={lenX} />
-        <group position={[8, 0, 0.3]}>
-          <FrontDoor look={look} />
-        </group>
+        {hole.room?.doorway ? (
+          // Wall-local x runs the other way (the wall is turned to face the room).
+          <DoorwayWall len={lenX} door={{ ...hole.room.doorway, x: frame.cx - hole.room.doorway.x }} />
+        ) : (
+          <>
+            <WallFace len={lenX} />
+            <group position={[8, 0, 0.3]}>
+              <FrontDoor look={look} />
+            </group>
+          </>
+        )}
       </group>
       {/* West wall: the leaded windows. */}
       <group position={[frame.west, 0, frame.cz]} rotation={[0, Math.PI / 2, 0]}>

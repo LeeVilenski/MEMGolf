@@ -34,6 +34,8 @@ export function armchairLegs(cx: number, cz: number, rotation: number, scale: nu
 }
 
 // ---------------------------------------------------------------- 1
+/** Where the pub's front wall (with the street door) stands behind hole 1's tee. */
+export const FRONT_WALL_Z = 8.8;
 /** Armchairs and stands on hole 1 to 3, for the dressing (kept with the holes so they never drift apart). */
 export const FRONT_PROPS = {
   hole1: { umbrella: [-3.6, 0, 3.0] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
@@ -62,6 +64,9 @@ function wipeYourFeet(): HoleDef {
     cup,
     teeAim: [3.9, 0, -0.5],
     wallStyle: "oak",
+    // You tee off on the front step, just inside the pub's real front wall:
+    // the room is pinned to it, with the street door open behind you.
+    room: { cx: 0, cz: FRONT_WALL_Z - 74, doorway: { x: 0, w: 18.8, h: 14 } },
     shortcutHint: "The cat flap is dead in line with the cup: wait for the draught to blow it open, then putt firmly",
     parSign: { at: [-4, 0, 7.2], rotation: 0.35 },
     // The front step drops away to the lane: off the back of it is out of bounds.
