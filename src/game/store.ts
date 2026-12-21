@@ -98,6 +98,8 @@ interface GameState {
   /** 0..1 while aiming, for the power meter. */
   power: number;
   overview: boolean;
+  /** Showing a new hole from above, along its route from the tee to the cup; play waits until it ends (or is skipped). */
+  flyover: boolean;
   showScorecard: boolean;
   /** Short-lived message, e.g. "Out of bounds +1". `id` changes to retrigger. */
   toast: { id: number; text: string } | null;
@@ -136,6 +138,10 @@ interface GameState {
   setPower: (p: number) => void;
   showToast: (text: string) => void;
   toggleOverview: () => void;
+  /** Fly over the hole again (from the options menu). */
+  playFlyover: () => void;
+  /** The flyover is over (finished or skipped). */
+  endFlyover: () => void;
   setScorecard: (open: boolean) => void;
   /** The current player putts. */
   shotTaken: () => void;
@@ -206,9 +212,14 @@ function honours(order: number[], scores: (number | null)[][], prevHole: number)
     .map((x) => x.p);
 }
 
+/** Flyovers can be turned off with ?flyover=0 (for tests). */
+function flyoversOn() {
+  return typeof window === "undefined" || new URLSearchParams(window.location.search).get("flyover") !== "0";
+}
+
 export const useGame = create<GameState>((set, get) => {
   /** State for starting hole `index` with the given tee order. */
-  const holeStart = (index: number, order: number[], resetId: number) => {
+  const holeStart = (index: number, order: number[], resetId: number, flyover = true) => {
     const s = get();
     const hole = s.course[index];
     const balls = freshBalls(hole, s.players.length);
@@ -226,6 +237,7 @@ export const useGame = create<GameState>((set, get) => {
       power: 0,
       toast: null,
       overview: false,
+      flyover: flyover && flyoversOn(),
       showScorecard: false,
       lastHoled: null,
       resetId: resetId + 1,
@@ -254,6 +266,7 @@ export const useGame = create<GameState>((set, get) => {
     phase: "menu",
     power: 0,
     overview: false,
+    flyover: false,
     showScorecard: false,
     toast: null,
     resetId: 0,
@@ -283,7 +296,7 @@ export const useGame = create<GameState>((set, get) => {
       set(holeStart(first, players.map((_, i) => i), get().resetId));
     },
 
-    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, replaying: false }),
+    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, flyover: false, replaying: false }),
 
     setCourse: (id) => {
       const s = get();
@@ -297,13 +310,15 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       if (s.phase !== "menu") return;
       const i = ((index % s.course.length) + s.course.length) % s.course.length;
-      set({ ...holeStart(i, s.players.map((_, k) => k), s.resetId), phase: "menu" });
+      set({ ...holeStart(i, s.players.map((_, k) => k), s.resetId, false), phase: "menu" });
     },
 
     setPhase: (phase) => set({ phase }),
     setPower: (power) => set({ power }),
     showToast: (text) => set({ toast: { id: ++toastCounter, text } }),
     toggleOverview: () => set((s) => ({ overview: !s.overview })),
+    playFlyover: () => set({ flyover: true, overview: false }),
+    endFlyover: () => set({ flyover: false }),
     setScorecard: (showScorecard) => set({ showScorecard }),
 
     shotTaken: () =>
@@ -455,7 +470,8 @@ export const useGame = create<GameState>((set, get) => {
         return c;
       });
       set({ scores });
-      set(holeStart(s.holeIndex, s.order, s.resetId));
+      // Same hole again: straight back to the tee, no flyover.
+      set(holeStart(s.holeIndex, s.order, s.resetId, false));
     },
 
     restartCourse: () => {

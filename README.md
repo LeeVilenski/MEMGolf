@@ -45,7 +45,9 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **HOLD to putt** (right-hand side): press and hold the button — the power meter climbs to full and falls back again — and let go to putt at the power shown. To cancel, slide your finger off the button and let go, or press Esc.
 - **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
 - **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
+- **Following the ball:** once a putt has been rolling a moment, the camera swings slowly round behind the way the ball is going, looks ahead of it and pulls back as it speeds up; near the cup it frames the ball and the cup together, looking along the line between them. Turning the view yourself while it rolls takes over.
 - **Overview** flies up for a top-down look at the hole.
+- **Flyover:** each new hole opens with the camera flying the way the hole is meant to be played, tee to cup (from above outdoors; low along the course in the pub, where the furniture towers over it), then up over the whole hole and down behind the ball. Tap, or press Space, Enter or Esc, to skip it; *Fly over the hole* in the ☰ menu plays it again. Restarting a hole skips it, as does `?flyover=0` (for tests). The route is the way round on foot (the computer player's distance map, with no rides down mine shafts or in carts and narrow planks counted the long way round), so it shows the hole rather than the hole-in-one; a hole can set its own with `flyover` waypoints.
 
 ## Plan
 

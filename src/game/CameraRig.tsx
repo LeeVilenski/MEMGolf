@@ -9,6 +9,7 @@ import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
 import { shake } from "./sfx";
 import { chuteExit } from "./pub/rules";
+import { flyoverRoute, type FlyRoute } from "./flyover";
 
 type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
 
@@ -74,11 +75,91 @@ function offsetLook(dx: number, dz: number, turnId: number, player: number) {
   return [dx * c - dz * s, dx * s + dz * c] as const;
 }
 
+/**
+ * The flyover: how high above the route and how far behind the point it's over
+ * (m), and how far ahead it looks. Outdoors, a bird's-eye view; inside the pub,
+ * where the furniture and the regulars tower over the course, low along it.
+ */
+const FLY_HIGH = { height: 9.5, back: 6 };
+const FLY_LOW = { height: 3.2, back: 5 };
+const FLY_AHEAD = 1.5;
+const flyHeight = (hole: HoleDef) => (hole.course === "pub" && !hole.outdoors ? FLY_LOW : FLY_HIGH);
+/** Its pace: a moment to get going, then this many m/s on average. */
+const FLY_SPEED = 5;
+const FLY_START = 1.2;
+/** How long it stays on the cup, and how long it takes to rise to the whole hole after. */
+const FLY_HOLD = 0.6;
+const FLY_RISE = 1.1;
+
+/** How far in to pull the flyover camera (its height and distance behind together) when the full height is blocked: the first that's clear. */
+const FLY_SCALES = [1, 0.8, 0.62, 0.48, 0.36, 0.26];
+
+/**
+ * Where the camera is and what it looks at, `s` metres along a flyover route,
+ * pulled in by `scale` (1: the full height).
+ */
+function flyPose(r: FlyRoute, h: { height: number; back: number }, s: number, cam: THREE.Vector3, target: THREE.Vector3, scale = 1) {
+  const a = r.at(s - 3);
+  const b = r.at(s + 3);
+  let dx = b.x - a.x;
+  let dz = b.z - a.z;
+  const l = Math.hypot(dx, dz);
+  if (l < 1e-3) {
+    // A route too short to have a heading: look up the hole from the tee side.
+    const e = r.at(r.length);
+    const t = r.at(0);
+    dx = e.x - t.x;
+    dz = e.z - t.z;
+  }
+  const n = Math.hypot(dx, dz) || 1;
+  r.at(s, cam);
+  cam.x -= (dx / n) * h.back * scale;
+  cam.z -= (dz / n) * h.back * scale;
+  cam.y += h.height * scale;
+  r.at(s + FLY_AHEAD, target);
+}
+
+/** The point the flyover is over right now (or null): SeeThrough fades whatever stands between it and the camera. */
+let flyFocus: THREE.Vector3 | null = null;
+
+/**
+ * Following a rolling ball. It swings round behind the ball's direction of travel
+ * (slowly, and only once it's been going a moment, so short putts don't spin the
+ * view), looks ahead of it and pulls back as it speeds up, and near the cup frames
+ * the ball and the cup together, looking along the line between them.
+ */
+const FOLLOW = {
+  /** Seconds of rolling before it starts to swing round, and how fast it turns (per second, at speed). */
+  swingAfter: 0.5,
+  swingRate: 1.1,
+  /** Speeds (m/s) below which it doesn't swing, and at which it swings at full rate. */
+  swingMin: 0.6,
+  swingFull: 2.5,
+  /** Look ahead along the ball's travel: this many seconds of it, up to this far (m). */
+  leadTime: 0.35,
+  leadMax: 2.2,
+  /** Pull back with speed: this much farther and higher per m/s, up to these limits (m). */
+  backPerSpeed: 0.45,
+  backMax: 3.5,
+  upPerSpeed: 0.3,
+  upMax: 2.2,
+  /** Near the cup (within this, m, and no faster than this, m/s): frame the ball and the cup. */
+  cupNear: 4.5,
+  cupSpeed: 4.5,
+};
+
+/** The angle from a to b, the short way round (rad). */
+const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+const smoothstep = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
 /** How long after the player last touched the camera we leave it alone at the start of a turn. */
 const HANDS_OFF = 1.2;
 
 /**
  * Camera director:
+ * - flyover (a new hole): follows the hole's route from above, tee to cup, rises to
+ *   take in the whole hole, then swoops down behind the ball.
  * - "intro": starts high over the hole, then swoops down behind the ball.
  * - "frame": glides behind the ball, facing the cup, ready for the next shot.
  * - "track": keeps the ball centred, preserving however the player orbited.
@@ -96,6 +177,10 @@ export default function CameraRig() {
   const savedOffset = useRef<THREE.Vector3 | null>(null);
   /** The ball return being watched, and until when (physics time: a little after the ball drops out). */
   const chuteCam = useRef<{ piece: Parameters<typeof chuteExit>[0]; until: number } | null>(null);
+  /** The flyover in progress: flying along the route, or rising to the whole hole after; and for how long. */
+  const fly = useRef<{ state: "off" | "flying" | "rising"; t: number; smooth?: number }>({ state: "off", t: 0 });
+  /** The flyover's pull-in (see FLY_SCALES): as it is now, and the clear one found for each metre of the route. */
+  const flyScale = useRef({ now: 1, at: new Map<number, number>(), hole: null as HoleDef | null });
 
   const overviewPose = useMemo(() => {
     const box = holeBounds(hole);
@@ -105,16 +190,23 @@ export default function CameraRig() {
     return { target: center, position: center.clone().add(new THREE.Vector3(0, h, h * 0.35)) };
   }, [hole]);
 
-  // New hole / restart: start from the overview and swoop in.
+  // New hole / restart: start over the tee for a flyover, or from the overview, and swoop in.
   useEffect(() => {
     if (!controls) return;
-    camera.position.copy(overviewPose.position);
-    controls.target.copy(overviewPose.target);
+    if (useGame.getState().flyover) {
+      flyPose(flyoverRoute(hole), flyHeight(hole), 0, camera.position, controls.target);
+      fly.current = { state: "flying", t: 0 };
+      flyScale.current.now = 1;
+    } else {
+      camera.position.copy(overviewPose.position);
+      controls.target.copy(overviewPose.target);
+      fly.current = { state: "off", t: 0 };
+    }
     controls.update();
     mode.current = "intro";
     introTimer.current = 0;
     savedOffset.current = null;
-  }, [controls, camera, overviewPose, resetId]);
+  }, [controls, camera, hole, overviewPose, resetId]);
 
   // Player grabbed the camera: stop any automatic move (and remember they did,
   // so a turn that starts while they're turning it doesn't snap it back).
@@ -147,6 +239,13 @@ export default function CameraRig() {
   const goalCam = useMemo(() => new THREE.Vector3(), []);
   const goalTarget = useMemo(() => new THREE.Vector3(), []);
   const fwd = useMemo(() => new THREE.Vector3(), []);
+  /**
+   * Following the rolling ball: how long it's rolled, where it was last frame, its
+   * smoothed velocity, the camera's distance and height when the putt began (the
+   * player's own zoom, which the speed pull-back is added to), and how much the
+   * cup framing has taken over (0–1).
+   */
+  const follow = useRef({ turn: -1, seen: 0, t: 0, prev: new THREE.Vector3(), vel: new THREE.Vector3(), dist: 0, height: 0, cup: 0 });
   const scene = useThree((s) => s.scene);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
@@ -217,6 +316,76 @@ export default function CameraRig() {
     if (inMenu.current) {
       inMenu.current = false;
       if (cam.view?.enabled) cam.clearViewOffset();
+    }
+
+    // The flyover: along the route, a moment on the cup, up to the whole hole, then
+    // down behind the ball. Skipped (the flag cleared early): straight down to the ball.
+    if (g.flyover && fly.current.state === "off") {
+      fly.current = { state: "flying", t: 0 };
+      flyScale.current.now = 1;
+    }
+    if (!g.flyover && fly.current.state !== "off") {
+      fly.current.state = "off";
+      flyFocus = null;
+      mode.current = "frame";
+    }
+    if (fly.current.state !== "off") {
+      const f = fly.current;
+      // Hold still while the hole is still loading (long frames): start once a few
+      // frames in a row come smoothly, so the start isn't missed or misjudged.
+      f.smooth = dtRaw < 0.1 ? (f.smooth ?? 0) + 1 : 0;
+      if (f.state === "rising" || f.t > 0 || f.smooth >= 6) f.t += dt;
+      prevPhase.current = g.phase;
+      if (f.state === "flying") {
+        const r = flyoverRoute(hole);
+        const T = FLY_START + r.length / FLY_SPEED;
+        const along = r.length * smoothstep(f.t / T);
+        // Pull in under anything in the way (a pub's giant tables and regulars): the
+        // first pull-in that sees the route clearly, looking a metre or two ahead.
+        const fs = flyScale.current;
+        if (fs.hole !== hole || f.t === 0) {
+          fs.hole = hole;
+          fs.at.clear();
+        }
+        const clearAt = (m: number) => {
+          let c = fs.at.get(m);
+          if (c === undefined) {
+            const eye = r.at(m).add(new THREE.Vector3(0, 0.3, 0));
+            c = FLY_SCALES[FLY_SCALES.length - 1];
+            for (const k of FLY_SCALES) {
+              flyPose(r, flyHeight(hole), m, goalCam, goalTarget, k);
+              if (!blocked(eye, goalCam)) {
+                c = k;
+                break;
+              }
+            }
+            fs.at.set(m, c);
+          }
+          return c;
+        };
+        const m = Math.round(along);
+        const want = Math.min(clearAt(m), clearAt(m + 1), clearAt(m + 2));
+        // Down quickly, back up slowly.
+        fs.now += (want - fs.now) * (1 - Math.exp(-dt * (want < fs.now ? 4 : 1.5)));
+        flyPose(r, flyHeight(hole), along, goalCam, goalTarget, fs.now);
+        flyFocus = r.at(along, flyFocus ?? new THREE.Vector3());
+        const k = 1 - Math.exp(-dt * 5);
+        camera.position.lerp(goalCam, k);
+        controls.target.lerp(goalTarget, k);
+        if (f.t > T + FLY_HOLD) fly.current = { state: "rising", t: 0 };
+      } else {
+        flyFocus = null;
+        const k = 1 - Math.exp(-dt * 3.2);
+        camera.position.lerp(overviewPose.position, k);
+        controls.target.lerp(overviewPose.target, k);
+        if (f.t > FLY_RISE) {
+          fly.current.state = "off";
+          mode.current = "frame";
+          g.endFlyover();
+        }
+      }
+      controls.update();
+      return;
     }
 
     // Phase changes drive the camera — unless the player is already turning it.
@@ -330,9 +499,66 @@ export default function CameraRig() {
       camera.position.lerp(goalCam, k);
       controls.target.lerp(ballPos, k);
     } else if (g.phase === "rolling") {
-      delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
+      const fo = follow.current;
+      const off = camera.position.clone().sub(controls.target);
+      const now = performance.now() / 1000;
+      if (fo.turn !== g.turnId || now - fo.seen > 0.4) {
+        // A new putt: start from the view the player lined it up with.
+        fo.turn = g.turnId;
+        fo.t = 0;
+        fo.prev.copy(ballPos);
+        fo.vel.set(0, 0, 0);
+        fo.dist = Math.max(2.5, Math.hypot(off.x, off.z));
+        fo.height = Math.max(1.2, off.y);
+        fo.cup = 0;
+      }
+      fo.seen = now;
+      fo.t += dt;
+      // The ball's velocity from its movement (works on rides too); a jump (a mine
+      // shaft) isn't movement.
+      const step = ballPos.clone().sub(fo.prev);
+      fo.prev.copy(ballPos);
+      if (dt > 0 && step.length() < 2) fo.vel.lerp(step.divideScalar(dt), 1 - Math.exp(-dt * 6));
+      const speed = Math.hypot(fo.vel.x, fo.vel.z);
+
+      // Near the cup and slowing: frame the ball and the cup together.
+      const cx = hole.cup[0] - ballPos.x;
+      const cz = hole.cup[2] - ballPos.z;
+      const cupD = Math.hypot(cx, cz);
+      const cupWant = cupD < FOLLOW.cupNear && speed < FOLLOW.cupSpeed && Math.abs(hole.cup[1] - ballPos.y) < 1.5 ? smoothstep(1.2 - cupD / FOLLOW.cupNear) : 0;
+      fo.cup += (cupWant - fo.cup) * (1 - Math.exp(-dt * 2.5));
+
+      // What to look at: ahead of the ball, and (near the cup) toward the cup.
+      const lead = Math.min(FOLLOW.leadMax, speed * FOLLOW.leadTime);
+      const vx = speed > 1e-3 ? fo.vel.x / speed : 0;
+      const vz = speed > 1e-3 ? fo.vel.z / speed : 0;
+      goalTarget.set(ballPos.x + vx * lead, ballPos.y, ballPos.z + vz * lead);
+      goalTarget.x += (ballPos.x + cx * 0.5 - goalTarget.x) * fo.cup;
+      goalTarget.z += (ballPos.z + cz * 0.5 - goalTarget.z) * fo.cup;
+      goalTarget.y += (Math.min(ballPos.y, hole.cup[1]) - goalTarget.y) * fo.cup;
+      delta.copy(goalTarget).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
       controls.target.add(delta);
-      camera.position.add(delta);
+
+      // Where to look from: the player's angle, swung round behind the ball, or
+      // (near the cup) behind the ball looking at the cup.
+      let yaw = Math.atan2(off.x, off.z);
+      if (!handsOn()) {
+        if (fo.t > FOLLOW.swingAfter && speed > FOLLOW.swingMin) {
+          const w = Math.min(1, (speed - FOLLOW.swingMin) / (FOLLOW.swingFull - FOLLOW.swingMin));
+          yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * FOLLOW.swingRate * w)) * (1 - fo.cup);
+        }
+        if (fo.cup > 0.01 && cupD > 0.05) yaw += angleTo(yaw, Math.atan2(-cx, -cz)) * (1 - Math.exp(-dt * 2.2 * fo.cup));
+        // Farther and higher with speed; near the cup, far enough back to see both, and lower.
+        const fast = Math.min(FOLLOW.backMax, speed * FOLLOW.backPerSpeed);
+        const wantDist = fo.dist + fast * (1 - fo.cup) + fo.cup * Math.max(0, cupD * 0.6 + 1.5 - fo.dist * 0.4);
+        const wantUp = fo.height + Math.min(FOLLOW.upMax, speed * FOLLOW.upPerSpeed) * (1 - fo.cup) - fo.cup * fo.height * 0.25;
+        const nowDist = Math.hypot(off.x, off.z);
+        const k = 1 - Math.exp(-dt * 1.6);
+        const dist = nowDist + (wantDist - nowDist) * k;
+        const up = Math.max(1.1, off.y + (wantUp - off.y) * k);
+        off.set(Math.sin(yaw) * dist, up, Math.cos(yaw) * dist);
+      }
+      camera.position.copy(controls.target).add(off);
     } else if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
       // Lining up a shot: however the player turns the view, it turns about the
       // ball. The point it orbits is kept just ahead of the ball along the line
@@ -412,7 +638,7 @@ export function SeeThrough() {
     const t = clock.elapsedTime;
     const g = useGame.getState();
     const now = new Set<THREE.Mesh>();
-    const focus = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
+    const focus = g.replaying ? replayFocus() : g.flyover ? flyFocus : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
       ball.set(focus.x, focus.y, focus.z);
       const cast = (to: THREE.Vector3, ahead = false) => {

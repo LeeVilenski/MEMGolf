@@ -544,6 +544,12 @@ export interface HoleDef {
   pieces: Piece[];
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
+  /**
+   * Waypoints for the flyover at the start of the hole (tee to cup). By default it
+   * follows the route on foot round the walls (see flyover.ts): set this where
+   * that isn't the way the hole is meant to be played.
+   */
+  flyover?: Vec3[];
   /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */
