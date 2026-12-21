@@ -1,5 +1,7 @@
 // Players and how their golfer looks.
 
+import type { StyleId } from "./avatar/styles";
+
 export interface GolferLook {
   skin: string;
   hair: string;
@@ -9,6 +11,8 @@ export interface GolferLook {
   trousers: string;
   shoes: string;
   belt: string;
+  /** Play as one of the table tennis game's characters (avatar/looks.ts) instead of these colours. */
+  character?: StyleId;
 }
 
 export type CpuLevel = "easy" | "medium" | "hard";

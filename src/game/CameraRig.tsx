@@ -161,7 +161,7 @@ export default function CameraRig() {
     return raycaster.intersectObjects(scene.children, true).some((h) => solid(h.object));
   };
 
-  // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera.
+  // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera (and window.__freecam, the same six numbers and optionally a field of view, moves it).
   const freecam = useMemo(() => {
     if (typeof window === "undefined") return null;
     const q = new URLSearchParams(window.location.search).get("freecam");
@@ -171,10 +171,16 @@ export default function CameraRig() {
 
   useFrame((_, dtRaw) => {
     if (!controls) return;
-    if (freecam) {
-      camera.position.set(freecam[0], freecam[1], freecam[2]);
-      controls.target.set(freecam[3], freecam[4], freecam[5]);
+    const fc = (window as unknown as { __freecam?: number[] }).__freecam ?? freecam;
+    if (fc) {
+      camera.position.set(fc[0], fc[1], fc[2]);
+      controls.target.set(fc[3], fc[4], fc[5]);
       controls.update();
+      const pc = camera as THREE.PerspectiveCamera;
+      if (fc[6] && pc.fov !== fc[6]) {
+        pc.fov = fc[6];
+        pc.updateProjectionMatrix();
+      }
       return;
     }
     const dt = Math.min(dtRaw, 1 / 20);

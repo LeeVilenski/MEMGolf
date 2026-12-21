@@ -5,17 +5,19 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
-import { toon, toonMap } from "./materials";
-import { knitTexture, twillTexture } from "./textures";
 import { BALL_RADIUS } from "./constants";
+import { buildGolfer } from "./avatar/golfer";
+import { address, BALL_AT, CELEBRATIONS, pickCelebration, PUTTER, type CelebrationName } from "./avatar/golfPoses";
+import { golfGrips } from "./avatar/hand";
+import { toon } from "./materials";
 
 /**
- * MEMGolf's cartoon golfer, built from simple shapes so it can be recoloured
- * per player. Lanky, big head, big trainers — in the spirit of the original's
- * characters, but our own design.
+ * The golfer: one of the table tennis game's characters (or a look of the player's own,
+ * built the same way), posed for golf (avatar/golfRig.ts, avatar/golfPoses.ts).
  *
- * Local space (before scaling): feet at y=0, golfer faces +z (towards the
- * ball), and the target is on the golfer's left (+x). Height ≈ 1.85.
+ * Course space: the golfer turns to `heading`, so that the target is on their left (+x
+ * of the heading frame) and the ball in front (+z) for a right-hander; a left-hander
+ * stands on the other side of the ball, facing the other way.
  */
 
 export type { GolferLook } from "./players";
@@ -24,76 +26,104 @@ import { DEFAULT_PLAYERS } from "./players";
 
 export const DEFAULT_LOOK: GolferLook = DEFAULT_PLAYERS[0].look;
 
-const SCALE = 1.65;
+/** Course units per metre of the character (a 1.75 m character stands about 3 units, as the old golfer did). */
+const SCALE = 1.75;
+/** How much of the swing angle (the old golfer's pendulum, −1 to +1) the putter swings (rad). */
+const SWING = 0.6;
 
 function easeOutBack(t: number) {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
-/** How far in front of the golfer's feet the ball sits (local units). */
-const BALL_Z = 0.62;
-const BEND = 0.4; // forward lean at the hips
-const PIVOT = new THREE.Vector3(0, 0.95 + 0.48 * Math.cos(BEND), -0.02 + 0.48 * Math.sin(BEND));
 
-/** A cylinder stretched between two points. */
-function Limb({ a, b, r, mat, r2 }: { a: THREE.Vector3Tuple; b: THREE.Vector3Tuple; r: number; r2?: number; mat: THREE.Material }) {
-  const { pos, quat, len } = useMemo(() => {
-    const va = new THREE.Vector3(...a);
-    const vb = new THREE.Vector3(...b);
-    const dir = vb.clone().sub(va);
-    const len = dir.length();
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    return { pos: va.add(vb).multiplyScalar(0.5), quat, len };
-  }, [a, b]);
-  return (
-    <mesh position={pos} quaternion={quat} material={mat} castShadow>
-      <cylinderGeometry args={[r2 ?? r, r, len, 16]} />
-    </mesh>
-  );
+/**
+ * The characters' own materials (skin and cloth with a sheen, glossy eyes) turned into the
+ * course's toon shading, keeping their colours and painted textures (faces, shirts, hair).
+ */
+function toToon(m: THREE.Material): THREE.Material {
+  if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+  const t = new THREE.MeshToonMaterial({
+    color: m.color.clone(),
+    map: m.map,
+    alphaMap: m.alphaMap,
+    transparent: m.transparent,
+    opacity: m.opacity,
+    alphaTest: m.alphaTest,
+    side: m.side,
+    depthWrite: m.depthWrite,
+    vertexColors: m.vertexColors,
+    gradientMap: toon("#ffffff").gradientMap,
+  });
+  if (m.metalness > 0.5) t.emissive = m.color.clone().multiplyScalar(0.25);
+  return t;
 }
 
-function Hair({ style, mat }: { style: GolferLook["hairStyle"]; mat: THREE.Material }) {
-  return (
-    <group>
-      {/* Cap of hair over the top/back of the head */}
-      <mesh position={[0, 0.2, -0.012]} scale={[1.06, 1.22, 1.1]} material={mat} castShadow>
-        <sphereGeometry args={[0.165, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-      </mesh>
-      <mesh position={[0, 0.16, -0.05]} scale={[1.05, 1.1, 0.95]} material={mat}>
-        <sphereGeometry args={[0.165, 14, 10, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.4]} />
-      </mesh>
-      {style === "quiff" && (
-        <>
-          <mesh position={[0.02, 0.41, 0.09]} rotation={[0.9, 0, -0.15]} material={mat} castShadow>
-            <coneGeometry args={[0.09, 0.26, 7]} />
-          </mesh>
-          <mesh position={[-0.06, 0.39, 0.05]} rotation={[0.6, 0, 0.35]} material={mat}>
-            <coneGeometry args={[0.07, 0.2, 7]} />
-          </mesh>
-        </>
-      )}
-      {style === "spiky" &&
-        [-0.09, -0.03, 0.03, 0.09].map((x, i) => (
-          <mesh key={i} position={[x, 0.41, 0.02 - i * 0.01]} rotation={[0.25, 0, -x * 3]} material={mat} castShadow>
-            <coneGeometry args={[0.05, 0.2, 6]} />
-          </mesh>
-        ))}
-      {style === "bun" && (
-        <mesh position={[0, 0.39, -0.1]} material={mat} castShadow>
-          <sphereGeometry args={[0.08, 12, 10]} />
-        </mesh>
-      )}
-    </group>
-  );
+/** A putter in the bat hand's frame: grip, shaft and a blade head. */
+function makePutter(batHand: 1 | -1) {
+  const g = new THREE.Group();
+  const grip = golfGrips().low;
+  // The middle of the lower hand's grip, in the hand joint's frame (as body.ts places the hand round a bat's handle).
+  g.position.set(-batHand * grip.wrist.x, -grip.wrist.y, -grip.wrist.z);
+  const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.8, metalness: metal });
+  const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.28, 12), mat("#222228"));
+  gripMesh.position.y = -PUTTER.top + 0.14;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, PUTTER.low - 0.05, 8), mat("#d4d7de", 0.6));
+  shaft.position.y = 0.06 + (PUTTER.low - 0.05) / 2 - 0.03;
+  // The head: a rounded blade along the putter's x, its face toward +z; turned so its sole lies flat at address.
+  const head = new THREE.Group();
+  head.position.y = PUTTER.low;
+  head.rotation.z = -0.3;
+  const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 6, 12).rotateZ(Math.PI / 2), mat("#b4bac4", 0.6));
+  blade.scale.set(1, 1, 0.8);
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.003, 0.05), mat("#ffffff"));
+  line.position.set(0, 0, 0);
+  line.rotation.y = Math.PI / 2;
+  line.position.y = 0.025;
+  head.add(blade, line);
+  g.add(gripMesh, shaft, head);
+  g.traverse((o) => (o.castShadow = true));
+  return g;
 }
 
 export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
   const root = useRef<THREE.Group>(null);
-  const pelvis = useRef<THREE.Group>(null);
-  const swing = useRef<THREE.Group>(null);
-  const headRef = useRef<THREE.Group>(null);
+  const turn = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
+
+  const golfer = useMemo(() => {
+    const g = buildGolfer(look, 1);
+    const putter = makePutter(g.rig.batHand);
+    g.rig.arm.hand.add(putter);
+    const real = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("shading") === "real";
+    const swapped = new Map<THREE.Material, THREE.Material>();
+    const swap = (m: THREE.Material) => {
+      if (real) return m;
+      if (!swapped.has(m)) swapped.set(m, toToon(m));
+      return swapped.get(m)!;
+    };
+    g.avatar.group.traverse((o) => {
+      o.castShadow = true;
+      o.frustumCulled = false;
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+    // Materials made here (the toon copies and the putter's), freed with the golfer.
+    const own = [...swapped.values()];
+    putter.traverse((o) => (o as THREE.Mesh).isMesh && own.push((o as THREE.Mesh).material as THREE.Material));
+    return { ...g, dispose: () => own.forEach((m) => m.dispose()) };
+  }, [look]);
+  // Test hook: the golfer's avatar and rig, for tests that look at the joints.
+  useEffect(() => {
+    (window as unknown as { __golfer?: unknown }).__golfer = golfer;
+  }, [golfer]);
+  useEffect(
+    () => () => {
+      golfer.avatar.dispose();
+      golfer.dispose();
+    },
+    [golfer],
+  );
 
   const anim = useRef({
     angle: 0, // current swing angle (negative = backswing)
@@ -105,31 +135,8 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     anchored: new THREE.Vector3(),
     appear: 1,
     celebratedId: -1,
-    celebrateStrokes: 0,
+    routine: "salute" as CelebrationName,
   });
-
-  const m = useMemo(
-    () => ({
-      skin: toon(look.skin),
-      hair: toon(look.hair),
-      shirt: toonMap(knitTexture(), look.shirt),
-      sleeve: toonMap(knitTexture(), look.sleeve),
-      trousers: toonMap(twillTexture(), look.trousers),
-      glove: toon("#fbfaf5"),
-      shine: toon("#ffffff"),
-      shoes: toon(look.shoes),
-      sole: toon("#fbfaf5"),
-      belt: toon(look.belt),
-      buckle: toon("#e8c35a"),
-      eye: toon("#ffffff"),
-      pupil: toon("#1b1b22"),
-      mouth: toon("#7a2a22"),
-      shaft: toon("#c9ccd4"),
-      grip: toon("#222228"),
-      head: toon("#9aa0ab"),
-    }),
-    [look],
-  );
 
   // Let the aim controls hand shots to the golfer, who swings and *then* hits.
   useEffect(() => {
@@ -146,14 +153,17 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     };
   }, []);
 
-  const tmp = useMemo(() => new THREE.Vector3(), []);
+  const tmp = useMemo(() => ({ gaze: new THREE.Vector3(), ground: new THREE.Vector3() }), []);
 
-  useFrame(({ clock }, dtRaw) => {
+  useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 1 / 20);
     const a = anim.current;
     const g = useGame.getState();
     const b = gameRefs.ball;
-    if (!root.current || !swing.current || !pelvis.current) return;
+    if (!root.current || !turn.current) return;
+    const { avatar, rig } = golfer;
+    const s = rig.batHand;
+    const k = SCALE * avatar.group.scale.x;
 
     // --- Where to stand and which way to face ---
     if (b && b.isEnabled() && (g.phase === "ready" || g.phase === "aiming" || g.phase === "handover" || g.phase === "effect")) {
@@ -163,18 +173,10 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
         a.mode = "address";
         a.appear = 0;
       }
-
       // Aim direction: the drag while aiming, otherwise where the camera looks.
-      let dx: number;
-      let dz: number;
-      if (gameRefs.aim) {
-        dx = gameRefs.aim.x;
-        dz = gameRefs.aim.z;
-      } else {
-        dx = gameRefs.aimDir.x;
-        dz = gameRefs.aimDir.z;
-      }
-      // Local +x (target side) must point along the aim.
+      const dx = gameRefs.aim ? gameRefs.aim.x : gameRefs.aimDir.x;
+      const dz = gameRefs.aim ? gameRefs.aim.z : gameRefs.aimDir.z;
+      // The heading frame's +x must point along the aim.
       const want = Math.atan2(-dz, dx);
       let diff = want - a.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -184,10 +186,11 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     const holedNow = g.lastHoled && g.lastHoled.player === g.current && g.lastHoled.id !== a.celebratedId;
     if (holedNow && g.lastHoled) {
       a.celebratedId = g.lastHoled.id;
-      a.celebrateStrokes = g.lastHoled.strokes;
+      a.routine = pickCelebration(g.lastHoled.strokes, g.hole.par);
       // Pop up behind the cup, facing the camera, to celebrate.
       a.mode = "celebrate";
       a.timer = 0;
+      a.appear = 0;
       a.anchored.set(g.hole.cup[0], g.hole.cup[1], g.hole.cup[2]);
       const cx = camera.position.x - g.hole.cup[0];
       const cz = camera.position.z - g.hole.cup[2];
@@ -199,24 +202,13 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       return;
     }
 
-    // Visibility: vanish shortly after the hit (like the original), reappear at the ball.
+    // Visibility: vanish shortly after the hit, reappear at the ball.
     if (a.mode === "follow") a.timer += dt;
     const visible = a.mode !== "follow" || a.timer < 0.45;
     root.current.visible = visible;
     const popIn = a.mode === "address" || a.mode === "celebrate" ? Math.min(1, a.appear + dt * 5) : 1;
     a.appear = visible ? popIn : 0;
-    const sc = SCALE * (0.6 + 0.4 * easeOutBack(a.appear));
-    root.current.scale.setScalar(sc);
-
-    // Place the golfer so the ball sits just in front of their feet.
-    const facingX = Math.sin(a.heading);
-    const facingZ = Math.cos(a.heading);
-    root.current.rotation.y = a.heading;
-    root.current.position.set(
-      a.anchored.x - facingX * BALL_Z * SCALE,
-      a.anchored.y,
-      a.anchored.z - facingZ * BALL_Z * SCALE,
-    );
+    root.current.scale.setScalar(SCALE * (0.6 + 0.4 * easeOutBack(a.appear)));
 
     // --- Swing ---
     let target = a.angle;
@@ -242,178 +234,54 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       rate = 3;
     }
     if (rate > 0) a.angle += (target - a.angle) * (1 - Math.exp(-dt * rate));
-    swing.current.rotation.z = a.angle;
 
-    // --- Body language ---
-    const t = clock.elapsedTime;
-    let hop = 0;
-    if (a.mode === "celebrate") {
+    // Test hook: window.__golferPose = { swing } holds the stroke at an angle, { routine, t } a celebration at a moment,
+    // { heading } the way the golfer faces (rad; window.__golferHeading reads it back).
+    const w = window as unknown as { __golferPose?: { swing?: number; routine?: CelebrationName; t?: number; heading?: number }; __golferHeading?: number };
+    const hold = w.__golferPose;
+    if (hold?.swing !== undefined) a.angle = hold.swing;
+    if (hold?.heading !== undefined) a.heading = hold.heading;
+    if (hold?.routine) {
+      a.mode = "celebrate";
+      a.routine = hold.routine;
+      a.timer = (hold.t ?? 0) - dt;
+      a.appear = 1;
+      a.anchored.set(g.hole.cup[0], g.hole.cup[1], g.hole.cup[2]);
+      a.heading = hold.heading ?? Math.atan2(camera.position.x - g.hole.cup[0], camera.position.z - g.hole.cup[2]);
+    }
+    if (hold) w.__golferHeading = a.heading;
+
+    // --- Pose ---
+    const celebrating = a.mode === "celebrate";
+    // A left-hander addresses the ball from the other side, facing the other way.
+    const flip = !celebrating && s < 0;
+    root.current.rotation.y = a.heading;
+    let spin = 0;
+    if (celebrating) {
       a.timer += dt;
-      const hops = a.celebrateStrokes === 1 ? 5 : a.celebrateStrokes <= g.hole.par ? 3 : 1;
-      if (a.timer < hops * 0.45) hop = Math.abs(Math.sin((a.timer / 0.45) * Math.PI)) * 0.35;
-      swing.current.rotation.z += (1.2 - swing.current.rotation.z) * (1 - Math.exp(-dt * 6));
+      tmp.gaze.copy(camera.position);
+      tmp.ground.set(0, 0, -1.2).applyMatrix4(avatar.group.matrixWorld);
+      const r = CELEBRATIONS[a.routine](a.timer, tmp.gaze, tmp.ground);
+      rig.pose(r.pose, dt);
+      spin = r.spin;
+    } else {
+      // Watch the ball: at address and as it rolls away.
+      const gaze = b ? tmp.gaze.set(b.translation().x, b.translation().y, b.translation().z) : null;
+      rig.pose(address(a.angle * SWING, BALL_RADIUS / k, gaze, rig.seated), dt);
     }
-    root.current.position.y += hop * SCALE;
-    pelvis.current.rotation.x = (a.mode === "celebrate" ? BEND * 0.3 : BEND) + Math.sin(t * 2.2) * 0.015;
-    // Keep the arms hanging straight down whatever the lean is.
-    const armsBase = swing.current.parent;
-    if (armsBase) armsBase.rotation.x = -pelvis.current.rotation.x;
-    if (headRef.current) {
-      headRef.current.rotation.x = a.mode === "celebrate" ? -0.2 : 0.42;
-      // Watch the ball roll away a little during the follow-through.
-      headRef.current.rotation.y = a.mode === "follow" ? 0.35 : 0;
-    }
-    void tmp;
+    turn.current.rotation.y = (flip ? 0 : Math.PI) + spin;
+    // The ball (or the cup) sits in front of the feet.
+    const ahead = -BALL_AT.z * k * (flip ? -1 : 1);
+    const fx = Math.sin(a.heading);
+    const fz = Math.cos(a.heading);
+    root.current.position.set(a.anchored.x - fx * ahead, a.anchored.y, a.anchored.z - fz * ahead);
+    avatar.posed();
   });
 
-  // Putter geometry in the swing frame (origin at the shoulders' pivot).
-  const groundY = -PIVOT.y;
-  const headPos: THREE.Vector3Tuple = [-(BALL_RADIUS / SCALE + 0.035), groundY + 0.035, BALL_Z - PIVOT.z];
-  const grip: THREE.Vector3Tuple = [0, -0.52, 0.2];
-  const hands: THREE.Vector3Tuple = [0, -0.6, 0.21];
-
   return (
-    <group ref={root} userData={{ noCam: true }} scale={SCALE}>
-      {/* Legs */}
-      <Limb a={[0.11, 0.95, -0.02]} b={[0.14, 0.5, 0.07]} r={0.062} r2={0.072} mat={m.trousers} />
-      <Limb a={[0.14, 0.5, 0.07]} b={[0.16, 0.1, 0]} r={0.055} r2={0.062} mat={m.trousers} />
-      <mesh position={[0.14, 0.5, 0.07]} material={m.trousers}>
-        <sphereGeometry args={[0.064, 14, 10]} />
-      </mesh>
-      <Limb a={[-0.11, 0.95, -0.02]} b={[-0.14, 0.5, 0.07]} r={0.062} r2={0.072} mat={m.trousers} />
-      <Limb a={[-0.14, 0.5, 0.07]} b={[-0.16, 0.1, 0]} r={0.055} r2={0.062} mat={m.trousers} />
-      <mesh position={[-0.14, 0.5, 0.07]} material={m.trousers}>
-        <sphereGeometry args={[0.064, 14, 10]} />
-      </mesh>
-
-      {/* Big trainers */}
-      {[0.17, -0.17].map((x) => (
-        <group key={x} position={[x, 0, 0.05]} rotation={[0, x > 0 ? 0.2 : -0.2, 0]}>
-          {/* rounded rubber sole */}
-          <mesh position={[0, 0.032, 0.01]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.42]} material={m.sole} castShadow>
-            <capsuleGeometry args={[0.09, 0.18, 6, 16]} />
-          </mesh>
-          <mesh position={[0, 0.1, -0.02]} scale={[1, 0.75, 1.6]} material={m.shoes} castShadow>
-            <sphereGeometry args={[0.095, 16, 12]} />
-          </mesh>
-          <mesh position={[0, 0.07, 0.13]} scale={[1, 0.6, 1]} material={m.sole}>
-            <sphereGeometry args={[0.085, 14, 10]} />
-          </mesh>
-          {/* laces */}
-          {[0.02, 0.06].map((z) => (
-            <mesh key={z} position={[0, 0.165 - z * 0.35, z]} rotation={[0.5, 0, Math.PI / 2]} material={m.sole}>
-              <cylinderGeometry args={[0.008, 0.008, 0.09, 6]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-
-      {/* Upper body leans at the hips */}
-      <group ref={pelvis} position={[0, 0.95, -0.02]} rotation={[BEND, 0, 0]}>
-        <mesh position={[0, 0.02, 0]} scale={[1, 1, 0.75]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[0.15, 0.14, 0.14, 20]} />
-        </mesh>
-        <mesh position={[0, 0.1, 0]} scale={[1, 1, 0.75]} material={m.belt}>
-          <cylinderGeometry args={[0.155, 0.155, 0.05, 20]} />
-        </mesh>
-        <mesh position={[0, 0.1, 0.118]} material={m.buckle}>
-          <boxGeometry args={[0.06, 0.045, 0.02]} />
-        </mesh>
-        {/* T-shirt torso */}
-        <mesh position={[0, 0.35, 0]} scale={[1, 1, 0.72]} material={m.shirt} castShadow>
-          <cylinderGeometry args={[0.2, 0.155, 0.48, 20]} />
-        </mesh>
-        <mesh position={[0, 0.59, 0]} scale={[1, 0.45, 0.72]} material={m.shirt} castShadow>
-          <sphereGeometry args={[0.2, 20, 12]} />
-        </mesh>
-        {/* polo collar and buttons */}
-        <mesh position={[0, 0.635, 0.005]} rotation={[Math.PI / 2 - 0.25, 0, 0]} scale={[1, 0.85, 1]} material={m.shirt}>
-          <torusGeometry args={[0.07, 0.022, 8, 18]} />
-        </mesh>
-        {[0.57, 0.52].map((y) => (
-          <mesh key={y} position={[0, y, 0.15 - (0.6 - y) * 0.15]} material={m.shine}>
-            <sphereGeometry args={[0.011, 8, 6]} />
-          </mesh>
-        ))}
-        {/* Neck + head */}
-        <mesh position={[0, 0.66, 0]} material={m.skin}>
-          <cylinderGeometry args={[0.045, 0.05, 0.12, 8]} />
-        </mesh>
-        <group ref={headRef} position={[0, 0.7, 0.01]}>
-          <mesh position={[0, 0.19, 0]} scale={[1, 1.18, 1.05]} material={m.skin} castShadow>
-            <sphereGeometry args={[0.16, 18, 14]} />
-          </mesh>
-          {/* Jaw */}
-          <mesh position={[0, 0.1, 0.03]} scale={[0.85, 0.6, 0.9]} material={m.skin}>
-            <sphereGeometry args={[0.15, 14, 10]} />
-          </mesh>
-          {/* Eyes */}
-          {[0.062, -0.062].map((x) => (
-            <group key={x} position={[x, 0.22, 0.14]}>
-              <mesh scale={[1, 1.3, 0.7]} material={m.eye}>
-                <sphereGeometry args={[0.04, 12, 10]} />
-              </mesh>
-              <mesh position={[-x * 0.12, -0.008, 0.026]} material={m.pupil}>
-                <sphereGeometry args={[0.019, 10, 8]} />
-              </mesh>
-              <mesh position={[-x * 0.12 + 0.007, 0.0, 0.043]} material={m.shine}>
-                <sphereGeometry args={[0.006, 6, 5]} />
-              </mesh>
-              <mesh position={[0, 0.072, 0.01]} rotation={[0, 0, x > 0 ? -0.15 : 0.15]} material={m.hair}>
-                <boxGeometry args={[0.07, 0.016, 0.02]} />
-              </mesh>
-            </group>
-          ))}
-          {/* Nose, ears, mouth */}
-          <mesh position={[0, 0.16, 0.17]} scale={[0.8, 0.9, 1.3]} material={m.skin}>
-            <sphereGeometry args={[0.032, 10, 8]} />
-          </mesh>
-          {[0.165, -0.165].map((x) => (
-            <mesh key={x} position={[x, 0.18, 0]} scale={[0.6, 1, 0.8]} material={m.skin}>
-              <sphereGeometry args={[0.04, 8, 8]} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.095, 0.145]} rotation={[0.3, 0, 0]} scale={[1, 0.5, 0.5]} material={m.mouth}>
-            <sphereGeometry args={[0.03, 10, 8]} />
-          </mesh>
-          <Hair style={look.hairStyle} mat={m.hair} />
-        </group>
-
-        {/* Arms + putter. armsBase cancels the lean so the pendulum hangs straight down. */}
-        <group position={[0, 0.48, 0.02]} rotation={[-BEND, 0, 0]}>
-          <group ref={swing}>
-            {[1, -1].map((s) => (
-              <group key={s}>
-                <mesh position={[0.2 * s, 0, -0.01]} material={m.sleeve} castShadow>
-                  <sphereGeometry args={[0.08, 10, 8]} />
-                </mesh>
-                <Limb a={[0.2 * s, -0.02, 0]} b={[0.13 * s, -0.17, 0.05]} r={0.062} r2={0.072} mat={m.sleeve} />
-                <Limb a={[0.14 * s, -0.12, 0.03]} b={[0.1 * s, -0.32, 0.11]} r={0.042} mat={m.skin} />
-                <mesh position={[0.1 * s, -0.32, 0.11]} material={m.skin}>
-                  <sphereGeometry args={[0.042, 12, 8]} />
-                </mesh>
-                <Limb a={[0.1 * s, -0.32, 0.11]} b={[0.025 * s, -0.58, 0.2]} r={0.038} r2={0.034} mat={m.skin} />
-              </group>
-            ))}
-            {/* top hand in a white golf glove, lower hand bare */}
-            <mesh position={[hands[0], hands[1] + 0.03, hands[2] - 0.005]} scale={[1.25, 0.9, 1]} material={m.glove} castShadow>
-              <sphereGeometry args={[0.05, 14, 10]} />
-            </mesh>
-            <mesh position={[hands[0], hands[1] - 0.035, hands[2] + 0.008]} scale={[1.2, 0.9, 1]} material={m.skin} castShadow>
-              <sphereGeometry args={[0.048, 14, 10]} />
-            </mesh>
-            {/* Putter */}
-            <Limb a={[0, -0.42, 0.18]} b={grip} r={0.028} mat={m.grip} />
-            <Limb a={grip} b={[headPos[0] + 0.01, headPos[1] + 0.03, headPos[2]]} r={0.014} mat={m.shaft} />
-            {/* blade putter: rounded head with a sight line */}
-            <mesh position={headPos} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={m.head} castShadow>
-              <capsuleGeometry args={[0.03, 0.16, 6, 12]} />
-            </mesh>
-            <mesh position={[headPos[0], headPos[1] + 0.028, headPos[2]]} material={m.shine}>
-              <boxGeometry args={[0.012, 0.004, 0.05]} />
-            </mesh>
-          </group>
-        </group>
+    <group ref={root} userData={{ noCam: true }}>
+      <group ref={turn}>
+        <primitive object={golfer.avatar.group} />
       </group>
     </group>
   );
