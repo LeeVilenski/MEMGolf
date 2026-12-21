@@ -102,31 +102,135 @@ export function Armchair({ at, rotation = 0, scale = 1, colour = "#7a2e22" }: { 
   );
 }
 
-/** A sleeping old regular slumped in an armchair (sits in an Armchair at the same spot). */
-export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
-  const body = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.3) * 0.025;
+/** A "Z" for a snorer, drawn once. */
+function zTexture() {
+  return canvasTexture("pub-snore-z", 64, 64, (c) => {
+    c.clearRect(0, 0, 64, 64);
+    c.font = "bold 54px Georgia, serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = 6;
+    c.strokeStyle = "#2a2a3a";
+    c.strokeText("Z", 32, 34);
+    c.fillStyle = "#ffffff";
+    c.fillText("Z", 32, 34);
   });
+}
+
+/**
+ * An old regular asleep in his armchair (sits in an Armchair at the same spot,
+ * same turn and scale): tweed jacket over a round belly, arms folded on it,
+ * chin on his chest under a flat cap, mouth open, snoring Zs drifting up.
+ */
+export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+  const belly = useRef<THREE.Mesh>(null);
+  const zs = useRef<THREE.Group>(null);
   const tweed = toon("#6d6a4a");
+  const tweedDark = toon("#55523a");
+  const shirt = toon("#e8e2cf");
   const skin = toon("#e2b59a");
+  const trousers = toon("#3d3a2e");
+  const shoe = toon("#2a1a10");
+  const zMat = useMemo(() => new THREE.MeshBasicMaterial({ map: zTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const breath = Math.sin(t * 1.3);
+    if (belly.current) belly.current.scale.set(1.25 + breath * 0.05, 1, 1.05 + breath * 0.07);
+    zs.current?.children.forEach((z, i) => {
+      const u = ((t * 0.35 + i / 3) % 1 + 1) % 1;
+      z.position.set(0.6 + u * 1.2 + Math.sin(u * 6 + i) * 0.25, 8.6 + u * 3.2, 0.6);
+      z.scale.setScalar(0.5 + u * 0.7);
+      (z as THREE.Mesh).visible = u < 0.95;
+    });
+  });
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <group ref={body} position={[0, 3.5, 0]}>
-        <mesh position={[0, 1.8, -0.6]} rotation={[-0.25, 0, 0]} material={tweed} castShadow>
-          <capsuleGeometry args={[1.5, 2.2, 4, 10]} />
+      {/* Torso leaning back into the chair. */}
+      <mesh position={[0, 5.4, -0.9]} rotation={[-0.22, 0, 0]} material={tweed} castShadow>
+        <cylinderGeometry args={[1.5, 1.6, 3.4, 14]} />
+      </mesh>
+      {/* Shirt front and tie down the middle. */}
+      <mesh position={[0, 6.2, 0.55]} rotation={[-0.22, 0, 0]} material={shirt}>
+        <boxGeometry args={[0.9, 1.6, 0.1]} />
+      </mesh>
+      <mesh position={[0, 6.0, 0.62]} rotation={[-0.22, 0, 0]} material={toon("#7a2a2a")}>
+        <boxGeometry args={[0.3, 1.3, 0.08]} />
+      </mesh>
+      {/* The belly, rising and falling. */}
+      <mesh ref={belly} position={[0, 4.6, 0.2]} material={tweed} castShadow>
+        <sphereGeometry args={[1.25, 14, 10]} />
+      </mesh>
+      {/* Shoulders. */}
+      <mesh position={[0, 6.9, -1.2]} scale={[1.9, 0.75, 1.1]} material={tweed} castShadow>
+        <sphereGeometry args={[1, 14, 8]} />
+      </mesh>
+      {/* Arms hanging, then folded across the belly, hands clasped. */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <mesh position={[k * 1.85, 5.6, -0.8]} rotation={[0.25, 0, k * 0.12]} material={tweedDark} castShadow>
+            <cylinderGeometry args={[0.42, 0.38, 2.6, 8]} />
+          </mesh>
+          <mesh position={[k * 0.95, 4.55, 1.2]} rotation={[0, 0, Math.PI / 2 + k * 0.35]} material={tweedDark} castShadow>
+            <cylinderGeometry args={[0.36, 0.34, 2.1, 8]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 4.6, 1.45]} scale={[1.3, 0.8, 0.9]} material={skin}>
+        <sphereGeometry args={[0.42, 10, 8]} />
+      </mesh>
+      {/* Head drooped forward onto his chest. */}
+      <group position={[0, 7.6, -0.3]} rotation={[0.45, 0, 0.12]}>
+        <mesh material={skin} castShadow>
+          <sphereGeometry args={[1.05, 16, 12]} />
         </mesh>
-        <mesh position={[0.3, 4.4, -0.3]} rotation={[0, 0, 0.35]} material={skin} castShadow>
-          <sphereGeometry args={[1.05, 14, 10]} />
+        <mesh position={[0, -0.05, 1.0]} material={toon("#d98a78")}>
+          <sphereGeometry args={[0.26, 10, 8]} />
         </mesh>
-        {/* Flat cap pulled down. */}
-        <mesh position={[0.45, 5.05, 0]} rotation={[0.35, 0, 0.35]} material={toon("#4b4a3a")} castShadow>
-          <cylinderGeometry args={[1.05, 1.15, 0.4, 14]} />
+        {/* Shut eyes. */}
+        {[-0.38, 0.38].map((x) => (
+          <mesh key={x} position={[x, 0.2, 0.93]} rotation={[0, 0, 0]} material={toon("#3a2418")}>
+            <boxGeometry args={[0.32, 0.06, 0.06]} />
+          </mesh>
+        ))}
+        {/* Bushy white moustache, mouth open in a snore. */}
+        <mesh position={[0, -0.35, 0.95]} scale={[1, 0.45, 0.5]} material={toon("#f0ece0")}>
+          <sphereGeometry args={[0.45, 10, 6]} />
         </mesh>
-        {/* Legs out on a footstool's worth of floor. */}
-        {[-0.7, 0.7].map((x) => (
-          <mesh key={x} position={[x, 0.2, 1.9]} rotation={[Math.PI / 2 - 0.15, 0, 0]} material={toon("#3d3a2e")} castShadow>
-            <capsuleGeometry args={[0.55, 3, 4, 8]} />
+        <mesh position={[0, -0.62, 0.9]} scale={[1, 0.75, 0.4]} material={toon("#4a1a1a")}>
+          <sphereGeometry args={[0.2, 8, 6]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * 1.02, 0, 0]} scale={[0.4, 0.7, 0.5]} material={skin}>
+            <sphereGeometry args={[0.35, 8, 6]} />
+          </mesh>
+        ))}
+        {/* Flat cap, peak tipped down over his eyes. */}
+        <mesh position={[0, 0.72, -0.05]} rotation={[0.12, 0, 0]} material={toon("#4b4a3a")} castShadow>
+          <cylinderGeometry args={[1.0, 1.12, 0.42, 16]} />
+        </mesh>
+        <mesh position={[0, 0.55, 1.1]} rotation={[0.35, 0, 0]} material={toon("#3f3e30")}>
+          <boxGeometry args={[1.5, 0.1, 0.7]} />
+        </mesh>
+      </group>
+      {/* Thighs along the seat, shins down to the floor, big brown shoes. */}
+      {[-0.8, 0.8].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 3.95, 1.3]} rotation={[Math.PI / 2, 0, 0]} material={trousers} castShadow>
+            <cylinderGeometry args={[0.6, 0.55, 3.0, 10]} />
+          </mesh>
+          <mesh position={[x * 1.1, 2.0, 2.95]} rotation={[-0.15, 0, 0]} material={trousers} castShadow>
+            <cylinderGeometry args={[0.5, 0.45, 3.6, 10]} />
+          </mesh>
+          <mesh position={[x * 1.15, 0.3, 3.4]} scale={[1, 0.7, 1.6]} material={shoe} castShadow>
+            <sphereGeometry args={[0.5, 10, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {/* Zzz. */}
+      <group ref={zs}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} material={zMat}>
+            <planeGeometry args={[1, 1]} />
           </mesh>
         ))}
       </group>
@@ -383,13 +487,30 @@ export function Cat({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V
 /** Log basket full of split logs. */
 export function LogBasket({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
   const wicker = toon("#9a7040");
+  const wickerTwoSided = useMemo(() => {
+    const m = wicker.clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [wicker]);
   const bark = toon("#5a3a20");
   const cut = toon("#d8b27a");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 1.3, 0]} material={wicker} castShadow receiveShadow>
-        <cylinderGeometry args={[2.2, 1.9, 2.6, 14, 1, true]} />
+      <mesh position={[0, 1.3, 0]} material={wickerTwoSided} castShadow receiveShadow>
+        <cylinderGeometry args={[2.2, 1.9, 2.6, 18, 1, true]} />
       </mesh>
+      {/* Rim, handles and a base, so it reads as a basket all the way round. */}
+      <mesh position={[0, 2.6, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#7a5430")}>
+        <torusGeometry args={[2.2, 0.14, 6, 24]} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]} material={toon("#6a4a2a")}>
+        <cylinderGeometry args={[1.9, 1.9, 0.12, 18]} />
+      </mesh>
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * 2.2, 2.9, 0]} rotation={[0, Math.PI / 2, 0]} material={toon("#7a5430")}>
+          <torusGeometry args={[0.45, 0.1, 6, 12, Math.PI]} />
+        </mesh>
+      ))}
       {[-0.8, 0, 0.8].flatMap((x, i) =>
         [-0.5, 0.5].map((z, j) => (
           <group key={`${i}${j}`} position={[x, 2.4 + j * 0.4, z]} rotation={[0, 0, Math.PI / 2 + (i - 1) * 0.15]}>

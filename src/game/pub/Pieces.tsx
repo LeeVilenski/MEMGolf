@@ -61,8 +61,121 @@ function CatFlap({ piece }: { piece: CatFlapPiece }) {
   );
 }
 
+/**
+ * The snug's other cat, sat on the floor by the skirting, watching you putt.
+ * Roll the ball into her paws and she bats it up the way she's looking (the
+ * piece's `out`), onto the window seat. Collision is the popper's: her chest.
+ */
+function CatPopper({ piece }: { piece: PopperPiece }) {
+  const last = useRef(-10);
+  const paw = useRef<THREE.Group>(null);
+  const tail = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const yaw = Math.atan2(piece.facing[0], piece.facing[1]);
+  // The way she bats it, turned into her own frame (+z is the way she faces).
+  const c = Math.cos(-yaw);
+  const sn = Math.sin(-yaw);
+  const ox = piece.out[0] * c + piece.out[1] * sn;
+  const oz = -piece.out[0] * sn + piece.out[1] * c;
+  const swipe = Math.atan2(ox, oz);
+  useFrame(({ clock }) => {
+    const b = gameRefs.ball;
+    if (b && b.isEnabled()) {
+      const p = b.translation();
+      if (Math.hypot(p.x - piece.at[0], p.z - piece.at[2]) < piece.radius + 0.25) last.current = gameRefs.physTime;
+    }
+    const k = gameRefs.physTime - last.current;
+    // Paw: raised and ready, then a quick swipe across towards the seat and back.
+    const s = k < 0.12 ? k / 0.12 : k < 0.6 ? 1 - (k - 0.12) / 0.48 : 0;
+    if (paw.current) {
+      paw.current.rotation.y = swipe * s;
+      paw.current.rotation.x = -0.5 + s * 0.4;
+    }
+    if (tail.current) tail.current.rotation.z = Math.sin(clock.elapsedTime * 2.6) * 0.4 + (k < 1 ? 0.6 : 0);
+    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.02;
+  });
+  const r = piece.radius;
+  const black = toon("#1e1c1e");
+  const white = toon("#f2efe8");
+  const pink = toon("#e88a9a");
+  const eye = toon("#e8c23a");
+  const S = 1.15;
+  return (
+    <group position={piece.at}>
+      <RigidBody type="fixed" colliders={false} friction={0.1} restitution={0.9}>
+        <CylinderCollider args={[0.3, r]} position={[0, 0.3, 0]} collisionGroups={OBSTACLE_GROUPS} />
+      </RigidBody>
+      <group rotation={[0, yaw, 0]} scale={S}>
+        <group ref={body}>
+          {/* Sitting haunches and body, white bib and front legs. */}
+          <mesh position={[0, 0.42, -0.45]} scale={[0.55, 0.45, 0.6]} material={black} castShadow>
+            <sphereGeometry args={[1, 14, 10]} />
+          </mesh>
+          <mesh position={[0, 0.85, -0.25]} rotation={[0.35, 0, 0]} scale={[0.4, 0.55, 0.38]} material={black} castShadow>
+            <sphereGeometry args={[1, 14, 10]} />
+          </mesh>
+          <mesh position={[0, 0.8, 0.05]} scale={[0.26, 0.38, 0.14]} material={white}>
+            <sphereGeometry args={[1, 10, 8]} />
+          </mesh>
+          <mesh position={[0.16, 0.3, 0.05]} material={black} castShadow>
+            <cylinderGeometry args={[0.07, 0.08, 0.6, 8]} />
+          </mesh>
+          <mesh position={[0.16, 0.03, 0.1]} scale={[1, 0.6, 1.3]} material={white}>
+            <sphereGeometry args={[0.09, 8, 6]} />
+          </mesh>
+        </group>
+        {/* The batting paw, raised at the shoulder. */}
+        <group ref={paw} position={[-0.17, 0.75, 0.0]}>
+          <mesh position={[0, -0.05, 0.28]} rotation={[Math.PI / 2 - 0.3, 0, 0]} material={black} castShadow>
+            <cylinderGeometry args={[0.065, 0.08, 0.6, 8]} />
+          </mesh>
+          <mesh position={[0, -0.15, 0.58]} scale={[1, 0.7, 1.2]} material={white}>
+            <sphereGeometry args={[0.1, 8, 6]} />
+          </mesh>
+        </group>
+        {/* Head, turned to look at the window seat: where she'll send it. */}
+        <group position={[0, 1.38, -0.12]} rotation={[0, swipe * 0.7, 0]}>
+          <mesh scale={[0.32, 0.28, 0.3]} material={black} castShadow>
+            <sphereGeometry args={[1, 14, 10]} />
+          </mesh>
+          <mesh position={[0, -0.08, 0.24]} scale={[0.14, 0.1, 0.1]} material={white}>
+            <sphereGeometry args={[1, 10, 8]} />
+          </mesh>
+          <mesh position={[0, -0.02, 0.33]} material={pink}>
+            <sphereGeometry args={[0.035, 6, 5]} />
+          </mesh>
+          {[-1, 1].map((k) => (
+            <group key={k}>
+              <mesh position={[k * 0.15, 0.25, 0]} rotation={[0, 0, -k * 0.25]} material={black}>
+                <coneGeometry args={[0.1, 0.22, 4]} />
+              </mesh>
+              <mesh position={[k * 0.12, 0.05, 0.25]} scale={[1, 1.2, 0.5]} material={eye}>
+                <sphereGeometry args={[0.055, 8, 6]} />
+              </mesh>
+              <mesh position={[k * 0.12, 0.05, 0.28]} scale={[0.35, 1.1, 0.4]} material={toon("#101010")}>
+                <sphereGeometry args={[0.05, 6, 5]} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+        {/* Tail curled round, flicking. */}
+        <group ref={tail} position={[0.2, 0.12, -0.85]}>
+          <mesh position={[0.25, 0, 0.1]} rotation={[0, 0, Math.PI / 2 - 0.2]} material={black} castShadow>
+            <cylinderGeometry args={[0.05, 0.07, 0.6, 8]} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}
+
 /** A big polished horse brass bolted low on the panelling: the kicker-bumper. It wobbles when it fires. */
 function Popper({ piece }: { piece: PopperPiece }) {
+  if (piece.style === "cat") return <CatPopper piece={piece} />;
+  return <BrassPopper piece={piece} />;
+}
+
+function BrassPopper({ piece }: { piece: PopperPiece }) {
   const g = useRef<THREE.Group>(null);
   const last = useRef(-10);
   const yaw = Math.atan2(piece.facing[0], piece.facing[1]);
