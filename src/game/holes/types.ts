@@ -240,7 +240,7 @@ export interface MoverPiece {
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "boot";
+  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "pintarm";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -275,6 +275,8 @@ export interface RideCartPiece {
   pour?: number;
   /** Trays: how far out from the tray the barmaid stands (default 4.2); negative puts her on the other side. */
   stand?: number;
+  /** Trays: how much of the tray's journey she walks (1 = all of it); she reaches out for the rest. */
+  stride?: number;
 }
 
 /** Flowing water: carries the ball along `dir` while it's in the water. */
