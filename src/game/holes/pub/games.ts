@@ -11,7 +11,7 @@
 import type { HoleDef, Piece, PocketPiece, PoolBallPiece, TablePiece, Vec2, Vec3, WallPiece } from "../types";
 import type { TableCushion } from "../pubTypes";
 import { wall } from "../build";
-import { realCupInCorner, realSpot, realTable } from "./realTable";
+import { realBallReturn, realCupInCorner, realPocketAt, realSpot, realTable } from "./realTable";
 
 const course = "pub" as const;
 
@@ -23,6 +23,8 @@ export const TABLE_TOP = 6;
 /** Holes 7 and 8's tables (shared with the cue sports game): which table, the cloth's centre, and course units per metre. */
 export const POOL_TABLE = { table: "pool" as const, at: [0, TABLE_TOP, 0] as Vec3, scale: 6.3 };
 export const SNOOKER_TABLE = { table: "snooker" as const, at: [0, TABLE_TOP, 0] as Vec3, scale: 4.65 };
+/** Hole 9's pool table, on the old table's footprint: centred where it was, and as big. */
+export const HOLE9_TABLE = { table: "pool" as const, at: [1.35, TABLE_TOP, -0.85] as Vec3, scale: 5.3, floorY: 0 };
 
 export const POOL_CLOTH = "#176a3f";
 export const SNOOKER_CLOTH = "#135a33";
@@ -325,21 +327,13 @@ const PAD_PUSH = 8.6;
  */
 function underTheTable(): HoleDef {
   const y = 0;
-  const top = TABLE_TOP;
-  const rect: [number, number, number, number] = [-1.3, -6.3, 4.0, 4.6];
-  const spots = pocketSpots(rect);
-  const { rail, body } = tableFrame({ rect, y: top, floorY: y });
-  const slot: Vec2 = [1.35, rect[1] - rail];
-  // The return window (see Table): its lip, and the ball's line out of it.
-  const bodyBottom = top - body;
-  const lip = bodyBottom + (top - 0.3 - bodyBottom) * 0.42 - 0.3;
-  const out = 0.072 + lip + 0.02;
-  const face = rect[1] - rail + 0.05;
-  const EXIT = 1.15;
-  const drop = Math.sqrt((2 * (out - 0.072)) / 22);
-  const cup: Vec3 = [slot[0], y, face - 0.2 - EXIT * drop];
+  // The far right pocket is open: it drops down the ball return, out of a
+  // window in the far end of the table and into the cup on the floor.
+  const ret = realBallReturn(HOLE9_TABLE, "ne", "n", 1.35, 1.15);
+  const cup = ret.cup;
+  const neAt = realPocketAt(HOLE9_TABLE, "ne");
+  const ne: Vec2 = [neAt[0], neAt[2]];
   const tee: Vec3 = [0, y, 13.7];
-  const ne = spots.ne;
   // An upturned beer crate against the near end of the table, a plank up it,
   // and a springy crate lid on top, all on the line from the tee to the far right pocket.
   const CRATE_H = 1.8;
@@ -373,24 +367,8 @@ function underTheTable(): HoleDef {
       ...room([X2, Z1], [X2, Z2]),
       ...room([X2, Z2], [X1, Z2]),
       ...room([X1, Z2], [X1, Z1]),
-      ...poolTable({ rect, y: top, floorY: y, under: true, slot, open: ["ne"], lamp: 7.5, roll: 0.35 }),
-      {
-        kind: "chute",
-        entrance: [ne[0], top, ne[1]],
-        radius: 0.37,
-        speed: 2.2,
-        // Down the pocket's drop, along the inside of the end of the table, and out of the return window.
-        points: [
-          [ne[0], top - 0.35, ne[1]],
-          [ne[0] - 0.25, top - 0.75, ne[1] + 0.25],
-          [ne[0] - 1.0, top - 0.95, ne[1] + 0.3],
-          [slot[0] + 0.9, out + 0.25, ne[1] + 0.2],
-          [slot[0] + 0.15, out + 0.08, ne[1] - 0.05],
-          [slot[0], out, face + 0.1],
-          [slot[0], out, face - 0.2],
-        ],
-        exitSpeed: EXIT,
-      },
+      ...realTable({ ...HOLE9_TABLE, open: ["ne"], under: true, window: ret.window, lamp: 7.5, roll: 0.35 }),
+      ret.chute,
       // The plank up the crate, and the springy lid on top that throws you onto the table.
       {
         kind: "strip",

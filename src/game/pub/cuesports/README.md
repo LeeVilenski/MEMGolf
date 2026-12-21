@@ -23,7 +23,10 @@ golf game, each marked MEMGolf:
   into the corner (`closedCorners`, `TableGeometry.closed`), and the pool
   cushions' outline (`innerOutline`) turns the corner instead of cutting
   across it.
-- The wood material is named `wood`, so `RealTable` can brighten it.
+- The wood material is named `wood`, so `RealTable` can brighten it, and the
+  pocket wells' materials `well`, so hole 9 can fade them with the wood.
+- `poolLegSpots` is split out of `buildPoolBody`, so hole 9 can put colliders
+  on the legs.
 
 Kept in metres, z up, as in the cue sports game. `holes/pub/realTable.ts`
 scales and turns a table onto the course and builds the colliders from the

@@ -135,14 +135,25 @@ export function buildPoolBody(q: PoolBodyParams): Group {
     legMat.map = map;
   }
   const height = mouldingBottom - q.floorZ;
+  for (const p of poolLegSpots(q.hx, q.hy)) {
+    const l = leg(height, legMat);
+    l.position.set(p.x, p.y, q.floorZ);
+    g.add(l);
+  }
+  return g;
+}
+
+/**
+ * Where a pool table's legs stand, under the corners of the apron (and in the middle of long
+ * tables), given the rails' outer half-sizes. (MEMGolf: split out of buildPoolBody, so the golf
+ * game can put colliders on them.)
+ */
+export function poolLegSpots(hx: number, hy: number): Vec2[] {
+  const B = POOL_BODY;
+  const mx = hx - B.apronInset + B.mouldingProud;
+  const my = hy - B.apronInset + B.mouldingProud;
   const lx = mx - B.legHalf - 0.004;
   const ly = my - B.legHalf - 0.004;
   const xs = 2 * lx > 3 ? [-lx, 0, lx] : [-lx, lx];
-  for (const x of xs)
-    for (const y of [-ly, ly]) {
-      const l = leg(height, legMat);
-      l.position.set(x, y, q.floorZ);
-      g.add(l);
-    }
-  return g;
+  return xs.flatMap((x) => [-ly, ly].map((y) => ({ x, y })));
 }

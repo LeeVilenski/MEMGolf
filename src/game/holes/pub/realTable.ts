@@ -10,8 +10,11 @@
 // course (x, z) = (cx - y·k, cz - x·k).
 
 import type { Piece, PocketPiece, Vec2, Vec3, WallPiece } from "../types";
-import type { RealTableKind, RealTablePiece } from "../pubTypes";
+import type { ChutePiece, RealTableKind, RealTablePiece } from "../pubTypes";
+import { GRAVITY } from "../../constants";
 import { tableGeometry, tableTrim } from "../../pub/cuesports/geometry";
+import { POOL_BODY, poolLegSpots } from "../../pub/cuesports/pool-table";
+import { WELL_DEPTH } from "../../pub/cuesports/table-view";
 import { ENGLISH_POOL_7FT, SNOOKER_12FT, type TableSpec } from "../../pub/cuesports/shared";
 
 export const REAL_SNOOKER = SNOOKER_12FT;
@@ -55,6 +58,12 @@ export interface RealTableOpts {
   floorY: number;
   /** A corner with no pocket (the cup's). */
   closed?: CornerName;
+  /** Pockets that are in play (a ball return's): not out of bounds. */
+  open?: CornerName[];
+  /** The floor underneath is in play (pool tables): the legs get colliders. */
+  under?: boolean;
+  /** A ball return: the window on the table's end, and the body turns see-through while a ball rides it. */
+  window?: RealTablePiece["window"];
   cup?: Vec2;
   roll?: number;
   lamp?: number;
@@ -99,6 +108,63 @@ export function realCupInCorner(o: Placed, corner: CornerName, inset: number): V
   const hz = (t.playfield.length / 2) * o.scale - inset;
   return [o.at[0] + (corner.endsWith("w") ? -hx : hx), o.at[1], o.at[2] + (corner.startsWith("n") ? -hz : hz)];
 }
+
+/** Where a pocket's hole is on the course (the centre of its drop, at cloth height). */
+export function realPocketAt(o: Placed, corner: CornerName): Vec3 {
+  const geo = tableGeometry(realTableSpec(o.table));
+  const d = geo.drops.get(CORNER_POCKET[corner]);
+  if (!d) throw new Error(`no pocket ${corner}`);
+  const c = realToCourse(o, d.centre);
+  return [c[0], o.at[1], c[1]];
+}
+
+/**
+ * A pool table's ball return: a chute from the `pocket` down its well, along
+ * the inside of the `end` of the table (the north end is -z) and out of a
+ * window in the apron at `x`; and where the ball drops to the floor coming
+ * out of it at `exitSpeed`, for the cup. All of it inside the shared table's
+ * real apron, scaled up.
+ */
+export function realBallReturn(o: Placed & { floorY: number }, pocket: CornerName, end: "n" | "s", x: number, exitSpeed: number) {
+  const t = realTableSpec(o.table);
+  const tr = tableTrim(t);
+  const k = o.scale;
+  const top = o.at[1];
+  const r = 0.072;
+  const B = POOL_BODY;
+  const s = end === "n" ? -1 : 1;
+  // The apron's end face, and its inside.
+  const face = o.at[2] + s * (t.playfield.length / 2 + tr.cushionWidth + tr.railWidth - B.apronInset) * k;
+  const inside = face - s * (B.apronThickness * k + 0.25);
+  // The window low on the apron, under the bottom of the pocket wells; the ball rolls out over its lip.
+  const winY = top + B.apronBottom * 0.78 * k;
+  const out = winY - WINDOW.half + WINDOW.bar + r + 0.02;
+  const p = realPocketAt(o, pocket);
+  const wellBottom = top - WELL_DEPTH * k + r;
+  const chute: ChutePiece = {
+    kind: "chute",
+    entrance: p,
+    radius: 0.37,
+    speed: 2.2,
+    points: [
+      [p[0], top - 0.35, p[2]],
+      [p[0] - Math.sign(p[0] - x) * 0.15, wellBottom + 0.05, p[2] - s * 0.15],
+      [p[0] - Math.sign(p[0] - x) * 0.9, wellBottom, inside],
+      [x + Math.sign(p[0] - x) * 0.6, out + 0.06, inside],
+      [x, out, inside + s * 0.05],
+      [x, out, face - s * 0.1],
+      [x, out, face + s * 0.2],
+    ],
+    exitSpeed,
+  };
+  // It leaves the window level, at exitSpeed, and falls to the floor.
+  const fall = Math.sqrt((2 * (out - r - o.floorY)) / -GRAVITY);
+  const cup: Vec3 = [x, o.floorY, face + s * (0.2 + exitSpeed * fall)];
+  return { chute, cup, window: { at: [x, winY, face] as Vec3, facing: s as -1 | 1 } };
+}
+
+/** The ball-return window's size: half its height, and the chrome bar along its bottom lip. */
+export const WINDOW = { half: 0.18, bar: 0.06, width: 1.2 };
 
 /** Cushions are this thick as colliders (their face is on the nose line). */
 const WALL_T = 0.08;
@@ -194,7 +260,8 @@ export function realTable(o: RealTableOpts): Piece[] {
     if (!d) continue;
     const back = 0.18 / k;
     const c = at({ x: d.mid.x + p.axis.x * back, y: d.mid.y + p.axis.y * back });
-    pieces.push({ kind: "pocket", at: [c[0], y, c[1]], radius: POCKET_R } as PocketPiece);
+    const open = o.open?.some((n) => CORNER_POCKET[n] === p.id);
+    pieces.push({ kind: "pocket", at: [c[0], y, c[1]], radius: POCKET_R, ...(open ? { open: true } : {}) } as PocketPiece);
   }
 
   // The cushion noses, the jaws and the backs of the pockets: each segment a
@@ -280,6 +347,26 @@ export function realTable(o: RealTableOpts): Piece[] {
     } as WallPiece);
   }
 
-  pieces.push({ kind: "realtable", table: o.table, closed: o.closed, at: o.at, scale: k, floorY: o.floorY, cup: o.cup, lamp: o.lamp } as RealTablePiece);
+  // Playing underneath a pool table: its legs are in the way.
+  if (o.under && o.table === "pool") {
+    const B = POOL_BODY;
+    const legTop = y + (B.apronBottom - B.mouldingHeight) * k;
+    for (const l of poolLegSpots(hl + trim.cushionWidth + trim.railWidth, hw + trim.cushionWidth + trim.railWidth)) {
+      const c = at(l);
+      pieces.push({ kind: "post", at: [c[0], o.floorY, c[1]], radius: B.legHalf * k, height: legTop - o.floorY, style: "post", hidden: true });
+    }
+  }
+
+  pieces.push({
+    kind: "realtable",
+    table: o.table,
+    closed: o.closed,
+    at: o.at,
+    scale: k,
+    floorY: o.floorY,
+    cup: o.cup,
+    lamp: o.lamp,
+    ...(o.window ? { window: o.window, seeThrough: true } : {}),
+  } as RealTablePiece);
   return pieces;
 }

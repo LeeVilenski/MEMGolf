@@ -293,6 +293,10 @@ export interface RealTablePiece {
   table: RealTableKind;
   /** A corner with no pocket (the cup's): its cushions close off square. */
   closed?: "nw" | "ne" | "sw" | "se";
+  /** The woodwork turns see-through while a ball is inside the table (riding its ball return). */
+  seeThrough?: boolean;
+  /** The ball-return window on the end of the table: its centre on the end face, and which way the face looks (-1: -z, 1: +z). */
+  window?: { at: Vec3; facing: -1 | 1 };
   /** Centre of the cloth; the table's length runs along z, the baulk end towards +z. */
   at: Vec3;
   /** Course units per metre. */
