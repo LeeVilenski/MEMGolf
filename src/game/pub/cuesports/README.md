@@ -1,7 +1,8 @@
-# Shared snooker table (from the cue sports game)
+# Shared tables (from the cue sports game)
 
-These files are copied from the Cuesports repo (commit `92611ee`), so hole 8's
-snooker table is the same table the cue sports game draws:
+These files are copied from the Cuesports repo (commit `92611ee`), so the pool
+table on hole 7 (its 7 ft English pool table) and the snooker table on hole 8
+(its 12 ft snooker table) are the same tables the cue sports game draws:
 
 | here | from Cuesports |
 | --- | --- |
@@ -17,8 +18,13 @@ golf game, each marked MEMGolf:
   in the cloth (the cup), and override the table's height (longer legs, so the
   scaled-up cloth stands at the course's table height).
 - `buildSnookerBody` takes that height override.
+- Closed corners: a table spec can leave out a corner pocket (hole 7's cup
+  sits in that corner). `buildTableGeometry` then runs the two rails square
+  into the corner (`closedCorners`, `TableGeometry.closed`), and the pool
+  cushions' outline (`innerOutline`) turns the corner instead of cutting
+  across it.
 - The wood material is named `wood`, so `RealTable` can brighten it.
 
 Kept in metres, z up, as in the cue sports game. `holes/pub/realTable.ts`
-scales and turns it onto the course and builds the colliders from the same
-geometry; `pub/RealTable.tsx` draws it with the course's toon shading.
+scales and turns a table onto the course and builds the colliders from the
+same geometry; `pub/RealTable.tsx` draws it with the course's toon shading.

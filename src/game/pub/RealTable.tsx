@@ -1,6 +1,6 @@
 "use client";
 
-// The snooker table shared with the cue sports game (see ./cuesports and
+// The tables shared with the cue sports game (see ./cuesports and
 // holes/pub/realTable.ts): built by its own code in metres, z up, then turned
 // to the course's axes, scaled up, and given the course's toon shading in
 // place of its physically based materials (keeping their colours and textures).
@@ -9,7 +9,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { RealTablePiece } from "../holes/pubTypes";
 import { CUP_RADIUS } from "../constants";
-import { REAL_SNOOKER, courseToReal } from "../holes/pub/realTable";
+import { courseToReal, realTableSpec } from "../holes/pub/realTable";
 import { tableTrim } from "./cuesports/geometry";
 import { buildTableView } from "./cuesports/table-view";
 import { Lampshade } from "./GamesRoom";
@@ -43,7 +43,7 @@ function toToon(m: THREE.Material, gradientMap: THREE.Texture | null): THREE.Mat
 export function RealTable({ piece }: { piece: RealTablePiece }) {
   const { at, scale: k, floorY } = piece;
   const view = useMemo(() => {
-    const table = REAL_SNOOKER;
+    const table = realTableSpec(piece.table, piece.closed);
     const cushionTop = table.cushion.noseHeight + tableTrim(table).cushionTopAboveNose;
     const cup = piece.cup ? courseToReal(piece, piece.cup) : null;
     const v = buildTableView(table, null, undefined, false, {
@@ -82,12 +82,16 @@ export function RealTable({ piece }: { piece: RealTablePiece }) {
     [view],
   );
 
-  const length = REAL_SNOOKER.playfield.length * k;
+  // A long snooker table has two lampshades over it, a pool table one.
+  const sn = piece.table === "snooker";
+  const length = realTableSpec(piece.table).playfield.length * k;
   return (
     <group>
       <primitive object={view.v.group} />
       {piece.lamp
-        ? [-0.25, 0.25].map((f) => <Lampshade key={f} at={[at[0], at[1] + piece.lamp!, at[2] + length * f]} cloth={at[1]} length={1.2} />)
+        ? (sn ? [-0.25, 0.25] : [0]).map((f) => (
+            <Lampshade key={f} at={[at[0], at[1] + piece.lamp!, at[2] + length * f]} cloth={at[1]} length={sn ? 1.2 : 1.6} />
+          ))
         : null}
     </group>
   );

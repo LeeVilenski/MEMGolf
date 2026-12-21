@@ -1,4 +1,4 @@
-// A snooker table shared with the cue sports game: its real geometry (from
+// Tables shared with the cue sports game: their real geometry (from
 // pub/cuesports, in metres) scaled up to the course. The table is drawn by
 // RealTable (pub/RealTable.tsx); this builds what the ball plays on: the cloth
 // with its pocket holes, the cushion noses and jaws as hidden walls, and an
@@ -10,22 +10,57 @@
 // course (x, z) = (cx - y·k, cz - x·k).
 
 import type { Piece, PocketPiece, Vec2, Vec3, WallPiece } from "../types";
-import type { RealTablePiece } from "../pubTypes";
+import type { RealTableKind, RealTablePiece } from "../pubTypes";
 import { tableGeometry, tableTrim } from "../../pub/cuesports/geometry";
-import { SNOOKER_12FT } from "../../pub/cuesports/shared";
+import { ENGLISH_POOL_7FT, SNOOKER_12FT, type TableSpec } from "../../pub/cuesports/shared";
 
 export const REAL_SNOOKER = SNOOKER_12FT;
+export const REAL_POOL = ENGLISH_POOL_7FT;
+
+/** A corner of the table on the course (north is -z). */
+export type CornerName = "nw" | "ne" | "sw" | "se";
+
+/** The cue sports game's id for the pocket in each corner of the course. */
+const CORNER_POCKET: Record<CornerName, string> = {
+  nw: "top-right",
+  ne: "bottom-right",
+  sw: "top-left",
+  se: "bottom-left",
+};
+
+const specs = new Map<string, TableSpec>();
+
+/**
+ * The table's spec, with the pocket in the `closed` corner taken out (the
+ * cushions close off the corner square, the cup sits in it). Made once per
+ * kind and corner, so its geometry is built once.
+ */
+export function realTableSpec(kind: RealTableKind, closed?: CornerName): TableSpec {
+  const key = `${kind}:${closed ?? ""}`;
+  let t = specs.get(key);
+  if (!t) {
+    const base = kind === "snooker" ? REAL_SNOOKER : REAL_POOL;
+    t = closed ? { ...base, pockets: base.pockets.filter((p) => p.id !== CORNER_POCKET[closed]) } : base;
+    specs.set(key, t);
+  }
+  return t;
+}
 
 export interface RealTableOpts {
+  table: RealTableKind;
   /** Centre of the cloth, at the cloth's height. */
   at: Vec3;
   /** Course units per metre. */
   scale: number;
   floorY: number;
+  /** A corner with no pocket (the cup's). */
+  closed?: CornerName;
   cup?: Vec2;
   roll?: number;
   lamp?: number;
 }
+
+type Placed = { table: RealTableKind; at: Vec3; scale: number };
 
 /** Table (metres) to course coordinates. */
 export function realToCourse(o: { at: Vec3; scale: number }, p: { x: number; y: number }): Vec2 {
@@ -37,22 +72,32 @@ export function courseToReal(o: { at: Vec3; scale: number }, p: Vec2): { x: numb
   return { x: (o.at[2] - p[1]) / o.scale, y: (o.at[0] - p[0]) / o.scale };
 }
 
-/** Where a snooker spot (yellow, green, brown, blue, pink, black) is on the course. */
-export function realSpot(o: { at: Vec3; scale: number }, id: string): Vec2 {
-  const m = REAL_SNOOKER.markings?.find((s) => s.id === id);
+/** Where a spot marked on the cloth (a snooker colour's, English pool's black) is on the course. */
+export function realSpot(o: Placed, id: string): Vec2 {
+  const m = realTableSpec(o.table).markings?.find((s) => s.id === id);
   if (!m || m.type !== "spot") throw new Error(`no spot ${id}`);
   return realToCourse(o, m.position);
 }
 
 /** Height of the top of the wooden rail above the cloth, in course units. */
-export function realRailTop(o: { scale: number }): number {
-  return (REAL_SNOOKER.cushion.noseHeight + tableTrim(REAL_SNOOKER).railTopAboveNose) * o.scale;
+export function realRailTop(o: Placed): number {
+  const t = realTableSpec(o.table);
+  return (t.cushion.noseHeight + tableTrim(t).railTopAboveNose) * o.scale;
 }
 
 /** Distance from the cloth's centre line to the middle of the long rails, in course units. */
-export function realRailMid(o: { scale: number }): number {
-  const t = tableTrim(REAL_SNOOKER);
-  return (REAL_SNOOKER.playfield.width / 2 + t.cushionWidth + t.railWidth / 2) * o.scale;
+export function realRailMid(o: Placed): number {
+  const t = realTableSpec(o.table);
+  const tr = tableTrim(t);
+  return (t.playfield.width / 2 + tr.cushionWidth + tr.railWidth / 2) * o.scale;
+}
+
+/** Where the cup sits in a closed corner: `inset` in from both cushion noses. */
+export function realCupInCorner(o: Placed, corner: CornerName, inset: number): Vec3 {
+  const t = realTableSpec(o.table);
+  const hx = (t.playfield.width / 2) * o.scale - inset;
+  const hz = (t.playfield.length / 2) * o.scale - inset;
+  return [o.at[0] + (corner.endsWith("w") ? -hx : hx), o.at[1], o.at[2] + (corner.startsWith("n") ? -hz : hz)];
 }
 
 /** Cushions are this thick as colliders (their face is on the nose line). */
@@ -113,8 +158,8 @@ function notchedRect(cx: number, cz: number, ex: number, ez: number, circles: { 
   });
 }
 
-export function realSnookerTable(o: RealTableOpts): Piece[] {
-  const table = REAL_SNOOKER;
+export function realTable(o: RealTableOpts): Piece[] {
+  const table = realTableSpec(o.table, o.closed);
   const geo = tableGeometry(table);
   const k = o.scale;
   const y = o.at[1];
@@ -125,8 +170,8 @@ export function realSnookerTable(o: RealTableOpts): Piece[] {
   const pieces: Piece[] = [];
 
   // The cloth: a slab under the cushions out to the rails, notched round the
-  // drop circles (every one of them crosses the slab's edge, so they are cut
-  // into its outline rather than passed to it as holes).
+  // drop circles (they cross the slab's edge, so they are cut into its
+  // outline rather than passed to it as holes).
   const ex = (hw + trim.cushionWidth) * k;
   const ez = (hl + trim.cushionWidth) * k;
   const drops = [...geo.drops.values()].map((d) => ({ c: at(d.centre), r: d.radius * k }));
@@ -136,7 +181,7 @@ export function realSnookerTable(o: RealTableOpts): Piece[] {
     size: [ex * 2, ez * 2],
     shape: notchedRect(o.at[0], o.at[2], ex, ez, drops),
     surface: "baize",
-    roll: o.roll ?? 1.1,
+    roll: o.roll ?? (o.table === "snooker" ? 1.1 : 0.75),
     thickness: 0.3,
     invisible: true,
   });
@@ -199,6 +244,42 @@ export function realSnookerTable(o: RealTableOpts): Piece[] {
     } as WallPiece);
   }
 
-  pieces.push({ kind: "realtable", at: o.at, scale: k, floorY: o.floorY, cup: o.cup, lamp: o.lamp } as RealTablePiece);
+  // The wooden rails: solid, with tops at the rail's height, so a ball that
+  // hops the cushion off a hard knock lands on the rail as it looks to,
+  // instead of flying through it and off the table. Along each straight
+  // cushion, out behind it; at a closed corner they run on to meet.
+  const railW = trim.railWidth * k;
+  const railTop = (table.cushion.noseHeight + trim.railTopAboveNose) * k;
+  const closed = (geo.closed ?? []).map(at);
+  const isClosed = (q: Vec2) => closed.some((c) => Math.hypot(c[0] - q[0], c[1] - q[1]) < 1e-6);
+  for (const s of geo.segments) {
+    if (s.kind !== "rail") continue;
+    const a = at(s.a);
+    const b = at(s.b);
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / len;
+    const uz = (b[1] - a[1]) / len;
+    let nx = -uz;
+    let nz = ux;
+    if ((o.at[0] - a[0]) * nx + (o.at[2] - a[1]) * nz > 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const off = trim.cushionWidth * k + railW / 2;
+    const ea = isClosed(a) ? trim.cushionWidth * k + railW / 2 : 0;
+    const eb = isClosed(b) ? trim.cushionWidth * k + railW / 2 : 0;
+    pieces.push({
+      kind: "wall",
+      from: [a[0] + nx * off - ux * ea, a[1] + nz * off - uz * ea],
+      to: [b[0] + nx * off + ux * eb, b[1] + nz * off + uz * eb],
+      y,
+      height: railTop,
+      thickness: railW,
+      style: "oak",
+      hidden: true,
+    } as WallPiece);
+  }
+
+  pieces.push({ kind: "realtable", table: o.table, closed: o.closed, at: o.at, scale: k, floorY: o.floorY, cup: o.cup, lamp: o.lamp } as RealTablePiece);
   return pieces;
 }

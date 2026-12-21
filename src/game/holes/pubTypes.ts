@@ -279,14 +279,20 @@ export interface TablePiece {
   style?: "pool" | "snooker";
 }
 
+/** The tables shared with the cue sports game: its 12 ft snooker table and 7 ft English pool table. */
+export type RealTableKind = "snooker" | "pool";
+
 /**
- * A snooker table shared with the cue sports game (see pub/cuesports): its
- * woodwork, cushions, leathers, nets and cloth, scaled up from metres and
- * drawn in the course's toon shading. Purely visual: realSnookerTable builds
- * the colliders from the same geometry.
+ * A table shared with the cue sports game (see pub/cuesports): its woodwork,
+ * cushions, pockets and cloth, scaled up from metres and drawn in the
+ * course's toon shading. Purely visual: realTable (holes/pub/realTable.ts)
+ * builds the colliders from the same geometry.
  */
 export interface RealTablePiece {
   kind: "realtable";
+  table: RealTableKind;
+  /** A corner with no pocket (the cup's): its cushions close off square. */
+  closed?: "nw" | "ne" | "sw" | "se";
   /** Centre of the cloth; the table's length runs along z, the baulk end towards +z. */
   at: Vec3;
   /** Course units per metre. */

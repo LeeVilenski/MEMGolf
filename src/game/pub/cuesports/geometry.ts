@@ -28,6 +28,8 @@ export interface TableGeometry {
   segments: Segment[];
   pockets: PocketSpec[];
   drops: Map<string, DropEdge>;
+  /** MEMGolf: corners with no pocket (see closedCorners). */
+  closed?: Vec2[];
   halfLength: number;
   halfWidth: number;
 }
@@ -139,6 +141,13 @@ export function buildTableGeometry(table: TableSpec): TableGeometry {
     segments.push(...pocketBack(pocket, ends));
   }
 
+  // MEMGolf: a corner with no pocket (where the golf cup sits) is closed square, its two rails
+  // running right into it.
+  for (const c of closedCorners(table, hl, hw)) {
+    railPoints[c.y > 0 ? 'top' : 'bottom'].push({ s: c.x, p: c });
+    railPoints[c.x > 0 ? 'right' : 'left'].push({ s: c.y, p: c });
+  }
+
   const corners: Record<Tip['rail'], [Vec2, Vec2, number]> = {
     bottom: [{ x: -hl, y: -hw }, { x: hl, y: -hw }, 0],
     top: [{ x: -hl, y: hw }, { x: hl, y: hw }, 0],
@@ -164,7 +173,7 @@ export function buildTableGeometry(table: TableSpec): TableGeometry {
     const d = dropEdge(segments, p);
     if (d) drops.set(p.id, d);
   }
-  return { segments, pockets: table.pockets, drops, halfLength: hl, halfWidth: hw };
+  return { segments, pockets: table.pockets, drops, closed: closedCorners(table, hl, hw), halfLength: hl, halfWidth: hw };
 }
 
 /**
@@ -207,6 +216,23 @@ function pocketBack(pocket: PocketSpec, ends: Vec2[]): Segment[] {
     });
   }
   return segs;
+}
+
+/** MEMGolf: the corners of the playfield with no corner pocket. */
+export function closedCorners(table: TableSpec, hl = table.playfield.length / 2, hw = table.playfield.width / 2): Vec2[] {
+  const out: Vec2[] = [];
+  for (const [sx, sy] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ] as const) {
+    const pocketed = table.pockets.some(
+      (p) => p.kind === 'corner' && Math.sign(p.axis.x) === sx && Math.sign(p.axis.y) === sy,
+    );
+    if (!pocketed) out.push({ x: sx * hl, y: sy * hw });
+  }
+  return out;
 }
 
 const cache = new WeakMap<TableSpec, TableGeometry>();

@@ -39,7 +39,7 @@ export interface TableExtras {
   floor?: boolean;
   /** Extra round holes cut in the cloth (a golf cup), in table coordinates. */
   clothHoles?: { x: number; y: number; r: number }[];
-  /** Floor to the top of the cushions, overriding the real height (snooker only). */
+  /** Floor to the top of the cushions, overriding the real height. */
   height?: number;
 }
 
@@ -75,9 +75,9 @@ function innerOutline(geo: TableGeometry): Vec2[] {
       { x: -x, y },
     ];
   }
-  const pockets = [...geo.pockets].sort((a, b) => angle(a.position) - angle(b.position));
-  const pts: Vec2[] = [];
-  for (const p of pockets) {
+  // Each pocket's path, and (MEMGolf) each closed corner, in order round the table.
+  const parts: { phi: number; path: Vec2[] }[] = [];
+  for (const p of geo.pockets) {
     const jaw = (i: number) => geo.segments.filter((s) => s.id.startsWith(`jaw:${p.id}:${i}:`));
     const j0 = jaw(0);
     const j1 = jaw(1);
@@ -96,9 +96,10 @@ function innerOutline(geo: TableGeometry): Vec2[] {
     const phi = angle(p.position);
     const first = wrap(angle(path[0]!) - phi);
     const last = wrap(angle(path[path.length - 1]!) - phi);
-    pts.push(...(first < last ? path : path.reverse()));
+    parts.push({ phi, path: first < last ? path : path.reverse() });
   }
-  return pts;
+  for (const c of geo.closed ?? []) parts.push({ phi: angle(c), path: [c] });
+  return parts.sort((a, b) => a.phi - b.phi).flatMap((q) => q.path);
 }
 
 const TAU = Math.PI * 2;
@@ -512,6 +513,7 @@ export function buildTableView(
     runners = body.runners;
     floorZ = body.floorZ;
   } else {
+    if (extra.height !== undefined) floorZ = cushionTop - extra.height;
     group.add(buildPoolBody({ hx, hy, railTop, railHole, wood: woodMat, floorZ }));
   }
 

@@ -9,7 +9,7 @@ import { toon, toonMap } from "../../materials";
 import { canvasTexture } from "../../textures";
 import { Chalkboard, HideInOverview, Pint, PubTable, Regular, Stool } from "../Props";
 import { oakTexture } from "../textures";
-import { GAMES_PROPS, SNOOKER_TABLE, TABLE_TOP } from "../../holes/pub/games";
+import { GAMES_PROPS, POOL_TABLE, SNOOKER_TABLE } from "../../holes/pub/games";
 import { realRailMid, realRailTop } from "../../holes/pub/realTable";
 
 type V3 = [number, number, number];
@@ -313,7 +313,8 @@ function Onlookers({ spots }: { spots: { at: V3; face: number; coat: string }[] 
 }
 
 function PoolHole() {
-  const y = TABLE_TOP + 0.3;
+  // On the rails of the shared table.
+  const y = POOL_TABLE.at[1] + realRailTop(POOL_TABLE);
   return (
     <group>
       <Chalk at={[2.95, y, 6.75]} rotation={0.4} />
