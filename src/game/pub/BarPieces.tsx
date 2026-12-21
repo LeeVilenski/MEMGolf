@@ -495,7 +495,8 @@ export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) 
           <boxGeometry args={[2.0, 3.2, 0.12]} />
         </mesh>
       )}
-      <mesh position={[0, 8.7, 0]} material={shirt} castShadow>
+      {/* Shoulders: a dome sunk a little into the top of the shirt, so there's no gap at the chest. */}
+      <mesh position={[0, 8.35, 0]} material={shirt} castShadow>
         <sphereGeometry args={[1.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
       <mesh position={[0, 9.2, 0]} material={skin}>

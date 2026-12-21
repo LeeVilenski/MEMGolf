@@ -46,7 +46,7 @@ import {
   signTexture,
   wearTexture,
 } from "./textures";
-import { brassTexture, carpetTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
+import { brassTexture, carpetTexture, fenderTopTexture, fretworkTexture, cushionTexture, flagstoneTexture, matTexture, oakTexture, pubFloorTexture, rugTexture, slickTexture } from "./pub/textures";
 import { ThemeContext } from "./showcase";
 import { mapleTexture } from "./pub/corner/textures";
 import { cellarWallTexture, cupboardTexture, steelTexture } from "./pub/cellarTextures";
@@ -501,7 +501,7 @@ export function RampBase({ piece }: { piece: StripPiece }) {
 
 /** A curved (optionally banked) plank or felt ribbon, with optional lips along the edges. */
 export function Path({ piece }: { piece: PathPiece }) {
-  const { top, lips, visual, skirt, legs } = useMemo(() => {
+  const { top, lips, visual, skirt, legs, rails } = useMemo(() => {
     const { pts, right, slope, half } = pathSamples(piece);
     const lip = piece.lip ?? 0;
     const L: THREE.Vector3[] = [];
@@ -548,6 +548,7 @@ export function Path({ piece }: { piece: PathPiece }) {
       if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
       vv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
       if (piece.style === "felt") uv.push(L[i].x, -L[i].z, R[i].x, -R[i].z);
+      else if (piece.style === "brass") uv.push(0, run, 1, run);
       else uv.push(-half[i], run, half[i], run);
     }
     vis.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
@@ -577,11 +578,15 @@ export function Path({ piece }: { piece: PathPiece }) {
           R[i].z + right[i].y * fr,
         );
         ku.push(run, L[i].y, run, R[i].y, run, DESERT_Y, run, DESERT_Y);
+      } else if (piece.style === "brass") {
+        // A fender stands on the hearth: its pierced front runs right down to it.
+        kv.push(L[i].x, DESERT_Y, L[i].z, R[i].x, DESERT_Y, R[i].z);
+        ku.push(run, 1, run, 1, run, 0, run, 0);
       } else {
         kv.push(L[i].x, L[i].y - 0.16, L[i].z, R[i].x, R[i].y - 0.16, R[i].z);
       }
     }
-    if (rock) skirt.setAttribute("uv", new THREE.Float32BufferAttribute(ku, 2));
+    if (rock || piece.style === "brass") skirt.setAttribute("uv", new THREE.Float32BufferAttribute(ku, 2));
     for (let i = 0; i + 1 < n; i++) {
       const a = i * 4;
       const b = a + 4;
@@ -597,7 +602,13 @@ export function Path({ piece }: { piece: PathPiece }) {
     const legs: THREE.Vector3[] = [];
     const step = Math.max(1, Math.round(1.8 / 0.12));
     if (!rock && piece.style !== "brass" && piece.style !== "steel") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
+    // A brass fender's rolled edges: a polished tube along each side of the top.
+    const rails =
+      piece.style === "brass" && n > 1
+        ? [L, R].map((edge) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge.map((p) => p.clone().setY(p.y + 0.035))), Math.max(8, n * 2), 0.045, 6, false))
+        : [];
     return {
+      rails,
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
         const g = new THREE.BufferGeometry();
@@ -620,8 +631,15 @@ export function Path({ piece }: { piece: PathPiece }) {
       : piece.style === "rock"
         ? surfaceMaterial("ledge", ledgeTexture)
         : piece.style === "brass"
-          ? surfaceMaterial("pub:brass", brassTexture)
+          ? surfaceMaterial("pub:fender-top", fenderTopTexture)
           : surfaceMaterial("plank", plankTexture);
+  const fretMat = useMemo(() => {
+    const m = toonMap(fretworkTexture()).clone();
+    m.side = THREE.DoubleSide;
+    m.alphaTest = 0.5;
+    m.transparent = false;
+    return m;
+  }, []);
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
@@ -647,7 +665,10 @@ export function Path({ piece }: { piece: PathPiece }) {
           />
         )}
         <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? surfaceMaterial("pub:brass", brassTexture) : steel ? steelMat : lipMat} castShadow receiveShadow />
+        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? fretMat : steel ? steelMat : lipMat} castShadow receiveShadow />
+        {rails.map((g, i) => (
+          <mesh key={i} geometry={g} material={surfaceMaterial("pub:brass", brassTexture)} castShadow />
+        ))}
         {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {

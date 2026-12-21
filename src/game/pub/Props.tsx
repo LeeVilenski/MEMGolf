@@ -45,8 +45,9 @@ export function Chalkboard({ at, rotation = 0, text, scale = 1 }: { at: V3; rota
   const lean = 0.2;
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      {/* Two leaves, feet apart and tops meeting (an A, not a V). */}
       {[1, -1].map((s) => (
-        <group key={s} position={[0, 0, 0]} rotation={[s * lean, s === 1 ? 0 : Math.PI, 0]}>
+        <group key={s} position={[0, 0, s * 0.36]} rotation={[-s * lean, s === 1 ? 0 : Math.PI, 0]}>
           <mesh position={[0, 0.95, 0.04]} material={frame} castShadow>
             <boxGeometry args={[1.3, 1.9, 0.07]} />
           </mesh>
@@ -133,47 +134,110 @@ export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotat
   );
 }
 
-/** Bentwood coat stand with a coat and a flat cap on the hooks. */
+/** Bentwood coat stand: a turned pole on three splayed feet, curled hooks at the top, a coat and a flat cap hung on it. */
 export function CoatStand({ at, scale = 1 }: { at: V3; scale?: number }) {
   const wood = toon("#3a2010");
+  const coat = toon("#3c4a5c");
   return (
     <group position={at} scale={scale}>
       <mesh position={[0, 7, 0]} material={wood} castShadow>
-        <cylinderGeometry args={[0.22, 0.28, 14, 8]} />
+        <cylinderGeometry args={[0.2, 0.3, 14, 10]} />
       </mesh>
+      <mesh position={[0, 14.1, 0]} material={wood}>
+        <sphereGeometry args={[0.38, 10, 8]} />
+      </mesh>
+      {/* Three feet curving out to the floor. */}
+      {[0, 1, 2].map((k) => {
+        const a = (k * Math.PI * 2) / 3;
+        return (
+          <group key={k} rotation={[0, a, 0]}>
+            <mesh position={[0.9, 0.9, 0]} rotation={[0, 0, 0.9]} material={wood} castShadow>
+              <cylinderGeometry args={[0.13, 0.16, 2.3, 8]} />
+            </mesh>
+            <mesh position={[1.85, 0.12, 0]} material={wood}>
+              <sphereGeometry args={[0.2, 8, 6]} />
+            </mesh>
+          </group>
+        );
+      })}
+      {/* Four curled hooks near the top. */}
       {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} position={[Math.cos((k * Math.PI) / 2) * 1.2, 0.3, Math.sin((k * Math.PI) / 2) * 1.2]} rotation={[0, (-k * Math.PI) / 2, Math.PI / 2 - 0.3]} material={wood} castShadow>
-          <cylinderGeometry args={[0.15, 0.15, 2.6, 6]} />
-        </mesh>
+        <group key={k} rotation={[0, (k * Math.PI) / 2 + 0.4, 0]} position={[0, 13, 0]}>
+          <mesh position={[0.55, 0.3, 0]} rotation={[0, 0, Math.PI / 2]} material={wood}>
+            <torusGeometry args={[0.45, 0.09, 6, 12, Math.PI * 1.3]} />
+          </mesh>
+        </group>
       ))}
-      <mesh position={[0.6, 10.5, 0]} material={toon("#3c4a5c")} castShadow>
-        <capsuleGeometry args={[1, 3.6, 4, 10]} />
-      </mesh>
-      <mesh position={[-0.7, 13.2, 0.2]} rotation={[0, 0, 0.3]} material={toon("#5d5240")} castShadow>
-        <cylinderGeometry args={[0.8, 0.9, 0.35, 12]} />
-      </mesh>
+      {/* A greatcoat hanging off one hook: shoulders, body and a sleeve. */}
+      <group position={[0.95, 0, 0.35]}>
+        <mesh position={[0, 12.2, 0]} scale={[1, 0.5, 0.75]} material={coat} castShadow>
+          <sphereGeometry args={[1.1, 12, 8]} />
+        </mesh>
+        <mesh position={[0, 9.4, 0]} material={coat} castShadow>
+          <cylinderGeometry args={[1.05, 1.35, 5.6, 12]} />
+        </mesh>
+        <mesh position={[-0.9, 9.8, 0.35]} rotation={[0.1, 0, 0.12]} material={coat} castShadow>
+          <cylinderGeometry args={[0.32, 0.4, 4.2, 8]} />
+        </mesh>
+        <mesh position={[0, 11.9, 0.62]} rotation={[0.3, 0, 0]} material={toon("#2c3644")}>
+          <boxGeometry args={[0.9, 1.2, 0.1]} />
+        </mesh>
+      </group>
+      {/* Flat cap on another hook. */}
+      <group position={[-0.75, 13.35, -0.3]} rotation={[0.25, 0, 0.35]}>
+        <mesh material={toon("#5d5240")} castShadow>
+          <cylinderGeometry args={[0.75, 0.85, 0.32, 14]} />
+        </mesh>
+        <mesh position={[0, -0.12, 0.75]} material={toon("#4e4434")}>
+          <boxGeometry args={[1.2, 0.08, 0.5]} />
+        </mesh>
+      </group>
     </group>
   );
 }
 
-/** Brass umbrella stand with a couple of brollies in it. */
+/** Brass umbrella stand with a couple of furled brollies standing in it. */
 export function UmbrellaStand({ at, scale = 1 }: { at: V3; scale?: number }) {
-  const brass = toonMap(brassTexture());
+  const brass = useMemo(() => {
+    // Open-topped, so the inside shows too.
+    const m = toonMap(brassTexture()).clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  const rim = toonMap(brassTexture());
   return (
     <group position={at} scale={scale}>
       <mesh position={[0, 2.2, 0]} material={brass} castShadow receiveShadow>
-        <cylinderGeometry args={[1.2, 1.05, 4.4, 16, 1, true]} />
+        <cylinderGeometry args={[1.2, 1.05, 4.4, 20, 1, true]} />
+      </mesh>
+      {/* Rolled rim, a band round the middle, and the base. */}
+      <mesh position={[0, 4.4, 0]} rotation={[Math.PI / 2, 0, 0]} material={rim}>
+        <torusGeometry args={[1.2, 0.1, 6, 24]} />
+      </mesh>
+      <mesh position={[0, 2.2, 0]} rotation={[Math.PI / 2, 0, 0]} material={rim}>
+        <torusGeometry args={[1.14, 0.07, 6, 24]} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]} material={toon("#4a3418")}>
+        <cylinderGeometry args={[1.08, 1.1, 0.12, 20]} />
       </mesh>
       {[
-        ["#203a6a", 0.35, 0.2],
-        ["#6a1f2a", -0.3, -0.25],
-      ].map(([c, x, z], i) => (
-        <group key={i} position={[x as number, 0, z as number]} rotation={[0.08 * (i ? -1 : 1), 0, 0.1 * (i ? 1 : -1)]}>
-          <mesh position={[0, 4, 0]} material={toon(c as string)} castShadow>
-            <coneGeometry args={[0.55, 5.5, 8]} />
+        ["#203a6a", 0.4, 0.15, -0.06],
+        ["#6a1f2a", -0.35, -0.2, 0.07],
+      ].map(([c, x, z, tilt], i) => (
+        <group key={i} position={[x as number, 0.15, z as number]} rotation={[0, 0, tilt as number]}>
+          {/* Furled canopy: a slim cone on its ferrule, tied with a strap. */}
+          <mesh position={[0, 3.6, 0]} material={toon(c as string)} castShadow>
+            <cylinderGeometry args={[0.42, 0.08, 4.6, 10]} />
           </mesh>
-          <mesh position={[0, 7.2, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#3a2010")}>
-            <torusGeometry args={[0.35, 0.1, 6, 10, Math.PI]} />
+          <mesh position={[0, 4.6, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#141414")}>
+            <torusGeometry args={[0.36, 0.06, 5, 12]} />
+          </mesh>
+          <mesh position={[0, 6.4, 0]} material={toon("#3a2010")}>
+            <cylinderGeometry args={[0.09, 0.09, 1.4, 6]} />
+          </mesh>
+          {/* Crook handle. */}
+          <mesh position={[0.3, 7.1, 0]} rotation={[0, 0, 0]} material={toon("#3a2010")}>
+            <torusGeometry args={[0.3, 0.1, 6, 12, Math.PI]} />
           </mesh>
         </group>
       ))}

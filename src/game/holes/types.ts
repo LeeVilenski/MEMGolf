@@ -564,6 +564,12 @@ export interface HoleDef {
   scenery?: "town" | "ranch" | "mine" | "trail" | "graveyard";
   /** Pub course: which room this hole is in (defaults by hole number: 1-3 front, 4-6 bar, ...). Picks the room dressing. */
   pubArea?: PubArea;
+  /**
+   * Pub: pin the room round this hole instead of centring it (cx, cz: the
+   * room's centre), and/or open a doorway in the south wall (x: its centre
+   * along the wall, w and h its size) in place of the shut front door.
+   */
+  room?: { cx?: number; cz?: number; doorway?: { x: number; w: number; h: number } };
   /** Pub: played outside (the beer garden), under the sky, instead of inside the room. */
   outdoors?: boolean;
 }
