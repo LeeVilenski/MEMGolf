@@ -13,7 +13,7 @@ import { gameRefs } from "../refs";
 import { toon, toonMap } from "../materials";
 import { brassTexture, oakTexture } from "./textures";
 import { flapAngle } from "./rules";
-import { BallReturn, Cue, Dog, Pocket, PoolBall, Table } from "./GamesRoom";
+import { BallReturn, Cue, Dog, Pocket, PoolBall } from "./GamesRoom";
 import { RealTable } from "./RealTable";
 import { CORNER_KINDS, CornerPieceView } from "./corner/CornerPieces";
 import { Cobweb, Flap, Slick } from "./CellarPieces";
@@ -265,8 +265,6 @@ export function PubPieceView({ piece }: { piece: PubPiece }) {
       return <PoolBall piece={piece} />;
     case "cue":
       return <Cue piece={piece} />;
-    case "table":
-      return <Table piece={piece} />;
     case "realtable":
       return <RealTable piece={piece} />;
     case "dog":

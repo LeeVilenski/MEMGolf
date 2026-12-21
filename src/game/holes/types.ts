@@ -5,7 +5,7 @@
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
 import type { PubPiece } from "./pubTypes";
-export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, TablePiece, DogPiece, ChutePiece } from "./pubTypes";
+export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
