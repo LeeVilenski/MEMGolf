@@ -13,6 +13,13 @@ export interface NavField {
   distAt: (x: number, z: number) => number;
   /** A point a short way along the best route from (x, z) — used to pick an aim line. */
   lookAhead: (x: number, z: number, maxDist: number) => Vec3 | null;
+  /** The whole best route from (x, z) to the cup, cell by cell (x, z; y is 0), or [] if there is none. */
+  route: (x: number, z: number) => [number, number][];
+}
+
+export interface NavOptions {
+  /** Leave out the shortcuts that carry the ball (mine shafts, ride-on carts): the route on foot. */
+  noLinks?: boolean;
 }
 
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
@@ -23,7 +30,7 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
-export function buildNavField(hole: HoleDef): NavField {
+export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
   // Bounds
   let x1 = Infinity;
   let z1 = Infinity;
@@ -125,7 +132,7 @@ export function buildNavField(hole: HoleDef): NavField {
 
   // Shortcuts that teleport the ball: mine shafts, and ride-on carts.
   const links: { from: number; to: number; cost: number }[] = [];
-  for (const p of hole.pieces) {
+  for (const p of opts.noLinks ? [] : hole.pieces) {
     if (p.kind === "tunnel") {
       const a = nearestWalk(p.entrance[0], p.entrance[2]);
       const b = nearestWalk(p.exit[0] + p.exitDir[0] * 0.5, p.exit[2] + p.exitDir[1] * 0.5);
@@ -256,6 +263,33 @@ export function buildNavField(hole: HoleDef): NavField {
     return last;
   };
 
+  const route = (x: number, z: number) => {
+    let c = nearestWalk(x, z);
+    const out: [number, number][] = [];
+    if (c < 0 || !isFinite(dist[c])) return out;
+    for (let step = 0; step < 20000; step++) {
+      const i = c % nx;
+      const j = (c - i) / nx;
+      out.push([cx(i), cz(j)]);
+      if (dist[c] === 0) break;
+      let best = c;
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const a = i + di;
+          const b = j + dj;
+          if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+          const m = idx(a, b);
+          if (walk[m] && dist[m] < dist[best]) best = m;
+        }
+      // A shortcut's entrance: carry on from where it comes out.
+      const link = links.find((l) => l.from === c && dist[l.to] + l.cost <= dist[c] + 1e-4);
+      if (link && (best === c || dist[link.to] < dist[best])) best = link.to;
+      if (best === c) break;
+      c = best;
+    }
+    return out;
+  };
+
   const clearLine = (ax: number, az: number, bx: number, bz: number) => {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL * 0.5));
     for (let k = 1; k <= n; k++) {
@@ -265,5 +299,5 @@ export function buildNavField(hole: HoleDef): NavField {
     return true;
   };
 
-  return { distAt, lookAhead };
+  return { distAt, lookAhead, route };
 }

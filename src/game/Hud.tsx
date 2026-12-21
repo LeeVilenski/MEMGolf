@@ -371,6 +371,35 @@ function PowerTray() {
   );
 }
 
+/**
+ * The flyover at the start of a hole: the hole's name and par, over the view.
+ * A tap or a key (Space, Enter, Escape) skips it.
+ */
+function Flyover() {
+  const hole = useGame((s) => s.hole);
+  const endFlyover = useGame((s) => s.endFlyover);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        endFlyover();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [endFlyover]);
+  return (
+    <div className="flyover" onPointerDown={endFlyover} role="button" aria-label="Skip the flyover">
+      <div className="flyover-card">
+        <div className="flyover-hole">Hole {hole.number}</div>
+        <div className="flyover-name">{hole.name}</div>
+        <div className="flyover-par">Par {hole.par}</div>
+      </div>
+      <div className="flyover-skip">Tap to skip</div>
+    </div>
+  );
+}
+
 /** "Pass the phone" flash between turns: shows for a moment, then play carries on. */
 function Handover() {
   const player = useGame((s) => s.players[s.current]);
@@ -468,6 +497,7 @@ function PowerDial({ cap }: { cap: number }) {
   const phase = useGame((s) => s.phase);
   const cpu = useGame((s) => !!s.players[s.current]?.cpu);
   const overview = useGame((s) => s.overview);
+  const flyover = useGame((s) => s.flyover);
   const replaying = useGame((s) => s.replaying);
   const power = useGame((s) => s.power);
   const strokes = useGame((s) => s.balls[s.current]?.strokes ?? 0);
@@ -504,7 +534,7 @@ function PowerDial({ cap }: { cap: number }) {
     };
   }, []);
 
-  const canHold = !cpu && !overview && !replaying && (phase === "ready" || phase === "aiming");
+  const canHold = !cpu && !overview && !flyover && !replaying && (phase === "ready" || phase === "aiming");
   const aiming = phase === "aiming";
 
   /** The meter while held: up to full, back down, up again... */
@@ -607,6 +637,8 @@ function OptionsMenu() {
   const hasReplay = useGame((s) => s.replayId > 0);
   const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
   const toggleOverview = useGame((s) => s.toggleOverview);
+  const playFlyover = useGame((s) => s.playFlyover);
+  const flyover = useGame((s) => s.flyover);
   const restartHole = useGame((s) => s.restartHole);
   const setScorecard = useGame((s) => s.setScorecard);
   const setReplaying = useGame((s) => s.setReplaying);
@@ -619,7 +651,7 @@ function OptionsMenu() {
   useEffect(() => {
     if (phase === "aiming" || replaying) setOpen(false);
   }, [phase, replaying]);
-  if (replaying) return null;
+  if (replaying || flyover) return null;
 
   const canReplay = hasReplay && !cpuTurn && (phase === "ready" || phase === "holeDone");
   const pick = (fn: () => void) => () => {
@@ -653,6 +685,11 @@ function OptionsMenu() {
             <button role="menuitem" onClick={pick(toggleOverview)}>
               <span>🗺️</span> {overview ? "Back to ball" : "Overview"}
             </button>
+            {(phase === "ready" || phase === "holeDone") && !cpuTurn && (
+              <button role="menuitem" onClick={pick(playFlyover)}>
+                <span>🦅</span> Fly over the hole
+              </button>
+            )}
             <button role="menuitem" onClick={pick(() => setScorecard(true))}>
               <span>📋</span> Scorecard
             </button>
@@ -690,12 +727,13 @@ export default function Hud() {
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
+  const flyover = useGame((s) => s.flyover);
 
   if (phase === "menu") return <Menu />;
 
   return (
     <div className="hud">
-      <div className="hole-title">
+      <div className={`hole-title ${flyover ? "hidden" : ""}`}>
         <div className="hole-name">
           Hole {hole.number}: {hole.name}
         </div>
@@ -725,14 +763,14 @@ export default function Hud() {
           <span>🧊 FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
-      <PowerDial cap={frozen ? FREEZE_CAP : 1} />
+      {!flyover && <PowerDial cap={frozen ? FREEZE_CAP : 1} />}
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
           <StatusBadges player={0} />
         </div>
       )}
-      <PowerTray />
+      {!flyover && <PowerTray />}
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
@@ -741,7 +779,8 @@ export default function Hud() {
         </div>
       )}
 
-      {phase === "handover" && !showScorecard && <Handover />}
+      {phase === "handover" && !showScorecard && !flyover && <Handover />}
+      {flyover && !showScorecard && <Flyover />}
       {phase === "holeDone" && !showScorecard && !replaying && <HoleSummary />}
       {showScorecard && <Scorecard />}
     </div>

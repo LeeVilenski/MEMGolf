@@ -46,6 +46,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
 - **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
 - **Overview** flies up for a top-down look at the hole.
+- **Flyover:** each new hole opens with the camera flying the way the hole is meant to be played, tee to cup (from above outdoors; low along the course in the pub, where the furniture towers over it), then up over the whole hole and down behind the ball. Tap, or press Space, Enter or Esc, to skip it; *Fly over the hole* in the ☰ menu plays it again. Restarting a hole skips it, as does `?flyover=0` (for tests). The route is the way round on foot (the computer player's distance map, with no rides down mine shafts or in carts and narrow planks counted the long way round), so it shows the hole rather than the hole-in-one; a hole can set its own with `flyover` waypoints.
 
 ## Plan
 

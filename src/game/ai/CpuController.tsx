@@ -111,6 +111,11 @@ export default function CpuController() {
       return;
     }
     if (g.phase !== "ready" && g.phase !== "aiming") return;
+    // Wait for the flyover (then let the camera arrive, below).
+    if (g.flyover) {
+      s.t = 0;
+      return;
+    }
     // Rewound mid-roll: it's our shot again, so start over.
     if (s.stage === "shot" && s.rolled && g.phase === "ready") {
       s.stage = "settle";
