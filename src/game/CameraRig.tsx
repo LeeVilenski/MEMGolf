@@ -122,6 +122,35 @@ function flyPose(r: FlyRoute, h: { height: number; back: number }, s: number, ca
 /** The point the flyover is over right now (or null): SeeThrough fades whatever stands between it and the camera. */
 let flyFocus: THREE.Vector3 | null = null;
 
+/**
+ * Following a rolling ball. It swings round behind the ball's direction of travel
+ * (slowly, and only once it's been going a moment, so short putts don't spin the
+ * view), looks ahead of it and pulls back as it speeds up, and near the cup frames
+ * the ball and the cup together, looking along the line between them.
+ */
+const FOLLOW = {
+  /** Seconds of rolling before it starts to swing round, and how fast it turns (per second, at speed). */
+  swingAfter: 0.5,
+  swingRate: 1.1,
+  /** Speeds (m/s) below which it doesn't swing, and at which it swings at full rate. */
+  swingMin: 0.6,
+  swingFull: 2.5,
+  /** Look ahead along the ball's travel: this many seconds of it, up to this far (m). */
+  leadTime: 0.35,
+  leadMax: 2.2,
+  /** Pull back with speed: this much farther and higher per m/s, up to these limits (m). */
+  backPerSpeed: 0.45,
+  backMax: 3.5,
+  upPerSpeed: 0.3,
+  upMax: 2.2,
+  /** Near the cup (within this, m, and no faster than this, m/s): frame the ball and the cup. */
+  cupNear: 4.5,
+  cupSpeed: 4.5,
+};
+
+/** The angle from a to b, the short way round (rad). */
+const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
 const smoothstep = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 /** How long after the player last touched the camera we leave it alone at the start of a turn. */
@@ -210,6 +239,13 @@ export default function CameraRig() {
   const goalCam = useMemo(() => new THREE.Vector3(), []);
   const goalTarget = useMemo(() => new THREE.Vector3(), []);
   const fwd = useMemo(() => new THREE.Vector3(), []);
+  /**
+   * Following the rolling ball: how long it's rolled, where it was last frame, its
+   * smoothed velocity, the camera's distance and height when the putt began (the
+   * player's own zoom, which the speed pull-back is added to), and how much the
+   * cup framing has taken over (0–1).
+   */
+  const follow = useRef({ turn: -1, seen: 0, t: 0, prev: new THREE.Vector3(), vel: new THREE.Vector3(), dist: 0, height: 0, cup: 0 });
   const scene = useThree((s) => s.scene);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
@@ -463,9 +499,66 @@ export default function CameraRig() {
       camera.position.lerp(goalCam, k);
       controls.target.lerp(ballPos, k);
     } else if (g.phase === "rolling") {
-      delta.copy(ballPos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
+      const fo = follow.current;
+      const off = camera.position.clone().sub(controls.target);
+      const now = performance.now() / 1000;
+      if (fo.turn !== g.turnId || now - fo.seen > 0.4) {
+        // A new putt: start from the view the player lined it up with.
+        fo.turn = g.turnId;
+        fo.t = 0;
+        fo.prev.copy(ballPos);
+        fo.vel.set(0, 0, 0);
+        fo.dist = Math.max(2.5, Math.hypot(off.x, off.z));
+        fo.height = Math.max(1.2, off.y);
+        fo.cup = 0;
+      }
+      fo.seen = now;
+      fo.t += dt;
+      // The ball's velocity from its movement (works on rides too); a jump (a mine
+      // shaft) isn't movement.
+      const step = ballPos.clone().sub(fo.prev);
+      fo.prev.copy(ballPos);
+      if (dt > 0 && step.length() < 2) fo.vel.lerp(step.divideScalar(dt), 1 - Math.exp(-dt * 6));
+      const speed = Math.hypot(fo.vel.x, fo.vel.z);
+
+      // Near the cup and slowing: frame the ball and the cup together.
+      const cx = hole.cup[0] - ballPos.x;
+      const cz = hole.cup[2] - ballPos.z;
+      const cupD = Math.hypot(cx, cz);
+      const cupWant = cupD < FOLLOW.cupNear && speed < FOLLOW.cupSpeed && Math.abs(hole.cup[1] - ballPos.y) < 1.5 ? smoothstep(1.2 - cupD / FOLLOW.cupNear) : 0;
+      fo.cup += (cupWant - fo.cup) * (1 - Math.exp(-dt * 2.5));
+
+      // What to look at: ahead of the ball, and (near the cup) toward the cup.
+      const lead = Math.min(FOLLOW.leadMax, speed * FOLLOW.leadTime);
+      const vx = speed > 1e-3 ? fo.vel.x / speed : 0;
+      const vz = speed > 1e-3 ? fo.vel.z / speed : 0;
+      goalTarget.set(ballPos.x + vx * lead, ballPos.y, ballPos.z + vz * lead);
+      goalTarget.x += (ballPos.x + cx * 0.5 - goalTarget.x) * fo.cup;
+      goalTarget.z += (ballPos.z + cz * 0.5 - goalTarget.z) * fo.cup;
+      goalTarget.y += (Math.min(ballPos.y, hole.cup[1]) - goalTarget.y) * fo.cup;
+      delta.copy(goalTarget).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 4));
       controls.target.add(delta);
-      camera.position.add(delta);
+
+      // Where to look from: the player's angle, swung round behind the ball, or
+      // (near the cup) behind the ball looking at the cup.
+      let yaw = Math.atan2(off.x, off.z);
+      if (!handsOn()) {
+        if (fo.t > FOLLOW.swingAfter && speed > FOLLOW.swingMin) {
+          const w = Math.min(1, (speed - FOLLOW.swingMin) / (FOLLOW.swingFull - FOLLOW.swingMin));
+          yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * FOLLOW.swingRate * w)) * (1 - fo.cup);
+        }
+        if (fo.cup > 0.01 && cupD > 0.05) yaw += angleTo(yaw, Math.atan2(-cx, -cz)) * (1 - Math.exp(-dt * 2.2 * fo.cup));
+        // Farther and higher with speed; near the cup, far enough back to see both, and lower.
+        const fast = Math.min(FOLLOW.backMax, speed * FOLLOW.backPerSpeed);
+        const wantDist = fo.dist + fast * (1 - fo.cup) + fo.cup * Math.max(0, cupD * 0.6 + 1.5 - fo.dist * 0.4);
+        const wantUp = fo.height + Math.min(FOLLOW.upMax, speed * FOLLOW.upPerSpeed) * (1 - fo.cup) - fo.cup * fo.height * 0.25;
+        const nowDist = Math.hypot(off.x, off.z);
+        const k = 1 - Math.exp(-dt * 1.6);
+        const dist = nowDist + (wantDist - nowDist) * k;
+        const up = Math.max(1.1, off.y + (wantUp - off.y) * k);
+        off.set(Math.sin(yaw) * dist, up, Math.cos(yaw) * dist);
+      }
+      camera.position.copy(controls.target).add(off);
     } else if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
       // Lining up a shot: however the player turns the view, it turns about the
       // ball. The point it orbits is kept just ahead of the ball along the line
