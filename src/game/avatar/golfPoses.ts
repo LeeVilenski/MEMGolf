@@ -23,7 +23,9 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const hop = (t: number, a: number, b: number, h: number) => (t > a && t < b ? Math.sin(((t - a) / (b - a)) * Math.PI) * h : 0);
 
 /** The putter: from the middle of the lower hand's grip to the middle of its head, and above the lower hand to the end of the grip (m). */
-export const PUTTER = { low: 0.76, top: 0.2, head: 0.13 };
+export const PUTTER = { low: 0.73, top: 0.2, head: 0.13 };
+/** How far up the grip the top hand holds, above the bottom hand (m). */
+const GRIP_GAP = 0.09;
 /** Where the ball sits at address, in front of the feet (m). */
 export const BALL_AT = { x: 0, z: -0.52 };
 
@@ -57,7 +59,7 @@ export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null
   const head0 = V(BALL_AT.x + ballR + 0.05, 0.03, BALL_AT.z);
   const sole = V(0, -0.006, 0);
   const shaftEnd = head0.clone().add(sole);
-  const grip0 = V(BALL_AT.x - 0.02, 0, -0.3);
+  const grip0 = V(BALL_AT.x - 0.05, 0, -0.3);
   // Put the grip up the shaft, PUTTER.low from the head (keeping its x and z).
   const dxz = Math.hypot(shaftEnd.x - grip0.x, shaftEnd.z - grip0.z);
   grip0.y = shaftEnd.y + Math.sqrt(Math.max(0.01, PUTTER.low * PUTTER.low - dxz * dxz));
@@ -78,7 +80,7 @@ export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null
     side: -swing * 0.22,
     feet: [STANCE[0].clone(), STANCE[1].clone()],
     bat: { at: grip, q: putterQ(down) },
-    free: { grip: grip.clone().addScaledVector(down, -0.095), down },
+    free: { above: GRIP_GAP },
     gaze,
   };
 }

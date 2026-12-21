@@ -189,3 +189,54 @@ export function batGrip() {
   const wrist = HELD.clone().applyQuaternion(rotation).negate();
   return { rotation, wrist };
 }
+
+/**
+ * MEMGolf: holding a golf club. All four fingers wrapped tight round the grip, the thumb
+ * lying along the grip, pointing down the shaft (toward the club head).
+ */
+export const GOLF: HandPose = {
+  // Curls fitted round the grip lying diagonally across the fingers (GOLF_GRIP's slant).
+  fingers: [
+    [0.17, 0.96, 0.93],
+    [0.41, 1.52, 0.71],
+    [0.66, 1.51, 0.63],
+    [0.79, 1.06, 0.77],
+  ],
+  splay: [-0.14, -0.18, -0.22, -0.26],
+  thumb: [
+    [0.15, 0.75, 0.62],
+    [0.55, 0.78, 0.18],
+  ],
+}
+
+/** How the two hands sit on a golf club: see golfGrips. */
+export interface GolfGripTune {
+  /** Each hand: how far the grip runs along the fingers rather than across them (rad), and its turn about the shaft (rad). */
+  low: { slant: number; roll: number };
+  up: { slant: number; roll: number };
+}
+export const GOLF_GRIP: GolfGripTune = {
+  low: { slant: 0.6, roll: 0.5 },
+  up: { slant: 0.6, roll: 3.35 },
+};
+
+/**
+ * MEMGolf: how each hand holds a golf club, in the club's frame (x across, y down the shaft
+ * toward the head, z the face's direction, toward the target): `rotation` turns the hand
+ * frame into the club's, `wrist` is where the wrist is (from the middle of that hand's
+ * hold). Both are for right hands: the lower (trail) hand as it is, the upper (lead) hand
+ * mirrored across the club's x, as body.ts builds it.
+ *
+ * The grip runs diagonally across the fingers, from the heel of the hand to the index
+ * finger, so the thumb's side of the hand is the lower one; then each hand is turned about
+ * the shaft: the trail palm toward the target, the lead palm away from it.
+ */
+export function golfGrips(t: GolfGripTune = GOLF_GRIP) {
+  const one = (h: { slant: number; roll: number }) => {
+    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.roll);
+    rotation.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2 - h.slant));
+    const wrist = HELD.clone().applyQuaternion(rotation).negate();
+    return { rotation, wrist };
+  };
+  return { low: one(t.low), up: one(t.up) };
+}

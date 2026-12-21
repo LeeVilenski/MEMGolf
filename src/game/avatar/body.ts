@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { heightUVs, paint, type Fabric } from './fabric';
 import { CASTER_R, FORE, HIP, SEAT_DROP, SHOULDER_Y, THIGH, SHIN, UPPER, WHEEL_R, torsoHalfDepth, torsoHalfWidth } from './dimensions';
-import { GRIP, HELD as HELD_IN_HAND, HOLD, RELAXED, batGrip, handGeometry } from './hand';
+import { GOLF, GRIP, HELD as HELD_IN_HAND, HOLD, RELAXED, batGrip, golfGrips, handGeometry } from './hand';
 import { dressHead } from './head';
 import { trainer, tube, type Ring } from './shapes';
 import { blend, smoothstep } from './skin';
@@ -161,6 +161,11 @@ const NECK: Ring[] = [
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+/** The free hand hanging (a right hand's frame in the free arm's hand joint): fingers down (−y), palm inward (−x), thumb forward (−z). */
+export const FREE_HANGING = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0)),
+);
 
 /** Which colours of a look are skin, hair and clothes (they get their own kinds of material). */
 export interface Palette {
@@ -501,26 +506,35 @@ export function dressBody(rig: AvatarRig, look: Look, fabric: Fabric | undefined
 
   // ---- hands
   const s = rig.batHand;
+  const fs = -s;
   // Racket hand: built round the handle in the bat's frame (the hand joint's frame),
-  // mirrored across the bat for a left hand.
-  const grip = batGrip();
+  // mirrored across the bat for a left hand. MEMGolf: with golfGrip, both hands are built
+  // round a golf club's grip this way, each joint's frame the club's (golfGrips in hand.ts).
+  const golf = look.golfGrip ? golfGrips() : null;
+  const grip = golf ? golf.low : batGrip();
   const gripFrame = new THREE.Group();
   gripFrame.name = 'grip';
   gripFrame.position.set(-s * grip.wrist.x, -grip.wrist.y, -grip.wrist.z); // the middle of the handle
   gripFrame.scale.x = s;
-  const batHand = new THREE.Mesh(handGeometry(GRIP), mat(look.skin));
+  const batHand = new THREE.Mesh(handGeometry(golf ? GOLF : GRIP), mat(look.skin));
   batHand.position.copy(grip.wrist);
   batHand.quaternion.copy(grip.rotation);
   gripFrame.add(batHand);
   rig.arm.hand.add(gripFrame);
   // Free hand: hanging loose (or round a bottle), palm to the thigh, thumb forward. Built
   // for a right hand on the right; mirrored for the left.
-  const fs = -s;
   const freeFrame = new THREE.Group();
   freeFrame.scale.x = fs;
-  const freeHand = new THREE.Mesh(handGeometry(look.bottle !== undefined || look.freeGrip ? HOLD : RELAXED), mat(look.skin));
-  // Hand frame → arm: fingers down (−y), palm inward (−x), thumb forward (−z).
-  freeHand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0)));
+  const freeHand = new THREE.Mesh(handGeometry(golf ? GOLF : look.bottle !== undefined ? HOLD : RELAXED), mat(look.skin));
+  if (golf) {
+    // On the club's grip: the joint's frame is the club's (see above).
+    freeFrame.position.set(-fs * golf.up.wrist.x, -golf.up.wrist.y, -golf.up.wrist.z);
+    freeHand.position.copy(golf.up.wrist);
+    freeHand.quaternion.copy(golf.up.rotation);
+  } else {
+    // Hand frame → arm: fingers down (−y), palm inward (−x), thumb forward (−z).
+    freeHand.quaternion.copy(FREE_HANGING);
+  }
   freeFrame.add(freeHand);
   rig.free.hand.add(freeFrame);
   if (look.bottle !== undefined) {

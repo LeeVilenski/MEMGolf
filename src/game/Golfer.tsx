@@ -8,7 +8,7 @@ import { gameRefs } from "./refs";
 import { BALL_RADIUS } from "./constants";
 import { buildGolfer } from "./avatar/golfer";
 import { address, BALL_AT, CELEBRATIONS, pickCelebration, PUTTER, type CelebrationName } from "./avatar/golfPoses";
-import { batGrip } from "./avatar/hand";
+import { golfGrips } from "./avatar/hand";
 import { toon } from "./materials";
 
 /**
@@ -62,7 +62,7 @@ function toToon(m: THREE.Material): THREE.Material {
 /** A putter in the bat hand's frame: grip, shaft and a blade head. */
 function makePutter(batHand: 1 | -1) {
   const g = new THREE.Group();
-  const grip = batGrip();
+  const grip = golfGrips().low;
   // The middle of the lower hand's grip, in the hand joint's frame (as body.ts places the hand round a bat's handle).
   g.position.set(-batHand * grip.wrist.x, -grip.wrist.y, -grip.wrist.z);
   const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.8, metalness: metal });
@@ -113,6 +113,10 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     putter.traverse((o) => (o as THREE.Mesh).isMesh && own.push((o as THREE.Mesh).material as THREE.Material));
     return { ...g, dispose: () => own.forEach((m) => m.dispose()) };
   }, [look]);
+  // Test hook: the golfer's avatar and rig, for tests that look at the joints.
+  useEffect(() => {
+    (window as unknown as { __golfer?: unknown }).__golfer = golfer;
+  }, [golfer]);
   useEffect(
     () => () => {
       golfer.avatar.dispose();
@@ -231,17 +235,21 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     }
     if (rate > 0) a.angle += (target - a.angle) * (1 - Math.exp(-dt * rate));
 
-    // Test hook: window.__golferPose = { swing } holds the stroke at an angle, { routine, t } a celebration at a moment.
-    const hold = (window as unknown as { __golferPose?: { swing?: number; routine?: CelebrationName; t?: number } }).__golferPose;
+    // Test hook: window.__golferPose = { swing } holds the stroke at an angle, { routine, t } a celebration at a moment,
+    // { heading } the way the golfer faces (rad; window.__golferHeading reads it back).
+    const w = window as unknown as { __golferPose?: { swing?: number; routine?: CelebrationName; t?: number; heading?: number }; __golferHeading?: number };
+    const hold = w.__golferPose;
     if (hold?.swing !== undefined) a.angle = hold.swing;
+    if (hold?.heading !== undefined) a.heading = hold.heading;
     if (hold?.routine) {
       a.mode = "celebrate";
       a.routine = hold.routine;
       a.timer = (hold.t ?? 0) - dt;
       a.appear = 1;
       a.anchored.set(g.hole.cup[0], g.hole.cup[1], g.hole.cup[2]);
-      a.heading = Math.atan2(camera.position.x - g.hole.cup[0], camera.position.z - g.hole.cup[2]);
+      a.heading = hold.heading ?? Math.atan2(camera.position.x - g.hole.cup[0], camera.position.z - g.hole.cup[2]);
     }
+    if (hold) w.__golferHeading = a.heading;
 
     // --- Pose ---
     const celebrating = a.mode === "celebrate";

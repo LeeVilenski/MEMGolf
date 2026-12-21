@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { AvatarRig, type ArmJoints, type RigOptions } from './rig';
 import { FORE, HIP, SEAT_DROP, SHIN, SHOULDER_Y, THIGH, UPPER } from './dimensions';
-import { HELD, batGrip } from './hand';
+import { golfGrips } from './hand';
+import { FREE_HANGING } from './body';
 
 /**
  * MEMGolf: the table tennis characters' skeleton posed for golf. Not part of the cue sports
@@ -15,8 +16,6 @@ import { HELD, batGrip } from './hand';
  * right hand at +x, so the target of a putt is at −x) and mirrored for a left-hander.
  */
 
-/** Where the wrist is in the bat's (here the putter's) frame, for a right hand (hand.ts). */
-const WRIST_IN_BAT = batGrip().wrist;
 /** Ankle height above the floor when standing (m). */
 const ANKLE_Y = HIP - THIGH - SHIN;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -29,10 +28,9 @@ export interface FreeAngles {
   z: number;
   elbow: number;
 }
-/** The free hand on the putter's grip: where (the middle of the hand's hold) and which way the shaft runs down. */
+/** The free hand on the putter's grip, this far up the shaft from the bat hand (m). */
 export interface FreeOnGrip {
-  grip: THREE.Vector3;
-  down: THREE.Vector3;
+  above: number;
 }
 
 export interface Puppet {
@@ -61,9 +59,17 @@ export interface Puppet {
 const mirrorQ = (q: THREE.Quaternion) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
 
 export class GolfRig extends AvatarRig {
+  /** How the hands hold the club (hand.ts). */
+  private grips = golfGrips();
+  /** The free hand's turn in its joint when posed by angles: hanging, as body.ts builds a free hand. */
+  private hanging: THREE.Quaternion;
+
   constructor(o: RigOptions) {
     super(o);
     this.relaxed = true;
+    // The free hand is built round the club, its joint's frame the club's (mirrored for a left hand).
+    const h = FREE_HANGING.clone().multiply(this.grips.up.rotation.clone().invert());
+    this.hanging = this.batHand > 0 ? mirrorQ(h) : h;
   }
 
   /** Put the joints in a pose (see Puppet). dt: seconds since the last pose (for the gaze springs). */
@@ -101,7 +107,8 @@ export class GolfRig extends AvatarRig {
     const groupQ = this.group.getWorldQuaternion(new THREE.Quaternion());
     const batQ = s > 0 ? p.bat.q.clone() : mirrorQ(p.bat.q);
     const at = m(p.bat.at);
-    const wrist = new THREE.Vector3(s * WRIST_IN_BAT.x, WRIST_IN_BAT.y, WRIST_IN_BAT.z).applyQuaternion(batQ).add(at);
+    const low = this.grips.low.wrist;
+    const wrist = new THREE.Vector3(s * low.x, low.y, low.z).applyQuaternion(batQ).add(at);
     // Elbows bend back and out (toward the hips), as in a putting stroke.
     this.reach(this.arm, s, wrist, 1, new THREE.Vector3(s * 0.6, -0.2, 1));
     this.arm.fore.updateWorldMatrix(true, false);
@@ -109,31 +116,25 @@ export class GolfRig extends AvatarRig {
     this.arm.hand.quaternion.copy(foreQ.invert().multiply(groupQ).multiply(batQ));
     this.shapeArm();
 
-    // The free arm: on the grip, or posed.
+    // The free arm: on the grip above the bat hand (its joint's frame the club's too), or posed.
     const fs = -s;
     const fr = this.free;
-    if ('grip' in p.free) {
-      const down = m(p.free.down).normalize();
-      // The hand's frame (the free hand hangs from its joint: see body.ts): the thumb (−z)
-      // down the shaft, the palm toward +x·s... which works out as the joint's x along +x.
-      const Z = down.clone().negate();
-      const X = new THREE.Vector3(1, 0, 0).addScaledVector(Z, -Z.x).normalize();
-      const Y = new THREE.Vector3().crossVectors(Z, X);
-      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-      // Where the hand holds things (hand.ts HELD), in the joint's frame.
-      const held = new THREE.Vector3(fs * -HELD.z, -HELD.y, -HELD.x);
-      const w = m(p.free.grip).sub(held.applyQuaternion(q));
-      this.reach(fr, fs, w, -1, new THREE.Vector3(fs * 0.6, -0.2, 1));
+    if ('above' in p.free) {
+      const down = new THREE.Vector3(0, 1, 0).applyQuaternion(batQ);
+      const up = this.grips.up.wrist;
+      const w = new THREE.Vector3(fs * up.x, up.y, up.z).applyQuaternion(batQ).add(at).addScaledVector(down, -p.free.above);
+      // The lead elbow points out toward the target, so the forearm comes down onto the grip.
+      this.reach(fr, fs, w, -1, new THREE.Vector3(fs, 0, -0.2));
       fr.fore.updateWorldMatrix(true, false);
       const fq = fr.fore.getWorldQuaternion(new THREE.Quaternion());
-      fr.hand.quaternion.copy(fq.invert().multiply(groupQ).multiply(q));
+      fr.hand.quaternion.copy(fq.invert().multiply(groupQ).multiply(batQ));
     } else {
       fr.upper.position.set(fs * this.shoulderX, SHOULDER_Y, 0);
       fr.upper.rotation.set(p.free.x, 0, fs * p.free.z, 'XYZ');
       fr.fore.position.set(0, -UPPER, 0);
       fr.fore.rotation.set(p.free.elbow, 0, 0);
       fr.hand.position.set(0, -FORE, 0);
-      fr.hand.quaternion.identity();
+      fr.hand.quaternion.copy(this.hanging);
     }
     this.shareTwist(fr);
   }

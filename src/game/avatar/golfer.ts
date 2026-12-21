@@ -46,13 +46,13 @@ export function customLook(c: GolferColours): Look {
     shoes: hex(c.shoes),
     hairStyle: HAIRCUTS[c.hairStyle],
     face: { mouth: 'smile', cheeks: 0xe79a8a },
-    freeGrip: true,
+    golfGrip: true,
   };
 }
 
 /** Who to build for a look: the character, or the player's own look. */
 export function golferWho(c: GolferColours): Who {
-  if (c.character && LOOKS[c.character]) return { look: { ...LOOKS[c.character], freeGrip: true, bottle: undefined }, leftHanded: STYLES[c.character].leftHanded };
+  if (c.character && LOOKS[c.character]) return { look: { ...LOOKS[c.character], golfGrip: true, bottle: undefined }, leftHanded: STYLES[c.character].leftHanded };
   return { look: customLook(c) };
 }
 

@@ -87,7 +87,7 @@ export interface Look {
   /** How the hair is cut (short and close by default). */
   hairStyle?: HairStyle;
   /** MEMGolf: the free hand is built wrapped round something (the putter's grip), like round a bottle. */
-  freeGrip?: boolean;
+  golfGrip?: boolean;
 }
 
 export const LOOKS: Record<StyleId, Look> = {

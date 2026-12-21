@@ -17,14 +17,19 @@ additions for golf, each marked MEMGolf:
 - `index.ts`: `Avatar` takes a look as well as a character (the golf game's own
   players), and a rig to build on (the golf rig). `posed()` updates the joints and
   foot shadows after posing the rig directly.
-- `looks.ts`, `body.ts`: `freeGrip` builds the free hand wrapped round something
-  (the putter's grip), as it is round Ed's bottle.
+- `looks.ts`, `body.ts`: `golfGrip` builds both hands round a golf club's grip,
+  each hand joint's frame the club's (as the bat hand's is the bat's).
+- `hand.ts`: a `GOLF` hand pose (all four fingers wrapped round the grip, the thumb
+  down the shaft) and `golfGrips()`: where each hand sits on the grip. The grip runs
+  diagonally across the fingers, index finger lowest; the trail palm faces the
+  target and the lead hand's back does, each turned a little forward so the wrists
+  aren't bent too far.
 
 New for golf:
 
 - `golfRig.ts`: `GolfRig`, the same skeleton given a whole pose each frame: knees and
   hips, the upper body's lean and twist, the feet, the gaze, the bat hand on the
-  putter and the free hand on its grip (or posed). Poses are written for a
+  putter and the free hand on its grip above it (or posed, a loose fist). Poses are written for a
   right-hander and mirrored for a left-hander.
 - `golfPoses.ts`: the putting stance and stroke (a pendulum from the shoulders; side-on
   in a wheelchair), and the celebrations, picked by the score: a leap and spin for a
