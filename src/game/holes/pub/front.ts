@@ -34,6 +34,8 @@ export function armchairLegs(cx: number, cz: number, rotation: number, scale: nu
 }
 
 // ---------------------------------------------------------------- 1
+/** Where the pub's front wall (with the street door) stands behind hole 1's tee. */
+export const FRONT_WALL_Z = 8.8;
 /** Armchairs and stands on hole 1 to 3, for the dressing (kept with the holes so they never drift apart). */
 export const FRONT_PROPS = {
   hole1: { umbrella: [-3.6, 0, 3.0] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
@@ -62,6 +64,9 @@ function wipeYourFeet(): HoleDef {
     cup,
     teeAim: [3.9, 0, -0.5],
     wallStyle: "oak",
+    // You tee off on the front step, just inside the pub's real front wall:
+    // the room is pinned to it, with the street door open behind you.
+    room: { cx: 0, cz: FRONT_WALL_Z - 74, doorway: { x: 0, w: 18.8, h: 14 } },
     shortcutHint: "The cat flap is dead in line with the cup: wait for the draught to blow it open, then putt firmly",
     parSign: { at: [-4, 0, 7.2], rotation: 0.35 },
     // The front step drops away to the lane: off the back of it is out of bounds.
@@ -209,8 +214,8 @@ function theSettle(): HoleDef {
   const cup: Vec3 = [2.7, SEAT, -5.6];
   // The footstool at the left end: a ramp up onto the seat.
   const stool = ramp([-3.45, 0, 1.5], [-3.45, SEAT, -1.65], 1.7);
-  // The big horse brass low on the right-hand panelling: hit it firmly and it
-  // pops the ball up and back onto the seat.
+  // The black cat sat by the right-hand skirting: roll it into her paws
+  // firmly and she bats it up and back onto the seat.
   const brass: PopperPiece = {
     kind: "popper",
     at: [5.0, 0, 2.4],
@@ -220,7 +225,7 @@ function theSettle(): HoleDef {
     gain: 0.88,
     loft: 0.72,
     minSpeed: 2.2,
-    style: "brass",
+    style: "cat",
   };
   const pint = FRONT_PROPS.hole3.pint;
   return {
@@ -228,12 +233,12 @@ function theSettle(): HoleDef {
     course,
     number: 3,
     name: "The Settle",
-    par: 3,
+    par: 2,
     tee,
     cup,
     teeAim: [-2, 0, -3],
     wallStyle: "oak",
-    shortcutHint: "Hit the brass spring box on the right firmly in the middle: it throws you up the way the floor arrows point, onto the window seat. Too hard and you clear the cushions",
+    shortcutHint: "Roll it firmly into the paws of the black cat sat by the skirting on the right: she bats it up onto the window seat, the way she's looking. Too hard and it clears the cushions",
     parSign: { at: [-6.6, 0, 6.6], rotation: 0.5 },
     // The gap between the back of the cushions and the window.
     pits: [

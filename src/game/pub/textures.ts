@@ -178,6 +178,59 @@ export function brassTexture() {
   });
 }
 
+/** The polished top of a brass kerb fender: bright down the middle, darker at the rolled edges (u runs across it). */
+export function fenderTopTexture() {
+  return canvasTexture("pub:fender-top", 64, 16, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, "#7a5414");
+    g.addColorStop(0.18, "#c99a34");
+    g.addColorStop(0.45, "#fff1b8");
+    g.addColorStop(0.55, "#f3d27a");
+    g.addColorStop(0.82, "#c99a34");
+    g.addColorStop(1, "#7a5414");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 16);
+    // Faint polishing marks.
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    for (let i = 0; i < 6; i++) ctx.fillRect(8 + i * 9, 0, 1, 16);
+  });
+}
+
+/**
+ * The pierced front of a brass fender: a solid top band and foot, with a row
+ * of arches and roundels cut through between (transparent: use alphaTest).
+ * One repeat per unit along the fender, v from the floor (0) up (1).
+ */
+export function fretworkTexture() {
+  return canvasTexture("pub:fretwork", 128, 128, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, "#fff0b0");
+    g.addColorStop(0.15, "#d6a83e");
+    g.addColorStop(0.6, "#a8781e");
+    g.addColorStop(1, "#d6a83e");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.globalCompositeOperation = "destination-out";
+    // Arches.
+    for (const x of [32, 96]) {
+      ctx.beginPath();
+      ctx.moveTo(x - 18, 100);
+      ctx.lineTo(x - 18, 60);
+      ctx.arc(x, 60, 18, Math.PI, 0);
+      ctx.lineTo(x + 18, 100);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Roundels between them, and half ones at the seams.
+    for (const x of [0, 64, 128]) {
+      ctx.beginPath();
+      ctx.arc(x, 66, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  });
+}
+
 /** Spilt beer: amber puddle with froth at the edges. */
 export function slickTexture() {
   return canvasTexture("pub:slick", 64, 64, (ctx) => {

@@ -11,7 +11,7 @@ import { canvasTexture, repeated } from "../../textures";
 import { Armchair, Cat, Chalkboard, CoatStand, HideInOverview, HorseBrass, LogBasket, Pint, SnoozingRegular, UmbrellaStand } from "../Props";
 import { Fire, LeadedWindow } from "../PubRoom";
 import { brassTexture, flagstoneTexture, oakTexture, wainscotTexture } from "../textures";
-import { FRONT_PROPS } from "../../holes/pub/front";
+import { FRONT_PROPS, FRONT_WALL_Z } from "../../holes/pub/front";
 import { DESERT_Y } from "../../constants";
 
 /** A tall panelled partition (local: runs along x from 0 to len, faces +z). */
@@ -103,6 +103,7 @@ function villageView() {
 
 /** Bright daylight outside the front door: the lane, a low wall and the pub sign swinging. */
 function Outside() {
+  const W = FRONT_WALL_Z;
   const sky = useMemo(() => new THREE.MeshBasicMaterial({ map: villageView(), fog: false }), []);
   const cobbles = useMemo(() => {
     // Worn, rain-darkened setts: the lane shouldn't glare like a white slab behind the tee.
@@ -111,31 +112,34 @@ function Outside() {
   const verge = useMemo(() => toon("#4f7f3a"), []);
   return (
     <group>
-      {/* The lane below the step. */}
-      <mesh position={[0, DESERT_Y + 0.01, 10.7]} rotation={[-Math.PI / 2, 0, 0]} material={cobbles} receiveShadow>
-        <planeGeometry args={[16, 4.6]} />
+      {/* The lane outside, below the step and beyond the front wall. */}
+      <mesh position={[0, DESERT_Y + 0.01, W + 3.6]} rotation={[-Math.PI / 2, 0, 0]} material={cobbles} receiveShadow>
+        <planeGeometry args={[30, 8]} />
       </mesh>
-      {/* The grass verge on the far side of the lane, under the doorway. */}
-      <mesh position={[0, DESERT_Y + 0.02, 12.6]} rotation={[-Math.PI / 2, 0, 0]} material={verge} receiveShadow>
-        <planeGeometry args={[16, 1.2]} />
+      {/* The grass verge across the lane. */}
+      <mesh position={[0, DESERT_Y + 0.02, W + 7.9]} rotation={[-Math.PI / 2, 0, 0]} material={verge} receiveShadow>
+        <planeGeometry args={[40, 2]} />
       </mesh>
-      {/* The doorway out to the street, blazing with lunchtime light. */}
-      <mesh position={[0, 6, 14.6]} rotation={[0, Math.PI, 0]} material={sky}>
-        <planeGeometry args={[18, 14]} />
+      {/* The village green beyond, seen only through the open street door. */}
+      <mesh position={[0, 8, W + 9]} rotation={[0, Math.PI, 0]} material={sky}>
+        <planeGeometry args={[44, 26]} />
       </mesh>
-      <HideInOverview>
-      {/* Door frame, and the front door itself swung open against the wall. */}
+      {/* The door frame in the front wall, and the street door swung back inside against it. */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 9.4, 7, 13.2]} material={toon("#24130a")} castShadow>
-          <boxGeometry args={[1.2, 14, 1.2]} />
+        <mesh key={s} position={[s * 9.7, 7, W]} material={toon("#24130a")} castShadow>
+          <boxGeometry args={[0.8, 14.8, 1.4]} />
         </mesh>
       ))}
-      <mesh position={[0, 14.4, 13.2]} material={toon("#24130a")}>
-        <boxGeometry args={[20, 1.4, 1.4]} />
+      <mesh position={[0, 14.4, W]} material={toon("#24130a")}>
+        <boxGeometry args={[20.2, 1.4, 1.4]} />
       </mesh>
-      <mesh position={[-9.6, 6.6, 9.6]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
-        <boxGeometry args={[7, 13, 0.5]} />
-      </mesh>
+      <HideInOverview>
+        <mesh position={[-13.6, 6.8, W - 0.6]} material={toonMap(oakTexture())} castShadow>
+          <boxGeometry args={[7.6, 13.4, 0.5]} />
+        </mesh>
+        <mesh position={[-10.6, 6.6, W - 1]} material={toon("#d6a83e")}>
+          <sphereGeometry args={[0.35, 10, 8]} />
+        </mesh>
       </HideInOverview>
       {/* A muddy welly and a boot scraper by the step. */}
       <group position={[4.4, 0, 6.2]} rotation={[0, -0.5, 0]}>
@@ -162,8 +166,8 @@ function Outside() {
       {/* The chalkboard on the step. */}
       <Chalkboard at={[-6.8, 0, 3]} rotation={0.6} text={"SUNDAY\nROAST\n£12"} scale={1.6} />
       {/* Hanging baskets either side of the door. */}
-      {[-7.5, 7.5].map((x) => (
-        <group key={x} position={[x, 10, 11.6]}>
+      {[-12, 12].map((x) => (
+        <group key={x} position={[x, 10, W + 1.4]}>
           <mesh material={toon("#4a3a2a")}>
             <sphereGeometry args={[1.2, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
           </mesh>
@@ -201,6 +205,12 @@ function HoleOne() {
       </HideInOverview>
       <UmbrellaStand at={umbrella} scale={0.8} />
       <CoatStand at={coatStand} scale={0.75} />
+      {/* The panelled wall at the back of the lobby, with the coat hooks on it. */}
+      <HideInOverview>
+        <group position={[-4.95, 0, -8.15]}>
+          <Partition len={10.8} height={8} />
+        </group>
+      </HideInOverview>
       {/* Coat hooks on the wall by the cup. */}
       <mesh position={[-2, 3.4, -7.85]} material={toonMap(oakTexture())}>
         <boxGeometry args={[5, 0.5, 0.2]} />
@@ -215,6 +225,41 @@ function HoleOne() {
       </mesh>
       <Outside />
     </group>
+  );
+}
+
+/** Concentric braids for an oval rag rug (drawn on a disc, so the rings follow its edge). */
+function braidTexture() {
+  return canvasTexture("pub-braided-rug", 256, 256, (c) => {
+    const colours = ["#6a2a22", "#b0703a", "#3e4a6a", "#8a3a2a", "#c9a45a", "#4a5a3a", "#7a3428"];
+    c.fillStyle = "#5a2420";
+    c.fillRect(0, 0, 256, 256);
+    for (let r = 128, k = 0; r > 4; r -= 9, k++) {
+      c.beginPath();
+      c.arc(128, 128, r, 0, Math.PI * 2);
+      c.fillStyle = colours[k % colours.length];
+      c.fill();
+      // The plait: little slanted ticks round each ring.
+      c.strokeStyle = "rgba(0,0,0,0.25)";
+      c.lineWidth = 1.5;
+      const n = Math.max(8, Math.round(r * 0.9));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(128 + Math.cos(a) * (r - 7), 128 + Math.sin(a) * (r - 7));
+        c.lineTo(128 + Math.cos(a + 0.06) * (r - 1), 128 + Math.sin(a + 0.06) * (r - 1));
+        c.stroke();
+      }
+    }
+  });
+}
+
+function BraidedRug({ at, radii }: { at: [number, number, number]; radii: [number, number] }) {
+  const mat = useMemo(() => new THREE.MeshToonMaterial({ map: braidTexture(), polygonOffset: true, polygonOffsetFactor: -3 }), []);
+  return (
+    <mesh position={at} rotation={[-Math.PI / 2, 0, 0]} scale={[radii[0], radii[1], 1]} material={mat} receiveShadow>
+      <circleGeometry args={[1, 40]} />
+    </mesh>
   );
 }
 
@@ -235,16 +280,20 @@ function HoleTwo({ fire }: { fire: number }) {
       <Armchair at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} colour="#4a3a5a" />
       <SnoozingRegular at={[-10.5, 0, -4.5]} rotation={Math.PI / 2 + 0.3} scale={0.8} />
       <LogBasket at={basket} scale={0.32} />
+      {/* The hearth rug: a braided oval rag rug (it's slow going: the rug floor under it). */}
+      <BraidedRug at={[0.1, 0.009, -5.6]} radii={[2.7, 1.55]} />
       <HideInOverview>
       {/* The inglenook: stone chimney breast and cheeks round the fire, the beam over it. */}
       <mesh position={[8.2, 10, 2.8]} material={stone} castShadow receiveShadow>
         <boxGeometry args={[3.6, 22.4, 12.6]} />
       </mesh>
-      {[-3.4, 8.9].map((z) => (
-        <mesh key={z} position={[4.6, 4.5, z]} material={stone} castShadow receiveShadow>
-          <boxGeometry args={[4, 11.4, 1.2]} />
-        </mesh>
-      ))}
+      {/* The cheeks either side of the hearth. The near one is cut back so the fender runs clear past it onto the green. */}
+      <mesh position={[5.0, 4.5, -2.2]} material={stone} castShadow receiveShadow>
+        <boxGeometry args={[3.2, 11.4, 1.2]} />
+      </mesh>
+      <mesh position={[4.6, 4.5, 8.9]} material={stone} castShadow receiveShadow>
+        <boxGeometry args={[4, 11.4, 1.2]} />
+      </mesh>
       <mesh position={[3.4, 10.4, 2.8]} material={toonMap(oakTexture())} castShadow>
         <boxGeometry args={[6.4, 1.6, 13]} />
       </mesh>

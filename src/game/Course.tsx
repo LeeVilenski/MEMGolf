@@ -694,7 +694,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
               ) : style === "dog" ? (
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
-                <WalkingCat at={[0, -h / 2, 0]} scale={w / 2.9} />
+                <WalkingCat at={[0, -h / 2, 0]} rotation={Math.PI} scale={w / 2.9} />
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
               ) : isBoot ? (

@@ -53,7 +53,8 @@ export interface PopperPiece {
   spin?: number;
   /** Slower than this (into its face) and it just bounces the ball. Default 2. */
   minSpeed?: number;
-  style?: "brass";
+  /** "brass": a horse brass on a spring box; "cat": a cat on the floor that bats the ball up. */
+  style?: "brass" | "cat";
 }
 
 /**
