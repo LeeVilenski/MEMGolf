@@ -1,5 +1,6 @@
 "use client";
 
+import { CHARACTERS } from "./avatar/golfer";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
@@ -163,38 +164,56 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
 
 function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Player) => Player) => void }) {
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
+  const own = !player.look.character;
   return (
     <div className="look-editor">
       <div className="look-row">
-        <span>Shirt</span>
-        <Swatches colours={SHIRTS} value={player.look.shirt} onPick={(c) => look({ shirt: c })} />
-      </div>
-      <div className="look-row">
-        <span>Skin</span>
-        <Swatches colours={SKIN_TONES} value={player.look.skin} onPick={(c) => look({ skin: c })} />
-      </div>
-      <div className="look-row">
-        <span>Hair</span>
-        <Swatches colours={HAIR_COLOURS} value={player.look.hair} onPick={(c) => look({ hair: c })} />
-      </div>
-      <div className="look-row">
-        <span>Style</span>
-        <div className="mchoice small">
-          {HAIR_STYLES.map((h) => (
-            <button
-              key={h}
-              className={`mchoice-opt ${player.look.hairStyle === h ? "on" : ""}`}
-              onClick={() => look({ hairStyle: h })}
-            >
-              {HAIR_LABEL[h]}
+        <span>Golfer</span>
+        <div className="mchoice small look-who">
+          <button className={`mchoice-opt ${own ? "on" : ""}`} onClick={() => look({ character: undefined })}>
+            My look
+          </button>
+          {CHARACTERS.map((c) => (
+            <button key={c.id} className={`mchoice-opt ${player.look.character === c.id ? "on" : ""}`} onClick={() => look({ character: c.id })}>
+              {c.name}
             </button>
           ))}
         </div>
       </div>
-      <div className="look-row">
-        <span>Trainers</span>
-        <Swatches colours={TRAINERS} value={player.look.shoes} onPick={(c) => look({ shoes: c })} />
-      </div>
+      {own && (
+        <>
+          <div className="look-row">
+            <span>Shirt</span>
+            <Swatches colours={SHIRTS} value={player.look.shirt} onPick={(c) => look({ shirt: c })} />
+          </div>
+          <div className="look-row">
+            <span>Skin</span>
+            <Swatches colours={SKIN_TONES} value={player.look.skin} onPick={(c) => look({ skin: c })} />
+          </div>
+          <div className="look-row">
+            <span>Hair</span>
+            <Swatches colours={HAIR_COLOURS} value={player.look.hair} onPick={(c) => look({ hair: c })} />
+          </div>
+          <div className="look-row">
+            <span>Style</span>
+            <div className="mchoice small">
+              {HAIR_STYLES.map((h) => (
+                <button
+                  key={h}
+                  className={`mchoice-opt ${player.look.hairStyle === h ? "on" : ""}`}
+                  onClick={() => look({ hairStyle: h })}
+                >
+                  {HAIR_LABEL[h]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="look-row">
+            <span>Trainers</span>
+            <Swatches colours={TRAINERS} value={player.look.shoes} onPick={(c) => look({ shoes: c })} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

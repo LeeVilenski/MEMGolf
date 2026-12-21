@@ -1120,6 +1120,12 @@ body {
   width: 64px;
 }
 
+/* Who to play as: wraps beside the label. */
+.look-who {
+  flex: 1;
+  gap: 6px;
+}
+
 .swatches {
   display: flex;
   gap: 6px;
