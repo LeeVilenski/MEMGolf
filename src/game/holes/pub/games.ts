@@ -9,6 +9,10 @@
 import type { HoleDef, Piece, PocketPiece, PoolBallPiece, TablePiece, Vec2, Vec3, WallPiece } from "../types";
 import type { TableCushion } from "../pubTypes";
 import { wall } from "../build";
+import { realSnookerTable, realSpot } from "./realTable";
+
+/** Hole 8's snooker table (shared with the cue sports game): course units per metre, and the cloth's centre. */
+export const SNOOKER_TABLE = { at: [0, 6, 0] as Vec3, scale: 4.65 };
 
 const course = "pub" as const;
 
@@ -259,8 +263,7 @@ function pocketRocket(): HoleDef {
 
 /** Hole 8: a full-size snooker table, reds in two clumps and a regular lining up a long pot. */
 function chalkAndCue(): HoleDef {
-  const y = TABLE_TOP;
-  const rect: [number, number, number, number] = [-4, -8.5, 4, 8.5];
+  const y = SNOOKER_TABLE.at[1];
   const cup: Vec3 = [2.5, y, -6.5];
   const spot: Vec3 = [-2.7, y, 3.8];
   const dx = cup[0] - spot[0];
@@ -291,15 +294,15 @@ function chalkAndCue(): HoleDef {
     wallStyle: "oak",
     shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
     pieces: [
-      ...poolTable({ rect, y, floorY: GAMES_FLOOR_Y, style: "snooker", lamp: 9.5 }),
+      ...realSnookerTable({ ...SNOOKER_TABLE, floorY: GAMES_FLOOR_Y, cup: [cup[0], cup[2]], lamp: 9.5 }),
       // Left clump (west of the line), right clump (east), and more reds spread to block the direct line.
       ...clump(at(0.42, 0.75), 7, 0.3),
       ...clump(at(0.42, -0.85), 7, 1.1),
       ...clump([1.2, -1.6], 3, 2.0),
-      // The brown, pink and black on their spots (see Markings), the blue knocked off its.
-      ball([0, 5.0], "#6b3d1c"),
-      ball([0, -4.25], "#e87aa8"),
-      ball([0, -6.95], "#111111"),
+      // The brown, pink and black on their spots (the table's own markings), the blue knocked off its.
+      ball(realSpot(SNOOKER_TABLE, "brown"), "#6b3d1c"),
+      ball(realSpot(SNOOKER_TABLE, "pink"), "#e87aa8"),
+      ball(realSpot(SNOOKER_TABLE, "black"), "#111111"),
       ball([-1.6, -3.4], "#3a8ad6"),
       {
         kind: "cue",

@@ -1,0 +1,24 @@
+# Shared snooker table (from the cue sports game)
+
+These files are copied from the Cuesports repo (commit `92611ee`), so hole 8's
+snooker table is the same table the cue sports game draws:
+
+| here | from Cuesports |
+| --- | --- |
+| `math.ts`, `specs.ts`, `presets.ts` | `packages/shared/src/` |
+| `geometry.ts` | `packages/physics/src/geometry.ts`, plus `tableTrim` / `TABLE_TRIM` from `cue-clearance.ts` |
+| `table-view.ts`, `snooker-table.ts`, `snooker-pocket.ts`, `snooker-rails.ts`, `pool-table.ts`, `textures.ts`, `merge.ts`, `well.ts` | `apps/web/src/render/` |
+
+Imports of `@cuesports/shared` and `@cuesports/physics` point at the local
+copies. Otherwise the code is unchanged apart from a few additions for the
+golf game, each marked MEMGolf:
+
+- `buildTableView` takes `extra`: leave out the floor plane, cut extra holes
+  in the cloth (the cup), and override the table's height (longer legs, so the
+  scaled-up cloth stands at the course's table height).
+- `buildSnookerBody` takes that height override.
+- The wood material is named `wood`, so `RealTable` can brighten it.
+
+Kept in metres, z up, as in the cue sports game. `holes/pub/realTable.ts`
+scales and turns it onto the course and builds the colliders from the same
+geometry; `pub/RealTable.tsx` draws it with the course's toon shading.

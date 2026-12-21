@@ -9,7 +9,8 @@ import { toon, toonMap } from "../../materials";
 import { canvasTexture } from "../../textures";
 import { Chalkboard, HideInOverview, Pint, PubTable, Regular, Stool } from "../Props";
 import { oakTexture } from "../textures";
-import { GAMES_PROPS, TABLE_TOP } from "../../holes/pub/games";
+import { GAMES_PROPS, SNOOKER_TABLE, TABLE_TOP } from "../../holes/pub/games";
+import { realRailMid, realRailTop } from "../../holes/pub/realTable";
 
 type V3 = [number, number, number];
 
@@ -335,11 +336,13 @@ function PoolHole() {
 }
 
 function SnookerHole() {
-  const y = TABLE_TOP + 0.3;
+  // On the rails of the shared table.
+  const y = SNOOKER_TABLE.at[1] + realRailTop(SNOOKER_TABLE);
+  const rail = realRailMid(SNOOKER_TABLE);
   return (
     <group>
-      <Gloves at={[4.35, y, 1.5]} rotation={0.3} />
-      <Chalk at={[-4.35, y, -6]} />
+      <Gloves at={[rail, y, 1.5]} rotation={0.3} />
+      <Chalk at={[-rail, y, -6]} />
       <Scoreboard at={[12, 0, -3]} rotation={-Math.PI / 2} />
       <CueCase at={[-11, 0, -9]} rotation={0.3} />
       <CueCase at={[-11.8, 0, -7.6]} rotation={0.2} colour="#5a1a1a" />

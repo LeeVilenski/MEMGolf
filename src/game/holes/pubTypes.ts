@@ -280,6 +280,25 @@ export interface TablePiece {
 }
 
 /**
+ * A snooker table shared with the cue sports game (see pub/cuesports): its
+ * woodwork, cushions, leathers, nets and cloth, scaled up from metres and
+ * drawn in the course's toon shading. Purely visual: realSnookerTable builds
+ * the colliders from the same geometry.
+ */
+export interface RealTablePiece {
+  kind: "realtable";
+  /** Centre of the cloth; the table's length runs along z, the baulk end towards +z. */
+  at: Vec3;
+  /** Course units per metre. */
+  scale: number;
+  floorY: number;
+  /** Where the cup sits on the cloth (x, z): a hole is cut in the cloth for it. */
+  cup?: Vec2;
+  /** Hang green lampshades this far above the cloth (0 / omitted: none). */
+  lamp?: number;
+}
+
+/**
  * A ball-return chute hidden inside a table: drop into the pocket at
  * `entrance` and the ball rolls along `points` (inside the table, which goes
  * see-through), then out of the end at `exitSpeed`.
@@ -314,5 +333,5 @@ export interface DogPiece {
   scale?: number;
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | TablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
+export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | TablePiece | RealTablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
 // Holes 10 to 12 (darts, fruit machine, jukebox, skittles): see ./pubCornerTypes.

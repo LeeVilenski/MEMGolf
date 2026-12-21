@@ -539,6 +539,24 @@ export function onSpringWall(hole: HoleDef, x: number, z: number, r: number, sty
   return false;
 }
 
+/**
+ * The deadest wall the ball is touching that sets its own restitution (a
+ * snooker pocket's leather back and its facings), or null if none is.
+ */
+export function deadWallBounce(hole: HoleDef, x: number, z: number, r: number): number | null {
+  let best: number | null = null;
+  for (const p of hole.pieces) {
+    if (p.kind !== "wall" || p.bounce === undefined) continue;
+    const [x1, z1] = p.from;
+    const dx = p.to[0] - x1;
+    const dz = p.to[1] - z1;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+    if (Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < (p.thickness ?? 0.34) / 2 + r + 0.04) best = Math.min(best ?? Infinity, p.bounce);
+  }
+  return best;
+}
+
 /** Inside a kicker's take-off zone? */
 function onKicker(hole: HoleDef, x: number, z: number) {
   for (const p of hole.pieces) {
@@ -736,6 +754,16 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
   // gives up some of its into-the-wall pace), and a glancing ball keeps
   // nearly all its speed along the wall. (Something that kicked it harder
   // than it came in, a bumper or a swinging door, keeps its kick.)
+  // A dead wall (a pocket's leather back) soaks up the pace: the ball drops.
+  const dead = lipped ? null : deadWallBounce(ctx.hole, p.x, p.z, ctx.radius);
+  if (dead !== null) {
+    const dx = tx * 0.5 + nx * -vn * dead;
+    const dz = tz * 0.5 + nz * -vn * dead;
+    b.setLinvel({ x: dx, y: Math.min(v.y, 0), z: dz }, true);
+    rollWith(b, dx, dz, ctx.radius);
+    ctx.onWall?.(-vn);
+    return;
+  }
   const e = lipped ? 0.3 : WALL_RESTITUTION;
   // A springy rubber rail fires it back out harder than it came in.
   const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
