@@ -52,6 +52,74 @@ body {
     0 3px 6px rgba(0, 0, 0, 0.4);
 }
 
+/* The title card at the start of a hole: in with the camera's swoop, out again before you've lined up. */
+.intro-card {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  max-width: min(84vw, 420px);
+  width: max-content;
+  padding: 10px 22px 12px;
+  border-radius: 16px;
+  background: rgba(20, 32, 22, 0.8);
+  border: 2px solid rgba(184, 255, 90, 0.55);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 0);
+  animation: intro-card 3.4s ease-out both;
+}
+
+.intro-number,
+.intro-par {
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.85;
+}
+
+.intro-name {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 900;
+  color: #b8ff5a;
+}
+
+.intro-line {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+@keyframes intro-card {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  9%,
+  84% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+@media (max-height: 420px) {
+  .intro-card {
+    top: 14%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-card {
+    animation-timing-function: step-end;
+  }
+}
+
 .hole-course {
   font-size: 13px;
   font-weight: 700;

@@ -70,7 +70,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Ground:** the courses are set into the desert floor; rolling off onto the sand is out of bounds, and the risky lines cross ravines.
 - **Time of day:** the sun moves across the round — a crisp morning for holes 1–6, dusty high noon for 7–12, and sunset for 13–18 (windows lit). The off-course desert is a muted ochre so the felt always reads at a glance.
 - **Landing spot:** every ball has a dark spot straight under it on whatever it would land on, so you can judge where a ball in the air off a kicker or spring will come down.
-- **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, wall and ball knocks, cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
+- **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, ball knocks, bounces that sound like what was hit (wood, stone, glass, brass, cushion, carpet), cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
@@ -100,6 +100,13 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it |
 
 Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
+
+## Checks
+
+- `npm run typecheck`
+- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub` or `-- wild-west` for one course): seams between surfaces, and where a ball may be played from.
+- `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
+- `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
 ## Adding a hole
 

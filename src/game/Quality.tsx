@@ -28,7 +28,7 @@ const SETTLE = 2;
 export default function Quality({ hole }: { hole: string }) {
   const gl = useThree((s) => s.gl);
   const setDpr = useThree((s) => s.setDpr);
-  const s = useRef({ level: 0, wait: SETTLE, time: 0, frames: 0, calm: 0, best: 0, tried: false, tick: 0 });
+  const s = useRef({ level: 0, wait: SETTLE, time: 0, frames: 0, calm: 0, best: 0, tried: false, tick: 0, from: null as { level: number; ms: number } | null, noUse: false });
 
   const apply = (level: number) => {
     s.current.level = level;
@@ -54,6 +54,8 @@ export default function Quality({ hole }: { hole: string }) {
     const q = s.current;
     q.wait = SETTLE;
     q.time = q.frames = q.calm = 0;
+    q.from = null;
+    q.noUse = false;
   }, [hole]);
 
   useFrame((_, dt) => {
@@ -77,12 +79,24 @@ export default function Quality({ hole }: { hole: string }) {
     const took = q.time;
     q.time = q.frames = 0;
     if (ms > TOO_SLOW) {
+      if (q.noUse) return;
+      q.from ??= { level: q.level, ms };
+      // Two steps down and no quicker: it isn't the drawing that's slow (a phone
+      // saving its battery runs everything at 30 frames a second, say), so have
+      // the sharp picture back and leave it alone until the next hole.
+      if (q.level - q.from.level >= 2 && ms > q.from.ms * 0.9) {
+        apply(q.from.level);
+        q.noUse = true;
+        q.tried = false;
+        return;
+      }
       // Stepped up and it couldn't cope: don't keep trying.
       if (q.tried) q.best = q.level + 1;
       if (q.level < LEVELS.length - 1) apply(q.level + 1);
       q.tried = false;
       return;
     }
+    q.from = null;
     q.calm = ms < SMOOTH ? q.calm + took : 0;
     if (q.calm > CALM && q.level > q.best) {
       // Pointless if the screen has no more pixels to give.

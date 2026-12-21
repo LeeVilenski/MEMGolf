@@ -117,8 +117,11 @@ async function audit(id) {
           let row = "";
           for (let deg = -3; deg <= 3.01; deg += 0.5) {
             const a = line + (deg * Math.PI) / 180;
-            const r = sim(Math.sin(a), Math.cos(a), power, { from });
-            row += r.outcome === "holed" ? "O" : r.events.includes("pad") ? "t" : r.outcome === "timeout" ? "!" : ".";
+            const r = sim(Math.sin(a), Math.cos(a), power, { from, trace: true });
+            // Practice putts end after 8 seconds: still rolling then is fine, jittering on one spot isn't.
+            const last = r.trace.slice(-120);
+            const stuck = r.outcome === "timeout" && last.every((q) => Math.hypot(q[0] - r.end[0], q[2] - r.end[2]) < 0.15);
+            row += r.outcome === "holed" ? "O" : stuck ? "!" : r.events.includes("pad") ? "t" : ".";
           }
           rows.push(`${Math.round(power * 100)}%`.padStart(5) + "  " + row);
         }

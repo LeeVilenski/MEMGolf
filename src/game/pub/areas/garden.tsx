@@ -101,92 +101,92 @@ function PubBack({ z }: { z: number }) {
   return (
     <group position={[0, 0, z]}>
       <HideInOverview>
-<Static>
-        <mesh position={[0, 7, 3]} material={brick} castShadow receiveShadow>
-          <boxGeometry args={[80, 14, 6]} />
-        </mesh>
-        <mesh position={[0, 21, 3]} material={lime} castShadow receiveShadow>
-          <boxGeometry args={[80, 14, 6]} />
-        </mesh>
-        {/* Thatched-looking roof slope. */}
-        <mesh position={[0, 31, 6]} rotation={[-0.75, 0, 0]} material={toon("#5a4630")} castShadow>
-          <boxGeometry args={[84, 1.4, 16]} />
-        </mesh>
-        {/* Chimney. */}
-        <mesh position={[22, 36, 9]} material={brick}>
-          <boxGeometry args={[5, 14, 5]} />
-        </mesh>
-        {downstairs.map((x, i) => (
-          <group key={x} position={[x, 6.5, -0.05]}>
-            <mesh material={i % 2 ? glow : glowDim}>
-              <planeGeometry args={[5.4, 6.4]} />
-            </mesh>
-            {/* Leaded panes. */}
-            {[-1.35, 0, 1.35].map((dx) => (
-              <mesh key={dx} position={[dx, 0, 0.02]} material={frame}>
-                <boxGeometry args={[0.14, 6.4, 0.1]} />
-              </mesh>
-            ))}
-            {[-1.6, 0, 1.6].map((dy) => (
-              <mesh key={`h${dy}`} position={[0, dy, 0.02]} material={frame}>
-                <boxGeometry args={[5.4, 0.14, 0.1]} />
-              </mesh>
-            ))}
-            <mesh position={[0, -3.5, -0.3]} material={toon("#d9cdb4")}>
-              <boxGeometry args={[6.2, 0.5, 1]} />
-            </mesh>
-            {/* A window box of flowers. */}
-            <mesh position={[0, -4.2, -0.8]} material={toon("#3c2a1a")}>
-              <boxGeometry args={[5.6, 0.9, 1]} />
-            </mesh>
-            {Array.from({ length: 7 }, (_, k) => (
-              <mesh key={k} position={[-2.4 + k * 0.8, -3.6, -0.9]} material={toon(["#d8406a", "#f2d24a", "#f6f0e8", "#a04ad8"][(k + i) % 4])}>
-                <icosahedronGeometry args={[0.42, 0]} />
-              </mesh>
-            ))}
-          </group>
-        ))}
-        {upstairs.map((x, i) => (
-          <group key={x} position={[x, 21, -0.05]}>
-            <mesh material={i === 1 || i === 3 ? glow : toon("#1b2140")}>
-              <planeGeometry args={[4, 5]} />
-            </mesh>
-            <mesh position={[0, 0, 0.02]} material={frame}>
-              <boxGeometry args={[0.16, 5, 0.1]} />
-            </mesh>
-          </group>
-        ))}
-        {/* The back door, standing open, the bar's warm light spilling out. */}
-        <group position={[-2.1, 0, -0.06]}>
-          <mesh position={[0, 5.5, 0]} material={glow}>
-            <planeGeometry args={[6, 11]} />
+        <Static>
+          <mesh position={[0, 7, 3]} material={brick} castShadow receiveShadow>
+            <boxGeometry args={[80, 14, 6]} />
           </mesh>
-          {[-3.3, 3.3].map((x) => (
-            <mesh key={x} position={[x, 5.6, -0.1]} material={frame} castShadow>
-              <boxGeometry args={[0.7, 11.4, 0.7]} />
-            </mesh>
+          <mesh position={[0, 21, 3]} material={lime} castShadow receiveShadow>
+            <boxGeometry args={[80, 14, 6]} />
+          </mesh>
+          {/* Thatched-looking roof slope. */}
+          <mesh position={[0, 31, 6]} rotation={[-0.75, 0, 0]} material={toon("#5a4630")} castShadow>
+            <boxGeometry args={[84, 1.4, 16]} />
+          </mesh>
+          {/* Chimney. */}
+          <mesh position={[22, 36, 9]} material={brick}>
+            <boxGeometry args={[5, 14, 5]} />
+          </mesh>
+          {downstairs.map((x, i) => (
+            <group key={x} position={[x, 6.5, -0.05]}>
+              <mesh material={i % 2 ? glow : glowDim}>
+                <planeGeometry args={[5.4, 6.4]} />
+              </mesh>
+              {/* Leaded panes. */}
+              {[-1.35, 0, 1.35].map((dx) => (
+                <mesh key={dx} position={[dx, 0, 0.02]} material={frame}>
+                  <boxGeometry args={[0.14, 6.4, 0.1]} />
+                </mesh>
+              ))}
+              {[-1.6, 0, 1.6].map((dy) => (
+                <mesh key={`h${dy}`} position={[0, dy, 0.02]} material={frame}>
+                  <boxGeometry args={[5.4, 0.14, 0.1]} />
+                </mesh>
+              ))}
+              <mesh position={[0, -3.5, -0.3]} material={toon("#d9cdb4")}>
+                <boxGeometry args={[6.2, 0.5, 1]} />
+              </mesh>
+              {/* A window box of flowers. */}
+              <mesh position={[0, -4.2, -0.8]} material={toon("#3c2a1a")}>
+                <boxGeometry args={[5.6, 0.9, 1]} />
+              </mesh>
+              {Array.from({ length: 7 }, (_, k) => (
+                <mesh key={k} position={[-2.4 + k * 0.8, -3.6, -0.9]} material={toon(["#d8406a", "#f2d24a", "#f6f0e8", "#a04ad8"][(k + i) % 4])}>
+                  <icosahedronGeometry args={[0.42, 0]} />
+                </mesh>
+              ))}
+            </group>
           ))}
-          <mesh position={[0, 11.5, -0.1]} material={frame}>
-            <boxGeometry args={[7.4, 0.8, 0.8]} />
-          </mesh>
-          <mesh position={[-6.2, 5.4, -2.6]} rotation={[0, 0.9, 0]} material={toon("#3d5a3a")} castShadow>
-            <boxGeometry args={[6, 10.8, 0.4]} />
-          </mesh>
-          {/* The lamp over the door. */}
-          <mesh position={[0, 13.2, -0.8]} material={toon("#1a1a1a")}>
-            <boxGeometry args={[1.1, 1.6, 1.1]} />
-          </mesh>
-          <mesh position={[0, 13.1, -1.4]}>
-            <sphereGeometry args={[0.45, 10, 8]} />
-            <meshBasicMaterial color="#ffe0a0" fog={false} />
-          </mesh>
-          <pointLight position={[0, 12, -3]} color="#ffbe6a" intensity={90} distance={40} decay={1.4} />
-        </group>
-        {/* Hanging baskets between the windows. */}
-        {[-17, 4, 24].map((x) => (
-          <HangingBasket key={x} at={[x, 11.5, -1.6]} />
-        ))}
-      </Static>
+          {upstairs.map((x, i) => (
+            <group key={x} position={[x, 21, -0.05]}>
+              <mesh material={i === 1 || i === 3 ? glow : toon("#1b2140")}>
+                <planeGeometry args={[4, 5]} />
+              </mesh>
+              <mesh position={[0, 0, 0.02]} material={frame}>
+                <boxGeometry args={[0.16, 5, 0.1]} />
+              </mesh>
+            </group>
+          ))}
+          {/* The back door, standing open, the bar's warm light spilling out. */}
+          <group position={[-2.1, 0, -0.06]}>
+            <mesh position={[0, 5.5, 0]} material={glow}>
+              <planeGeometry args={[6, 11]} />
+            </mesh>
+            {[-3.3, 3.3].map((x) => (
+              <mesh key={x} position={[x, 5.6, -0.1]} material={frame} castShadow>
+                <boxGeometry args={[0.7, 11.4, 0.7]} />
+              </mesh>
+            ))}
+            <mesh position={[0, 11.5, -0.1]} material={frame}>
+              <boxGeometry args={[7.4, 0.8, 0.8]} />
+            </mesh>
+            <mesh position={[-6.2, 5.4, -2.6]} rotation={[0, 0.9, 0]} material={toon("#3d5a3a")} castShadow>
+              <boxGeometry args={[6, 10.8, 0.4]} />
+            </mesh>
+            {/* The lamp over the door. */}
+            <mesh position={[0, 13.2, -0.8]} material={toon("#1a1a1a")}>
+              <boxGeometry args={[1.1, 1.6, 1.1]} />
+            </mesh>
+            <mesh position={[0, 13.1, -1.4]}>
+              <sphereGeometry args={[0.45, 10, 8]} />
+              <meshBasicMaterial color="#ffe0a0" fog={false} />
+            </mesh>
+            <pointLight position={[0, 12, -3]} color="#ffbe6a" intensity={90} distance={40} decay={1.4} />
+          </group>
+          {/* Hanging baskets between the windows. */}
+          {[-17, 4, 24].map((x) => (
+            <HangingBasket key={x} at={[x, 11.5, -1.6]} />
+          ))}
+        </Static>
 </HideInOverview>
       {/* A bench against the wall, and a sign for the garden. */}
       <Chalkboard at={[5.5, 0, -2.2]} rotation={0.3} text={"BEER\nGARDEN\nOPEN"} scale={1.3} />
@@ -467,38 +467,38 @@ function GardenEdge() {
   const brick = useMemo(() => toonMap(repeated(brickTexture(), 14, 1)), []);
   return (
     <HideInOverview>
-<Static>
-      {/* The garden's back wall and a tall hedge either side. */}
-      <mesh position={[0, 3, -24]} material={brick} castShadow receiveShadow>
-        <boxGeometry args={[70, 6, 1.2]} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 24, 4, -6]} material={hedge} castShadow receiveShadow>
-          <boxGeometry args={[3, 8, 36]} />
+      <Static>
+        {/* The garden's back wall and a tall hedge either side. */}
+        <mesh position={[0, 3, -24]} material={brick} castShadow receiveShadow>
+          <boxGeometry args={[70, 6, 1.2]} />
         </mesh>
-      ))}
-      {trees.map((t, i) => (
-        <group key={i} position={[t.x, 0, t.z]} scale={t.s}>
-          <mesh position={[0, 5, 0]} material={toon("#3a2a1e")}>
-            <cylinderGeometry args={[0.6, 0.9, 10, 6]} />
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 24, 4, -6]} material={hedge} castShadow receiveShadow>
+            <boxGeometry args={[3, 8, 36]} />
           </mesh>
-          {t.kind === 0 ? (
-            <mesh position={[0, 15, 0]} material={toon("#1f3a26")}>
-              <coneGeometry args={[6, 16, 8]} />
+        ))}
+        {trees.map((t, i) => (
+          <group key={i} position={[t.x, 0, t.z]} scale={t.s}>
+            <mesh position={[0, 5, 0]} material={toon("#3a2a1e")}>
+              <cylinderGeometry args={[0.6, 0.9, 10, 6]} />
             </mesh>
-          ) : (
-            <>
-              <mesh position={[0, 13, 0]} material={toon(t.kind === 1 ? "#24452a" : "#2c4a24")}>
-                <icosahedronGeometry args={[6.5, 1]} />
+            {t.kind === 0 ? (
+              <mesh position={[0, 15, 0]} material={toon("#1f3a26")}>
+                <coneGeometry args={[6, 16, 8]} />
               </mesh>
-              <mesh position={[3, 11, 2]} material={toon("#24452a")}>
-                <icosahedronGeometry args={[4, 1]} />
-              </mesh>
-            </>
-          )}
-        </group>
-      ))}
-    </Static>
+            ) : (
+              <>
+                <mesh position={[0, 13, 0]} material={toon(t.kind === 1 ? "#24452a" : "#2c4a24")}>
+                  <icosahedronGeometry args={[6.5, 1]} />
+                </mesh>
+                <mesh position={[3, 11, 2]} material={toon("#24452a")}>
+                  <icosahedronGeometry args={[4, 1]} />
+                </mesh>
+              </>
+            )}
+          </group>
+        ))}
+      </Static>
 </HideInOverview>
   );
 }
@@ -691,29 +691,29 @@ function BackBar({ z, x1, x2 }: { z: number; x1: number; x2: number }) {
   return (
     <group position={[0, 0, z]}>
       <HideInOverview>
-<Static>
-        <mesh position={[(x1 + x2) / 2, 1.6, -0.35]} material={glass}>
-          <boxGeometry args={[len, 2.8, 0.05]} />
-        </mesh>
-        <mesh position={[(x1 + x2) / 2, 3.2, -0.2]} material={toonMap(oakTexture())} castShadow>
-          <boxGeometry args={[len + 0.4, 0.4, 0.7]} />
-        </mesh>
-        {[1.05, 1.75, 2.45].map((y) => (
-          <mesh key={y} position={[(x1 + x2) / 2, y - 0.03, -0.15]} material={toon("#3a2010")}>
-            <boxGeometry args={[len, 0.05, 0.4]} />
+        <Static>
+          <mesh position={[(x1 + x2) / 2, 1.6, -0.35]} material={glass}>
+            <boxGeometry args={[len, 2.8, 0.05]} />
           </mesh>
-        ))}
-        {bottles.map((b, i) => (
-          <group key={i} position={[b.x, b.y, -0.15]}>
-            <mesh position={[0, b.h / 2, 0]} material={toon(b.c)}>
-              <cylinderGeometry args={[0.07, 0.08, b.h, 8]} />
+          <mesh position={[(x1 + x2) / 2, 3.2, -0.2]} material={toonMap(oakTexture())} castShadow>
+            <boxGeometry args={[len + 0.4, 0.4, 0.7]} />
+          </mesh>
+          {[1.05, 1.75, 2.45].map((y) => (
+            <mesh key={y} position={[(x1 + x2) / 2, y - 0.03, -0.15]} material={toon("#3a2010")}>
+              <boxGeometry args={[len, 0.05, 0.4]} />
             </mesh>
-            <mesh position={[0, b.h + 0.06, 0]} material={toon(b.c)}>
-              <cylinderGeometry args={[0.025, 0.05, 0.12, 6]} />
-            </mesh>
-          </group>
-        ))}
-      </Static>
+          ))}
+          {bottles.map((b, i) => (
+            <group key={i} position={[b.x, b.y, -0.15]}>
+              <mesh position={[0, b.h / 2, 0]} material={toon(b.c)}>
+                <cylinderGeometry args={[0.07, 0.08, b.h, 8]} />
+              </mesh>
+              <mesh position={[0, b.h + 0.06, 0]} material={toon(b.c)}>
+                <cylinderGeometry args={[0.025, 0.05, 0.12, 6]} />
+              </mesh>
+            </group>
+          ))}
+        </Static>
 </HideInOverview>
       {/* The low back counter, the till with its drawer hanging open, and a stack of glasses. */}
       <mesh position={[(x1 + x2) / 2, 0.38, -0.2]} material={toonMap(oakTexture())} castShadow receiveShadow>

@@ -1,5 +1,6 @@
 "use client";
 
+import { introOf } from "./holes/intros";
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
@@ -678,6 +679,37 @@ function OptionsMenu() {
   );
 }
 
+/**
+ * The hole's title card, up while the camera swoops down to the tee. It never
+ * gets in the way: touches go straight through it, and it's gone as soon as
+ * you start your putt.
+ */
+function IntroCard() {
+  const hole = useGame((s) => s.hole);
+  const resetId = useGame((s) => s.resetId);
+  const teeingOff = useGame((s) => s.phase === "ready" && s.balls.every((b) => b.strokes === 0 && !b.holed) && !s.overview && !s.replaying);
+  // On a slow phone the hole takes a while to appear: hold the card until the ball is on the tee and frames are flowing.
+  const [ready, setReady] = useState<string | null>(null);
+  const id = `${hole.id}|${resetId}`;
+  useEffect(() => {
+    let frames = 0;
+    let raf = requestAnimationFrame(function wait() {
+      if (gameRefs.ball && ++frames > 3) setReady(id);
+      else raf = requestAnimationFrame(wait);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
+  if (!teeingOff || ready !== id) return null;
+  return (
+    <div className="intro-card" key={id} aria-hidden>
+      <div className="intro-number">Hole {hole.number}</div>
+      <div className="intro-name">{hole.name}</div>
+      <div className="intro-par">Par {hole.par}</div>
+      <div className="intro-line">{introOf(hole)}</div>
+    </div>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
@@ -711,6 +743,7 @@ export default function Hud() {
         )}
       </div>
 
+      <IntroCard />
       <OptionsMenu />
 
       {fogged && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (

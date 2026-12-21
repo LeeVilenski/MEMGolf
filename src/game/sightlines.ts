@@ -35,7 +35,7 @@ export class MeshList {
     this.list = [];
     scene.traverseVisible((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !this.want(m)) return;
+      if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m.material as THREE.Material).userData?.decal || !this.want(m)) return;
       speedUp(m);
       this.list.push(m);
     });

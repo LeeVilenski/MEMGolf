@@ -75,12 +75,12 @@ function merge(parts: Part[], painted: boolean) {
   return out;
 }
 
-/** Can this mesh be melted in with others? (See-through ones must stay separate, to be drawn back to front.) */
+/** Can this mesh be melted in with others? (See-through ones must stay separate, to be drawn back to front; flat pictures on the floor needn't.) */
 function meltable(o: THREE.Mesh) {
   if ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh) return false;
   if (Array.isArray(o.material) || o.renderOrder) return false;
   const m = o.material;
-  if (m.transparent || m.vertexColors || (m as THREE.ShaderMaterial).isShaderMaterial) return false;
+  if ((m.transparent && !m.userData.decal) || m.vertexColors || (m as THREE.ShaderMaterial).isShaderMaterial) return false;
   const { index, drawRange, morphAttributes, attributes } = o.geometry;
   return !Object.keys(morphAttributes).length && drawRange.start === 0 && drawRange.count === Infinity && !!attributes.position && (index ?? attributes.position).count % 3 === 0;
 }

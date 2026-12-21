@@ -12,6 +12,7 @@ import { toon, toonMap } from "../materials";
 import { canvasTexture } from "../textures";
 import { brassTexture, oakTexture } from "./textures";
 import { useGame } from "../store";
+import { SoftShadow } from "./Shade";
 import { asStatic } from "../Static";
 
 type V3 = [number, number, number];
@@ -68,6 +69,7 @@ function ArmchairView({ at, rotation = 0, scale = 1, colour = "#7a2e22" }: { at:
   const legs = toon("#2b170b");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <SoftShadow size={[8.4, 8]} />
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sz) => (
           <mesh key={`${sx}${sz}`} position={[sx * 2.3, 0.5, sz * 2.1]} material={legs} castShadow>
@@ -245,6 +247,7 @@ function CoatStandView({ at, scale = 1 }: { at: V3; scale?: number }) {
   const coat = toon("#3c4a5c");
   return (
     <group position={at} scale={scale}>
+      <SoftShadow size={[6, 6]} />
       <mesh position={[0, 7, 0]} material={wood} castShadow>
         <cylinderGeometry args={[0.2, 0.3, 14, 10]} />
       </mesh>
@@ -312,6 +315,7 @@ function UmbrellaStandView({ at, scale = 1 }: { at: V3; scale?: number }) {
   const rim = toonMap(brassTexture());
   return (
     <group position={at} scale={scale}>
+      <SoftShadow size={[4.4, 4.4]} />
       <mesh position={[0, 2.2, 0]} material={brass} castShadow receiveShadow>
         <cylinderGeometry args={[1.2, 1.05, 4.4, 20, 1, true]} />
       </mesh>
@@ -357,6 +361,7 @@ function PubTableView({ at, rotation = 0, size = [12, 6, 8] }: { at: V3; rotatio
   const [w, h, d] = size;
   return (
     <group position={at} rotation={[0, rotation, 0]}>
+      <SoftShadow size={[size[0] * 1.35, size[2] * 1.35]} />
       <mesh position={[0, h - 0.3, 0]} material={top} castShadow receiveShadow>
         <boxGeometry args={[w, 0.6, d]} />
       </mesh>
@@ -376,6 +381,7 @@ function StoolView({ at, rotation = 0, height = 6 }: { at: V3; rotation?: number
   const wood = toon("#5a3519");
   return (
     <group position={at} rotation={[0, rotation, 0]}>
+      <SoftShadow size={[5.2, 5.2]} />
       <mesh position={[0, height - 0.25, 0]} material={wood} castShadow receiveShadow>
         <cylinderGeometry args={[1.8, 1.8, 0.5, 16]} />
       </mesh>
@@ -467,6 +473,7 @@ function CatView({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V3; 
   const fur = toon(colour);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <SoftShadow size={[3.6, 3.6]} />
       <mesh position={[0, 0.7, 0]} scale={[1.4, 0.8, 1]} material={fur} castShadow>
         <sphereGeometry args={[1, 14, 10]} />
       </mesh>
@@ -497,6 +504,7 @@ function LogBasketView({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: num
   const cut = toon("#d8b27a");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <SoftShadow size={[7, 7]} />
       <mesh position={[0, 1.3, 0]} material={wickerTwoSided} castShadow receiveShadow>
         <cylinderGeometry args={[2.2, 1.9, 2.6, 18, 1, true]} />
       </mesh>
@@ -537,6 +545,7 @@ export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 
   const skin = toon(["#e2b59a", "#c98e6c", "#8d5a3c", "#f0c8ad"][seed % 4]);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      <SoftShadow size={[6.5, 5]} />
       <group ref={g}>
         {[-0.8, 0.8].map((x) => (
           <mesh key={x} position={[x, 3.6, 0]} material={toon("#2c2a30")} castShadow>
