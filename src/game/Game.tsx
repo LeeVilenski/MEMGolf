@@ -12,6 +12,8 @@ import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
 import { CPU_PLAYERS, DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
 import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
+import Quality from "./Quality";
+import { StillLife } from "./Static";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
@@ -129,19 +131,21 @@ function SfxEvents() {
 
 /**
  * The holes either side, as scenery. They get a paused physics world of their
- * own, so their walls and floors can never touch a ball and their moving parts
- * stand still (and cost nothing).
+ * own while they're built, so their walls and floors can never touch a ball,
+ * and are then baked into a few still meshes (and cost next to nothing).
  */
 function NeighbourHoles({ around }: { around: Neighbour[] }) {
   if (around.length === 0) return null;
   return (
-    <Physics paused>
-      {around.map((n) => (
-        <group key={n.hole.id} position={n.offset}>
-          <Course hole={n.hole} showcase />
-        </group>
-      ))}
-    </Physics>
+    <StillLife>
+      <Physics paused>
+        {around.map((n) => (
+          <group key={n.hole.id} position={n.offset}>
+            <Course hole={n.hole} showcase />
+          </group>
+        ))}
+      </Physics>
+    </StillLife>
   );
 }
 
@@ -188,8 +192,10 @@ export default function Game() {
         dpr={[1, 2]}
         camera={{ fov: 55, near: 0.1, far: 400, position: [0, 6, 16] }}
         gl={{ antialias: true }}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
+          // For scripts/perf-audit.mjs.
+          (window as unknown as { __memgolfGl: unknown }).__memgolfGl = { gl, scene, camera };
         }}
       >
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
@@ -233,6 +239,7 @@ export default function Game() {
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
         <CameraRig />
+        <Quality hole={hole.id} />
         <CameraShake />
         <SeeThrough />
         <AimControls />

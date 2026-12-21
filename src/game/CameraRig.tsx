@@ -9,6 +9,7 @@ import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
 import { shake } from "./sfx";
 import { chuteExit } from "./pub/rules";
+import { MeshList } from "./sightlines";
 
 type Orbit = (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void }) | null;
 
@@ -152,13 +153,14 @@ export default function CameraRig() {
   const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
 
   /** Is there anything solid on the line between the ball and a camera spot? */
+  const solids = useMemo(() => new MeshList(solid, 2), []);
   const blocked = (from: THREE.Vector3, to: THREE.Vector3) => {
     const dir = to.clone().sub(from);
     const len = dir.length();
     raycaster.set(from, dir.divideScalar(len));
     raycaster.near = 0.25;
     raycaster.far = len + 0.3;
-    return raycaster.intersectObjects(scene.children, true).some((h) => solid(h.object));
+    return raycaster.intersectObjects(solids.get(scene, hole, performance.now() / 1000), false).some((h) => solid(h.object));
   };
 
   // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera (and window.__freecam, the same six numbers and optionally a field of view, moves it).
@@ -406,11 +408,23 @@ export function SeeThrough() {
   const dir = useMemo(() => new THREE.Vector3(), []);
   const aimAt = useMemo(() => new THREE.Vector3(), []);
   const normal = useMemo(() => new THREE.Vector3(), []);
+  // What could get in the way, and the big furniture that fades beyond the ball too (listed afresh now and then).
+  const inTheWay = useMemo(() => new MeshList(fadeable, 1.5), []);
+  const beyond = useMemo(() => new MeshList((m) => fadeable(m) && !!fadesAhead(m), 1.5), []);
+  /** Where the camera, ball and aim were at the last look, and when that was. */
+  const lastLook = useRef({ at: -1, seen: [] as number[] });
 
   useFrame(({ clock }) => {
     if (++frame.current % 3) return;
     const t = clock.elapsedTime;
     const g = useGame.getState();
+    // Nothing moved since the last look? Then only look again now and then, for things passing by.
+    const at = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
+    const c = camera.position;
+    const seen = [c.x, c.y, c.z, at?.x ?? 0, at?.y ?? 0, at?.z ?? 0, gameRefs.aimDir.x, gameRefs.aimDir.z, g.overview ? 1 : 0, at ? 1 : 0, g.hole.number, g.phase === "menu" ? 1 : 0];
+    const look = lastLook.current;
+    if (t - look.at < 0.25 && look.seen.length && seen.every((v, i) => Math.abs(v - look.seen[i]) < 0.004)) return;
+    lastLook.current = { at: t, seen };
     const now = new Set<THREE.Mesh>();
     const focus = g.replaying ? replayFocus() : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
@@ -422,7 +436,7 @@ export function SeeThrough() {
         raycaster.set(camera.position, dir.divideScalar(len));
         raycaster.near = 0.05;
         raycaster.far = len - 0.12;
-        for (const h of raycaster.intersectObjects(scene.children, true)) {
+        for (const h of raycaster.intersectObjects((ahead ? beyond : inTheWay).get(scene, g.hole, t), false)) {
           const m = h.object as THREE.Mesh;
           if (now.has(m) || !fadeable(m)) continue;
           if (ahead) {

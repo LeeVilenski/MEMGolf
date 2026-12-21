@@ -13,12 +13,13 @@ import { toon, toonMap } from "../../materials";
 import { Arm, Body, Leaner, Limb, PERSON, glass, PintGlass, PUB_FLOOR_Y, SKIN, useArm, type Look } from "../BarPieces";
 import { Chalkboard, HideInOverview, SleepingDog, Stool } from "../Props";
 import { BAR_Y, BENCH_Y, TABLE_Y } from "../../holes/pub/bar";
+import { asStatic } from "../../Static";
 
 type V3 = [number, number, number];
 
 
 /** Mahogany front panel of the counter, under a bar-top floor (from its underside down to the pub floor). */
-function Counter({ x1, z1, x2, z2, top, inset = 0.35 }: { x1: number; z1: number; x2: number; z2: number; top: number; inset?: number }) {
+function CounterView({ x1, z1, x2, z2, top, inset = 0.35 }: { x1: number; z1: number; x2: number; z2: number; top: number; inset?: number }) {
   const w = x2 - x1 - inset * 2;
   const d = z2 - z1 - inset * 2;
   const h = top - PUB_FLOOR_Y;
@@ -127,7 +128,7 @@ function BackBar({ x1, x2, z, faceZ }: { x1: number; x2: number; z: number; face
 }
 
 /** A crisp packet, lying crumpled on the bar (decoration). */
-function Crisps({ at, rotation = 0, colour = "#2f6fd1" }: { at: V3; rotation?: number; colour?: string }) {
+function CrispsView({ at, rotation = 0, colour = "#2f6fd1" }: { at: V3; rotation?: number; colour?: string }) {
   return (
     <group position={at} rotation={[0, rotation, 0]}>
       <mesh position={[0, 0.06, 0]} rotation={[0.1, 0, 0.08]} material={toon(colour)} castShadow>
@@ -141,7 +142,7 @@ function Crisps({ at, rotation = 0, colour = "#2f6fd1" }: { at: V3; rotation?: n
 }
 
 /** A leg (or trestle) under a table or bench top. */
-function Legs({ x1, z1, x2, z2, top, r = 0.35, colour = "#3e160a" }: { x1: number; z1: number; x2: number; z2: number; top: number; r?: number; colour?: string }) {
+function LegsView({ x1, z1, x2, z2, top, r = 0.35, colour = "#3e160a" }: { x1: number; z1: number; x2: number; z2: number; top: number; r?: number; colour?: string }) {
   const m = toon(colour);
   const h = top - PUB_FLOOR_Y;
   return (
@@ -194,7 +195,7 @@ function CardPlayer({ at, rotation, look }: { at: V3; rotation: number; look: Lo
 }
 
 /** Coats on a row of hooks. */
-function CoatHooks({ x1, x2, z, rotation = 0 }: { x1: number; x2: number; z: number; rotation?: number }) {
+function CoatHooksView({ x1, x2, z, rotation = 0 }: { x1: number; x2: number; z: number; rotation?: number }) {
   const colours = ["#2f4f3a", "#6a4a2a", "#2a2f4f", "#7a2a2a"];
   return (
     <group rotation={[0, rotation, 0]}>
@@ -212,7 +213,7 @@ function CoatHooks({ x1, x2, z, rotation = 0 }: { x1: number; x2: number; z: num
 
 
 /** Back bar, built at person scale: x1..x2 and z in world units. */
-function ScaledBackBar({ x1, x2, z, faceZ, rotation = 0, at = [0, 0, 0] }: { x1: number; x2: number; z: number; faceZ: number; rotation?: number; at?: V3 }) {
+function ScaledBackBarView({ x1, x2, z, faceZ, rotation = 0, at = [0, 0, 0] }: { x1: number; x2: number; z: number; faceZ: number; rotation?: number; at?: V3 }) {
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={PERSON}>
       <BackBar x1={x1 / PERSON} x2={x2 / PERSON} z={z / PERSON} faceZ={faceZ} />
@@ -299,3 +300,10 @@ export default function BarDressing({ hole }: DressingProps) {
     </group>
   );
 }
+
+// Furniture that never moves (see Static.tsx).
+const Counter = asStatic(CounterView);
+const Crisps = asStatic(CrispsView);
+const Legs = asStatic(LegsView);
+const CoatHooks = asStatic(CoatHooksView);
+const ScaledBackBar = asStatic(ScaledBackBarView);

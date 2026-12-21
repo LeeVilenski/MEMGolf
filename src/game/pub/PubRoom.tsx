@@ -20,6 +20,7 @@ import { leadedGlassTexture, oakTexture, plasterTexture, wainscotTexture } from 
 import { pubAreaOf, type PubLook } from "./time";
 import { HorseBrass, Pint, Regular, Stool } from "./Props";
 import { AREA_DRESSING } from "./areas";
+import { Static, asStatic } from "../Static";
 
 /** Room size: half-widths in x and z (from the hole's centre) and ceiling height. */
 export const ROOM = { halfX: 54, halfZ: 74, height: 30, wainscot: 9 };
@@ -42,7 +43,7 @@ export function roomFrame(hole: HoleDef): RoomFrame {
 }
 
 /** One wall: panelled oak up to the dado rail, timber-framed plaster above. `len` along the wall, facing +z locally. */
-function WallFace({ len, holes = [] }: { len: number; holes?: { x: number; y: number; w: number; h: number }[] }) {
+function WallFaceView({ len, holes = [] }: { len: number; holes?: { x: number; y: number; w: number; h: number }[] }) {
   const { wains, plaster } = useMemo(() => {
     const w = repeated(wainscotTexture(), len / 18, 1);
     const p = repeated(plasterTexture(), len / 22, (ROOM.height - ROOM.wainscot) / 22);
@@ -81,7 +82,7 @@ function WallFace({ len, holes = [] }: { len: number; holes?: { x: number; y: nu
 }
 
 /** A wall (like WallFace) with a full-height doorway cut in it at `x` (along the wall). */
-function DoorwayWall({ len, door }: { len: number; door: { x: number; w: number; h: number } }) {
+function DoorwayWallView({ len, door }: { len: number; door: { x: number; w: number; h: number } }) {
   const left = door.x - door.w / 2 + len / 2;
   const right = len / 2 - (door.x + door.w / 2);
   const plaster = useMemo(() => toonMap(repeated(plasterTexture(), door.w / 22, (ROOM.height - door.h) / 22)), [door]);
@@ -101,7 +102,7 @@ function DoorwayWall({ len, door }: { len: number; door: { x: number; w: number;
 }
 
 /** A deep leaded window in the west wall: glowing glass, oak frame and sill. */
-export function LeadedWindow({ w, h, look }: { w: number; h: number; look: PubLook }) {
+function LeadedWindowView({ w, h, look }: { w: number; h: number; look: PubLook }) {
   const glass = useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ map: repeated(leadedGlassTexture(), w / 4, h / 4), color: new THREE.Color(look.glass).multiplyScalar(0.35 + 0.75 * look.glassGlow), fog: false });
     return m;
@@ -267,6 +268,7 @@ function Inglenook({ look }: { look: PubLook }) {
   const dark = toon("#1a120c");
   return (
     <group>
+      <Static>
       {/* Chimney breast, the dark opening, the bressummer beam over it. */}
       <mesh position={[-3, 13, 0]} material={stone} receiveShadow castShadow>
         <boxGeometry args={[6, 26, 34]} />
@@ -284,17 +286,18 @@ function Inglenook({ look }: { look: PubLook }) {
       <mesh position={[3, 0.15, 0]} material={toon("#5d554c")} receiveShadow>
         <boxGeometry args={[8, 0.3, 24]} />
       </mesh>
-      <Fire at={[-1, 0.3, 0]} strength={look.fire} scale={1.6} />
       {/* Copper kettle on the mantel shelf. */}
       <mesh position={[1.2, 14.6, -8]} material={toon("#c0703a")} castShadow>
         <sphereGeometry args={[1.4, 12, 10]} />
       </mesh>
+      </Static>
+      <Fire at={[-1, 0.3, 0]} strength={look.fire} scale={1.6} />
     </group>
   );
 }
 
 /** The bar along the north wall: counter, pumps, back-bar shelves of bottles, optics and a mirror. */
-function BackBar({ len, look }: { len: number; look: PubLook }) {
+function BackBarView({ len, look }: { len: number; look: PubLook }) {
   const oak = toonMap(oakTexture());
   const top = toon("#3a1c0c");
   const bottles = useMemo(() => {
@@ -354,7 +357,7 @@ function BackBar({ len, look }: { len: number; look: PubLook }) {
 }
 
 /** Heavy front door with a fanlight, in the south wall. */
-function FrontDoor({ look }: { look: PubLook }) {
+function FrontDoorView({ look }: { look: PubLook }) {
   const oak = toonMap(oakTexture());
   const fan = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(look.glass).multiplyScalar(0.4 + 0.7 * look.glassGlow), fog: false }), [look]);
   return (
@@ -395,6 +398,7 @@ function Ceiling({ frame, look }: { frame: RoomFrame; look: PubLook }) {
   const beams = Array.from({ length: 11 }, (_, i) => frame.north + 7 + i * ((frame.south - frame.north - 14) / 10));
   return (
     <group ref={group}>
+<Static>
       <mesh position={[frame.cx, ROOM.height, frame.cz]} rotation={[Math.PI / 2, 0, 0]} material={plaster}>
         <planeGeometry args={[ROOM.halfX * 2, ROOM.halfZ * 2]} />
       </mesh>
@@ -423,6 +427,7 @@ function Ceiling({ frame, look }: { frame: RoomFrame; look: PubLook }) {
           </mesh>
         </group>
       ))}
+</Static>
     </group>
   );
 }
@@ -535,3 +540,10 @@ export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }
     </group>
   );
 }
+
+// Furniture that never moves (see Static.tsx).
+const WallFace = asStatic(WallFaceView);
+const DoorwayWall = asStatic(DoorwayWallView);
+export const LeadedWindow = asStatic(LeadedWindowView);
+const BackBar = asStatic(BackBarView);
+const FrontDoor = asStatic(FrontDoorView);

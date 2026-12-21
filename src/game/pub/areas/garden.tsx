@@ -20,6 +20,7 @@ import { GARDEN_PROPS } from "../../holes/pub/garden";
 import { DESERT_Y, GROUND_Y } from "../../constants";
 import { gameRefs } from "../../refs";
 import { dimAt } from "../gardenPieces";
+import { Static, asStatic } from "../../Static";
 
 type V3 = [number, number, number];
 
@@ -100,6 +101,7 @@ function PubBack({ z }: { z: number }) {
   return (
     <group position={[0, 0, z]}>
       <HideInOverview>
+<Static>
         <mesh position={[0, 7, 3]} material={brick} castShadow receiveShadow>
           <boxGeometry args={[80, 14, 6]} />
         </mesh>
@@ -184,14 +186,15 @@ function PubBack({ z }: { z: number }) {
         {[-17, 4, 24].map((x) => (
           <HangingBasket key={x} at={[x, 11.5, -1.6]} />
         ))}
-      </HideInOverview>
+      </Static>
+</HideInOverview>
       {/* A bench against the wall, and a sign for the garden. */}
       <Chalkboard at={[5.5, 0, -2.2]} rotation={0.3} text={"BEER\nGARDEN\nOPEN"} scale={1.3} />
     </group>
   );
 }
 
-function HangingBasket({ at, scale = 1 }: { at: V3; scale?: number }) {
+function HangingBasketView({ at, scale = 1 }: { at: V3; scale?: number }) {
   const cols = ["#d8406a", "#f2d24a", "#ffffff", "#5a9a3a", "#a04ad8", "#ff7a3a", "#3a7a2a"];
   return (
     <group position={at} scale={scale}>
@@ -422,7 +425,7 @@ function Wasp({ at }: { at: V3 }) {
 }
 
 /** A terracotta tub of geraniums (the post that stops the ball is hidden in it). */
-function FlowerTub({ at, r }: { at: V3; r: number }) {
+function FlowerTubView({ at, r }: { at: V3; r: number }) {
   const cols = ["#e03a4a", "#f2f0e8", "#e86a9a", "#d8406a"];
   return (
     <group position={at}>
@@ -464,6 +467,7 @@ function GardenEdge() {
   const brick = useMemo(() => toonMap(repeated(brickTexture(), 14, 1)), []);
   return (
     <HideInOverview>
+<Static>
       {/* The garden's back wall and a tall hedge either side. */}
       <mesh position={[0, 3, -24]} material={brick} castShadow receiveShadow>
         <boxGeometry args={[70, 6, 1.2]} />
@@ -494,7 +498,8 @@ function GardenEdge() {
           )}
         </group>
       ))}
-    </HideInOverview>
+    </Static>
+</HideInOverview>
   );
 }
 
@@ -604,7 +609,7 @@ export function BeerGarden({ hole, look }: { hole: HoleDef; look: PubLook }) {
 // ================================================================ hole 17: the lock-in
 
 /** A high-backed oak settle: a panelled back and a seat, as long as `len`, its back along local x. */
-function Settle({ len, height = 1.15, depth = 0.42 }: { len: number; height?: number; depth?: number }) {
+function SettleView({ len, height = 1.15, depth = 0.42 }: { len: number; height?: number; depth?: number }) {
   const oak = useMemo(() => toonMap(repeated(wainscotTexture(), len / 6, 0.4)), [len]);
   const dark = toon("#2b170b");
   return (
@@ -632,7 +637,7 @@ function Settle({ len, height = 1.15, depth = 0.42 }: { len: number; height?: nu
 }
 
 /** A little pub table with two chairs upside down on top of it (last orders). */
-function TableChairsUp({ at, seed = 0 }: { at: [number, number]; seed?: number }) {
+function TableChairsUpView({ at, seed = 0 }: { at: [number, number]; seed?: number }) {
   const oak = toonMap(oakTexture());
   const leg = toon("#2b170b");
   const chair = (rot: number, dx: number) => (
@@ -686,6 +691,7 @@ function BackBar({ z, x1, x2 }: { z: number; x1: number; x2: number }) {
   return (
     <group position={[0, 0, z]}>
       <HideInOverview>
+<Static>
         <mesh position={[(x1 + x2) / 2, 1.6, -0.35]} material={glass}>
           <boxGeometry args={[len, 2.8, 0.05]} />
         </mesh>
@@ -707,7 +713,8 @@ function BackBar({ z, x1, x2 }: { z: number; x1: number; x2: number }) {
             </mesh>
           </group>
         ))}
-      </HideInOverview>
+      </Static>
+</HideInOverview>
       {/* The low back counter, the till with its drawer hanging open, and a stack of glasses. */}
       <mesh position={[(x1 + x2) / 2, 0.38, -0.2]} material={toonMap(oakTexture())} castShadow receiveShadow>
         <boxGeometry args={[len, 0.76, 0.5]} />
@@ -725,7 +732,7 @@ function BackBar({ z, x1, x2 }: { z: number; x1: number; x2: number }) {
 }
 
 /** A beer pump: a tall handle with a clip on the front. */
-function BeerPump({ at, clip }: { at: V3; clip: string }) {
+function BeerPumpView({ at, clip }: { at: V3; clip: string }) {
   const brass = toonMap(brassTexture());
   return (
     <group position={at}>
@@ -850,7 +857,7 @@ function LockIn({ hole }: { hole: HoleDef }) {
 // ================================================================ hole 18: time, gentlemen
 
 /** A stack of plastic beer crates with bottle tops showing (the steps down off the bar). */
-function CrateStack({ x1, z1, x2, z2, top }: { x1: number; z1: number; x2: number; z2: number; top: number }) {
+function CrateStackView({ x1, z1, x2, z2, top }: { x1: number; z1: number; x2: number; z2: number; top: number }) {
   const n = Math.max(1, Math.round((x2 - x1) / 0.9));
   const w = (x2 - x1) / n;
   return (
@@ -872,7 +879,7 @@ function CrateStack({ x1, z1, x2, z2, top }: { x1: number; z1: number; x2: numbe
 }
 
 /** A pool table at course scale: baize top, cushions, pockets and the last frame's balls. */
-function PoolTable({ at }: { at: [number, number] }) {
+function PoolTableView({ at }: { at: [number, number] }) {
   const oak = toonMap(oakTexture());
   const balls = ["#e8c020", "#1a3aa0", "#c0302a", "#5a2a8a", "#e8702a", "#1a7a3a", "#7a1a1a", "#111111", "#f4f0e6"];
   return (
@@ -1047,3 +1054,12 @@ export default function GardenDressing({ hole, look }: DressingProps) {
   if (hole.number === 18) return <TimeGentlemen look={look} />;
   return null;
 }
+
+// Furniture that never moves (see Static.tsx).
+const HangingBasket = asStatic(HangingBasketView);
+const FlowerTub = asStatic(FlowerTubView);
+const Settle = asStatic(SettleView);
+const TableChairsUp = asStatic(TableChairsUpView);
+const BeerPump = asStatic(BeerPumpView);
+const CrateStack = asStatic(CrateStackView);
+const PoolTable = asStatic(PoolTableView);

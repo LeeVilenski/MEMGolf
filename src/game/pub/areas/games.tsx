@@ -11,11 +11,12 @@ import { Chalkboard, HideInOverview, Pint, PubTable, Regular, Stool } from "../P
 import { oakTexture } from "../textures";
 import { GAMES_PROPS, POOL_TABLE, SNOOKER_TABLE } from "../../holes/pub/games";
 import { realRailMid, realRailTop } from "../../holes/pub/realTable";
+import { asStatic } from "../../Static";
 
 type V3 = [number, number, number];
 
 /** A cube of blue cue chalk. */
-function Chalk({ at, rotation = 0 }: { at: V3; rotation?: number }) {
+function ChalkView({ at, rotation = 0 }: { at: V3; rotation?: number }) {
   return (
     <group position={at} rotation={[0, rotation, 0]}>
       <mesh position={[0, 0.2, 0]} material={toon("#2f6fb0")} castShadow>
@@ -38,7 +39,7 @@ function Coin({ at, gold = false, r = 0.55, tilt = 0 }: { at: V3; gold?: boolean
 }
 
 /** Cues standing in a rack (a free-standing floor rack, as tall as a man). */
-function CueRack({ at, rotation = 0 }: { at: V3; rotation?: number }) {
+function CueRackView({ at, rotation = 0 }: { at: V3; rotation?: number }) {
   const wood = toonMap(oakTexture());
   return (
     <group position={at} rotation={[0, rotation, 0]}>
@@ -63,7 +64,7 @@ function CueRack({ at, rotation = 0 }: { at: V3; rotation?: number }) {
 }
 
 /** The snooker scoreboard on its stand: two rows of beads and sliding pointers. */
-function Scoreboard({ at, rotation = 0 }: { at: V3; rotation?: number }) {
+function ScoreboardView({ at, rotation = 0 }: { at: V3; rotation?: number }) {
   const face = useMemo(
     () =>
       toonMap(
@@ -112,7 +113,7 @@ function Scoreboard({ at, rotation = 0 }: { at: V3; rotation?: number }) {
 }
 
 /** The referee's white gloves, left on the rail. */
-function Gloves({ at, rotation = 0 }: { at: V3; rotation?: number }) {
+function GlovesView({ at, rotation = 0 }: { at: V3; rotation?: number }) {
   return (
     <group position={at} rotation={[0, rotation, 0]}>
       {[0, 0.9].map((z, i) => (
@@ -132,7 +133,7 @@ function Gloves({ at, rotation = 0 }: { at: V3; rotation?: number }) {
 }
 
 /** A long cue case leaning on the wall. */
-function CueCase({ at, rotation = 0, colour = "#1c1c22" }: { at: V3; rotation?: number; colour?: string }) {
+function CueCaseView({ at, rotation = 0, colour = "#1c1c22" }: { at: V3; rotation?: number; colour?: string }) {
   return (
     <group position={at} rotation={[0, rotation, 0]}>
       <mesh position={[0, 6, 0.9]} rotation={[0.15, 0, 0]} material={toon(colour)} castShadow>
@@ -150,7 +151,7 @@ function CueCase({ at, rotation = 0, colour = "#1c1c22" }: { at: V3; rotation?: 
  * the side. Upturned (the kicker): its solid base on top, with drain holes.
  * Upright (empties): open, with dividers and the necks of the empties showing.
  */
-function Crate({ at, size, rotation = 0, colour = "#b8342a", upturned = false }: { at: V3; size: V3; rotation?: number; colour?: string; upturned?: boolean }) {
+function CrateView({ at, size, rotation = 0, colour = "#b8342a", upturned = false }: { at: V3; size: V3; rotation?: number; colour?: string; upturned?: boolean }) {
   const [w, h, d] = size;
   const body = toon(colour);
   const dark = toon("#1a0a08");
@@ -252,7 +253,7 @@ function Crate({ at, size, rotation = 0, colour = "#b8342a", upturned = false }:
 }
 
 /** A stack of three chairs, upside down on each other, as at closing time. */
-function StackedChairs({ x1, x2, z }: { x1: number; x2: number; z: number }) {
+function StackedChairsView({ x1, x2, z }: { x1: number; x2: number; z: number }) {
   const wood = toon("#4a2a14");
   const cx = (x1 + x2) / 2;
   const w = x2 - x1;
@@ -397,3 +398,11 @@ export default function GamesDressing({ hole }: DressingProps) {
   return null;
 }
 
+// Furniture that never moves (see Static.tsx).
+const Chalk = asStatic(ChalkView);
+const CueRack = asStatic(CueRackView);
+const Scoreboard = asStatic(ScoreboardView);
+const Gloves = asStatic(GlovesView);
+const CueCase = asStatic(CueCaseView);
+const Crate = asStatic(CrateView);
+const StackedChairs = asStatic(StackedChairsView);

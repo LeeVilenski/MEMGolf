@@ -12,6 +12,7 @@ import { toon, toonMap } from "../materials";
 import { canvasTexture } from "../textures";
 import { brassTexture, oakTexture } from "./textures";
 import { useGame } from "../store";
+import { asStatic } from "../Static";
 
 type V3 = [number, number, number];
 
@@ -39,7 +40,7 @@ function chalkTexture(text: string) {
 }
 
 /** A-frame pavement chalkboard: the Pub's par sign. */
-export function Chalkboard({ at, rotation = 0, text, scale = 1 }: { at: V3; rotation?: number; text: string; scale?: number }) {
+function ChalkboardView({ at, rotation = 0, text, scale = 1 }: { at: V3; rotation?: number; text: string; scale?: number }) {
   const face = useMemo(() => toonMap(chalkTexture(text)), [text]);
   const frame = toon("#5a3519");
   const lean = 0.2;
@@ -61,7 +62,7 @@ export function Chalkboard({ at, rotation = 0, text, scale = 1 }: { at: V3; rota
 }
 
 /** Wingback armchair in worn red leather with brass studs. */
-export function Armchair({ at, rotation = 0, scale = 1, colour = "#7a2e22" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+function ArmchairView({ at, rotation = 0, scale = 1, colour = "#7a2e22" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
   const leather = toon(colour);
   const dark = toon("#3a1a10");
   const legs = toon("#2b170b");
@@ -239,7 +240,7 @@ export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotat
 }
 
 /** Bentwood coat stand: a turned pole on three splayed feet, curled hooks at the top, a coat and a flat cap hung on it. */
-export function CoatStand({ at, scale = 1 }: { at: V3; scale?: number }) {
+function CoatStandView({ at, scale = 1 }: { at: V3; scale?: number }) {
   const wood = toon("#3a2010");
   const coat = toon("#3c4a5c");
   return (
@@ -301,7 +302,7 @@ export function CoatStand({ at, scale = 1 }: { at: V3; scale?: number }) {
 }
 
 /** Brass umbrella stand with a couple of furled brollies standing in it. */
-export function UmbrellaStand({ at, scale = 1 }: { at: V3; scale?: number }) {
+function UmbrellaStandView({ at, scale = 1 }: { at: V3; scale?: number }) {
   const brass = useMemo(() => {
     // Open-topped, so the inside shows too.
     const m = toonMap(brassTexture()).clone();
@@ -350,7 +351,7 @@ export function UmbrellaStand({ at, scale = 1 }: { at: V3; scale?: number }) {
 }
 
 /** Old oak table on turned legs. `size` = [width, height, depth]. */
-export function PubTable({ at, rotation = 0, size = [12, 6, 8] }: { at: V3; rotation?: number; size?: V3 }) {
+function PubTableView({ at, rotation = 0, size = [12, 6, 8] }: { at: V3; rotation?: number; size?: V3 }) {
   const top = toonMap(oakTexture());
   const legs = toon("#2b170b");
   const [w, h, d] = size;
@@ -371,7 +372,7 @@ export function PubTable({ at, rotation = 0, size = [12, 6, 8] }: { at: V3; rota
 }
 
 /** Three-legged wooden stool. */
-export function Stool({ at, rotation = 0, height = 6 }: { at: V3; rotation?: number; height?: number }) {
+function StoolView({ at, rotation = 0, height = 6 }: { at: V3; rotation?: number; height?: number }) {
   const wood = toon("#5a3519");
   return (
     <group position={at} rotation={[0, rotation, 0]}>
@@ -391,7 +392,7 @@ export function Stool({ at, rotation = 0, height = 6 }: { at: V3; rotation?: num
 }
 
 /** A pint of bitter (glass, beer and a head of froth). `full` = how much is left. */
-export function Pint({ at, scale = 1, full = 0.8 }: { at: V3; scale?: number; full?: number }) {
+function PintView({ at, scale = 1, full = 0.8 }: { at: V3; scale?: number; full?: number }) {
   const glass = useMemo(() => new THREE.MeshPhongMaterial({ color: "#e8f2f4", transparent: true, opacity: 0.32, shininess: 90, depthWrite: false }), []);
   const h = 2.6;
   return (
@@ -410,7 +411,7 @@ export function Pint({ at, scale = 1, full = 0.8 }: { at: V3; scale?: number; fu
 }
 
 /** A horse brass (decoration on a beam or a wall). */
-export function HorseBrass({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+function HorseBrassView({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
   const brass = toonMap(brassTexture());
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
@@ -462,7 +463,7 @@ export function SleepingDog({ at, rotation = 0, scale = 1, colour = "#8a5a2e" }:
 }
 
 /** A cat curled up (scenery). */
-export function Cat({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
+function CatView({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
   const fur = toon(colour);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
@@ -485,7 +486,7 @@ export function Cat({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V
 }
 
 /** Log basket full of split logs. */
-export function LogBasket({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
+function LogBasketView({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: number; scale?: number }) {
   const wicker = toon("#9a7040");
   const wickerTwoSided = useMemo(() => {
     const m = wicker.clone();
@@ -681,3 +682,15 @@ export function WalkingCat({ at, rotation = 0, scale = 1, colour = "#c9822e" }: 
     </group>
   );
 }
+
+// Furniture that never moves (see Static.tsx).
+export const Chalkboard = asStatic(ChalkboardView);
+export const Armchair = asStatic(ArmchairView);
+export const CoatStand = asStatic(CoatStandView);
+export const UmbrellaStand = asStatic(UmbrellaStandView);
+export const PubTable = asStatic(PubTableView);
+export const Stool = asStatic(StoolView);
+export const Pint = asStatic(PintView);
+export const HorseBrass = asStatic(HorseBrassView);
+export const Cat = asStatic(CatView);
+export const LogBasket = asStatic(LogBasketView);

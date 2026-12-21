@@ -105,7 +105,7 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
       if (Math.abs(q.x) + Math.abs(q.z) > 0.35) down++;
     }
     if (down > hits.current) {
-      play("wall", 0.5 + 0.1 * (down - hits.current));
+      play("wood", 0.5 + 0.1 * (down - hits.current));
       if (down >= piece.spots.length && hits.current < piece.spots.length) useGame.getState().showToast("🎳 A floorer! All nine down");
       hits.current = down;
     }

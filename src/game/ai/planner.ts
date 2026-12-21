@@ -81,6 +81,10 @@ export interface SimExtras {
   ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
   trace?: [number, number, number][];
+  /** Testing aid: start the putt from here (the ball's centre) instead of where the ball lies. */
+  from?: [number, number, number];
+  /** Testing aid: if given, everything the rules did to the ball is written here, in order. */
+  events?: string[];
 }
 
 /** Run one putt in a fresh copy of the world. Uses the same ball rules as the game. */
@@ -131,6 +135,7 @@ export function simulate(
     let simT = 0;
     const b = w.getRigidBody(handle);
     if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
+    if (extras.from) b.setTranslation({ x: extras.from[0], y: extras.from[1], z: extras.from[2] }, true);
     const others = extras.others.map((h) => w.getRigidBody(h)).filter((o): o is Body => !!o && o.isEnabled());
     const all = [{ body: b, radius: extras.radius }, ...others.map((o) => ({ body: o, radius: BALL_RADIUS }))];
     const speed0 = Math.pow(c.power, POWER_CURVE) * MAX_SHOT_SPEED;
@@ -164,6 +169,7 @@ export function simulate(
         { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt, ghost: extras.ghost },
         PHYSICS_STEP,
       );
+      if (ev) extras.events?.push(ev);
       if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
       // Down a table's ball return: out of the far end.
@@ -389,6 +395,11 @@ export class ShotPlanner {
       this.robust.push(entry);
       for (let i = 0; i < 12; i++) this.robustQueue.push({ of: entry, shot: this.jitter(r) });
     }
+  }
+
+  /** The best putt found so far, struck perfectly (for the shot audit). */
+  best(): Result | null {
+    return this.results.reduce<Result | null>((a, b) => (!a || b.cost < a.cost ? b : a), null);
   }
 
   debugSummary() {

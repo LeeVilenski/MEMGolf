@@ -25,6 +25,7 @@ import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
 import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
+import { impactSound, landingSound } from "./impact";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 
@@ -232,16 +233,19 @@ export default function Ball({ player }: { player: number }) {
   const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
   const holedAt = useRef<number | null>(null);
   const { world } = useRapier();
+  /** How fast it was falling a step ago (to hear it land). */
+  const falling = useRef(0);
   /** Is the ball touching a wall, post, door or cart (rather than just the floor)? Which way does its face point? */
   const nearObstacle = useMemo(
     () => (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(world as never, p, r, body.current ?? undefined),
     [world],
   );
 
-  /** Clack off walls, posts and doors: louder the harder it hits. */
+  /** Off walls, posts and doors: the sound of whatever it hit, louder the harder it hits. */
   const onWall = (speed: number) => {
     if (speed < 0.6) return;
-    play("wall", speed / 12);
+    const at = body.current?.translation();
+    if (at) play(impactSound(hole, at, radius), speed / 12);
     if (speed > 9) buzz(12);
   };
 
@@ -321,6 +325,14 @@ export default function Ball({ player }: { player: number }) {
     let pos = b.translation();
     let v = b.linvel();
     let speed = Math.hypot(v.x, v.y, v.z);
+
+    // Dropped onto something: a pat on the carpet, a knock on the boards.
+    const drop = falling.current;
+    falling.current = Math.max(0, -v.y);
+    if (drop > 1.8 && falling.current < drop * 0.4 && !state.holed && !inCup(hole, pos)) {
+      const s = landingSound(hole, pos, radius);
+      if (s) play(s, drop / 12);
+    }
 
     // Any ball dropping into the cup is holed — even one knocked in by somebody else,
     // or one that stopped on the lip and toppled in afterwards.

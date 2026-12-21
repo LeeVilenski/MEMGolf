@@ -725,6 +725,7 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
     b.setLinvel({ x: pv.x * keep, y: Math.min(v.y, Math.max(pv.y, 0)), z: pv.z * keep }, true);
     rollWith(b, pv.x * keep, pv.z * keep, ctx.radius);
     hit.bowl?.(pv.x * LOOSE_SHOVE, pv.z * LOOSE_SHOVE, 0.45);
+    ctx.onWall?.(oldH);
     return;
   }
   if (!hit) {

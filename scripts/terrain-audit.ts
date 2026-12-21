@@ -81,6 +81,14 @@ function top(h: HoleDef, x: number, z: number) {
   return owners.length ? { y, owners: owners.join("+") } : null;
 }
 
+/** Steps in the game on purpose: "course hole", and the surfaces that meet there. */
+const INTENDED: Record<string, string[]> = {
+  // The side of the plank up the crate, seen from the floor beside it.
+  "pub 9": ["floor/strip"],
+  // The alley's gutters: rolling off the edge into them is the point.
+  "pub 12": ["floor/floor", "floor/strip"],
+};
+
 let problems = 0;
 for (const h of [...WILD_WEST, ...PUB]) {
   const { x1, x2, z1, z2 } = bounds(h);
@@ -95,8 +103,13 @@ for (const h of [...WILD_WEST, ...PUB]) {
       ]) {
         const b = top(h, x + ox, z + oz);
         if (!b || a.owners === b.owners) continue;
+        // Both on the same piece: that's its own slope, not a step between two.
+        const under = b.owners.split("+");
+        if (a.owners.split("+").some((o) => under.includes(o))) continue;
         const d = Math.abs(a.y - b.y);
         if (d <= STEP_MIN || d >= STEP_MAX) continue;
+        const kinds = [a, b].map((s) => h.pieces[Number(s.owners.split("+")[0])].kind).sort().join("/");
+        if (INTENDED[`${h.course} ${h.number}`]?.includes(kinds)) continue;
         if (walled(h, x, z, x + ox, z + oz, [a.owners, b.owners])) continue;
         const key = [a.owners, b.owners].sort().join(" / ");
         const r = found.get(key) ?? { n: 0, max: 0, at: "" };
