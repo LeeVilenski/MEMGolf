@@ -49,7 +49,7 @@ import {
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
 import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
-import { BarClothMesh, Barman, BeerSurge, BootMesh, BootRegular, HandFan, PubPostMesh } from "./pub/BarPieces";
+import { BarClothMesh, Barman, BeerSurge, HandFan, PintRaiser, PubPostMesh } from "./pub/BarPieces";
 import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
@@ -467,8 +467,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isBarrel = style === "barrel";
   const isWeed = style === "tumbleweed" || isBarrel;
   const isCloth = style === "barcloth";
-  // A regular's boot, put up on the foot rail and taken down again (it doesn't turn round).
-  const isBoot = style === "boot";
+  // A regular's big pint, set down on the foot rail and lifted again (it doesn't turn round).
+  const isBoot = style === "pintarm";
   const isCritter = isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
@@ -493,7 +493,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
                     : style === "clapper"
                       ? [0.22, 0.5, 0.22]
                       : isBoot
-                        ? [0.95, 0.5, 0.5]
+                        ? [0.75, 1.3, 0.75]
                       : [1.1, 0.55, 0.8]);
   const from = useMemo(() => new THREE.Vector3(...piece.from), [piece.from]);
   const to = useMemo(() => new THREE.Vector3(...piece.to), [piece.to]);
@@ -582,11 +582,11 @@ function Mover({ piece }: { piece: MoverPiece }) {
       if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
       return;
     }
-    // The boot kicks a ball off the way it's stepping (off the rail).
+    // The pint shoves a ball off the way it's being set down (off the rail).
     if (isBoot) {
       if (!ease(time.current).forward) return;
       b.setLinvel({ x: v.x + (lx / l) * 2.4, y: Math.min(v.y, 0.3), z: v.z * 0.5 + (lz / l) * 2.4 }, true);
-      if (b === gameRefs.ball) useGame.getState().showToast("🥾 Booted off the rail!");
+      if (b === gameRefs.ball) useGame.getState().showToast("🍺 Knocked off by a pint!");
       return;
     }
     const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
@@ -630,7 +630,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     return (
       <>
       {isCloth && <Barman body={body} piece={piece} />}
-      {isBoot && <BootRegular body={body} piece={piece} />}
+      {isBoot && <PintRaiser body={body} piece={piece} />}
       <RigidBody
         ref={body}
         type="kinematicPosition"
@@ -698,7 +698,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
               ) : isBoot ? (
-                <BootMesh w={w} h={h} d={d} />
+                <group />
               ) : style === "landlord" ? (
                 <Landlord h={h} />
               ) : style === "clapper" ? (

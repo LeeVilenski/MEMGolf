@@ -392,6 +392,7 @@ function TippingGlass({ piece }: { piece: CurrentPiece }) {
   });
   return (
     <>
+      <GlassHolder piece={piece} pivot={pivot} r={r} h={h} />
       <group position={at}>
         {/* Pivot on the downstream edge of the base. */}
         <group ref={pivot} position={[dx * r, 0, dz * r]}>
@@ -414,6 +415,34 @@ function TippingGlass({ piece }: { piece: CurrentPiece }) {
       <mesh ref={stream} visible={false} material={beerMat()}>
         <cylinderGeometry args={[0.16, 0.24, 1, 10, 1, true]} />
       </mesh>
+    </>
+  );
+}
+
+/**
+ * The regular whose pint it is: sitting beyond the ledge with his hand round
+ * the glass. He knocks it over (and stands it back up) as it rocks and falls.
+ */
+function GlassHolder({ piece, pivot, r, h }: { piece: CurrentPiece; pivot: React.RefObject<THREE.Group | null>; r: number; h: number }) {
+  const at = piece.glass!;
+  const [dx, dz] = piece.dir;
+  // He sits upstream of the glass, facing down the gutter.
+  const seat: V3 = [at[0] - dx * 3.8, 7.4, at[2] - dz * 3.8];
+  const yaw = Math.atan2(dx, dz);
+  const shoulder = useMemo(() => seatedShoulder(seat, yaw, -1), [seat, yaw]);
+  const arm = useArm();
+  const hand = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const pv = pivot.current;
+    if (!pv) return;
+    // A grip on the side of the glass nearest him, half way up.
+    hand.set(-dx * r * 2 - dx * 0.25, h * 0.5, -dz * r * 2 - dz * 0.25).applyQuaternion(pv.quaternion).add(pv.position).add(new THREE.Vector3(at[0], at[1], at[2]));
+    arm.set(shoulder, hand, true);
+  });
+  return (
+    <>
+      <SeatedRegular seat={seat} yaw={yaw} look={SPILLER} />
+      <Arm arm={arm} sleeve={SPILLER.shirt} skin={SPILLER.skin} />
     </>
   );
 }
@@ -536,7 +565,7 @@ const BARMAN: Look = { shirt: "#e8e4d8", legs: "#222226", skin: SKIN[1], hair: "
  * the pub floor on the far side of the tray from where it tips, holding it
  * out at hand height, and takes a step whenever it moves.
  */
-export function Barmaid({ body, yaw, side, stand: standOut = 4.2 }: { body: React.RefObject<RapierRigidBody | null>; yaw: number; side: number; stand?: number }) {
+export function Barmaid({ body, yaw, side, stand: standOut = 4.2, stride = 1, mid }: { body: React.RefObject<RapierRigidBody | null>; yaw: number; side: number; stand?: number; stride?: number; mid?: THREE.Vector3 }) {
   const root = useRef<THREE.Group>(null);
   const legs = useRef(0);
   const last = useMemo(() => new THREE.Vector3(NaN, 0, 0), []);
@@ -558,14 +587,17 @@ export function Barmaid({ body, yaw, side, stand: standOut = 4.2 }: { body: Reac
     legs.current += moved * 1.6;
     swing.current += ((moved > 0.002 ? 0.35 : 0) - swing.current) * Math.min(1, dt * 6);
     const stand = Math.abs(standOut);
-    root.current.position.set(p.x + out.x * stand, PUB_FLOOR_Y, p.z + out.z * stand);
+    // Where she is along the track: she walks only part of the way and reaches the rest.
+    const along = mid ? (p.x - mid.x) * fwd.x + (p.z - mid.z) * fwd.z : 0;
+    const back = along * (stride - 1);
+    root.current.position.set(p.x + out.x * stand + fwd.x * back, PUB_FLOOR_Y, p.z + out.z * stand + fwd.z * back);
     root.current.rotation.y = Math.atan2(-out.x, -out.z);
     // Hands under the near corners of the tray.
     for (const [arm, s] of [
       [left, -1],
       [right, 1],
     ] as const) {
-      const shoulder = tmp.set(p.x + out.x * stand + fwd.x * s * 1.45 * PERSON, PUB_FLOOR_Y + 8.6 * PERSON, p.z + out.z * stand + fwd.z * s * 1.45 * PERSON);
+      const shoulder = tmp.set(p.x + out.x * stand + fwd.x * (s * 1.45 * PERSON + back), PUB_FLOOR_Y + 8.6 * PERSON, p.z + out.z * stand + fwd.z * (s * 1.45 * PERSON + back));
       const hand = new THREE.Vector3(p.x + out.x * 0.45 + fwd.x * s * 0.5, p.y - 0.2, p.z + out.z * 0.45 + fwd.z * s * 0.5);
       arm.set(shoulder.clone(), hand);
     }
@@ -685,95 +717,146 @@ export function Barman({ body, piece }: { body: React.RefObject<RapierRigidBody 
 }
 
 
-// ---------------------------------------------------------------- the regular's boot
+// ---------------------------------------------------------------- seated regulars
 
-const BOOTED: Look = { shirt: "#5a6b3a", legs: "#3a3026", skin: SKIN[1], hair: "#9a9a9a" };
-
-/** A big work boot (drawn inside the mover's body; local x = the way it steps, toe first). */
-export function BootMesh({ w, h, d }: { w: number; h: number; d: number }) {
-  const leather = toon("#4a2c18");
+/**
+ * A regular perched on a tall bar stool: the stool, legs bent over the seat,
+ * body and head, turned to face `yaw` (0 = facing +z). `seat` is the top of
+ * the stool. Arms are drawn by the caller (use seatedShoulder for where they start).
+ */
+export function SeatedRegular({ seat, yaw, look }: { seat: V3; yaw: number; look: Look }) {
+  const legs = toon(look.legs);
+  const shirt = toon(look.shirt);
   return (
-    <group position={[0, -h / 2, 0]}>
-      <mesh position={[0, 0.05, 0]} material={toon("#1d140e")} castShadow>
-        <boxGeometry args={[w, 0.1, d]} />
-      </mesh>
-      <mesh position={[-w * 0.12, h * 0.42, 0]} material={leather} castShadow>
-        <boxGeometry args={[w * 0.72, h * 0.7, d * 0.92]} />
-      </mesh>
-      <mesh position={[w * 0.3, h * 0.24, 0]} scale={[1.2, 0.8, 1]} material={leather} castShadow>
-        <sphereGeometry args={[d * 0.46, 12, 8]} />
-      </mesh>
-      {/* Laces. */}
-      {[0, 1, 2].map((k) => (
-        <mesh key={k} position={[w * (0.05 - k * 0.12), h * 0.78, 0]} material={toon("#d8c8a0")}>
-          <boxGeometry args={[0.04, 0.03, d * 0.7]} />
+    <>
+      <Stool at={[seat[0], 0, seat[2]]} height={seat[1]} />
+      <group position={[seat[0], seat[1], seat[2]]} rotation={[0, yaw, 0]}>
+        {[-0.75, 0.75].map((x) => (
+          <group key={x}>
+            {/* Thigh along the seat, shin hanging to the footrest, boot. */}
+            <mesh position={[x, 0.65, 1.1]} rotation={[Math.PI / 2, 0, 0]} material={legs} castShadow>
+              <cylinderGeometry args={[0.62, 0.6, 2.6, 10]} />
+            </mesh>
+            <mesh position={[x, -1.0, 2.35]} material={legs} castShadow>
+              <cylinderGeometry args={[0.55, 0.48, 3.3, 10]} />
+            </mesh>
+            <mesh position={[x, -2.6, 2.75]} material={toon("#2a1a12")} castShadow>
+              <boxGeometry args={[0.9, 0.5, 1.6]} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, 2.9, -0.2]} material={shirt} castShadow>
+          <capsuleGeometry args={[1.65, 2.6, 4, 12]} />
         </mesh>
-      ))}
-    </group>
+        <mesh position={[0, 5.0, -0.1]} material={toon(look.skin)}>
+          <cylinderGeometry args={[0.5, 0.55, 0.7, 10]} />
+        </mesh>
+        <mesh position={[0, 6.0, 0]} material={toon(look.skin)} castShadow>
+          <sphereGeometry args={[1.3, 16, 12]} />
+        </mesh>
+        <mesh position={[0, 6.45, -0.15]} material={toon(look.hair)} castShadow>
+          <sphereGeometry args={[1.34, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
+        </mesh>
+        {[-0.42, 0.42].map((x) => (
+          <mesh key={x} position={[x, 6.2, 1.18]} material={toon("#1b120a")}>
+            <sphereGeometry args={[0.13, 6, 6]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 5.9, 1.3]} material={toon("#e0907a")}>
+          <sphereGeometry args={[0.24, 8, 6]} />
+        </mesh>
+      </group>
+    </>
   );
 }
 
+/** World position of a seated regular's shoulder (side -1 left, +1 right, looking where they face). */
+export function seatedShoulder(seat: V3, yaw: number, side: number, out = new THREE.Vector3()) {
+  const c = Math.cos(yaw);
+  const sn = Math.sin(yaw);
+  // Local (x, z) = (side * 1.9, -0.1) turned by yaw about y.
+  const lx = -side * 1.9;
+  const lz = -0.1;
+  return out.set(seat[0] + lx * c + lz * sn, seat[1] + 4.2, seat[2] - lx * sn + lz * c);
+}
+
+const RAISER: Look = { shirt: "#5a6b3a", legs: "#3a3026", skin: SKIN[1], hair: "#9a9a9a" };
+
 /**
- * The regular whose boot it is: perched on a tall stool beyond the rail, his
- * leg out to the boot, which he puts up on the rail and takes down again.
+ * A regular on a stool beyond the foot rail with a great big pint: he sets
+ * it down on the rail between sups, then lifts it to his mouth. Down, it's in
+ * the way of a ball riding the rail. The collider is the mover's (low, sliding
+ * on and off the rail); this draws the glass lifting as it comes back, his arm
+ * and him.
  */
-export function BootRegular({ body, piece }: { body: React.RefObject<RapierRigidBody | null>; piece: MoverPiece }) {
-  const thigh = useRef<THREE.Mesh>(null);
-  const shin = useRef<THREE.Mesh>(null);
-  const torso = useRef<THREE.Group>(null);
-  // Away from the rail: from `to` (on the rail) back past `from`.
+export function PintRaiser({ body, piece }: { body: React.RefObject<RapierRigidBody | null>; piece: MoverPiece }) {
+  const pintRef = useRef<THREE.Group>(null);
+  const arm = useArm();
   const ex = piece.from[0] - piece.to[0];
   const ez = piece.from[2] - piece.to[2];
   const l = Math.hypot(ex, ez) || 1;
   const ux = ex / l;
   const uz = ez / l;
-  const seat: V3 = [piece.from[0] + ux * 3.2, 7.4, piece.from[2] + uz * 3.2];
-  const hip = useMemo(() => new THREE.Vector3(seat[0] - ux * 0.6, seat[1] + 0.7, seat[2] - uz * 0.6), [seat, ux, uz]);
-  const knee = useMemo(() => new THREE.Vector3(), []);
-  const heel = useMemo(() => new THREE.Vector3(), []);
+  const seat: V3 = [piece.from[0] + ux * 3.6, 7.4, piece.from[2] + uz * 3.6];
+  // He faces the rail.
   const yaw = Math.atan2(-ux, -uz);
-  useFrame(({ clock }) => {
+  const shoulder = useMemo(() => seatedShoulder(seat, yaw, 1), [seat, yaw]);
+  const hand = useMemo(() => new THREE.Vector3(), []);
+  const [, h] = piece.size ?? [0.75, 1.3, 0.75];
+  useFrame(() => {
     const b = body.current;
-    if (!b) return;
+    if (!b || !pintRef.current) return;
     const p = b.translation();
-    heel.set(p.x + ux * 0.25, p.y + 0.15, p.z + uz * 0.25);
-    knee.copy(hip).add(heel).multiplyScalar(0.5);
-    knee.y += 1.1;
-    if (thigh.current) aim(thigh.current, hip, knee);
-    if (shin.current) aim(shin.current, knee, heel);
-    if (torso.current) torso.current.rotation.x = -0.12 + Math.sin(clock.elapsedTime * 0.8) * 0.03;
+    // 0 on the rail, 1 pulled right back.
+    const k = Math.min(1, Math.max(0, ((p.x - piece.to[0]) * ux + (p.z - piece.to[2]) * uz) / l));
+    const lift = Math.max(0, (k - 0.25) / 0.75);
+    const e = lift * lift * (3 - 2 * lift);
+    const y = p.y - h / 2 + e * 4.0;
+    pintRef.current.position.set(p.x + ux * e * 0.8, y, p.z + uz * e * 0.8);
+    // Tipped towards him as he drinks.
+    pintRef.current.rotation.set(-uz * e * 0.9, 0, ux * e * 0.9);
+    hand.set(p.x + ux * (0.45 + e * 0.8), y + h * 0.45, p.z + uz * (0.45 + e * 0.8));
+    arm.set(shoulder, hand, true);
   });
-  const legs = toon(BOOTED.legs);
   return (
     <>
-      <Stool at={[seat[0], 0, seat[2]]} height={seat[1]} />
-      <group position={[hip.x, hip.y, hip.z]} rotation={[0, yaw, 0]}>
-        <group ref={torso}>
-          <mesh position={[0, 2.4, 0]} material={toon(BOOTED.shirt)} castShadow>
-            <capsuleGeometry args={[1.7, 2.8, 4, 12]} />
-          </mesh>
-          <mesh position={[0, 5.6, 0.1]} material={toon(BOOTED.skin)} castShadow>
-            <sphereGeometry args={[1.3, 14, 10]} />
-          </mesh>
-          <mesh position={[0, 6.15, -0.1]} material={toon(BOOTED.hair)}>
-            <sphereGeometry args={[1.32, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4]} />
-          </mesh>
-          {/* Arms folded on his belly. */}
-          <mesh position={[0, 2.6, 1.5]} rotation={[0, 0, Math.PI / 2]} material={toon(BOOTED.shirt)} castShadow>
-            <capsuleGeometry args={[0.55, 2.4, 4, 8]} />
-          </mesh>
-        </group>
-        {/* The other leg, hooked on the stool. */}
-        <mesh position={[0.9, -1.6, 0.6]} rotation={[0.5, 0, 0]} material={legs} castShadow>
-          <cylinderGeometry args={[0.62, 0.55, 3.8, 10]} />
-        </mesh>
+      <SeatedRegular seat={seat} yaw={yaw} look={RAISER} />
+      <group ref={pintRef}>
+        <PintGlass r={0.38} h={h} />
       </group>
-      <mesh ref={thigh} material={legs} castShadow>
-        <cylinderGeometry args={[0.66, 0.58, 1, 10]} />
-      </mesh>
-      <mesh ref={shin} material={legs} castShadow>
-        <cylinderGeometry args={[0.56, 0.46, 1, 10]} />
-      </mesh>
+      <Arm arm={arm} sleeve={RAISER.shirt} skin={RAISER.skin} />
+    </>
+  );
+}
+
+const SPILLER: Look = { shirt: "#7a3b2a", legs: "#2d2a38", skin: SKIN[0], hair: "#3a2a1e" };
+
+/**
+ * A regular leaning on the end of the bar: standing on the pub floor, forearms
+ * on the bar top. `at` is where he stands; he faces `yaw`.
+ */
+export function Leaner({ at, yaw, look, reach = 3.2, barY }: { at: V3; yaw: number; look: Look; reach?: number; barY: number }) {
+  const c = Math.cos(yaw);
+  const sn = Math.sin(yaw);
+  const fwd = new THREE.Vector3(sn, 0, c);
+  const side = new THREE.Vector3(c, 0, -sn);
+  const sh = (s: number) => new THREE.Vector3(at[0], PUB_FLOOR_Y + 8.6 * PERSON, at[2]).addScaledVector(side, s * 1.4 * PERSON).addScaledVector(fwd, 0.3);
+  const hand = (s: number) => new THREE.Vector3(at[0], barY + 0.35, at[2]).addScaledVector(fwd, reach).addScaledVector(side, s * 0.9);
+  const sk = toon(look.skin);
+  const sl = toon(look.shirt);
+  return (
+    <>
+      <group position={at} rotation={[0, yaw, 0]}>
+        <group rotation={[0.18, 0, 0]}>
+          <Body look={look} />
+        </group>
+      </group>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Limb a={sh(s)} b={hand(s).clone().addScaledVector(fwd, -1.6)} r={0.5} mat={sl} />
+          <Limb a={hand(s).clone().addScaledVector(fwd, -1.6)} b={hand(s)} r={0.42} r2={0.36} mat={sk} />
+        </group>
+      ))}
     </>
   );
 }

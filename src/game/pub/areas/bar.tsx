@@ -2,7 +2,7 @@
 
 // Dressing for holes 4 to 6, the bar at the lunchtime rush: the mahogany
 // counter under the bar top, the back bar with its mirror and optics behind
-// the barman, stools, a regular's elbow on the end of the bar, crisp packets,
+// the barman, stools, regulars leaning on the end of the bar, crisp packets,
 // and the regulars playing cards at the high table on Round of Drinks. The
 // staff themselves (barman, barmaid) are drawn with the pieces they drive.
 import { useMemo } from "react";
@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { DressingProps } from "./index";
 import { toon, toonMap } from "../../materials";
-import { Arm, Body, Limb, PERSON, glass, PintGlass, PUB_FLOOR_Y, SKIN, useArm, type Look } from "../BarPieces";
+import { Arm, Body, Leaner, Limb, PERSON, glass, PintGlass, PUB_FLOOR_Y, SKIN, useArm, type Look } from "../BarPieces";
 import { Chalkboard, HideInOverview, SleepingDog, Stool } from "../Props";
 import { BAR_Y, BENCH_Y, TABLE_Y } from "../../holes/pub/bar";
 
@@ -122,24 +122,6 @@ function BackBar({ x1, x2, z, faceZ }: { x1: number; x2: number; z: number; face
           </mesh>
         </group>
       ))}
-    </group>
-  );
-}
-
-/** A regular's giant elbow and forearm, resting on the end of the bar (no collision: it's off the course). */
-function Elbow({ at, rotation = 0 }: { at: V3; rotation?: number }) {
-  return (
-    <group position={at} rotation={[0, rotation, 0]} scale={PERSON}>
-      <mesh position={[0, 0.55, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#4a6fa5")} castShadow>
-        <capsuleGeometry args={[0.6, 3.2, 6, 12]} />
-      </mesh>
-      <mesh position={[2.3, 0.55, 0]} material={toon(SKIN[0])} castShadow>
-        <sphereGeometry args={[0.62, 12, 10]} />
-      </mesh>
-      {/* His pint, in hand. */}
-      <group position={[2.3, 0.02, 0.8]} scale={1.1}>
-        <PintGlass r={0.27} h={0.95} />
-      </group>
     </group>
   );
 }
@@ -265,7 +247,7 @@ function HoleFour() {
       {[-5.5, -1.5, 6.5].map((z) => (
         <Stool key={z} at={[5.2, 0, z]} height={7.4} />
       ))}
-      <Elbow at={[2.9, BAR_Y + 0.02, -10.2]} rotation={Math.PI * 0.62} />
+      <Leaner at={[0.6, 0, -11.9]} yaw={0} reach={3.9} barY={BAR_Y} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a" }} />
       <Crisps at={[-1.25, BAR_Y + 0.02, 5.6]} rotation={0.4} />
       <Crisps at={[1.5, BAR_Y - 0.02, -1.0]} rotation={-0.8} colour="#c0392b" />
     </group>
@@ -282,7 +264,7 @@ function HoleFive() {
       ))}
       <Stool at={[-3.0, 0, -0.9]} height={7.4} />
       <Crisps at={[3.6, BAR_Y + 0.02, 4.4]} rotation={1.2} />
-      <Elbow at={[-8.6, BAR_Y + 0.02, -5.4]} rotation={0} />
+      <Leaner at={[-8.3, 0, -5.1]} yaw={Math.PI / 2} reach={3.8} barY={BAR_Y - 0.22} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a" }} />
     </group>
   );
 }

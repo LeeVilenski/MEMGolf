@@ -202,7 +202,7 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
   if (tray)
     return (
       <>
-        <Barmaid body={body} yaw={geo.yaw} side={geo.side} stand={piece.stand} />
+        <Barmaid body={body} yaw={geo.yaw} side={geo.side} stand={piece.stand} stride={piece.stride} mid={geo.a.clone().add(geo.b).multiplyScalar(0.5)} />
         <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.from} quaternion={geo.qYaw} friction={0.9} restitution={0.1}>
           <CuboidCollider args={[L / 2, 0.02, W / 2]} position={[0, -H + 0.02, 0]} />
           <CuboidCollider args={[L / 2, H / 2, T / 2]} position={[0, -H / 2, W / 2 - T / 2]} />
