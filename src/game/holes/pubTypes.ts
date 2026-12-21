@@ -207,6 +207,8 @@ export interface PoolBallPiece {
   stripe?: boolean;
   /** Number on its spot (pool balls). */
   number?: number;
+  /** Loose: heavy, but a golf ball can nudge it a little way (snooker balls). */
+  loose?: boolean;
 }
 
 /**
@@ -232,11 +234,20 @@ export interface CuePiece {
   floorY: number;
 }
 
+/** One cushion along a table's edge: its back runs along the cloth's edge from `a` to `b`, the nose `depth` in towards `inward`. */
+export interface TableCushion {
+  a: Vec2;
+  b: Vec2;
+  inward: Vec2;
+  /** Cut back at an angle at each end (a pocket's jaw), or square (a closed corner). */
+  jawA: boolean;
+  jawB: boolean;
+}
+
 /**
- * A pool table's woodwork (rails, legs or cabinet, pocket nets) around a
- * cloth floor of its own. Purely visual, except that a `cabinet` table is a
- * solid box down to the floor (you can't roll under it), see-through while a
- * ball is inside it.
+ * A pool table's woodwork (rails, cushions, pockets, body and legs) round a
+ * cloth floor of its own. Purely visual: colliders (cushions, legs) are
+ * separate hidden walls.
  */
 export interface TablePiece {
   kind: "table";
@@ -248,13 +259,23 @@ export interface TablePiece {
   /** Width of the wooden rail outside the cushions. */
   rail: number;
   pockets: Vec2[];
+  pocketR: number;
+  /** The corner the cup sits in (no pocket there). */
+  cup?: Vec2;
+  cushions: TableCushion[];
+  cushionDepth: number;
   colour: string;
-  cabinet?: boolean;
-  /** Ball-return slot in the cabinet's end, (x, z) on the floor. */
+  /** How deep the body (below the cloth) is; legs carry it down to the floor. */
+  body: number;
+  /** Legs: x, z of each leg's centre, and its width at the top. */
+  legs: { at: Vec2[]; size: number };
+  /** Body turns see-through while a ball is inside it (riding the ball return). */
+  seeThrough?: boolean;
+  /** Ball-return window in the body's end, (x, z) on the body's face. */
   slot?: Vec2;
   /** Hang green lampshades this far above the cloth (0 / omitted: none). */
   lamp?: number;
-  /** "snooker": a bigger, darker table with a baulk line and D. */
+  /** "snooker": a bigger, darker table with a baulk line, D and spots; "pool": English pool, baulk line and black spot. */
   style?: "pool" | "snooker";
 }
 

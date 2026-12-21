@@ -406,7 +406,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Furniture has wooden edges, not a sandstone plinth.
-    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : PALETTE.woodDark, gradientMap }) : side;
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : PALETTE.woodDark, gradientMap }) : side;
     return [topMat, edge];
   }, [piece.color, side, surface, cx, cz, piece.thickness]);
 

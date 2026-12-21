@@ -597,7 +597,7 @@ export default function Ball({ player }: { player: number }) {
       play("boing");
       buzz(15);
     }
-    if (event === "tunnel" || stuckInCurrent(hole, b.translation(), radius)) {
+    if (event === "tunnel" || event === "cueWait" || stuckInCurrent(hole, b.translation(), radius)) {
       rt.restTimer = 0;
       rt.rollTime = Math.min(rt.rollTime, 0.1); // never "at rest" while drifting
     }

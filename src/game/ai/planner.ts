@@ -220,7 +220,7 @@ export function simulate(
           pos.z < Math.max(p.from[1], p.to[1]) &&
           pos.y < p.y + extras.radius + 0.03,
       );
-      if (inWater || ev === "tunnel" || ev === "lemons" || ev === "bell") {
+      if (inWater || ev === "tunnel" || ev === "cueWait" || ev === "lemons" || ev === "bell") {
         rollTime = 0.1;
         rest = 0;
       }
