@@ -20,8 +20,21 @@ export function toon(color: string) {
   if (!m) {
     m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
     cache.set(color, m);
+    plain.add(m);
   }
   return m;
+}
+
+const plain = new WeakSet<THREE.Material>();
+
+/** Is this one of toon()'s own plain colours (so it can be painted into the vertices of a shared mesh instead)? */
+export const isPlainToon = (m: THREE.Material) => plain.has(m);
+
+let painted: THREE.MeshToonMaterial | null = null;
+
+/** The toon material that takes its colour from the vertices. */
+export function paintedToon() {
+  return (painted ??= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() }));
 }
 
 const mapCache = new Map<string, THREE.MeshToonMaterial>();

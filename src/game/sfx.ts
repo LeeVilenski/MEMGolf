@@ -6,7 +6,12 @@
 
 export type Sfx =
   | "putt"
-  | "wall"
+  | "wood"
+  | "stone"
+  | "glass"
+  | "metal"
+  | "cushion"
+  | "soft"
   | "knock"
   | "cup"
   | "splash"
@@ -113,7 +118,7 @@ function noise(t: number, dur: number, vol: number, filter: BiquadFilterType, f0
 
 /** Last time each sound played, so a burst of contacts doesn't machine-gun. */
 const lastPlayed = new Map<Sfx, number>();
-const MIN_GAP: Partial<Record<Sfx, number>> = { wall: 0.06, knock: 0.05, thud: 0.15, boing: 0.12 };
+const MIN_GAP: Partial<Record<Sfx, number>> = { wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
 
 /** Play a sound. `k` (0..1) scales how hard it was: putt power, impact speed... */
 export function play(s: Sfx, k = 1) {
@@ -123,15 +128,48 @@ export function play(s: Sfx, k = 1) {
   if (gap && t - (lastPlayed.get(s) ?? -1) < gap) return;
   lastPlayed.set(s, t);
   k = Math.max(0, Math.min(1, k));
+  const vary = 0.94 + Math.random() * 0.12;
   switch (s) {
     case "putt":
       // Putter face on the ball: a woody click with a little ring.
       noise(t, 0.04, 0.25 + 0.45 * k, "bandpass", 2600, 1800, 2.5);
       tone("triangle", 1250, 900, t, 0.06, 0.12 + 0.2 * k);
       break;
-    case "wall":
-      noise(t, 0.07, 0.12 + 0.4 * k, "bandpass", 900, 500, 1.5);
-      tone("sine", 220, 140, t, 0.08, 0.1 + 0.25 * k);
+    // Bounces, by what was hit (see impact.ts). Each is pitched a little
+    // differently every time, so a ball rattling about doesn't sound like a loop.
+    case "wood":
+      // A knock on a hollow plank.
+      noise(t, 0.05, 0.12 + 0.35 * k, "bandpass", 1000 * vary, 600 * vary, 2);
+      tone("sine", 330 * vary, 210 * vary, t, 0.09, 0.12 + 0.25 * k);
+      tone("triangle", 780 * vary, 640 * vary, t, 0.035, 0.05 + 0.1 * k, 0.001);
+      break;
+    case "stone":
+      // Short, hard and dry.
+      noise(t, 0.045, 0.15 + 0.4 * k, "bandpass", 2100 * vary, 1300 * vary, 1.4, 0.001);
+      tone("sine", 190 * vary, 130 * vary, t, 0.06, 0.1 + 0.2 * k);
+      break;
+    case "glass":
+      // A bright chink, and the glass ringing on after it (not in tune with itself, like a real one).
+      noise(t, 0.015, 0.12 + 0.2 * k, "highpass", 5000, 5000, 0.7, 0.001);
+      tone("sine", 2350 * vary, 2340 * vary, t, 0.45, 0.07 + 0.16 * k, 0.001);
+      tone("sine", 3920 * vary, 3900 * vary, t, 0.28, 0.04 + 0.1 * k, 0.001);
+      tone("sine", 6150 * vary, 6120 * vary, t, 0.14, 0.02 + 0.06 * k, 0.001);
+      break;
+    case "metal":
+      // A lower, longer ping off brass or steel.
+      noise(t, 0.02, 0.12 + 0.25 * k, "bandpass", 3200, 2600, 1.5, 0.001);
+      tone("triangle", 920 * vary, 910 * vary, t, 0.32, 0.06 + 0.14 * k, 0.001);
+      tone("sine", 2480 * vary, 2460 * vary, t, 0.22, 0.03 + 0.09 * k, 0.001);
+      break;
+    case "cushion":
+      // Rubber under cloth: a dull thump with no click to it.
+      noise(t, 0.07, 0.1 + 0.3 * k, "lowpass", 620, 260, 0.8, 0.004);
+      tone("sine", 165 * vary, 95 * vary, t, 0.11, 0.18 + 0.35 * k, 0.004);
+      break;
+    case "soft":
+      // Carpet, felt, fur or a hedge: barely more than a pat.
+      noise(t, 0.08, 0.08 + 0.22 * k, "lowpass", 420, 160, 0.8, 0.006);
+      tone("sine", 120 * vary, 75 * vary, t, 0.08, 0.06 + 0.16 * k, 0.005);
       break;
     case "knock":
       // Ball on ball: a sharp, high clack.

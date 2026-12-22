@@ -1712,6 +1712,16 @@ body {
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
+.flyover-line {
+  max-width: min(86vw, 460px);
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff8ec;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  text-wrap: balance;
+}
+
 .flyover-skip {
   margin-top: 14px;
   font-size: 13px;

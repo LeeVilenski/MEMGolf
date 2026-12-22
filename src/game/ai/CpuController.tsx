@@ -43,16 +43,19 @@ export default function CpuController() {
   const hole = useGame((s) => s.hole);
   const nav = useMemo<NavField>(() => buildNavField(hole), [hole]);
   // Testing aid: window.__memgolf.sim(dx, dz, power, trace?) plays a practice
-  // putt for the current ball in a copy of the world, as the CPUs do.
+  // putt for the current ball in a copy of the world, as the CPUs do (from
+  // anywhere, if given `from`), and .plan(from, ms) finds a good one from there.
+  // scripts/shot-audit.mjs plays the whole course with them.
   useEffect(() => {
     const w = window as unknown as { __memgolf?: Record<string, unknown> };
     w.__memgolf = w.__memgolf ?? {};
-    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number } = {}) => {
+    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number] } = {}) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
       const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
       const trace: [number, number, number][] | undefined = opts.trace ? [] : undefined;
+      const events: string[] = [];
       const l = Math.hypot(dx, dz) || 1;
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, {
         others: [],
@@ -62,10 +65,23 @@ export default function CpuController() {
         ghost: !!g.effects[g.current]?.ghost,
         crates: [],
         trace,
+        events,
+        from: opts.from,
       });
-      return { ...r, trace };
+      return { ...r, trace, events };
     };
-  }, [world, rapier, hole]);
+    w.__memgolf.plan = (from: [number, number, number], ms: number) => {
+      const g = useGame.getState();
+      const rb = gameRefs.balls.get(g.current)?.body;
+      if (!rb) return null;
+      const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
+      const extras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], burnt: [...gameRefs.websBurnt], from };
+      const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, "hard", kin, 0, extras);
+      const end = performance.now() + ms;
+      while (performance.now() < end && p.best()?.outcome !== "holed" && !p.step(1));
+      return p.best();
+    };
+  }, [world, rapier, hole, nav]);
   const st = useRef({
     stage: "idle" as Stage,
     t: 0,

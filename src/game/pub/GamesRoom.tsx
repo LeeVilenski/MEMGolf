@@ -177,8 +177,8 @@ export function Lampshade({ at, cloth, length = 0, glow = 1 }: { at: V3; cloth: 
     c.width = c.height = 64;
     const ctx = c.getContext("2d")!;
     const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,236,170,0.55)");
-    g.addColorStop(0.6, "rgba(255,226,150,0.18)");
+    g.addColorStop(0, "rgba(255,240,190,0.62)");
+    g.addColorStop(0.6, "rgba(255,230,160,0.24)");
     g.addColorStop(1, "rgba(255,220,140,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);

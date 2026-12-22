@@ -20,6 +20,9 @@ import { leadedGlassTexture, oakTexture, plasterTexture, wainscotTexture } from 
 import { pubAreaOf, type PubLook } from "./time";
 import { HorseBrass, Pint, Regular, Stool } from "./Props";
 import { AREA_DRESSING } from "./areas";
+import { Static, asStatic } from "../Static";
+import { GROUND_Y } from "../constants";
+import { LampPool } from "./Shade";
 
 /** Room size: half-widths in x and z (from the hole's centre) and ceiling height. */
 export const ROOM = { halfX: 54, halfZ: 74, height: 30, wainscot: 9 };
@@ -42,7 +45,7 @@ export function roomFrame(hole: HoleDef): RoomFrame {
 }
 
 /** One wall: panelled oak up to the dado rail, timber-framed plaster above. `len` along the wall, facing +z locally. */
-function WallFace({ len, holes = [] }: { len: number; holes?: { x: number; y: number; w: number; h: number }[] }) {
+function WallFaceView({ len, holes = [] }: { len: number; holes?: { x: number; y: number; w: number; h: number }[] }) {
   const { wains, plaster } = useMemo(() => {
     const w = repeated(wainscotTexture(), len / 18, 1);
     const p = repeated(plasterTexture(), len / 22, (ROOM.height - ROOM.wainscot) / 22);
@@ -81,7 +84,7 @@ function WallFace({ len, holes = [] }: { len: number; holes?: { x: number; y: nu
 }
 
 /** A wall (like WallFace) with a full-height doorway cut in it at `x` (along the wall). */
-function DoorwayWall({ len, door }: { len: number; door: { x: number; w: number; h: number } }) {
+function DoorwayWallView({ len, door }: { len: number; door: { x: number; w: number; h: number } }) {
   const left = door.x - door.w / 2 + len / 2;
   const right = len / 2 - (door.x + door.w / 2);
   const plaster = useMemo(() => toonMap(repeated(plasterTexture(), door.w / 22, (ROOM.height - door.h) / 22)), [door]);
@@ -101,7 +104,7 @@ function DoorwayWall({ len, door }: { len: number; door: { x: number; w: number;
 }
 
 /** A deep leaded window in the west wall: glowing glass, oak frame and sill. */
-export function LeadedWindow({ w, h, look }: { w: number; h: number; look: PubLook }) {
+function LeadedWindowView({ w, h, look }: { w: number; h: number; look: PubLook }) {
   const glass = useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ map: repeated(leadedGlassTexture(), w / 4, h / 4), color: new THREE.Color(look.glass).multiplyScalar(0.35 + 0.75 * look.glassGlow), fog: false });
     return m;
@@ -267,6 +270,7 @@ function Inglenook({ look }: { look: PubLook }) {
   const dark = toon("#1a120c");
   return (
     <group>
+      <Static>
       {/* Chimney breast, the dark opening, the bressummer beam over it. */}
       <mesh position={[-3, 13, 0]} material={stone} receiveShadow castShadow>
         <boxGeometry args={[6, 26, 34]} />
@@ -284,17 +288,18 @@ function Inglenook({ look }: { look: PubLook }) {
       <mesh position={[3, 0.15, 0]} material={toon("#5d554c")} receiveShadow>
         <boxGeometry args={[8, 0.3, 24]} />
       </mesh>
-      <Fire at={[-1, 0.3, 0]} strength={look.fire} scale={1.6} />
       {/* Copper kettle on the mantel shelf. */}
       <mesh position={[1.2, 14.6, -8]} material={toon("#c0703a")} castShadow>
         <sphereGeometry args={[1.4, 12, 10]} />
       </mesh>
+      </Static>
+      <Fire at={[-1, 0.3, 0]} strength={look.fire} scale={1.6} />
     </group>
   );
 }
 
 /** The bar along the north wall: counter, pumps, back-bar shelves of bottles, optics and a mirror. */
-function BackBar({ len, look }: { len: number; look: PubLook }) {
+function BackBarView({ len, look }: { len: number; look: PubLook }) {
   const oak = toonMap(oakTexture());
   const top = toon("#3a1c0c");
   const bottles = useMemo(() => {
@@ -354,7 +359,7 @@ function BackBar({ len, look }: { len: number; look: PubLook }) {
 }
 
 /** Heavy front door with a fanlight, in the south wall. */
-function FrontDoor({ look }: { look: PubLook }) {
+function FrontDoorView({ look }: { look: PubLook }) {
   const oak = toonMap(oakTexture());
   const fan = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(look.glass).multiplyScalar(0.4 + 0.7 * look.glassGlow), fog: false }), [look]);
   return (
@@ -390,56 +395,104 @@ function Ceiling({ frame, look }: { frame: RoomFrame; look: PubLook }) {
   const beam = toonMap(oakTexture());
   const plaster = useMemo(() => toonMap(repeated(plasterTexture(), 2, 2), "#c9b088"), []);
   const bulb = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffd08a").multiplyScalar(0.35 + look.lamps * 0.9), fog: false }), [look]);
-  const lamps: [number, number][] = [];
-  for (const dx of [-24, 0, 24]) for (const dz of [-36, -12, 12, 36]) lamps.push([frame.cx + dx, frame.cz + dz]);
+  const lamps = PENDANTS.map(([x, z]): [number, number] => [frame.cx + x, frame.cz + z]);
   const beams = Array.from({ length: 11 }, (_, i) => frame.north + 7 + i * ((frame.south - frame.north - 14) / 10));
   return (
     <group ref={group}>
-      <mesh position={[frame.cx, ROOM.height, frame.cz]} rotation={[Math.PI / 2, 0, 0]} material={plaster}>
-        <planeGeometry args={[ROOM.halfX * 2, ROOM.halfZ * 2]} />
-      </mesh>
-      {/* Spine beam and joists. */}
-      <mesh position={[frame.cx, ROOM.height - 1.4, frame.cz]} material={beam} castShadow>
-        <boxGeometry args={[3, 2.8, ROOM.halfZ * 2]} />
-      </mesh>
-      {beams.map((z, i) => (
-        <mesh key={i} position={[frame.cx, ROOM.height - 0.9, z]} material={beam}>
-          <boxGeometry args={[ROOM.halfX * 2, 1.8, 2]} />
+      <Static>
+        <mesh position={[frame.cx, ROOM.height, frame.cz]} rotation={[Math.PI / 2, 0, 0]} material={plaster}>
+          <planeGeometry args={[ROOM.halfX * 2, ROOM.halfZ * 2]} />
         </mesh>
-      ))}
-      {beams.filter((_, i) => i % 2).map((z, i) => (
-        <HorseBrass key={i} at={[frame.cx + 1.6, ROOM.height - 3.4, z]} rotation={Math.PI / 2} scale={1.2} />
-      ))}
-      {lamps.map(([x, z], i) => (
-        <group key={i} position={[x, ROOM.height, z]}>
-          <mesh position={[0, -3, 0]} material={toon("#1a1a1a")}>
-            <cylinderGeometry args={[0.06, 0.06, 6, 4]} />
+        {/* Spine beam and joists. */}
+        <mesh position={[frame.cx, ROOM.height - 1.4, frame.cz]} material={beam} castShadow>
+          <boxGeometry args={[3, 2.8, ROOM.halfZ * 2]} />
+        </mesh>
+        {beams.map((z, i) => (
+          <mesh key={i} position={[frame.cx, ROOM.height - 0.9, z]} material={beam}>
+            <boxGeometry args={[ROOM.halfX * 2, 1.8, 2]} />
           </mesh>
-          <mesh position={[0, -6.4, 0]} material={toon("#2e4a2e")}>
-            <coneGeometry args={[2, 1.6, 12, 1, true]} />
-          </mesh>
-          <mesh position={[0, -7, 0]} material={bulb}>
-            <sphereGeometry args={[0.7, 10, 8]} />
-          </mesh>
-        </group>
-      ))}
+        ))}
+        {beams.filter((_, i) => i % 2).map((z, i) => (
+          <HorseBrass key={i} at={[frame.cx + 1.6, ROOM.height - 3.4, z]} rotation={Math.PI / 2} scale={1.2} />
+        ))}
+        {lamps.map(([x, z], i) => (
+          <group key={i} position={[x, ROOM.height, z]}>
+            <mesh position={[0, -3, 0]} material={toon("#1a1a1a")}>
+              <cylinderGeometry args={[0.06, 0.06, 6, 4]} />
+            </mesh>
+            <mesh position={[0, -6.4, 0]} material={toon("#2e4a2e")}>
+              <coneGeometry args={[2, 1.6, 12, 1, true]} />
+            </mesh>
+            <mesh position={[0, -7, 0]} material={bulb}>
+              <sphereGeometry args={[0.7, 10, 8]} />
+            </mesh>
+          </group>
+        ))}
+      </Static>
     </group>
   );
 }
 
-/** Lamplight: a few warm point lights that come up as the evening goes on. */
-function LampLights({ frame, look }: { frame: RoomFrame; look: PubLook }) {
-  if (look.lamps <= 0.05) return null;
-  const spots: [number, number][] = [
-    [frame.cx - 16, frame.cz - 16],
-    [frame.cx + 16, frame.cz + 16],
-    [frame.cx + 14, frame.cz - 20],
-  ];
+/** The light in each part of the pub: its lamps (offsets from the room's centre), their colour, and how bright they pool on the floor. */
+interface AreaLight {
+  lamps: { x: number; z: number; colour: string; power: number }[];
+  pool: string;
+  poolStrength: number;
+}
+
+const AREA_LIGHT: Record<PubArea, AreaLight> = {
+  // The snug: firelight from the hearth side, daylight from the windows opposite.
+  front: { lamps: [{ x: 18, z: 6, colour: "#ff9a4a", power: 1.6 }], pool: "#ffb060", poolStrength: 0.5 },
+  // The bar: bright and brassy, lit along the counter.
+  bar: {
+    lamps: [
+      { x: -14, z: -20, colour: "#ffd089", power: 1.5 },
+      { x: 14, z: -20, colour: "#ffd089", power: 1.5 },
+    ],
+    pool: "#ffd48a",
+    poolStrength: 0.6,
+  },
+  // The games room: dim, so the lit tables stand out.
+  games: { lamps: [{ x: 0, z: -24, colour: "#ffb870", power: 0.7 }], pool: "#ffb45e", poolStrength: 0.55 },
+  // Darts and the machines: warm on one side, the jukebox's glow on the other.
+  corner: {
+    lamps: [
+      { x: -16, z: -14, colour: "#ff6f9c", power: 0.9 },
+      { x: 16, z: 14, colour: "#ffc27a", power: 1.1 },
+    ],
+    pool: "#ff9c66",
+    poolStrength: 0.5,
+  },
+  cellar: { lamps: [], pool: "#ffc27a", poolStrength: 0 },
+  // After hours: a few low lamps.
+  garden: {
+    lamps: [
+      { x: -16, z: -16, colour: "#ffc27a", power: 1 },
+      { x: 16, z: 14, colour: "#ffb066", power: 1 },
+    ],
+    pool: "#ffb866",
+    poolStrength: 0.6,
+  },
+};
+
+/** Where the pendant lamps hang, from the room's centre. */
+const PENDANTS: [number, number][] = [-24, 0, 24].flatMap((x) => [-36, -12, 12, 36].map((z): [number, number] => [x, z]));
+
+/** Lamplight: a warm light or two that suit the room, and the pools the pendant lamps throw on the floor. */
+function LampLights({ frame, look, area }: { frame: RoomFrame; look: PubLook; area: PubArea }) {
+  const light = AREA_LIGHT[area];
+  // (Even at lunchtime the lamps are lit in the dark corners.)
+  const up = 0.35 + 0.65 * look.lamps;
   return (
     <>
-      {spots.map(([x, z], i) => (
-        <pointLight key={i} position={[x, ROOM.height - 8, z]} color="#ffc27a" intensity={260 * look.lamps} distance={70} decay={1.3} />
+      {light.lamps.map((l, i) => (
+        <pointLight key={i} position={[frame.cx + l.x, ROOM.height - 8, frame.cz + l.z]} color={l.colour} intensity={260 * up * l.power} distance={70} decay={1.3} />
       ))}
+      <Static key={`${frame.cx}|${frame.cz}|${area}|${look.pubTime}`}>
+        {PENDANTS.map(([x, z]) => (
+          <LampPool key={`${x}|${z}`} at={[frame.cx + x, GROUND_Y + 0.02, frame.cz + z]} radius={13} colour={light.pool} strength={+(light.poolStrength * up).toFixed(2)} />
+        ))}
+      </Static>
     </>
   );
 }
@@ -529,9 +582,16 @@ export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }
       </group>
       <LightShafts frame={frame} look={look} windows={windows} />
       <Ceiling frame={frame} look={look} />
-      <LampLights frame={frame} look={look} />
+      <LampLights frame={frame} look={look} area={area} />
       <Crowd frame={frame} look={look} />
       {Dressing && <Dressing hole={hole} look={look} frame={frame} />}
     </group>
   );
 }
+
+// Furniture that never moves (see Static.tsx).
+const WallFace = asStatic(WallFaceView);
+const DoorwayWall = asStatic(DoorwayWallView);
+export const LeadedWindow = asStatic(LeadedWindowView);
+const BackBar = asStatic(BackBarView);
+const FrontDoor = asStatic(FrontDoorView);

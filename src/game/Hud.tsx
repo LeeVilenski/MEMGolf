@@ -1,5 +1,6 @@
 "use client";
 
+import { introOf } from "./holes/intros";
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
@@ -394,6 +395,7 @@ function Flyover() {
         <div className="flyover-hole">Hole {hole.number}</div>
         <div className="flyover-name">{hole.name}</div>
         <div className="flyover-par">Par {hole.par}</div>
+        <div className="flyover-line">{introOf(hole)}</div>
       </div>
       <div className="flyover-skip">Tap to skip</div>
     </div>

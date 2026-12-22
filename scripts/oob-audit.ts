@@ -86,7 +86,8 @@ const fail = (h: HoleDef, msg: string) => {
   problems++;
 };
 
-for (const h of [...WILD_WEST, ...PUB]) {
+// (Or just one course: npx tsx scripts/oob-audit.ts pub)
+for (const h of [...WILD_WEST, ...PUB].filter((q) => !process.argv[2] || q.course === process.argv[2])) {
   const { x1, x2, z1, z2 } = bounds(h);
   let lies = 0;
   let badLies = 0;

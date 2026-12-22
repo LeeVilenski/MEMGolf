@@ -13,9 +13,10 @@ import { Fire, LeadedWindow } from "../PubRoom";
 import { brassTexture, flagstoneTexture, oakTexture, wainscotTexture } from "../textures";
 import { FRONT_PROPS, FRONT_WALL_Z } from "../../holes/pub/front";
 import { DESERT_Y } from "../../constants";
+import { asStatic } from "../../Static";
 
 /** A tall panelled partition (local: runs along x from 0 to len, faces +z). */
-function Partition({ len, height, holes = [] }: { len: number; height: number; holes?: { x: number; w: number; h: number }[] }) {
+function PartitionView({ len, height, holes = [] }: { len: number; height: number; holes?: { x: number; w: number; h: number }[] }) {
   const geom = useMemo(() => {
     const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(len, 0), new THREE.Vector2(len, height), new THREE.Vector2(0, height)]);
     for (const o of holes)
@@ -389,3 +390,6 @@ export default function FrontDressing({ hole, look }: DressingProps) {
   if (hole.number === 3) return <HoleThree glass={look} />;
   return null;
 }
+
+// Furniture that never moves (see Static.tsx).
+const Partition = asStatic(PartitionView);

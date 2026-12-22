@@ -97,6 +97,7 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import Terrain from "./Terrain";
+import { Static, asStatic } from "./Static";
 import { ShowcaseContext, ThemeContext } from "./showcase";
 import { brassTexture, oakTexture } from "./pub/textures";
 import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
@@ -354,7 +355,9 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
   } else if (style === "logs") {
     // Two stacked logs, a little proud of the ends.
     const r = Math.min(thickness / 2, (height + 0.06) / 4);
-    visual = [0, 1].map((k) => (
+    visual = (
+      <Static>
+{[0, 1].map((k) => (
       <mesh
         key={k}
         position={[0, -height / 2 + r + k * r * 1.85 - 0.04, 0]}
@@ -365,24 +368,26 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       >
         <cylinderGeometry args={[r, r * 1.04, len - thickness + r * 2.4, 12]} />
       </mesh>
-    ));
+    ))}
+      </Static>
+    );
   } else {
     const cap = style === "adobe" || style === "stone" || style === "brick";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
-      <>
+      <Static>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
           <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
-        {Array.from({ length: posts + 1 }, (_, k) => (
+        {Array.from({ length: posts && posts + 1 }, (_, k) => (
           <mesh key={k} position={[0, 0.03, -len / 2 + (len * k) / posts]} material={toon(PALETTE.woodDark)} castShadow>
             <boxGeometry args={[thickness + 0.08, height + 0.14, 0.14]} />
           </mesh>
         ))}
-      </>
+      </Static>
     );
   }
   return (
@@ -1364,7 +1369,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
  * sheet (width = size[0], drop = height) with foam at the foot. Faces +z
  * before rotation (the water falls away from the course towards +z).
  */
-function Decor({ piece }: { piece: DecorPiece }) {
+function LiveDecor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
   const sand = useSandstone();
@@ -1561,6 +1566,16 @@ function Decor({ piece }: { piece: DecorPiece }) {
   if (piece.item === "sign") return <Signpost at={piece.at} rotation={rot} text={piece.text ?? ""} />;
   if (PROP_ITEMS.has(piece.item)) return <Prop item={piece.item} at={piece.at} rotation={rot} scale={s} />;
   return <ExtraDecor item={piece.item} at={piece.at} rotation={rot} scale={s} />;
+}
+
+/** Decor with no moving parts, which can be baked (see Static.tsx). */
+const STILL_DECOR = new Set<string>([
+  "mesa", "cactus", "sign", "arch", "dune", "cliff", "timber", "rockwall", "tombstone", "cross", "skull", "wagon", "watertower", "fence", "rocks", "building",
+  "outhouse", "well", "hay", "anvil", "hitch", "boardwalk", "minecartdecor", "pickaxe", "goldpan", "crates",
+]);
+const StillDecor = asStatic(LiveDecor);
+function Decor({ piece }: { piece: DecorPiece }) {
+  return STILL_DECOR.has(piece.item) ? <StillDecor piece={piece} /> : <LiveDecor piece={piece} />;
 }
 
 function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
