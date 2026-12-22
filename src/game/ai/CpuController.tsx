@@ -6,7 +6,7 @@ import { useRapier } from "@react-three/rapier";
 import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
-import { ShotPlanner, simulate, type Result } from "./planner";
+import { ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
 import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
@@ -44,12 +44,13 @@ export default function CpuController() {
   const nav = useMemo<NavField>(() => buildNavField(hole), [hole]);
   // Testing aid: window.__memgolf.sim(dx, dz, power, trace?) plays a practice
   // putt for the current ball in a copy of the world, as the CPUs do (from
-  // anywhere, if given `from`), and .plan(from, ms) finds a good one from there.
+  // anywhere, if given `from`; past other balls placed at `others`; noting
+  // anything solid it went through if `crossed`), and .plan(from, ms) finds a good one from there.
   // scripts/shot-audit.mjs plays the whole course with them.
   useEffect(() => {
     const w = window as unknown as { __memgolf?: Record<string, unknown> };
     w.__memgolf = w.__memgolf ?? {};
-    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number] } = {}) => {
+    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number]; crossed?: boolean; others?: [number, number, number][] } = {}) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
@@ -57,8 +58,11 @@ export default function CpuController() {
       const trace: [number, number, number][] | undefined = opts.trace ? [] : undefined;
       const events: string[] = [];
       const l = Math.hypot(dx, dz) || 1;
-      const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, {
-        others: [],
+      const spare = [...gameRefs.balls.entries()].flatMap(([p, q]) => (p !== g.current && q.body ? [q.body.handle] : []));
+      const extras: SimExtras = {
+        others: opts.others ? spare.slice(0, opts.others.length) : [],
+        placed: opts.others,
+        crossed: opts.crossed ? [] : undefined,
         radius: BALL_RADIUS,
         time0: gameRefs.physTime,
         burnt: [...gameRefs.websBurnt],
@@ -67,9 +71,12 @@ export default function CpuController() {
         trace,
         events,
         from: opts.from,
-      });
-      return { ...r, trace, events };
+      };
+      const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
+      return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
     };
+    // How far it is to the cup by the walkable route.
+    w.__memgolf.dist = (x: number, z: number) => nav.distAt(x, z);
     w.__memgolf.plan = (from: [number, number, number], ms: number) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;

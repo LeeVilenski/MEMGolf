@@ -238,6 +238,10 @@ function Strip({ piece }: { piece: StripPiece }) {
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
+    // Its ends butt up flush against floors and other slopes: let those win, or the two flicker.
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 4;
     return m;
   }, []);
   if (piece.style === "hidden")
@@ -1275,7 +1279,7 @@ function TombstoneMesh({ radius, height, rotation }: { radius: number; height: n
         <boxGeometry args={[sw, sh, 0.17]} />
       </mesh>
       <mesh position={[0, 0.14 + sh, 0]} rotation={[Math.PI / 2, 0, 0]} material={stone} castShadow>
-        <cylinderGeometry args={[sw / 2, sw / 2, 0.17, 14, 1, false, -Math.PI / 2, Math.PI]} />
+        <cylinderGeometry args={[sw / 2, sw / 2, 0.17, 14, 1, false, Math.PI / 2, Math.PI]} />
       </mesh>
       {/* an engraved cross */}
       {[
@@ -1642,7 +1646,7 @@ function Cup({ at }: { at: [number, number, number] }) {
 
 function TeeMat({ at }: { at: [number, number, number] }) {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[at[0], at[1] + 0.003, at[2]]} material={toon(PALETTE.feltDark)}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[at[0], at[1] + 0.006, at[2]]} material={toon(PALETTE.feltDark)}>
       <planeGeometry args={[1.2, 1.2]} />
     </mesh>
   );

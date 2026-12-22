@@ -10,7 +10,12 @@ import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
-import { CPU_PLAYERS, DEFAULT_PLAYERS, loadSavedPlayers } from "./players";
+import Confetti from "./Confetti";
+import { loadSavedPlayers } from "./players";
+import { readTestLink } from "./testLink";
+import { sceneFor } from "./ambience";
+import { KeyAim } from "./KeyAim";
+import { watchRound } from "./savedRound";
 import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
 import Quality from "./Quality";
 import { StillLife } from "./Static";
@@ -23,7 +28,7 @@ import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
-import { addShake, buzz, play } from "./sfx";
+import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
 import { pubLook, type PubLook } from "./pub/time";
@@ -174,26 +179,16 @@ export default function Game() {
   const pub = hole.course === "pub";
   const sky: SkyLook = pub ? pubLook(hole.number) : skyLook(hole.number);
 
-  // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players.
+  useEffect(watchRound, []);
+  useEffect(() => setPlace(sceneFor(hole)), [hole]);
+
+  // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players (see testLink.ts).
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const n = Number(q.get("hole"));
-    const np = Number(q.get("players"));
-    const cpuLevel = q.get("cpu") as "easy" | "medium" | "hard" | null;
-    const cpus = Number(q.get("cpus") ?? (cpuLevel ? 1 : 0));
-    const askedCourse = q.get("course");
-    if (n < 1 && np < 1 && cpus < 1 && isCourseId(askedCourse) && COURSES[askedCourse].holes.length) useGame.getState().setCourse(askedCourse);
-    if (n >= 1 || np >= 1 || cpus >= 1) {
-      const players = (loadSavedPlayers() ?? DEFAULT_PLAYERS).slice(0, Math.max(1, Math.min(4, np || 1)));
-      while (players.length < (np || 1)) players.push(DEFAULT_PLAYERS[players.length]);
-      for (let i = 0; i < cpus; i++) players.push({ ...CPU_PLAYERS[i], cpu: cpuLevel ?? "medium" });
-      // ?cpuonly: every player is a CPU (for testing).
-      if (q.has("cpuonly")) players.forEach((p, i) => (players[i] = { ...p, cpu: p.cpu ?? cpuLevel ?? "medium" }));
-      // ?course=pub: play (or test) another course.
-      const c = q.get("course");
-      if (isCourseId(c) && COURSES[c].holes.length) useGame.getState().setCourse(c);
-      useGame.getState().startGame(players);
-      if (n >= 1) useGame.getState().goToHole(n - 1);
+    const link = readTestLink(window.location.search, loadSavedPlayers());
+    if (link.course) useGame.getState().setCourse(link.course);
+    if (link.players) {
+      useGame.getState().startGame(link.players);
+      if (link.hole) useGame.getState().goToHole(link.hole - 1);
     }
     (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
   }, []);
@@ -241,6 +236,7 @@ export default function Game() {
         </Suspense>
 
         <Golfer look={look} />
+        <Confetti />
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />
@@ -252,6 +248,7 @@ export default function Game() {
           maxPolarAngle={Math.PI * 0.46}
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
+        <KeyAim />
         <CameraRig />
         <Quality hole={hole.id} />
         <CameraShake />

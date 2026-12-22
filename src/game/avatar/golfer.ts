@@ -4,6 +4,8 @@ import { STYLES, type StyleId } from './styles';
 import { GolfRig } from './golfRig';
 import type { HairStyle } from './hair';
 import type { Detail } from './detail';
+import { dressUp } from './outfits';
+import type { OutfitId } from '../players';
 
 /**
  * MEMGolf: golfers built as the table tennis game's characters. A player either is one of
@@ -22,6 +24,8 @@ export interface GolferColours {
   shoes: string;
   /** Play as one of the table tennis characters instead. */
   character?: StyleId;
+  /** An outfit to wear over either (outfits.ts). */
+  outfit?: OutfitId;
 }
 
 /** The table tennis characters, in the order to offer them. */
@@ -52,8 +56,8 @@ export function customLook(c: GolferColours): Look {
 
 /** Who to build for a look: the character, or the player's own look. */
 export function golferWho(c: GolferColours): Who {
-  if (c.character && LOOKS[c.character]) return { look: { ...LOOKS[c.character], golfGrip: true, bottle: undefined }, leftHanded: STYLES[c.character].leftHanded };
-  return { look: customLook(c) };
+  if (c.character && LOOKS[c.character]) return { look: dressUp({ ...LOOKS[c.character], golfGrip: true, bottle: undefined }, c.outfit), leftHanded: STYLES[c.character].leftHanded };
+  return { look: dressUp(customLook(c), c.outfit) };
 }
 
 /** Build a golfer (on the golf rig). */

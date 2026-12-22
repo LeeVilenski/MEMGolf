@@ -1,9 +1,12 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
+import { isClean } from "./challenges";
+import { recordHole, type RecordNews } from "./records";
 import { WILD_WEST } from "./holes/wildWest";
 import { COURSES, type CourseId } from "./holes/courses";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
+import { layoutOf, type SavedRound } from "./savedRound";
 import { gameRefs, replayState } from "./refs";
 import { FREEZE_CAP, MAGNET_PULL } from "./constants";
 import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
@@ -74,6 +77,9 @@ export interface BallState {
   holed: boolean;
   /** Gave up at the stroke limit (par + 10). */
   pickedUp: boolean;
+  /** Bounces off walls (or anything else) and penalties so far on this hole, for its challenge. */
+  walls: number;
+  penalties: number;
   /** Lifted off the tee to make way for another player's tee shot: re-teed at this player's next turn. */
   lifted: boolean;
   /** Where it last came to rest (for out-of-bounds resets). */
@@ -110,7 +116,7 @@ interface GameState {
   /** Bumped on every new turn. */
   turnId: number;
   /** Most recent ball to drop: drives the celebration. */
-  lastHoled: { player: number; strokes: number; id: number } | null;
+  lastHoled: { player: number; strokes: number; id: number; news?: RecordNews } | null;
   /** Cup "suck" multiplier per player (1 = normal). Power-ups can raise it. */
   cupPull: number[];
   /** Power-ups each player is carrying (kept between holes). */
@@ -128,9 +134,15 @@ interface GameState {
   replayId: number;
   /** Practice: play any hole on your own; nothing counts towards your best. */
   practice: boolean;
+  /** A whole round, kept so it can be carried on later (savedRound.ts): when it began. Null for practice, a one-off challenge and test links. */
+  round: number | null;
+  /** Just picked up a saved round: where each ball goes back down (null = not on the course). */
+  putBack: (Vec3 | null)[] | null;
 
   // ----- actions -----
-  startGame: (players: Player[], opts?: { practice?: boolean; hole?: number }) => void;
+  startGame: (players: Player[], opts?: { practice?: boolean; hole?: number; round?: boolean }) => void;
+  /** Carry on with a saved round. */
+  resumeRound: (r: SavedRound) => void;
   backToMenu: () => void;
   /** Menu: switch course (the backdrop starts flying round its first hole). */
   setCourse: (id: CourseId) => void;
@@ -148,6 +160,8 @@ interface GameState {
   setScorecard: (open: boolean) => void;
   /** The current player putts. */
   shotTaken: () => void;
+  /** The ball bounced off a wall (or anything else standing on the course). */
+  touchedWall: (player: number) => void;
   penalty: (player: number, strokes: number, text: string) => void;
   setRest: (player: number, at: Vec3) => void;
   setLifted: (player: number, lifted: boolean) => void;
@@ -183,6 +197,8 @@ function freshBalls(hole: HoleDef, n: number): BallState[] {
     teed: false,
     holed: false,
     pickedUp: false,
+    walls: 0,
+    penalties: 0,
     lifted: false,
     lastRest: hole.tee,
   }));
@@ -254,6 +270,7 @@ export const useGame = create<GameState>((set, get) => {
       fx: null,
       replaying: false,
       replayId: 0,
+      putBack: null,
     };
   };
 
@@ -287,6 +304,8 @@ export const useGame = create<GameState>((set, get) => {
     replaying: false,
     replayId: 0,
     practice: false,
+    round: null,
+    putBack: null,
 
     startGame: (players, opts) => {
       set({
@@ -295,10 +314,54 @@ export const useGame = create<GameState>((set, get) => {
         cupPull: players.map(() => 1),
         inventory: players.map(() => []),
         practice: !!opts?.practice,
+        round: opts?.round ? Date.now() : null,
       });
       const course = get().course;
       const first = Math.max(0, Math.min(course.length - 1, opts?.hole ?? 0));
       set(holeStart(first, players.map((_, i) => i), get().resetId));
+    },
+
+    resumeRound: (r) => {
+      const course = COURSES[r.course].holes;
+      set({
+        courseId: r.course,
+        course,
+        players: r.players,
+        scores: r.scores,
+        inventory: r.inventory,
+        cupPull: r.cupPull,
+        practice: false,
+        round: r.id,
+      });
+      const hole = course[r.holeIndex];
+      const over = r.balls.every((b) => b.holed || b.pickedUp);
+      if (over && r.holeIndex + 1 < course.length) {
+        // They'd finished the hole: on to the next.
+        set(holeStart(r.holeIndex + 1, honours(r.order, r.scores, r.holeIndex), get().resetId));
+        return;
+      }
+      if (over) {
+        set({ ...holeStart(r.holeIndex, r.order, get().resetId, false), balls: r.balls, phase: "holeDone", showScorecard: true });
+        return;
+      }
+      // The hole's been rebuilt since: play it again from the tee.
+      if (r.layout !== layoutOf(hole)) {
+        set(holeStart(r.holeIndex, r.order, get().resetId));
+        return;
+      }
+      const start = holeStart(r.holeIndex, r.order, get().resetId, false);
+      set({
+        ...start,
+        balls: r.balls,
+        current: r.current,
+        phase: turnPhase(r.players, r.current),
+        effects: r.effects,
+        cupPull: r.cupPull,
+        crates: r.crates.map((c) => (c.available ? c : { ...c, respawnTurn: start.turnId + 1 })),
+        usedThisTurn: r.usedThisTurn,
+        prevShot: r.prevShot,
+        putBack: r.balls.map((b) => (b.teed && !b.holed && !b.pickedUp && !b.lifted ? b.lastRest : null)),
+      });
     },
 
     backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, flyover: false, slowMo: false, replaying: false }),
@@ -339,10 +402,18 @@ export const useGame = create<GameState>((set, get) => {
         return { balls, effects, phase: "rolling", power: 0 };
       }),
 
+    touchedWall: (player) => {
+      set((s) => {
+        const balls = s.balls.slice();
+        balls[player] = { ...balls[player], walls: balls[player].walls + 1 };
+        return { balls };
+      });
+    },
+
     penalty: (player, strokes, text) =>
       set((s) => {
         const balls = s.balls.slice();
-        balls[player] = { ...balls[player], strokes: balls[player].strokes + strokes };
+        balls[player] = { ...balls[player], strokes: balls[player].strokes + strokes, penalties: balls[player].penalties + 1 };
         return { balls, toast: { id: ++toastCounter, text } };
       }),
 
@@ -361,9 +432,13 @@ export const useGame = create<GameState>((set, get) => {
         return { balls };
       }),
 
-    ballHoled: (player) =>
+    ballHoled: (player) => {
+      const was = get();
+      if (was.balls[player].holed) return;
+      // The one person playing: does it go down in the records?
+      const mine = !was.players[player].cpu && was.players.filter((p) => !p.cpu).length === 1;
+      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, was.balls[player])) : undefined;
       set((s) => {
-        if (s.balls[player].holed) return {};
         const balls = s.balls.slice();
         const strokes = balls[player].strokes;
         balls[player] = { ...balls[player], holed: true };
@@ -373,12 +448,13 @@ export const useGame = create<GameState>((set, get) => {
         return {
           balls,
           scores,
-          lastHoled: { player, strokes, id: ++holedCounter },
+          lastHoled: { player, strokes, id: ++holedCounter, news },
           toast: { id: ++toastCounter, text: name + scoreName(strokes, s.hole.par) },
           // If the current player's ball topples in while they're lining up, end their turn.
           phase: player === s.current && s.phase !== "rolling" ? "rolling" : s.phase,
         };
-      }),
+      });
+    },
 
     endTurn: () => {
       const s = get();

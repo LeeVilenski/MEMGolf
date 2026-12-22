@@ -289,10 +289,10 @@ function HoleTwo({ fire }: { fire: number }) {
         <boxGeometry args={[3.6, 22.4, 12.6]} />
       </mesh>
       {/* The cheeks either side of the hearth. The near one is cut back so the fender runs clear past it onto the green. */}
-      <mesh position={[5.0, 4.5, -2.2]} material={stone} castShadow receiveShadow>
+      <mesh position={[4.98, 4.5, -2.2]} material={stone} castShadow receiveShadow>
         <boxGeometry args={[3.2, 11.4, 1.2]} />
       </mesh>
-      <mesh position={[4.6, 4.5, 8.9]} material={stone} castShadow receiveShadow>
+      <mesh position={[4.58, 4.5, 8.9]} material={stone} castShadow receiveShadow>
         <boxGeometry args={[4, 11.4, 1.2]} />
       </mesh>
       <mesh position={[3.4, 10.4, 2.8]} material={toonMap(oakTexture())} castShadow>

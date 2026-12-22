@@ -202,77 +202,204 @@ export function sandTexture() {
   });
 }
 
-/** Desert ground: warm sand with wind ripples, pebbles and dry scrub. */
+/**
+ * Desert ground: pale sand with soft patches, wind ripples, pebbles with little shadows,
+ * hairline cracks and dry scrub. One tile covers 16 units; everything is drawn wrapped,
+ * so no seams show. (Terrain.tsx adds slow changes of tone across tiles.)
+ */
 export function desertTexture() {
   // A muted, slightly darker ochre than the felt and walls, so the playing
   // surface reads at a glance against the off-course sand.
-  return canvasTexture("desert", 256, 256, (ctx) => {
-    ctx.fillStyle = "#c99a6e";
-    ctx.fillRect(0, 0, 256, 256);
+  const S = 1024;
+  return canvasTexture("desert", S, S, (ctx) => {
+    ctx.fillStyle = "#cb9d70";
+    ctx.fillRect(0, 0, S, S);
     let seed = 11;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // soft blotches
-    for (let i = 0; i < 40; i++) {
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      const tone = rnd() > 0.5 ? "rgba(184,134,96,0.35)" : "rgba(214,178,140,0.35)";
-      g.addColorStop(0, tone);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.save();
-      ctx.translate(rnd() * 256, rnd() * 256);
-      ctx.scale(20 + rnd() * 40, 10 + rnd() * 25);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    /** Draw something about (x, y) that reaches `r` at most, again across any edge it crosses. */
+    const wrap = (x: number, y: number, r: number, draw: () => void) => {
+      for (const dx of [-S, 0, S])
+        for (const dy of [-S, 0, S]) {
+          if (x + dx < -r || x + dx > S + r || y + dy < -r || y + dy > S + r) continue;
+          ctx.save();
+          ctx.translate(x + dx, y + dy);
+          draw();
+          ctx.restore();
+        }
+    };
+    // Soft patches (fading to nothing in their own colour: fading to transparent black leaves dirty rings).
+    for (let i = 0; i < 70; i++) {
+      const rgb = ["186,138,98", "222,184,140", "210,158,112"][i % 3];
+      const rx = 90 + rnd() * 150;
+      const ry = 50 + rnd() * 90;
+      const turn = rnd() * 3;
+      wrap(rnd() * S, rnd() * S, rx, () => {
+        ctx.rotate(turn);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(${rgb},0.4)`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, -1, 2, 2);
+      });
     }
-    // wind ripples
-    ctx.strokeStyle = "rgba(170,120,70,0.25)";
-    ctx.lineWidth = 2;
-    for (let y = 8; y < 256; y += 14 + rnd() * 6) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= 256; x += 16) ctx.lineTo(x, y + Math.sin(x / 30 + y) * 3);
-      ctx.stroke();
+    // Wind ripples: short, broken, pale-topped arcs.
+    ctx.lineCap = "round";
+    for (let i = 0; i < 150; i++) {
+      const len = 40 + rnd() * 90;
+      const bow = 4 + rnd() * 7;
+      const alpha = 0.1 + rnd() * 0.14;
+      wrap(rnd() * S, rnd() * S, len, () => {
+        ctx.rotate(-0.12 + (i % 5) * 0.06);
+        for (const [dy, col] of [[0, `rgba(150,104,64,${alpha})`], [-3, `rgba(242,212,170,${alpha})`]] as const) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-len / 2, dy);
+          ctx.quadraticCurveTo(0, dy - bow, len / 2, dy);
+          ctx.stroke();
+        }
+      });
     }
-    // pebbles
-    for (let i = 0; i < 160; i++) {
-      ctx.fillStyle = ["#a07850", "#c39a6a", "#8d6b4b", "#f1d6a6"][i % 4];
-      const r = 1 + rnd() * 2.2;
-      ctx.beginPath();
-      ctx.ellipse(rnd() * 256, rnd() * 256, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Grit.
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(140,98,62,0.3)" : "rgba(250,226,186,0.35)";
+      ctx.fillRect(rnd() * S, rnd() * S, 2, 2);
     }
-    // dry scrub tufts
-    ctx.strokeStyle = "rgba(120,110,50,0.7)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 14; i++) {
-      const x = rnd() * 256;
-      const y = rnd() * 256;
-      for (let k = 0; k < 7; k++) {
-        const a = -Math.PI / 2 + (k - 3) * 0.3;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7);
-        ctx.stroke();
+    // Pebbles, in loose clusters, each with a shadow under it.
+    for (let k = 0; k < 34; k++) {
+      const kx = rnd() * S;
+      const ky = rnd() * S;
+      const n = 2 + Math.floor(rnd() * 6);
+      for (let i = 0; i < n; i++) {
+        const r = 2.5 + rnd() * rnd() * 7;
+        const turn = rnd() * 3;
+        const col = ["#a98260", "#bf9a72", "#94755a", "#dcbf96"][Math.floor(rnd() * 4)];
+        wrap(kx + (rnd() - 0.5) * 110, ky + (rnd() - 0.5) * 110, r * 2, () => {
+          ctx.fillStyle = "rgba(96,60,34,0.35)";
+          ctx.beginPath();
+          ctx.ellipse(r * 0.3, r * 0.35, r, r * 0.75, turn, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r, r * 0.75, turn, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,244,220,0.35)";
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.25, -r * 0.25, r * 0.45, r * 0.3, turn, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
+    }
+    // Dry scrub: fans of olive and straw blades.
+    for (let i = 0; i < 20; i++) {
+      const size = 12 + rnd() * 12;
+      const lean = (rnd() - 0.5) * 0.5;
+      wrap(rnd() * S, rnd() * S, size * 1.5, () => {
+        ctx.fillStyle = "rgba(96,60,34,0.22)";
+        ctx.beginPath();
+        ctx.ellipse(3, 2, size * 0.7, size * 0.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        for (let k = 0; k < 9; k++) {
+          const a = -Math.PI / 2 + (k - 4) * 0.27 + lean;
+          const l = size * (1 - Math.abs(k - 4) * 0.09);
+          ctx.strokeStyle = ["#8a7d3f", "#a8924e", "#756a35"][k % 3];
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(Math.cos(a) * l * 0.5, Math.sin(a) * l * 0.7, Math.cos(a) * l, Math.sin(a) * l);
+          ctx.stroke();
+        }
+      });
     }
   });
 }
 
-/** Dark, stony riverbed at the bottom of a ravine. */
-export function riverbedTexture() {
-  return canvasTexture("riverbed", 128, 128, (ctx) => {
-    ctx.fillStyle = "#7a5638";
-    ctx.fillRect(0, 0, 128, 128);
+/**
+ * Canyon floor at the bottom of a pit: dark, dry mud cracked into plates, with drifts of
+ * blown sand and stones. One tile covers 8 units, drawn wrapped so no seams show.
+ */
+export function canyonTexture() {
+  const S = 512;
+  return canvasTexture("canyon", S, S, (ctx) => {
     let seed = 3;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 90; i++) {
-      ctx.fillStyle = ["#8f6a48", "#5e3f27", "#a3805a", "#6b4a30"][i % 4];
-      const r = 2 + rnd() * 6;
-      ctx.beginPath();
-      ctx.ellipse(rnd() * 128, rnd() * 128, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Plates: every pixel belongs to its nearest point of a jittered grid, and cracks run where two are as near.
+    const N = 9;
+    const cell = S / N;
+    const pts = Array.from({ length: N * N }, (_, i) => ({
+      x: ((i % N) + 0.15 + rnd() * 0.7) * cell,
+      y: (Math.floor(i / N) + 0.15 + rnd() * 0.7) * cell,
+      tone: rnd(),
+    }));
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const gx = Math.floor(x / cell);
+        const gy = Math.floor(y / cell);
+        let d1 = 1e9;
+        let d2 = 1e9;
+        let tone = 0;
+        for (let j = gy - 1; j <= gy + 1; j++)
+          for (let i = gx - 1; i <= gx + 1; i++) {
+            const p = pts[((j + N) % N) * N + ((i + N) % N)];
+            const dx = p.x + Math.floor(i / N) * S - x;
+            const dy = p.y + Math.floor(j / N) * S - y;
+            const d = dx * dx + dy * dy;
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+              tone = p.tone;
+            } else if (d < d2) d2 = d;
+          }
+        const edge = Math.sqrt(d2) - Math.sqrt(d1);
+        // Dark in the crack, a pale curled lip beside it, then the plate's own tone.
+        const k = edge < 2.6 ? 0.55 : edge < 6 ? 1.13 : 0.92 + tone * 0.16;
+        const o = (y * S + x) * 4;
+        img.data[o] = 134 * k;
+        img.data[o + 1] = 86 * k;
+        img.data[o + 2] = 54 * k;
+        img.data[o + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    const wrap = (x: number, y: number, draw: () => void) => {
+      for (const dx of [-S, 0, S])
+        for (const dy of [-S, 0, S]) {
+          ctx.save();
+          ctx.translate(x + dx, y + dy);
+          draw();
+          ctx.restore();
+        }
+    };
+    // Sand blown over the plates.
+    for (let i = 0; i < 12; i++) {
+      const rx = 50 + rnd() * 80;
+      const ry = 25 + rnd() * 40;
+      const turn = rnd() * 3;
+      wrap(rnd() * S, rnd() * S, () => {
+        ctx.rotate(turn);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, "rgba(170,116,72,0.85)");
+        g.addColorStop(0.5, "rgba(170,116,72,0.5)");
+        g.addColorStop(1, "rgba(170,116,72,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, -1, 2, 2);
+      });
+    }
+    // Stones, each with a shadow.
+    for (let i = 0; i < 40; i++) {
+      const r = 2.5 + rnd() * rnd() * 9;
+      const turn = rnd() * 3;
+      const col = ["#a37450", "#8a5f40", "#b98a60"][i % 3];
+      wrap(rnd() * S, rnd() * S, () => {
+        for (const [d, c] of [[r * 0.35, "rgba(50,26,12,0.5)"], [0, col]] as const) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.ellipse(d, d, r, r * 0.75, turn, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
     }
   });
 }

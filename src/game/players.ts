@@ -2,6 +2,10 @@
 
 import type { StyleId } from "./avatar/styles";
 
+/** Outfits and ball designs unlocked with stars (challenges.ts). */
+export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion";
+export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold";
+
 export interface GolferLook {
   skin: string;
   hair: string;
@@ -13,6 +17,8 @@ export interface GolferLook {
   belt: string;
   /** Play as one of the table tennis game's characters (avatar/looks.ts) instead of these colours. */
   character?: StyleId;
+  /** Dressed up in an unlocked outfit, over either. */
+  outfit?: OutfitId;
 }
 
 export type CpuLevel = "easy" | "medium" | "hard";
@@ -23,6 +29,8 @@ export interface Player {
   cpu?: CpuLevel;
   /** Player colour: ball stripe, name chip, scorecard. */
   colour: string;
+  /** An unlocked design for the ball (plain in their colour by default). */
+  ball?: BallDesign;
   look: GolferLook;
 }
 

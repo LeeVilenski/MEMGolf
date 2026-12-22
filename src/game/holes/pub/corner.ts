@@ -123,7 +123,7 @@ function doubleTop(): HoleDef {
       prop("dartsplayer", -11, 0, 8, { rotation: Math.PI / 2 + 0.3, colour: "#1f5fa8" }),
       prop("dartsplayer", 11, 0, -7, { rotation: -Math.PI / 2 - 0.2, colour: "#1f5fa8", text: "pint" }),
       prop("table", -14, 0, -9, { rotation: 0.4 }),
-      prop("stool", -10, 0, -14),
+      prop("stool", -6.2, 0, -14.5),
       prop("stool", 13, 0, 5),
       prop("pintglass", 9.5, 0, 2.5, { scale: 1.2, text: "0.5" }),
     ],
@@ -191,7 +191,7 @@ function oneArmedBandit(): HoleDef {
       // Round the room.
       prop("panelwall", 0, 0, -13, { scale: 3 }),
       prop("quizmachine", 13, 0, -6, { rotation: -Math.PI / 2 }),
-      prop("poster", 2, 15, -12.6, { text: "QUIZ NIGHT|Thursdays 8pm|£1 a head|Prize: meat raffle" }),
+      prop("poster", 5, 15, -12.55, { text: "QUIZ NIGHT|Thursdays 8pm|£1 a head|Prize: meat raffle" }),
       prop("coatpile", 13, 0, 6, { scale: 0.5 }),
       prop("table", -15, 0, 4, { rotation: 0.3 }),
       prop("stool", -12, 0, -3),

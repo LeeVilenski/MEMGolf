@@ -1,9 +1,14 @@
 "use client";
 
 import { CHARACTERS } from "./avatar/golfer";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import GolferPreview from "./GolferPreview";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadRound, type SavedRound } from "./savedRound";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
+import { holesAced, loadRecords, type HoleRecords } from "./records";
+import { ALL_HOLES } from "./holes/courses";
+import { CHALLENGES, REWARDS, countStars, holeStars, rewardKind, type Reward } from "./challenges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -25,7 +30,7 @@ const TRAINERS = ["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81
 /** How long each hole shows behind the menu before the next one. */
 const PREVIEW_SECONDS = 12;
 
-type Screen = "home" | "single" | "pass" | "practice" | "golfer" | "howto";
+type Screen = "home" | "single" | "pass" | "practice" | "challenges" | "golfer" | "howto";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -58,6 +63,7 @@ const ICONS = {
       <path d="M16.5 14c2.6.1 4.1 2 4.5 4.5" />
     </>,
   ),
+  star: icon(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
   lock: icon(
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
@@ -162,11 +168,56 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
   );
 }
 
-function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Player) => Player) => void }) {
+/** Outfits or ball designs: plain, then each one; tapping a locked one only tries it on in the preview. */
+function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying: Reward | null; onTry: (r: Reward) => void; rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
+  return (
+    <div className="mchoice small look-who">
+      <button className={`mchoice-opt ${on(null) ? "on" : ""}`} onClick={() => onPick(null)}>
+        {plain}
+      </button>
+      {rewards.map((r) =>
+        stars >= r.stars ? (
+          <button key={r.name} className={`mchoice-opt ${on(r) ? "on" : ""}`} onClick={() => onPick(r)}>
+            {r.icon} {r.name}
+          </button>
+        ) : (
+          <button
+            key={r.name}
+            className={`mchoice-opt locked ${trying === r ? "trying" : ""}`}
+            aria-label={`Try ${r.name}: unlocks at ${r.stars} stars`}
+            onClick={() => onTry(r)}
+          >
+            🔒 {r.name} · {r.stars}★
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+function LookEditor({ player, stars, onChange: change }: { stars: number; player: Player; onChange: (f: (p: Player) => Player) => void }) {
+  // A locked outfit or ball being tried on: shown in the preview, never kept.
+  const [trying, setTrying] = useState<Reward | null>(null);
+  const onChange = (f: (p: Player) => Player) => {
+    setTrying(null);
+    change(f);
+  };
+  const shown = useMemo(
+    () => (trying && "outfit" in trying ? { ...player.look, outfit: trying.outfit } : player.look),
+    [player.look, trying],
+  );
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
   const own = !player.look.character;
+  const outfits = REWARDS.filter((r) => "outfit" in r);
+  const balls = REWARDS.filter((r) => "ball" in r);
   return (
     <div className="look-editor">
+      <GolferPreview
+        look={shown}
+        colour={player.colour}
+        ball={trying && "ball" in trying ? trying.ball : player.ball}
+        caption={trying ? `🔒 ${trying.name} ${rewardKind(trying)}: ${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}` : undefined}
+      />
       <div className="look-row">
         <span>Golfer</span>
         <div className="mchoice small look-who">
@@ -179,6 +230,30 @@ function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Pl
             </button>
           ))}
         </div>
+      </div>
+      <div className="look-row">
+        <span>Outfit</span>
+        <Unlocks
+          rewards={outfits}
+          trying={trying}
+          onTry={setTrying}
+          plain="Own clothes"
+          stars={stars}
+          on={(r) => player.look.outfit === (r && "outfit" in r ? r.outfit : undefined)}
+          onPick={(r) => look({ outfit: r && "outfit" in r ? r.outfit : undefined })}
+        />
+      </div>
+      <div className="look-row">
+        <span>Ball</span>
+        <Unlocks
+          rewards={balls}
+          trying={trying}
+          onTry={setTrying}
+          plain="Plain"
+          stars={stars}
+          on={(r) => player.ball === (r && "ball" in r ? r.ball : undefined)}
+          onPick={(r) => onChange((pl) => ({ ...pl, ball: r && "ball" in r ? r.ball : undefined }))}
+        />
       </div>
       {own && (
         <>
@@ -274,11 +349,27 @@ function HolePreview() {
   );
 }
 
+/** Where a saved round got to: "The Pub · Hole 7 · +2", or who's playing. */
+function whereLeft(r: SavedRound) {
+  const holes = COURSES[r.course].holes;
+  const over = r.balls.every((b) => b.holed || b.pickedUp);
+  const hole = holes[Math.min(holes.length - 1, r.holeIndex + (over ? 1 : 0))].number;
+  const diff = r.scores[0].reduce<number>((a, sc, i) => a + (sc === null ? 0 : sc - holes[i].par), 0);
+  const how = r.players.length > 1 ? `${r.players.length} players` : diff === 0 ? "level par" : `${diff > 0 ? "+" : ""}${diff}`;
+  return { hole, text: `${COURSES[r.course].name} · Hole ${hole} · ${how}` };
+}
+
+/** Starting a new round lets go of the one that was left. */
+function ReplacesNote({ hole }: { hole: number }) {
+  return <span className="mhint">This replaces the round you left on hole {hole}.</span>;
+}
+
 /* ---------- Menu ---------- */
 
 /** Main menu: single player, practice, pass and play (online coming soon), over a flyby of the course. */
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
+  const resumeRound = useGame((s) => s.resumeRound);
   const course = useGame((s) => s.course);
   const courseId = useGame((s) => s.courseId);
   const setCourse = useGame((s) => s.setCourse);
@@ -291,7 +382,12 @@ export default function Menu() {
   const [level, setLevel] = useState<CpuLevel>("medium");
   const [best, setBest] = useState<{ total: number; diff: number } | null>(null);
 
+  const [records, setRecords] = useState<HoleRecords>({});
   useEffect(() => setBest(loadBest(courseId)), [courseId]);
+  useEffect(() => setRecords(loadRecords()), []);
+  /** A round left part way through. */
+  const [left, setLeft] = useState<SavedRound | null>(null);
+  useEffect(() => setLeft(loadRound()), []);
 
   useEffect(() => {
     try {
@@ -336,17 +432,38 @@ export default function Menu() {
     } catch {
       /* ignore */
     }
-    startGame(players);
+    startGame(players, { round: true });
   };
   const startPass = () => {
     const players = named(roster.slice(0, count));
     savePlayers(players);
-    startGame(players);
+    startGame(players, { round: true });
   };
   const startPractice = (hole: number) => {
     remember(count);
     startGame(named([me]), { practice: true, hole });
   };
+
+  /** One hole on your own, counting towards your records (and carrying on from there). */
+  const startChallenge = (hole: number) => {
+    remember(count);
+    startGame(named([me]), { hole });
+  };
+  const stars = countStars(records, ALL_HOLES);
+  const starsMax = ALL_HOLES.length * CHALLENGES.length;
+  const nextUp = REWARDS.find((r) => r.stars > stars);
+
+  const carryOn = () => {
+    if (!left) return;
+    // Keep the menu on the course being played, for when they're back.
+    try {
+      localStorage.setItem("memgolf.course.v1", left.course);
+    } catch {
+      /* ignore */
+    }
+    resumeRound(left);
+  };
+  const leftAt = left && whereLeft(left);
 
   const levelName = level[0].toUpperCase() + level.slice(1);
   const singleSub =
@@ -354,6 +471,7 @@ export default function Menu() {
   const bestText = best
     ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) ${medalFor(best.diff).icon}`
     : "No round yet";
+  const aced = holesAced(records, course);
   const totalPar = course.reduce((a, h) => a + h.par, 0);
 
   return (
@@ -373,7 +491,7 @@ export default function Menu() {
               </span>
               <span className="mplayer-text">
                 <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
-                <span className="mplayer-sub">{courseName} · {bestText}</span>
+                <span className="mplayer-sub">{courseName} · {bestText}{aced > 0 && ` · ⭐ ${aced}/${course.length} aced`}</span>
               </span>
               <span className="mplayer-change">Change ›</span>
             </button>
@@ -401,10 +519,12 @@ export default function Menu() {
             </div>
 
             <div className="mgrid">
+              {left && leftAt && <Tile colour="yellow" wide hero ic={ICONS.play} title="Carry on" sub={leftAt.text} onClick={carryOn} />}
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub={singleSub} onClick={() => go("single")} />
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
-              <Tile colour="purple" wide locked ic={ICONS.lock} title="Online" sub="Coming soon" />
+              <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars`} onClick={() => go("challenges")} />
+              <Tile colour="purple" locked ic={ICONS.lock} title="Online" sub="Coming soon" />
             </div>
 
             <div className="mfoot">
@@ -450,6 +570,7 @@ export default function Menu() {
                 {courseName} · {course.length} holes · Par {totalPar} · {bestText}
               </span>
             </div>
+            {leftAt && <ReplacesNote hole={leftAt.hole} />}
             <button className="mgo blue" onClick={startSingle}>
               {ICONS.play} Tee off
             </button>
@@ -486,10 +607,11 @@ export default function Menu() {
                   <button className="mmini" onClick={() => setEditing(editing === i ? null : i)}>
                     {editing === i ? "Done" : "Look"}
                   </button>
-                  {editing === i && <LookEditor player={p} onChange={(f) => update(i, f)} />}
+                  {editing === i && <LookEditor player={p} stars={stars} onChange={(f) => update(i, f)} />}
                 </div>
               ))}
             </div>
+            {leftAt && <ReplacesNote hole={leftAt.hole} />}
             <button className="mgo orange" onClick={startPass}>
               {ICONS.play} Tee off
             </button>
@@ -499,13 +621,50 @@ export default function Menu() {
 
         {screen === "practice" && (
           <Sheet title="Practice" colour="green" onBack={() => go("home")}>
-            <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your best.</div>
+            <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your records.</div>
             <div className="mholes">
               {course.map((h, i) => (
                 <button key={h.id} className="mhole" onClick={() => startPractice(i)}>
                   <span className="mhole-n">{h.number}</span>
                   <span className="mhole-name">{h.name}</span>
-                  <span className="mhole-par">Par {h.par}</span>
+                  <span className="mhole-par">
+                    Par {h.par}
+                    {records[h.id] && ` · Best ${records[h.id]!.best}`}
+                    {!!records[h.id]?.aces && " ⭐"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Sheet>
+        )}
+
+        {screen === "challenges" && (
+          <Sheet title="Challenges" colour="purple" onBack={() => go("home")}>
+            <div className="mstars">
+              <b>
+                ★ {stars}/{starsMax}
+              </b>
+              <span>
+                {nextUp
+                  ? `${nextUp.icon} ${nextUp.name} ${rewardKind(nextUp)} in ${nextUp.stars - stars} more star${nextUp.stars - stars === 1 ? "" : "s"}`
+                  : "Everything unlocked!"}
+              </span>
+              <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
+            </div>
+            <div className="mhint">Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go.</div>
+            <div className="mholes">
+              {course.map((h, i) => (
+                <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
+                  <span className="mhole-n">{h.number}</span>
+                  <span className="mhole-name">{h.name}</span>
+                  <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
+                    {holeStars(records[h.id], h).map((s, k) => (
+                      <i key={k} className={s ? "on" : ""} title={CHALLENGES[k].label(h)}>
+                        ★
+                      </i>
+                    ))}
+                    <small>Par {h.par}</small>
+                  </span>
                 </button>
               ))}
             </div>
@@ -526,7 +685,7 @@ export default function Menu() {
                 aria-label="Your name"
               />
             </div>
-            <LookEditor player={me} onChange={(f) => update(0, f)} />
+            <LookEditor player={me} stars={stars} onChange={(f) => update(0, f)} />
             <button
               className="mgo navy"
               onClick={() => {
@@ -548,6 +707,10 @@ export default function Menu() {
               <li>
                 <b>Power</b> — hold <i>HOLD</i>: the meter climbs, then falls back. Let go to putt. Slide off the button to cancel.
               </li>
+              <li className="for-keys">
+                <b>Keyboard</b> — <kbd>←</kbd> <kbd>→</kbd> turn your shot (<kbd>Shift</kbd> to go slowly), <kbd>↑</kbd> <kbd>↓</kbd> tilt the view, hold <kbd>Space</kbd> to putt and{" "}
+                <kbd>Esc</kbd> to cancel. <kbd>1</kbd> <kbd>2</kbd> use power-ups, <kbd>O</kbd> overview, <kbd>C</kbd> scorecard, <kbd>Enter</kbd> next hole.
+              </li>
               <li>
                 <b>Power-ups</b> — roll through a crate to pick one up, then use it from the tray on your turn.
               </li>
@@ -556,6 +719,9 @@ export default function Menu() {
               </li>
               <li>
                 <b>Pass &amp; Play</b> — everyone takes a shot in turn; pass the phone when your name comes up.
+              </li>
+              <li>
+                <b>Challenges</b> — three stars on every hole. Stars unlock outfits and ball designs: put them on under <b>Golfer</b>.
               </li>
               <li>
                 Medals for a full round: par or better for silver, 6 under for gold. Your best is kept on this device.

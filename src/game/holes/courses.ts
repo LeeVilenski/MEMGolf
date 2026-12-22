@@ -12,4 +12,7 @@ export const COURSES: Record<CourseId, { name: string; holes: HoleDef[] }> = {
 
 export const COURSE_ORDER: CourseId[] = ["wild-west", "pub"];
 
-export const isCourseId = (s: string | null | undefined): s is CourseId => !!s && s in COURSES;
+export const isCourseId = (s: string | null | undefined): s is CourseId => !!s && Object.prototype.hasOwnProperty.call(COURSES, s);
+
+/** Every hole on every course. */
+export const ALL_HOLES: HoleDef[] = COURSE_ORDER.flatMap((id) => COURSES[id].holes);

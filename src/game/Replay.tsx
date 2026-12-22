@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGame, type Phase } from "./store";
 import { gameRefs, replayPose, replayState } from "./refs";
+import { ballMaterial } from "./ballDesigns";
 import { BALL_RADIUS, SLOW_MO } from "./constants";
 
 const FRAME_GAP = 1 / 30;
@@ -74,7 +75,7 @@ export function ReplayBalls() {
   const replaying = useGame((s) => s.replaying);
   const group = useRef<THREE.Group>(null);
   const mats = useMemo(
-    () => players.map((p) => new THREE.MeshStandardMaterial({ color: p.colour, roughness: 0.4, emissive: p.colour, emissiveIntensity: 0.15 })),
+    () => players.map((p) => ballMaterial(p.colour, p.ball)),
     [players],
   );
   const trailMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }), []);

@@ -927,7 +927,7 @@ function ChoppingBoard({ piece }: P) {
         <planeGeometry args={[bw, bd]} />
       </mesh>
       {Array.from({ length: Math.floor(bw / 0.35) }, (_, i) => (
-        <mesh key={i} position={[-bw / 2 + 0.35 * (i + 0.5), 0.007, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#a87c48")}>
+        <mesh key={i} position={[-bw / 2 + 0.35 * (i + 0.5), 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#a87c48")}>
           <planeGeometry args={[0.02, bd]} />
         </mesh>
       ))}

@@ -7,8 +7,8 @@ import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRi
 import { useGame } from "./store";
 import { KEG_GONE, ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
-import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleNormal } from "./groups";
+import { ballMaterial } from "./ballDesigns";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obstacleNormal } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -22,7 +22,7 @@ import {
 } from "./constants";
 import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
-import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
@@ -240,10 +240,14 @@ export default function Ball({ player }: { player: number }) {
     () => (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(world as never, p, r, body.current ?? undefined),
     [world],
   );
+  /** What a fast ball is about to run into (see meetWall). */
+  const ahead = useMemo<RuleCtx["obstacleAhead"]>(() => (p, dir, reach) => obstacleAhead(world as never, p, dir, reach, body.current ?? undefined), [world]);
 
   /** Off walls, posts and doors: the sound of whatever it hit, louder the harder it hits. */
   const onWall = (speed: number) => {
-    if (speed < 0.6) return;
+    if (speed < WALL_TOUCH) return;
+    // Knocked into a wall on somebody else's turn doesn't count against you.
+    if (useGame.getState().current === player) useGame.getState().touchedWall(player);
     const at = body.current?.translation();
     if (at) play(impactSound(hole, at, radius), speed / 12);
     if (speed > 9) buzz(12);
@@ -272,8 +276,10 @@ export default function Ball({ player }: { player: number }) {
     rt.chute = undefined;
     rt.tube = undefined;
     holedAt.current = null;
-    placeAt(b, PARKED);
-    b.setEnabled(false);
+    // (Carrying on with a saved round: back where it lay.)
+    const back = useGame.getState().putBack?.[player];
+    placeAt(b, back ?? PARKED);
+    b.setEnabled(!!back);
   }, [resetId, hole, player]);
 
   // Tee up at the start of the player's turn: their first turn of the hole,
@@ -342,9 +348,12 @@ export default function Ball({ player }: { player: number }) {
       rt.moving = false;
       play("cup");
       buzz([25, 60, 40]);
-      // Under par (a hole-in-one included): a little fanfare.
+      // A hole-in-one: the works. Under par: a little chime.
       const st = useGame.getState().balls[player];
-      if (st && st.strokes < g.hole.par) play("chime");
+      if (st?.strokes === 1) {
+        play("fanfare");
+        buzz([40, 60, 40, 60, 40, 60, 200]);
+      } else if (st && st.strokes < g.hole.par) play("chime");
       return;
     }
 
@@ -456,6 +465,7 @@ export default function Ball({ player }: { player: number }) {
         riding,
         time: gameRefs.physTime,
         nearObstacle,
+        obstacleAhead: g.effects[player]?.ghost ? undefined : ahead,
         nearBall,
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
@@ -648,21 +658,10 @@ export default function Ball({ player }: { player: number }) {
     }
   });
 
-  // A golf ball with hundreds of dimples, in the player's colour.
-  const ballMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: colour,
-        map: dimpleTexture(false),
-        bumpMap: dimpleTexture(true),
-        bumpScale: 2.2,
-        roughness: 0.38,
-        metalness: 0,
-        emissive: colour,
-        emissiveIntensity: 0.12,
-      }),
-    [colour],
-  );
+  // A golf ball with hundreds of dimples, in the player's colour or an unlocked design.
+  const design = useGame((s) => s.players[player]?.ball);
+  const ballMat = useMemo(() => ballMaterial(colour, design), [colour, design]);
+  useEffect(() => () => ballMat.dispose(), [ballMat]);
   const ghostMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#dff6ff", transparent: true, opacity: 0.45, depthWrite: false }),
     [],
@@ -904,7 +903,7 @@ export function TurnReferee() {
       }
       return;
     }
-    if (quiet.current > (celebrating ? 1.8 : 0.35)) {
+    if (quiet.current > (celebrating ? (g.lastHoled?.strokes === 1 ? 3 : 1.8) : 0.35)) {
       quiet.current = 0;
       g.endTurn();
     }

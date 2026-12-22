@@ -100,7 +100,7 @@ function ScoreboardView({ at, rotation = 0 }: { at: V3; rotation?: number }) {
         </mesh>
       ))}
       <mesh position={[0, 11, 0]} castShadow>
-        <boxGeometry args={[6.6, 4.2, 0.4]} />
+        <boxGeometry args={[6.6, 4.2, 0.46]} />
         <meshToonMaterial attach="material-0" color="#3a1d0e" />
         <meshToonMaterial attach="material-1" color="#3a1d0e" />
         <meshToonMaterial attach="material-2" color="#3a1d0e" />
@@ -370,7 +370,7 @@ function FloorHole() {
   return (
     <group>
       {/* the upturned crate the springy lid sits on (the plank itself is the course's strip) */}
-      <Crate at={[c.pad[0], 0, c.pad[1] + 0.05]} size={[1.62, c.h, 1.62]} rotation={c.yaw} upturned />
+      <Crate at={[c.pad[0], 0, c.pad[1] + 0.05]} size={[1.62, c.h - 0.01, 1.62]} rotation={c.yaw} upturned />
       {/* crates of empties against the right-hand wall, two high */}
       {[0, 1].map((k) => (
         <Crate key={k} at={[ex + k * 0.06, k * 1.27, e.z + k * 0.05]} size={[1.7, 1.25, e.d - 0.05]} rotation={k * 0.05} colour={k ? "#2f5a8a" : "#b8342a"} />

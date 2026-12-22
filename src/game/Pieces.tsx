@@ -77,6 +77,20 @@ function meshArrays(g: THREE.BufferGeometry) {
   };
 }
 
+const flush = new WeakMap<THREE.Material, THREE.Material>();
+/** A material for sides that walls hang flush over: the wall always shows, not a flicker of both. */
+function behindWalls(m: THREE.Material) {
+  let f = flush.get(m);
+  if (!f) {
+    f = m.clone();
+    f.polygonOffset = true;
+    f.polygonOffsetFactor = 1;
+    f.polygonOffsetUnits = 2;
+    flush.set(m, f);
+  }
+  return f;
+}
+
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
@@ -405,9 +419,15 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
+    // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
+    if (surface === "driptray" || surface === "towel" || surface === "mat") {
+      topMat.polygonOffset = true;
+      topMat.polygonOffsetFactor = -1;
+      topMat.polygonOffsetUnits = -4;
+    }
     // Furniture has wooden edges, not a sandstone plinth.
     const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : PALETTE.woodDark, gradientMap }) : side;
-    return [topMat, edge];
+    return [topMat, behindWalls(edge)];
   }, [piece.color, side, surface, cx, cz, piece.thickness]);
 
   const liner = useMemo(
@@ -643,6 +663,10 @@ export function Path({ piece }: { piece: PathPiece }) {
   const lipMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
+    // Its ends butt up flush against floors and other slopes: let those win, or the two flicker.
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 4;
     return m;
   }, []);
   const rockMat = useMemo(() => {
@@ -923,7 +947,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
       {vault ? (
         <group position={[0, h / 2, piece.length / 2]}>
           <mesh material={toon("#8a8f99")} castShadow>
-            <boxGeometry args={[0.16, h, piece.length]} />
+            <boxGeometry args={[0.16, h - 0.012, piece.length]} />
           </mesh>
           <mesh position={[0.1, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#c9a640")}>
             <torusGeometry args={[Math.min(h, piece.length) * 0.3, 0.025, 6, 16]} />
@@ -1193,6 +1217,16 @@ export function Building({ piece }: { piece: BuildingPiece }) {
   );
 }
 
+let canvas: THREE.Material | null = null;
+/** A covered wagon's canvas hood: open at both ends, so it's seen from inside too. */
+function wagonCanvas() {
+  if (!canvas) {
+    canvas = toon("#f4ecd8").clone();
+    canvas.side = THREE.DoubleSide;
+  }
+  return canvas;
+}
+
 /** The extra decor items (no collision). */
 export function ExtraDecor({ item, at, rotation = 0, scale = 1 }: { item: string; at: [number, number, number]; rotation?: number; scale?: number }) {
   const wood = toon(PALETTE.woodDark);
@@ -1205,7 +1239,7 @@ export function ExtraDecor({ item, at, rotation = 0, scale = 1 }: { item: string
             <boxGeometry args={[0.4, 0.6, 0.1]} />
           </mesh>
           <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} material={stone} castShadow>
-            <cylinderGeometry args={[0.2, 0.2, 0.1, 12, 1, false, -Math.PI / 2, Math.PI]} />
+            <cylinderGeometry args={[0.2, 0.2, 0.1, 12, 1, false, Math.PI / 2, Math.PI]} />
           </mesh>
           <mesh position={[0, 0.02, 0.35]} material={toon("#8a6a45")}>
             <boxGeometry args={[0.45, 0.06, 0.7]} />
@@ -1242,8 +1276,8 @@ export function ExtraDecor({ item, at, rotation = 0, scale = 1 }: { item: string
           <mesh position={[0, 0.65, 0]} material={toon(PALETTE.wood)} castShadow>
             <boxGeometry args={[1.0, 0.35, 2.0]} />
           </mesh>
-          <mesh position={[0, 1.05, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#f4ecd8")} castShadow>
-            <cylinderGeometry args={[0.55, 0.55, 1.9, 12, 1, true, -Math.PI / 2, Math.PI]} />
+          <mesh position={[0, 0.82, 0]} rotation={[Math.PI / 2, 0, 0]} material={wagonCanvas()} castShadow>
+            <cylinderGeometry args={[0.55, 0.55, 1.9, 12, 1, true, Math.PI / 2, Math.PI]} />
           </mesh>
           {[-0.65, 0.65].map((z) =>
             [-0.55, 0.55].map((x) => (

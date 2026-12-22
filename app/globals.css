@@ -192,7 +192,10 @@ body {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 190px;
+  min-width: 215px;
+  /* Short phones on their side: scroll rather than run off the bottom. */
+  max-height: calc(100dvh - 68px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 6px;
@@ -268,6 +271,65 @@ body {
   letter-spacing: 1px;
 }
 
+.banner .record-line {
+  margin: -8px 0 14px;
+  font-size: 15px;
+}
+
+.banner .record-line b {
+  color: #ffd27a;
+}
+
+.still-clean {
+  color: #ffd23f;
+}
+
+.banner .challenge-line {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+  white-space: nowrap;
+}
+
+.banner .challenge {
+  background: rgba(15, 23, 41, 0.72);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.banner .challenge i {
+  font-style: normal;
+}
+
+.banner .challenge.done {
+  color: #ffd23f;
+}
+
+.banner .challenge.fresh {
+  background: #ffd23f;
+  color: #1d2a44;
+  animation: star-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.banner .unlock-line {
+  margin: -4px 0 12px;
+  font-size: 14px;
+}
+
+.banner .unlock-line b {
+  color: #ffd23f;
+}
+
 .banner .detail {
   margin: 6px 0 14px;
   font-size: 15px;
@@ -283,6 +345,16 @@ body {
   color: #ffd27a;
   text-shadow: 0 2px 0 #7a3e17;
   animation: pop 1.6s ease-out forwards;
+}
+
+.toast.ace {
+  top: 58%;
+  font-size: clamp(34px, 9vw, 64px);
+  font-weight: 900;
+  color: #ffd23a;
+  white-space: nowrap;
+  text-shadow: 0 3px 0 #7a3e17, 0 6px 18px rgba(0, 0, 0, 0.5);
+  animation-duration: 3s;
 }
 
 @keyframes pop {
@@ -375,6 +447,12 @@ body {
 
 .scorecard td.over {
   color: #b3392a;
+}
+
+.scorecard .sc-best th,
+.scorecard .sc-best td {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .scorecard td.ace {
@@ -605,6 +683,8 @@ body {
 }
 
 .mcol {
+  /* Above the backdrop's fade between holes. */
+  position: relative;
   width: min(620px, 100%);
   display: flex;
   flex-direction: column;
@@ -917,7 +997,8 @@ body {
 /* Sub-screens */
 .msheet {
   border-radius: 18px;
-  overflow: hidden;
+  /* (clip, not hidden: the golfer preview sticks to the top of the screen inside it.) */
+  overflow: clip;
   background: rgba(23, 33, 54, 0.94);
   box-shadow: 0 6px 0 var(--navy-d);
 }
@@ -1019,6 +1100,16 @@ body {
   min-width: 0;
 }
 
+.mchoice-opt.locked {
+  opacity: 0.6;
+}
+
+.mchoice-opt.locked.trying {
+  opacity: 1;
+  outline: 2px dashed #f5bd1f;
+  outline-offset: -2px;
+}
+
 .mchoice-opt.on {
   background: #f5bd1f;
   color: #1d2a44;
@@ -1106,14 +1197,64 @@ body {
   padding: 8px 10px;
 }
 
+/* The golfer and ball as they'll look: stays at the top as the choices scroll by. */
+.look-preview {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 210px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #4a9be8 0%, #cfe8f8 72%, #e2b77c 72%, #cb9d70 100%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.35);
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.look-caption {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 41, 0.85);
+  color: #ffd23f;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Wide screens: beside the menu instead, where the hole's name was. */
+@media (min-aspect-ratio: 6/5) {
+  .look-preview {
+    position: fixed;
+    top: 50%;
+    right: max(3vw, env(safe-area-inset-right));
+    width: min(33vw, 420px);
+    height: min(82vh, 560px);
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .mmenu:has(.look-preview) .mhole-chip {
+    display: none;
+  }
+}
+
 .look-row {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 4px 0;
+  margin: 0;
+  padding: 9px 0;
   font-size: 14px;
   font-weight: 800;
+}
+
+.look-row + .look-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .look-row > span {
@@ -1186,6 +1327,69 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.mhole.purple {
+  background: var(--c);
+  box-shadow: 0 4px 0 var(--d);
+}
+
+.mhole-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.mhole-stars i {
+  font-style: normal;
+  color: rgba(15, 23, 41, 0.4);
+}
+
+.mhole-stars i.on {
+  color: #ffd23f;
+}
+
+.mhole-stars small {
+  margin-left: 6px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Stars so far, over a bar filling towards the next unlock. */
+.mstars {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 0 12px;
+  font-weight: 700;
+  font-size: 15px;
+  border-bottom: 0;
+}
+
+.mstars b {
+  white-space: nowrap;
+  font-size: 20px;
+  color: #ffd23f;
+}
+
+.mstars::before,
+.mstars i {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 7px;
+  width: 100%;
+  border-radius: 4px;
+  background: #2c3b5c;
+}
+
+.mstars i {
+  background: #ffd23f;
 }
 
 .mhole-par {
@@ -1738,5 +1942,40 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Keyboard hints: only where there's a mouse (so, most likely, a keyboard). */
+kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: center;
+  color: inherit;
+}
+.dial-label kbd {
+  margin-left: 6px;
+}
+.power-btn {
+  position: relative;
+}
+.power-btn kbd {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  background: #7a3e17;
+  border-color: #f2c230;
+  color: #fff8ec;
+  font-size: 12px;
+  font-weight: 800;
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .for-keys {
+    display: none !important;
   }
 }

@@ -8,6 +8,7 @@
     "start": "next start",
     "audit:terrain": "npx --yes tsx scripts/terrain-audit.ts",
     "audit:shots": "node scripts/shot-audit.mjs",
+    "audit:stress": "node scripts/stress-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
     "typecheck": "tsc --noEmit",
     "audit:oob": "npx --yes tsx scripts/oob-audit.ts"
@@ -28,6 +29,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
+    "playwright": "^1.63.0",
     "typescript": "^5.9.3"
   }
 }

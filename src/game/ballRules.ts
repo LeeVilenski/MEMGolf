@@ -609,6 +609,8 @@ export interface RuleCtx {
    * or null if nothing is there.
    */
   nearObstacle?: (p: { x: number; y: number; z: number }, r: number) => { x: number; z: number; loose?: boolean; bowl?: (ix: number, iz: number, lift: number) => void } | null;
+  /** The first obstacle on the way from p along the unit vector dir, within reach: how far, and its face's normal. */
+  obstacleAhead?: (p: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, reach: number) => { d: number; n: { x: number; y: number; z: number } } | null;
   /** Another ball is close enough that a velocity change may be a ball-on-ball knock. */
   nearBall?: boolean;
   /** Is the powder keg (if the hole has one) standing, rather than just blown up? Default yes. */
@@ -742,6 +744,13 @@ function knockResponse(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
     nx = hit.x / hl;
     nz = hit.z / hl;
   }
+  bounceOff(b, st, ctx, pv, nx, nz);
+}
+
+/** Bounce the ball off a face with ground-plane normal (nx, nz) that it ran into at velocity pv. */
+function bounceOff(b: RuleBody, st: RuleState, ctx: RuleCtx, pv: { x: number; y: number; z: number }, nx: number, nz: number) {
+  const v = b.linvel();
+  const p = b.translation();
   const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
   if (vn > -0.05) return;
   // Bounce: keep the along-the-wall speed, send the into-the-wall speed back out.
@@ -810,12 +819,68 @@ export function unsink(b: RuleBody, hole: HoleDef, r: number) {
   return true;
 }
 
+/** Bouncing off something at least this hard (units/s, into it) counts as hitting it: you can hear it. */
+export const WALL_TOUCH = 0.6;
+
+/** Nothing in the game sends a ball anywhere near this fast (the hardest putt is 26). */
+export const IMPOSSIBLE_SPEED = 60;
+/** How fast a squeezed ball pops free instead. */
+const SQUEEZE_SPEED = 4;
+
+/**
+ * Pinned between something moving and a wall (a stagecoach, say), a ball can
+ * be shot out by the physics engine at hundreds of units a second, right
+ * across the course. Put it back where it was and let it pop out gently.
+ */
+function calmSqueeze(b: RuleBody, st: RuleState, r: number) {
+  const v = b.linvel();
+  const speed = Math.hypot(v.x, v.y, v.z);
+  if (speed < IMPOSSIBLE_SPEED) return;
+  if (st.pp) b.setTranslation({ ...st.pp }, true);
+  const k = SQUEEZE_SPEED / speed;
+  b.setLinvel({ x: v.x * k, y: Math.min(v.y * k, 0), z: v.z * k }, true);
+  rollWith(b, v.x * k, v.z * k, r);
+  clearImpact(st);
+}
+
+/**
+ * A really fast ball covers more than its own width in a step: enough to sink
+ * past the middle of a thin wall, which then pushes it out of the far side. So
+ * if its centre is about to reach a wall, set it against the face and bounce
+ * it there and then, before the physics engine can lose track of it.
+ */
+function meetWall(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
+  if (!ctx.obstacleAhead) return;
+  const v = b.linvel();
+  const speed = Math.hypot(v.x, v.y, v.z);
+  if (speed * dt < ctx.radius) return;
+  const dir = { x: v.x / speed, y: v.y / speed, z: v.z / speed };
+  const p = b.translation();
+  const hit = ctx.obstacleAhead(p, dir, speed * dt);
+  // (Already in it? Then it's being pushed out: leave it be.)
+  if (!hit || hit.d <= 0) return;
+  // The top of a wall is something to land on, not to bounce off.
+  const nh = Math.hypot(hit.n.x, hit.n.z);
+  if (nh < 0.5) return;
+  const nx = hit.n.x / nh;
+  const nz = hit.n.z / nh;
+  const into = -(dir.x * nx + dir.z * nz);
+  if (into < 0.02) return;
+  // How far along its path it touches the face (a step back if it already overlaps it).
+  const s = Math.max(-ctx.radius, hit.d - ctx.radius / into);
+  b.setTranslation({ x: p.x + dir.x * s, y: p.y, z: p.z + dir.z * s }, true);
+  // (Nothing has pushed it back yet, so the bounce is all ours.)
+  b.setLinvel({ x: 0, y: v.y, z: 0 }, true);
+  bounceOff(b, st, ctx, { x: v.x, y: v.y, z: v.z }, nx, nz);
+}
+
 /**
  * One physics step of ball rules for a moving ball. Returns an event the
  * caller may want to react to (toast, penalty).
  */
 export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
   const { hole, radius: r } = ctx;
+  if (!ctx.riding) calmSqueeze(b, st, r);
   if (!ctx.riding && unsink(b, hole, r)) clearImpact(st);
   if (!ctx.riding) knockResponse(b, st, ctx, dt);
   else clearImpact(st);
@@ -1213,6 +1278,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       if (Math.abs(g1 - g0) < e * 0.8) st.climb = Math.max(st.climb, ((g1 - g0) / e) * h);
     }
   }
+  if (!ctx.riding) meetWall(b, st, ctx, dt);
   // Remember this step's motion, to spot a knock off a wall next step.
   {
     const vv = b.linvel();

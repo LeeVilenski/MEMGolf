@@ -1,15 +1,18 @@
 "use client";
 
 import { introOf } from "./holes/intros";
+import { CHALLENGES, isClean, rewardKind } from "./challenges";
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
+import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
-import { isMuted, onMuteChange, setMuted, unlockAudio } from "./sfx";
+import { keysBusy, tabbedTo } from "./KeyAim";
+import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
 const TURN_BANNER_MS = 750;
@@ -121,6 +124,8 @@ function Scorecard() {
     );
   };
   // Final standings (lowest total wins).
+  const oneHuman = players.filter((p) => !p.cpu).length === 1;
+  const [records] = useState(loadRecords);
   const ranking = players.map((pl, i) => ({ pl, i, ...totals[i] })).sort((a, b) => a.total - b.total);
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
@@ -160,6 +165,16 @@ function Scorecard() {
                   {half(from).map((_, i) => cell(p, from + i))}
                 </tr>
               ))}
+              {oneHuman && (
+                <tr className="sc-best">
+                  <th>Your best</th>
+                  {half(from).map((h, i) => (
+                    <td key={i} className={records[h.id]?.best === 1 ? "ace" : ""}>
+                      {records[h.id]?.best ?? "–"}
+                    </td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         ))}
@@ -207,10 +222,13 @@ function RoundMedal() {
   const [isBest] = useState(() => {
     if (humans.length !== 1 || practice) return false;
     const t = totals[humans[0].i];
+    // Only a whole round can be the best one (you can jump about, or start from a challenge).
+    if (t.played < useGame.getState().course.length) return false;
     return saveBest(useGame.getState().courseId, t.total, t.diff);
   });
   if (humans.length !== 1) return null;
   const me = totals[humans[0].i];
+  if (me.played < useGame.getState().course.length) return null;
   const m = medalFor(me.diff);
   const cpuBeaten = players.every((p, i) => !p.cpu || totals[i].total > me.total);
   const hasCpus = players.some((p) => p.cpu);
@@ -270,6 +288,22 @@ function StatusBadges({ player }: { player: number }) {
   );
 }
 
+/** 1 and 2 use the power-ups you're carrying. */
+function PowerKeys({ use, cancel }: { use: (slot: number) => void; cancel: () => void }) {
+  const now = useRef({ use, cancel });
+  now.current = { use, cancel };
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const slot = ["1", "2"].indexOf(e.key);
+      if (slot >= 0 && !e.repeat && !keysBusy(e)) now.current.use(slot);
+      if (e.key === "Escape") now.current.cancel();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+  return null;
+}
+
 /** Your power-ups: tap to use (one per turn, before you putt). */
 function PowerTray() {
   const phase = useGame((s) => s.phase);
@@ -317,6 +351,7 @@ function PowerTray() {
 
   return (
     <>
+      <PowerKeys use={(slot) => !used && slot < inv.length && tap(slot)} cancel={() => setPicking(null)} />
       {jump}
       <div className={`power-tray ${rolling && !used ? "live" : ""}`}>
         {rolling && !used && inv.length > 0 && <div className="power-live">Use it now?</div>}
@@ -334,6 +369,7 @@ function PowerTray() {
           >
             <span className="power-icon">{POWER_UPS[k].icon}</span>
             <span className="power-name">{POWER_UPS[k].name}</span>
+            <kbd className="for-keys">{i + 1}</kbd>
           </button>
         ))}
         {used && <div className="power-used">Used this turn</div>}
@@ -349,6 +385,8 @@ function PowerTray() {
                 canTarget(inv[picking], current, p) ? (
                   <button
                     key={p}
+                    // (So arrows aren't needed: Tab along them, Enter to choose.)
+                    autoFocus={p === players.findIndex((_, q) => canTarget(inv[picking], current, q))}
                     className="btn target-btn"
                     style={{ background: pl.colour }}
                     onClick={() => {
@@ -436,6 +474,59 @@ function Handover() {
   );
 }
 
+/** The hole's three challenges: which are done, which were done just now, and anything they unlocked. */
+function ChallengeLine() {
+  const news = useGame((s) => s.lastHoled?.news);
+  const hole = useGame((s) => s.hole);
+  if (!news) return null;
+  return (
+    <>
+      <div className="challenge-line">
+        {CHALLENGES.map((c, i) => (
+          <span key={c.id} className={`challenge ${news.stars[i] ? "done" : ""} ${news.fresh[i] ? "fresh" : ""}`}>
+            <i>{news.stars[i] ? "★" : "☆"}</i> {c.label(hole)}
+          </span>
+        ))}
+      </div>
+      {news.unlocked.map((r) => (
+        <div key={r.name} className="unlock-line">
+          {r.icon} <b>{r.name}</b> {rewardKind(r)} unlocked! Put it on from Golfer on the menu.
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Under the score: a new record on this hole, or the one to beat. */
+function RecordLine() {
+  const news = useGame((s) => s.lastHoled?.news);
+  if (!news) return null;
+  const { best, beat, aces } = news;
+  return (
+    <div className="record-line">
+      {beat !== undefined && <b>New hole best! (was {beat})</b>}
+      {beat !== undefined && aces > 0 && " · "}
+      {aces > 0 ? `Aced ${aces === 1 ? "once" : `${aces} times`}` : beat === undefined && `Your best here: ${best}`}
+    </div>
+  );
+}
+
+/** Enter does whatever the main button does. */
+function useEnter(go: () => void) {
+  const now = useRef(go);
+  now.current = go;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      // (A button that has the focus is pressed by Enter anyway.)
+      if (e.key !== "Enter" || e.repeat || keysBusy(e) || tabbedTo()) return;
+      e.preventDefault();
+      now.current();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+}
+
 /** Everyone has finished the hole. */
 function HoleSummary() {
   const players = useGame((s) => s.players);
@@ -448,6 +539,7 @@ function HoleSummary() {
   const totals = useTotals();
   const solo = players.length === 1;
   const mine = scores[0][holeIndex] ?? 0;
+  useEnter(nextHole);
   return (
     <div className="banner">
       {solo ? (
@@ -475,6 +567,8 @@ function HoleSummary() {
             ))}
         </div>
       )}
+      <RecordLine />
+      <ChallengeLine />
       <div className="banner-buttons">
         <button className="btn" onClick={restartHole}>
           Replay
@@ -486,6 +580,9 @@ function HoleSummary() {
     </div>
   );
 }
+
+/** "Held by" the space bar (pointers have ids of their own, never negative two). */
+const KEYBOARD = -2;
 
 /** Seconds for the power to climb from nothing to full while the button is held (then it falls back). */
 const POWER_RISE = 1.3;
@@ -524,19 +621,9 @@ function PowerDial({ cap }: { cap: number }) {
     else if (g.phase === "aiming") g.setPhase("ready");
   };
 
-  // Escape cancels too; never leave the meter running if we go away.
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && active.current !== null) stop(false);
-    };
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      cancelAnimationFrame(raf.current);
-    };
-  }, []);
-
   const canHold = !cpu && !overview && !flyover && !replaying && (phase === "ready" || phase === "aiming");
+  const canHoldNow = useRef(canHold);
+  canHoldNow.current = canHold;
   const aiming = phase === "aiming";
 
   /** The meter while held: up to full, back down, up again... */
@@ -550,6 +637,61 @@ function PowerDial({ cap }: { cap: number }) {
     useGame.getState().setPower(cancelRef.current ? 0 : p);
     raf.current = requestAnimationFrame(tick);
   };
+
+  /** Start the meter, held by this pointer (or by the space bar). */
+  const begin = (by: number) => {
+    const g = useGame.getState();
+    if (!canHoldNow.current || g.phase !== "ready" || active.current !== null) return false;
+    active.current = by;
+    started.current = performance.now();
+    cancelRef.current = false;
+    g.setPhase("aiming");
+    tick();
+    return true;
+  };
+
+  // Holding the space bar is the same as holding the button. Escape cancels
+  // either; never leave the meter running if we go away.
+  useEffect(() => {
+    /** On a button reached with Tab, the space bar presses that button. */
+    const onAnother = () => {
+      const at = tabbedTo();
+      return !!at && at !== btn.current;
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && active.current !== null) return stop(false);
+      if (e.code !== "Space" || keysBusy(e) || onAnother()) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      const g = useGame.getState();
+      // Mid-roll with a Spring armed: jump.
+      if (g.phase === "rolling" && !g.players[g.current]?.cpu && g.effects[g.current]?.spring) {
+        springJump(g.current);
+        g.setEffect(g.current, { spring: false });
+        return;
+      }
+      begin(KEYBOARD);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      if (active.current === KEYBOARD) {
+        e.preventDefault();
+        stop(true);
+      } else if (!onAnother() && !keysBusy(e)) e.preventDefault();
+    };
+    const away = () => {
+      if (active.current === KEYBOARD) stop(false);
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", away);
+      cancelAnimationFrame(raf.current);
+    };
+  }, []);
 
   const offButton = (e: React.PointerEvent) => {
     const r = btn.current!.getBoundingClientRect();
@@ -567,14 +709,7 @@ function PowerDial({ cap }: { cap: number }) {
       aria-label={canHold ? "Hold to build power, let go to putt" : `Strokes: ${strokes}`}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
-        const g = useGame.getState();
-        if (!canHold || g.phase !== "ready" || active.current !== null) return;
-        active.current = e.pointerId;
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        started.current = performance.now();
-        cancelRef.current = false;
-        g.setPhase("aiming");
-        tick();
+        if (begin(e.pointerId)) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         if (e.pointerId !== active.current) return;
@@ -592,7 +727,10 @@ function PowerDial({ cap }: { cap: number }) {
       }}
     >
       <DialFace strokes={strokes} power={power} cap={cap} dim={cancel} />
-      <span className="dial-label">{label}</span>
+      <span className="dial-label">
+        {label}
+        {canHold && !aiming && <kbd className="for-keys">Space</kbd>}
+      </span>
       {aiming && <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>}
     </button>
   );
@@ -633,6 +771,7 @@ function ReplayBar() {
 function OptionsMenu() {
   const [open, setOpen] = useState(false);
   const [muted, setM] = useState(false);
+  const [ambience, setA] = useState(true);
   const phase = useGame((s) => s.phase);
   const overview = useGame((s) => s.overview);
   const replaying = useGame((s) => s.replaying);
@@ -647,12 +786,34 @@ function OptionsMenu() {
   const backToMenu = useGame((s) => s.backToMenu);
   useEffect(() => {
     setM(isMuted());
+    setA(isAmbienceOn());
     return onMuteChange(setM);
   }, []);
   // Close if a putt starts or a replay takes over.
   useEffect(() => {
     if (phase === "aiming" || replaying) setOpen(false);
   }, [phase, replaying]);
+  // O: overview. C: scorecard. Escape: back out of whatever's open.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const g = useGame.getState();
+      if (e.repeat) return;
+      if (e.key === "Escape") {
+        if (g.showScorecard) {
+          if (!g.scores.every((r) => r.every((x) => x !== null))) g.setScorecard(false);
+        } else if (g.replaying) g.setReplaying(false);
+        else if (document.querySelector(".options-menu")) setOpen(false);
+        else if (g.overview) g.toggleOverview();
+        return;
+      }
+      if (e.code === "KeyC" && g.showScorecard && !g.scores.every((r) => r.every((x) => x !== null))) return g.setScorecard(false);
+      if (keysBusy(e) || g.phase === "aiming" || g.phase === "swinging") return;
+      if (e.code === "KeyO") g.toggleOverview();
+      if (e.code === "KeyC") g.setScorecard(true);
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
   if (replaying || flyover) return null;
 
   const canReplay = hasReplay && !cpuTurn && (phase === "ready" || phase === "holeDone");
@@ -707,6 +868,17 @@ function OptionsMenu() {
             >
               <span>{muted ? "🔇" : "🔊"}</span> Sound {muted ? "off" : "on"}
             </button>
+            {!muted && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setAmbienceOn(!ambience);
+                  setA(!ambience);
+                }}
+              >
+                <span>{ambience ? "🍃" : "🤫"}</span> Background {ambience ? "on" : "off"}
+              </button>
+            )}
             <button role="menuitem" onClick={pick(backToMenu)}>
               <span>🏠</span> Main menu
             </button>
@@ -721,6 +893,7 @@ export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
   const toast = useGame((s) => s.toast);
+  const lastHoled = useGame((s) => s.lastHoled);
   const showScorecard = useGame((s) => s.showScorecard);
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
@@ -729,6 +902,8 @@ export default function Hud() {
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
+  // Still on for the "no walls" star (once there's been a putt to spoil it).
+  const clean = useGame((s) => s.players.length === 1 && !s.practice && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
   const flyover = useGame((s) => s.flyover);
 
   if (phase === "menu") return <Menu />;
@@ -743,6 +918,7 @@ export default function Hud() {
           {practice ? "Practice · " : ""}
           {COURSE_NAMES[hole.course]} · Par {hole.par}
           {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}
+          {clean && <span className="still-clean"> · ★ No walls yet</span>}
         </div>
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>
@@ -776,7 +952,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <div key={toast.id} className="toast">
+        <div key={toast.id} className={`toast ${lastHoled?.strokes === 1 && toast.text.endsWith(scoreName(1, hole.par)) ? "ace" : ""}`}>
           {toast.text}
         </div>
       )}

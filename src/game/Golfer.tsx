@@ -86,11 +86,8 @@ function makePutter(batHand: 1 | -1) {
   return g;
 }
 
-export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
-  const root = useRef<THREE.Group>(null);
-  const turn = useRef<THREE.Group>(null);
-  const camera = useThree((s) => s.camera);
-
+/** A golfer in the course's toon shading, putter in hand; freed when the look changes or whatever draws it goes. */
+export function useToonGolfer(look: GolferLook) {
   const golfer = useMemo(() => {
     const g = buildGolfer(look, 1);
     const putter = makePutter(g.rig.batHand);
@@ -113,10 +110,6 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     putter.traverse((o) => (o as THREE.Mesh).isMesh && own.push((o as THREE.Mesh).material as THREE.Material));
     return { ...g, dispose: () => own.forEach((m) => m.dispose()) };
   }, [look]);
-  // Test hook: the golfer's avatar and rig, for tests that look at the joints.
-  useEffect(() => {
-    (window as unknown as { __golfer?: unknown }).__golfer = golfer;
-  }, [golfer]);
   useEffect(
     () => () => {
       golfer.avatar.dispose();
@@ -124,6 +117,19 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     },
     [golfer],
   );
+  return golfer;
+}
+
+export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
+  const root = useRef<THREE.Group>(null);
+  const turn = useRef<THREE.Group>(null);
+  const camera = useThree((s) => s.camera);
+
+  const golfer = useToonGolfer(look);
+  // Test hook: the golfer's avatar and rig, for tests that look at the joints.
+  useEffect(() => {
+    (window as unknown as { __golfer?: unknown }).__golfer = golfer;
+  }, [golfer]);
 
   const anim = useRef({
     angle: 0, // current swing angle (negative = backswing)
@@ -220,8 +226,12 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       // Accelerate through the ball.
       a.angle += dt * (6 + a.shot.power * 10);
       if (!a.fired && a.angle >= 0) {
-        a.fired = true;
-        gameRefs.shoot?.(a.shot.x, a.shot.z, a.shot.power);
+        if (b?.isEnabled() && gameRefs.shoot) {
+          a.fired = true;
+          gameRefs.shoot(a.shot.x, a.shot.z, a.shot.power);
+          // A shot that didn't come off hands the turn back, rather than leaving it stuck mid-swing.
+          if (useGame.getState().phase === "swinging") useGame.getState().setPhase("ready");
+        } else a.angle = 0; // The ball is still loading in: wait for it, or the shot would be lost.
       }
       if (a.angle >= 0.2 + a.shot.power * 0.7) {
         a.mode = "follow";

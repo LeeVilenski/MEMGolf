@@ -17,6 +17,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 - **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners, carts, doors and the other balls included), judge risk at their own skill level, go out of their way to grab crates, and use every kind of power-up — bombs and lightning when you're close, freeze and fog on the leader, ghost through walls, magnet near the cup, springs and rewinds mid-roll. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
 - **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). Everyone tees off from the same spot; if a ball is sitting on the tee when the next player's turn starts, it's lifted and they get a clean tee. A hole stops at par + 10 strokes. Between turns a short banner shows whose go it is — no tapping needed.
+- **Carry on:** a full round is saved on the device at the start of every turn and the end of every hole, so if the page is closed the menu offers to pick it up, balls where they lay (shut it mid-roll and that shot is taken again). Practice, one-off challenges and test links aren't saved, and a new round only replaces the saved one after its first putt.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
 ## Power-ups
@@ -44,6 +45,8 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Aim** by turning the view (one finger anywhere): the arrow shows where the ball goes. For an exact line, **drag out from the ball** towards where you want it to go.
 - **HOLD to putt** (right-hand side): press and hold the button — the power meter climbs to full and falls back again — and let go to putt at the power shown. To cancel, slide your finger off the button and let go, or press Esc.
 - **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
+- **Keyboard:** ← → (or A D) turn the shot, slowly at first and with Shift held; ↑ ↓ tilt the view; hold Space to putt (Esc cancels), and Space again to jump with a Spring armed. 1 and 2 use power-ups, O is the overview, C the scorecard, Enter the next hole.
+- **Background sound** changes with the place: desert wind with birds in the morning and crickets at sunset, the mine, the pub's chatter, fire and glasses, the cellar, the beer garden. All synthesised (`ambience.ts`); it can be turned off on its own in the ☰ menu, and stops when the page is hidden.
 - **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
 - **Following the ball:** once a putt has been rolling a moment, the camera swings slowly round behind the way the ball is going, looks ahead of it and pulls back as it speeds up; near the cup it frames the ball and the cup together, looking along the line between them. Turning the view yourself while it rolls takes over.
 - **Special shots:** a jump or a launch (a kicker, a jump pad, the giant gun, a powder keg, a horse's kick) is watched side-on; a ride (a minecart, the barmaid's tray, the yard of ale) from high up behind; and a ball heading into the cup at speed in slow motion, from down low beside the cup, with a *Lipped out!* if it rolls over the edge and out. Slow motion slows the physics (and the obstacles with it), not the camera or the replay.
@@ -61,12 +64,13 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | ✅ |
 | 4 | Solo mode: CPU opponents (Easy/Medium/Hard) that use power-ups, medals, best round | ✅ |
 | 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
-| 6 | The Pub and Space Station courses (18 holes each) | |
+| 6a | The Pub: 18 holes, inside and out, with working pool tables, darts and skittles | ✅ |
+| 6b | Space Station (18 holes): planned, not started | |
 | 7 | Sound (synth effects ✅), music, menus, polish | |
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers), Space Station. More to come.
+- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -74,6 +78,9 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Time of day:** the sun moves across the round — a crisp morning for holes 1–6, dusty high noon for 7–12, and sunset for 13–18 (windows lit). The off-course desert is a muted ochre so the felt always reads at a glance.
 - **Landing spot:** every ball has a dark spot straight under it on whatever it would land on, so you can judge where a ball in the air off a kicker or spring will come down.
 - **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, ball knocks, bounces that sound like what was hit (wood, stone, glass, brass, cushion, carpet), cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
+- **Records:** your best score on every hole and how often you've aced it are kept on the device (`src/game/records.ts`) and shown after each hole, on the scorecard and on the menu. Rounds with one person playing count (with or without CPUs); practice and pass-and-play don't.
+- **Challenges:** three stars on every hole: par or better, under par, and no walls or penalties (`src/game/challenges.ts`; three holes that need a bounce allow one). They're worked out from the hole records, so the same rounds count. Stars unlock outfits (`src/game/avatar/outfits.ts`) and ball designs (`src/game/ballDesigns.ts`), put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; designs keep some of the player's colour. Only a whole round counts for a medal or as your best.
+- **Hole-in-one:** confetti out of the cup, a fanfare, big gold letters and a longer celebration.
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 
@@ -102,14 +109,17 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about (a soft patch of dust under each one: their exact reach is for you to find out) |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it |
 
-Jump to any hole for testing with `?hole=N`, or tap a hole number on the scorecard.
+Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 
 ## Checks
 
 - `npm run typecheck`
 - `npm run audit:terrain` and `npm run audit:oob` (add `-- pub` or `-- wild-west` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
+- `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
+
+GitHub runs all of these except the performance audit on every push (`.github/workflows/checks.yml`).
 
 ## Adding a hole
 

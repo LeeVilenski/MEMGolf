@@ -143,7 +143,7 @@ function ReturnWindow({ at, facing }: { at: [number, number, number]; facing: -1
   return (
     <group position={at}>
       <mesh position={[0, 0, facing * 0.01]} material={toon("#0b0908")}>
-        <boxGeometry args={[width, half * 2, 0.04]} />
+        <boxGeometry args={[width, half * 2 - 0.01, 0.04]} />
       </mesh>
       <mesh position={[0, half + bar / 2, facing * 0.03]} material={toon(CHROME)}>
         <boxGeometry args={[width + 0.2, bar, 0.06]} />
