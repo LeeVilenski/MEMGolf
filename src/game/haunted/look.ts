@@ -89,4 +89,7 @@ const LOOKS: HauntLook[] = [
   },
 ];
 
-export const hauntLook = (hole: HoleDef): HauntLook => LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];
+/** Indoors: lamplight, and the dark beyond it. */
+const INDOORS: HauntLook = { ...LOOKS[2], top: "#17132a", horizon: "#17132a", glow: "#17132a", fog: "#17132a", hemiSky: "#ffe0b8", hemiGround: "#6a5068", hemiIntensity: 1.5, sun: "#ffd9a0", sunIntensity: 1.7, lightning: 0 };
+
+export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

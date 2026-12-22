@@ -15,13 +15,12 @@ import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
-import { repeated } from "../textures";
-import { hauntFx, sinceHaunt } from "./fx";
+import { hauntFx, houseFront, sinceHaunt } from "./fx";
 import { DIG, FACE, HANDS, batSpot, mouthOf } from "./rules";
 import { flight, slideAt, stepAt } from "./stairs";
-import { ebonyTexture, epitaphTexture, graveyardTexture, hallTexture, windowTexture } from "./textures";
+import { ebonyTexture, epitaphTexture, graveyardTexture, hallTexture, windowTexture, tiled } from "./textures";
 import { Bone, Skeleton } from "./Skeleton";
-import { Halo } from "./Glow";
+import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -107,7 +106,7 @@ function Slab({ piece }: { piece: SlabPiece }) {
           <boxGeometry args={[w, 0.09, l]} />
         </mesh>
       </group>
-      <group ref={man} visible={false} position={[bat[0] - piece.at[0] - 0.15, -1.9, bat[2] - piece.at[2] - 0.85]}>
+      <group ref={man} visible={false} position={[bat[0] - piece.at[0] - 0.15, -1.9, bat[2] - piece.at[2] - 0.6]}>
         <Skeleton arms={arms} head={head} jaw={jaw} />
       </group>
     </group>
@@ -175,10 +174,14 @@ function Grave({ piece }: { piece: GravePiece }) {
     // Filled in, once this player's had their first putt.
     const g = useGame.getState();
     const b = g.balls[g.current];
-    const shut = !!b && (b.strokes > 1 || (b.strokes === 1 && g.phase !== "rolling" && g.phase !== "holeDone"));
+    const p = gameRefs.ball?.isEnabled() && !gameRefs.balls.get(g.current)?.haunt ? gameRefs.ball.translation() : null;
+    // A ball coming in too fast: up comes the earth to meet it.
+    const hot = !!p && Math.hypot(p.x - piece.at[0], p.z - piece.at[2]) < l / 2 + 0.4 && Math.hypot(gameRefs.ball!.linvel().x, gameRefs.ball!.linvel().z) > piece.maxSpeed;
+    if (filling.current) filling.current.userData.hot = hot || (!!p && !!filling.current.userData.hot && Math.hypot(p.x - piece.at[0], p.z - piece.at[2]) < l / 2 + 0.4);
+    const shut = !!filling.current?.userData.hot || (!!b && (b.strokes > 1 || (b.strokes === 1 && g.phase !== "rolling" && g.phase !== "holeDone")));
     if (filling.current) {
       const k = filling.current.userData;
-      k.up = clamp((k.up ?? 0) + (shut ? 0.03 : -0.05));
+      k.up = clamp((k.up ?? 0) + (shut ? (k.hot ? 0.16 : 0.03) : -0.05));
       filling.current.position.y = -0.7 + ease(k.up) * 0.7;
       filling.current.visible = k.up > 0.01;
     }
@@ -310,7 +313,7 @@ function Angel({ scale = 1 }: { scale?: number }) {
   return (
     <group ref={me} scale={scale}>
       <Static>
-        <mesh position={[0, 0.2, 0]} material={toonMap(repeated(graveyardTexture(), 3, 1))} castShadow receiveShadow>
+        <mesh position={[0, 0.2, 0]} material={toonMap(tiled(graveyardTexture(), 3, 1))} castShadow receiveShadow>
           <cylinderGeometry args={[1.08, 1.12, 0.46, 8]} />
         </mesh>
         <mesh position={[0, 0.5, 0]} material={dark} castShadow receiveShadow>
@@ -375,7 +378,7 @@ function Limb({ a, b, r }: { a: [number, number, number]; b: [number, number, nu
 }
 
 function ChestTomb({ text }: { text: string }) {
-  const stone = toonMap(repeated(graveyardTexture(), 1.3, 1));
+  const stone = toonMap(tiled(graveyardTexture(), 1.3, 1));
   return (
     <Static>
       <mesh position={[0, 0.07, 0]} material={toon("#6a6e80")} receiveShadow castShadow>
@@ -488,11 +491,14 @@ function Knocker({ piece }: { piece: KnockerPiece }) {
   const mouth = useRef<THREE.Group>(null);
   const tongue = useRef<THREE.Mesh>(null);
   const bell = useRef<THREE.Group>(null);
+  const door = useRef<THREE.Group>(null);
   const zeds = useRef<(THREE.Group | null)[]>([]);
   const m = mouthOf(piece);
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), []);
   useFrame(({ clock }) => {
     if (showcase || !face.current) return;
+    face.current.visible = houseFront.k > 0.2;
+    if (door.current) door.current.visible = face.current.visible;
     const now = gameRefs.physTime;
     const c = clock.elapsedTime;
     const woken = hauntFx.event === "rung" || hauntFx.event === "grumbled" || hauntFx.event === "spat";
@@ -560,11 +566,11 @@ function Knocker({ piece }: { piece: KnockerPiece }) {
   const lit = toon(BRASS_LIT);
   const w = piece.width;
   const H = 4.5;
-  const wood = toonMap(repeated(ebonyTexture(), 0.5, 1));
+  const wood = toonMap(tiled(ebonyTexture(), 0.5, 1));
   const [bx, by, bz] = piece.bell;
   return (
     <>
-      <group position={piece.at}>
+      <group ref={door} position={piece.at} userData={{ noCam: true, noFade: true }}>
         <Static>
           {/* The door, its frame and the fanlight over it. */}
           <mesh position={[0, H / 2, 0.1]} material={toon("#6e2035")} castShadow receiveShadow>
@@ -593,7 +599,7 @@ function Knocker({ piece }: { piece: KnockerPiece }) {
           <mesh position={[0, H + 0.12, 0.18]} material={wood} castShadow>
             <boxGeometry args={[w + 1, 0.34, 0.5]} />
           </mesh>
-          <mesh position={[0, H + 0.28, 0.12]} material={toonMap(windowTexture())}>
+          <mesh position={[0, H + 0.28, 0.12]} material={shining(windowTexture())}>
             <circleGeometry args={[w / 2, 20, 0, Math.PI]} />
           </mesh>
           <mesh position={[0, H + 0.28, 0.16]} material={toon("#35232f")}>
@@ -609,7 +615,7 @@ function Knocker({ piece }: { piece: KnockerPiece }) {
       <Halo at={[piece.at[0], piece.at[1] + H + 0.9, piece.at[2] + 0.5]} size={4.5} strength={0.35} />
 
       {/* Him. */}
-      <group ref={face} position={[m[0], m[1] + 0.55, m[2] - 0.2]}>
+      <group ref={face} userData={{ noCam: true, noFade: true }} position={[m[0], m[1] + 0.55, m[2] - 0.2]}>
         <Static>
           <mesh scale={[0.95, 1.12, 0.34]} material={brass} castShadow>
             <sphereGeometry args={[1, 24, 18]} />
@@ -775,10 +781,10 @@ function Step({ piece, i }: { piece: StairsPiece; i: number }) {
         <mesh position={[0, -h / 2, 0]} material={toonMap(ebonyTexture())} castShadow receiveShadow>
           <boxGeometry args={[piece.width, h, f.tread]} />
         </mesh>
-        <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(hallTexture(), 2, 0.45))} receiveShadow>
+        <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(tiled(hallTexture(), 2, 0.45))} receiveShadow>
           <planeGeometry args={[piece.width * 0.72, f.tread]} />
         </mesh>
-        <mesh position={[0, -h / 2, f.tread / 2 + 0.006]} material={toonMap(repeated(hallTexture(), 2, 0.25))} receiveShadow>
+        <mesh position={[0, -h / 2, f.tread / 2 + 0.006]} material={toonMap(tiled(hallTexture(), 2, 0.25))} receiveShadow>
           <planeGeometry args={[piece.width * 0.72, h]} />
         </mesh>
       </Static>

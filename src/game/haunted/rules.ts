@@ -4,7 +4,7 @@
 import type { GravePiece, KnockerPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import type { RuleBody, RuleCtx } from "../ballRules";
+import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 export type HauntEvent = "dug" | "handed" | "shoved" | "rung" | "spat" | "grumbled";
 
@@ -17,6 +17,8 @@ export interface Leg {
   toast?: string;
   sound?: import("../sfx").Sfx;
   shake?: number;
+  /** Where to watch it from, and what to look at (otherwise the camera just follows the ball). */
+  view?: { from: Vec3; look: Vec3 };
 }
 export interface HauntScript {
   legs: Leg[];
@@ -42,19 +44,29 @@ function within(p: { at: Vec3; size: [number, number]; rotation?: number }, x: n
 export const mouthOf = (p: KnockerPiece): Vec3 => [p.at[0], p.at[1] + 1.02, p.at[2] + 0.42];
 
 /** Where the skeleton holds the ball up to hit it. */
-export const batSpot = (p: SlabPiece): Vec3 => [p.at[0] + 0.1, p.at[1] + 0.95, p.at[2] + 0.62];
+export const batSpot = (p: SlabPiece): Vec3 => [p.at[0] + 0.1, p.at[1] + 0.95, p.at[2] + 0.45];
 
 /** Which piece has the ball at p, and what it does with it. */
-export function stepHauntedRules(b: RuleBody, ctx: RuleCtx, onGround: boolean): HauntEvent | null {
+export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean): HauntEvent | null {
   const { hole, radius: r } = ctx;
   const pos = b.translation();
   const v = b.linvel();
   const speed = Math.hypot(v.x, v.z);
+  let over = false;
   for (const p of hole.pieces) {
     if (p.kind === "slab") {
       if (onGround && speed < p.maxSpeed && within(p, pos.x, pos.z)) return "dug";
     } else if (p.kind === "grave") {
-      if (ctx.gravesShut || !onGround || speed > p.maxSpeed || !within(p, pos.x, pos.z, r)) continue;
+      if (ctx.gravesShut) continue;
+      // (It stays ducked till the ball's well clear: bouncing back off the headstone doesn't count as arriving.)
+      if (within(p, pos.x, pos.z, -0.8)) over = true;
+      if (!within(p, pos.x, pos.z, r)) continue;
+      // Come in too fast and the hands duck: it fills in under the ball, and that's that.
+      if (st.ducked || speed > p.maxSpeed) {
+        st.ducked = true;
+        continue;
+      }
+      if (!onGround) continue;
       return p.named ? "handed" : "shoved";
     } else if (p.kind === "knocker") {
       if (pos.y - r > p.at[1] + 1.6) continue;
@@ -67,6 +79,7 @@ export function stepHauntedRules(b: RuleBody, ctx: RuleCtx, onGround: boolean): 
       if (Math.abs(pos.x - p.at[0]) < p.width / 2 && pos.z - p.at[2] < r + 0.3 && pos.z > p.at[2] - 0.1 && v.z > 0.3) return "spat";
     }
   }
+  if (!over) st.ducked = false;
   return null;
 }
 
@@ -79,10 +92,11 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
   const tee: Vec3 = [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
   if (e === "dug") {
     const s = find(hole, "slab")[0] as SlabPiece;
+    const view: Leg["view"] = { from: [s.at[0] + 1.7, s.at[1] + 1.35, s.at[2] + 3.3], look: [s.at[0], s.at[1] + 0.75, s.at[2]] };
     return {
       legs: [
-        { dur: DIG.lid, to: here, toast: "💀 Who's that on my roof?", sound: "stone" },
-        { dur: DIG.lift, to: batSpot(s) },
+        { dur: DIG.lid, view, to: here, toast: "💀 Who's that on my roof?", sound: "stone" },
+        { dur: DIG.lift, view, to: batSpot(s) },
         { dur: DIG.flight, to: cup, arc: 3.6, sound: "metal", shake: 0.12 },
       ],
       end: "cup",
@@ -101,22 +115,24 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
   const k = find(hole, "knocker")[0] as KnockerPiece | undefined;
   if (!k) return { legs: [], end: "tee" };
   const mouth = mouthOf(k);
+  // From out on the steps, looking up at him (and along the porch, if that's where the tongue's going).
+  const view: Leg["view"] = { from: [mouth[0] + 1.5, mouth[1] + 0.75, mouth[2] + 4.3], look: [mouth[0] + 0.7, mouth[1] + 0.35, mouth[2]] };
   if (e === "spat") {
     return {
       legs: [
-        { dur: FACE.chew, to: mouth, toast: "😠 Some of us are asleep!", sound: "metal" },
+        { dur: FACE.chew, view, to: mouth, toast: "😠 Some of us are asleep!", sound: "metal" },
         { dur: FACE.spit, to: tee, arc: 3.4, sound: "boing" },
       ],
       end: "tee",
     };
   }
-  const wake: Leg = { dur: FACE.wake, to: here, toast: e === "rung" ? "🔔 Ding dong!" : "🔔 Tink...", sound: "chime" };
-  const lick: Leg = { dur: FACE.lick, to: here, sound: "whoosh" };
-  const swallow: Leg = { dur: FACE.swallow, to: mouth };
+  const wake: Leg = { dur: FACE.wake, view, to: here, toast: e === "rung" ? "🔔 Ding dong!" : "🔔 Tink...", sound: "chime" };
+  const lick: Leg = { dur: FACE.lick, view, to: here, sound: "whoosh" };
+  const swallow: Leg = { dur: FACE.swallow, view, to: mouth };
   if (e === "grumbled") return { legs: [wake, lick, swallow, { dur: FACE.spit, to: tee, arc: 3.4, toast: "😠 Ring it properly!", sound: "boing" }], end: "tee" };
   const inside: Vec3 = [mouth[0], mouth[1], mouth[2] - 1];
   return {
-    legs: [wake, lick, swallow, { dur: FACE.gulp, to: inside, toast: "😋 Gulp.", sound: "soft" }, { dur: FACE.cough, to: cup, arc: 0.9, toast: "🤧 Ptoo!", sound: "boing" }],
+    legs: [wake, lick, swallow, { dur: FACE.gulp, view, to: inside, toast: "😋 Gulp.", sound: "soft" }, { dur: FACE.cough, to: cup, arc: 0.9, toast: "🤧 Ptoo!", sound: "boing" }],
     end: "cup",
   };
 }

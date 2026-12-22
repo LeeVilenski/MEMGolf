@@ -9,12 +9,11 @@ import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
 import { toon, toonMap } from "../materials";
 import { Static } from "../Static";
-import { repeated } from "../textures";
 import { holeBox } from "../Course";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { FRONT_Z, GATE, GROUNDS, HOUSE_X } from "../holes/haunted/plan";
-import { driveTexture, gateNameTexture, glowTexture, graveyardTexture, mistTexture, slateTexture } from "./textures";
-import { Flame, Halo, LightPool } from "./Glow";
+import { driveTexture, gateNameTexture, glowTexture, graveyardTexture, mistTexture, slateTexture, tiled } from "./textures";
+import { Flame, Halo, LightPool, shining } from "./Glow";
 import { IRON, IronGate, Railings } from "./IronGate";
 import { Headstone } from "./Pieces";
 import House from "./House";
@@ -186,7 +185,7 @@ function Gravel({ outline }: { outline: Vec2[] }) {
     g.translate(0, GROUND_Y + 0.012, 0);
     return g;
   }, [outline]);
-  return <mesh geometry={g} material={toonMap(repeated(driveTexture(), 0.5, 0.5), "#9d93a6")} receiveShadow />;
+  return <mesh geometry={g} material={toonMap(tiled(driveTexture(false), 0.5, 0.5), "#9d93a6")} receiveShadow />;
 }
 
 const DRIVE: Vec2[] = [
@@ -249,9 +248,8 @@ function LampPost({ at, light = false, lean = 0 }: { at: Vec3; light?: boolean; 
         <mesh position={[0, 2.9, 0]} rotation={[0, 0, Math.PI / 2]} material={iron}>
           <cylinderGeometry args={[0.03, 0.03, 0.75, 6]} />
         </mesh>
-        <mesh position={[0, 3.62, 0]}>
+        <mesh position={[0, 3.62, 0]} material={shining("#ffd58a")}>
           <cylinderGeometry args={[0.27, 0.17, 0.56, 6]} />
-          <meshBasicMaterial color="#ffd58a" />
         </mesh>
         {Array.from({ length: 6 }, (_, i) => {
           const a = (i / 6) * Math.PI * 2;
@@ -277,7 +275,7 @@ function LampPost({ at, light = false, lean = 0 }: { at: Vec3; light?: boolean; 
 
 /** A jack-o'-lantern, turned by `yaw`, pleased about something. */
 function Pumpkin({ at, yaw = 0, s = 1 }: { at: Vec3; yaw?: number; s?: number }) {
-  const lit = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffdf6e", side: THREE.DoubleSide }), []);
+  const lit = shining("#ffdf6e");
   const tri = useMemo(() => new THREE.CircleGeometry(0.1, 3, Math.PI / 2), []);
   const grin = useMemo(() => {
     const g = new THREE.Shape();
@@ -415,9 +413,9 @@ function Mist({ look }: { look: HauntLook }) {
 
 /** The gates themselves, wedged open, with the house framed under the arch. */
 function Gates() {
-  const stone = toonMap(repeated(graveyardTexture(), 0.55, 6));
+  const stone = toonMap(tiled(graveyardTexture(), 0.55, 6));
   const name = useMemo(() => {
-    const m = new THREE.MeshBasicMaterial({ map: gateNameTexture("HOLLOWMERE"), color: "#e8b566", transparent: true, side: THREE.DoubleSide, alphaTest: 0.35 });
+    const m = new THREE.MeshBasicMaterial({ map: gateNameTexture("HOLLOWMERE"), color: "#ffe2a0", fog: false, transparent: true, side: THREE.DoubleSide, alphaTest: 0.35 });
     return m;
   }, []);
   // Bent to follow the arch.
@@ -481,9 +479,8 @@ function Gates() {
       {[-1, 1].map((s) => (
         <group key={s} position={[s * R + s * -0.02, 3.3, 0.72]}>
           <Static>
-            <mesh>
+            <mesh material={shining("#ffd58a")}>
               <cylinderGeometry args={[0.15, 0.11, 0.38, 6]} />
-              <meshBasicMaterial color="#ffd58a" />
             </mesh>
             <mesh position={[0, 0.27, 0]} material={iron}>
               <coneGeometry args={[0.22, 0.2, 6]} />
@@ -571,8 +568,8 @@ function Churchyard() {
 }
 
 function Mausoleum() {
-  const stone = toonMap(repeated(graveyardTexture(), 1.6, 3));
-  const roof = toonMap(repeated(slateTexture(), 1.5, 1));
+  const stone = toonMap(tiled(graveyardTexture(), 1.6, 3));
+  const roof = toonMap(tiled(slateTexture(), 1.5, 1));
   return (
     <group position={[42, GROUND_Y, -12]} rotation={[0, -0.45, 0]}>
       <mesh position={[0, 0.15, 0]} material={toon("#6a6e80")} receiveShadow>
@@ -592,9 +589,8 @@ function Mausoleum() {
       <mesh position={[0, 4.62, 0.2]} rotation={[0, Math.PI / 4, 0]} scale={[1, 1, 1.12]} material={roof} castShadow>
         <coneGeometry args={[3.6, 1.6, 4]} />
       </mesh>
-      <mesh position={[0, 1.55, 2.24]}>
+      <mesh position={[0, 1.55, 2.24]} material={shining("#63d99a")}>
         <planeGeometry args={[1.3, 2.5]} />
-        <meshBasicMaterial color="#63d99a" />
       </mesh>
       {[-0.5, -0.25, 0, 0.25, 0.5].map((x) => (
         <mesh key={x} position={[x, 1.55, 2.3]} material={toon(IRON)}>
@@ -648,7 +644,8 @@ export default function Estate({ hole }: { hole: HoleDef }) {
         </group>
       ))}
       {/* Gas lamps up the drive and round the churchyard wall. The nearest ones really light things. */}
-      <group userData={{ noCam: true }}>
+      <group userData={still}>
+        <Static>
         <LampPost at={[7.9, GROUND_Y, 11.2]} light={n === 1} lean={0.05} />
         <LampPost at={[24.3, GROUND_Y, 8.4]} light={n === 1} lean={-0.04} />
         <LampPost at={[7.6, GROUND_Y, -6]} lean={-0.05} />
@@ -656,12 +653,13 @@ export default function Estate({ hole }: { hole: HoleDef }) {
         <LampPost at={[33.9, GROUND_Y, -10.4]} light={n === 2} lean={-0.05} />
         <LampPost at={[10.2, GROUND_Y, -18.6]} light={n === 3} lean={0.03} />
         <LampPost at={[20.6, GROUND_Y, -20.6]} light={n === 3} lean={-0.05} />
-      </group>
       <Pumpkin at={[15.3, GROUND_Y, 7.9]} yaw={0.2} s={1.15} />
       <Pumpkin at={[8.7, GROUND_Y, 13.7]} yaw={0.7} />
       <Pumpkin at={[HOUSE_X - 3.7, GROUND_Y, FRONT_Z + 7.4]} yaw={0.25} s={1.35} />
       <Pumpkin at={[HOUSE_X + 3.6, GROUND_Y, FRONT_Z + 7.2]} yaw={-0.3} s={1.1} />
       <Pumpkin at={[HOUSE_X + 4.4, GROUND_Y, FRONT_Z + 7.8]} yaw={-0.1} s={0.75} />
+        </Static>
+      </group>
       {/* The porch lamp, by the door. */}
       <group position={[HOUSE_X, 0, FRONT_Z]} userData={still}>
         {[-1, 1].map((s) => (

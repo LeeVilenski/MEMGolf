@@ -66,6 +66,8 @@ function strokesLeft(d: number) {
 }
 
 const MAX_SIM_TIME = 8;
+/** (It takes a while to bounce down two flights of stairs.) */
+const MAX_STAIRS_TIME = 17;
 
 /** Extra things a practice putt needs to know about the world. */
 export interface SimExtras {
@@ -223,7 +225,7 @@ export function simulate(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round(MAX_SIM_TIME / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;

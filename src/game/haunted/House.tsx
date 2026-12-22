@@ -9,14 +9,14 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { toon, toonMap } from "../materials";
 import { Static } from "../Static";
-import { repeated } from "../textures";
 import { gameRefs } from "../refs";
 import { useGame } from "../store";
 import { flyoverFocus } from "../CameraRig";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { FLOOR_Y, FRONT_Z, HOUSE_DEPTH, HOUSE_X } from "../holes/haunted/plan";
-import { clapboardTexture, clockFaceTexture, ebonyTexture, graveyardTexture, hallTexture, slateTexture, wallpaperTexture, windowTexture } from "./textures";
-import { Halo, LightPool, Flame } from "./Glow";
+import { clapboardTexture, clockFaceTexture, ebonyTexture, graveyardTexture, hallTexture, slateTexture, wallpaperTexture, windowTexture, tiled } from "./textures";
+import { houseFront } from "./fx";
+import { Halo, LightPool, Flame, shining } from "./Glow";
 import type { HauntLook } from "./look";
 
 const TRIM = "#3a2c48";
@@ -63,7 +63,7 @@ function Beam({ at, size, rot = [0, 0, 0], c = TRIM }: { at: Vec3; size: Vec3; r
 
 /** A tall sash window with its frame, sill and pointed hood. */
 export function Win({ at, w = 1.7, h = 2.9, kind = "plain", yaw = 0, tilt = 0 }: { at: Vec3; w?: number; h?: number; kind?: "plain" | "figure" | "dark"; yaw?: number; tilt?: number }) {
-  const glass = useMemo(() => new THREE.MeshBasicMaterial({ map: windowTexture(kind) }), [kind]);
+  const glass = shining(windowTexture(kind));
   return (
     <group position={at} rotation={[0, yaw, tilt]}>
       <mesh position={[0, 0, 0.03]} material={glass}>
@@ -139,7 +139,7 @@ const gable = (x1: number, x2: number, y0: number, y: number, top: number): Vec2
 function Outside() {
   const Y = FLOOR_Y;
   const D = -HOUSE_DEPTH;
-  const stone = skin(repeated(graveyardTexture(), 1.3, 2));
+  const stone = skin(tiled(graveyardTexture(), 1.3, 2));
   return (
     <Static>
       {/* Footings, either side of the porch. */}
@@ -178,7 +178,7 @@ function Outside() {
         <RoofZ x1={-5.4} x2={5.4} z1={-9} z2={0.55} y={13.2} top={20.6} />
         <Win at={[-2.7, 10.4, 0]} w={2} h={3.1} tilt={-0.13} />
         <Win at={[2.7, 10.4, 0]} w={2} h={3.1} tilt={0.13} />
-        <mesh position={[0, 16.1, 0.04]} material={new THREE.MeshBasicMaterial({ map: windowTexture() })}>
+        <mesh position={[0, 16.1, 0.04]} material={shining(windowTexture())}>
           <circleGeometry args={[0.95, 20]} />
         </mesh>
         <mesh position={[0, 16.1, 0.08]} material={toon(TRIM_LIT)}>
@@ -294,11 +294,11 @@ function MainRoof({ d }: { d: number }) {
 function Tower({ look }: { look: HauntLook }) {
   const R = 3.1;
   const wall = useMemo(() => {
-    const m = skin(repeated(clapboardTexture(), 5, 5.6));
+    const m = skin(tiled(clapboardTexture(), 5, 5.6));
     return m;
   }, []);
-  const roof = useMemo(() => skin(repeated(slateTexture(), 5, 2.4)), []);
-  const face = useMemo(() => new THREE.MeshBasicMaterial({ map: clockFaceTexture() }), []);
+  const roof = useMemo(() => skin(tiled(slateTexture(), 5, 2.4)), []);
+  const face = shining(clockFaceTexture());
   const hour = look.hour * (Math.PI / 6);
   const minute = (look.hour % 1) * Math.PI * 2;
   return (
@@ -434,8 +434,8 @@ function PorchRoof() {
 /** The hall, for when the front's off: its walls, the foot of the great stairs, and the family. */
 function Hall() {
   const Y = FLOOR_Y;
-  const paper = skin(repeated(wallpaperTexture(), 1.5, 1.5));
-  const wood = toonMap(repeated(ebonyTexture(), 1, 1.6));
+  const paper = skin(tiled(wallpaperTexture(), 1.5, 1.5));
+  const wood = toonMap(tiled(ebonyTexture(), 1, 1.6));
   const H = 6.6;
   // The hall's inside, from the door: x -4..4.5, z -9.4..-0.9. The passage's outside wall is at x -8.
   const wall = (x1: number, z1: number, x2: number, z2: number, h = H) => {
@@ -455,6 +455,18 @@ function Hall() {
   };
   return (
     <group>
+      {/* The rest of the ground floor, cut away: bare boards and the feet of the walls. */}
+      <group userData={{ noCam: true, noFade: true }}>
+        <Static>
+          <mesh position={[0, (Y - 0.07) / 2, -HOUSE_DEPTH / 2 - 0.12]} material={toonMap(tiled(ebonyTexture(), 8, 8), "#8d7f98")} receiveShadow>
+            <boxGeometry args={[23.8, Y - 0.07, HOUSE_DEPTH - 0.3]} />
+          </mesh>
+          {[-11.85, 11.85].map((x) => (
+            <Beam key={x} at={[x, Y + 0.1, -HOUSE_DEPTH / 2]} size={[0.3, 0.5, HOUSE_DEPTH]} c="#4a3658" />
+          ))}
+          <Beam at={[0, Y + 0.1, -HOUSE_DEPTH + 0.1]} size={[24, 0.5, 0.3]} c="#4a3658" />
+        </Static>
+      </group>
       {wall(-4, -9.65, 4.75, -9.65)}
       {wall(4.75, -9.65, 4.75, -0.6)}
       {wall(-8.25, -8.15, -4.2, -8.15, 3.4)}
@@ -489,7 +501,7 @@ function Hall() {
         <Static>
           <Beam at={[0, 1.9, 0]} size={[0.9, 3.8, 0.6]} c="#4a2a2a" />
           <Beam at={[0, 4, 0]} size={[1.15, 0.5, 0.75]} c="#5c3636" />
-          <mesh position={[0, 3.2, 0.32]} material={new THREE.MeshBasicMaterial({ map: clockFaceTexture() })}>
+          <mesh position={[0, 3.2, 0.32]} material={shining(clockFaceTexture())}>
             <circleGeometry args={[0.33, 20]} />
           </mesh>
           <Beam at={[0, 1.5, 0.3]} size={[0.5, 1.7, 0.03]} c="#1d1220" />
@@ -506,7 +518,7 @@ function Hall() {
               <mesh material={wood}>
                 <boxGeometry args={[0.78, 0.52 + i * 0.02, 3]} />
               </mesh>
-              <mesh position={[0, 0.275, 0]} material={skin(repeated(hallTexture(), 0.4, 1))}>
+              <mesh position={[0, 0.275, 0]} material={skin(tiled(hallTexture(), 0.4, 1))}>
                 <boxGeometry args={[0.8, 0.02, 1.9]} />
               </mesh>
               {[-1.45, 1.45].map((z) => (
@@ -664,6 +676,7 @@ export default function House({ hole, look }: { hole: HoleDef; look: HauntLook }
       if (v !== f.k) f.set(v);
       grp.visible = v > 0;
     }
+    houseFront.k = fades.outside.k;
     if (hall.current) hall.current.visible = porchHole;
   });
   return (

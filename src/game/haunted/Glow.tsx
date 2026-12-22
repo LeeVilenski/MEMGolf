@@ -3,7 +3,7 @@
 // Light without lights. Real point lights cost a phone dearly, so nearly every
 // lamp in the grounds is a bright bit of glass, a halo that always faces you and
 // a pool of warm colour painted on the floor under it.
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { glowTexture } from "./textures";
@@ -30,6 +30,14 @@ function pool(colour: string, strength: number) {
   }
   return m;
 }
+const lit = new Map<string, THREE.MeshBasicMaterial>();
+/** Something that shines by itself (a colour or a picture), shared so that it can all be drawn together. */
+export function shining(what: string | THREE.Texture) {
+  const key = typeof what === "string" ? what : what.uuid;
+  let m = lit.get(key);
+  if (!m) lit.set(key, (m = new THREE.MeshBasicMaterial(typeof what === "string" ? { color: what, side: THREE.DoubleSide } : { map: what })));
+  return m;
+}
 const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 export function Halo({ at, size = 2, colour = "#ffb65c", strength = 0.55 }: { at: Vec3; size?: number; colour?: string; strength?: number }) {
@@ -45,7 +53,7 @@ export function LightPool({ at, size = 5, colour = "#ff9a3c", strength = 0.4 }: 
 /** A flame that gutters: candle or lantern. */
 export function Flame({ at, size = 0.16, colour = "#ffd36b" }: { at: Vec3; size?: number; colour?: string }) {
   const g = useRef<THREE.Group>(null);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: colour, fog: false }), [colour]);
+  const mat = shining(colour);
   const seed = at[0] * 7 + at[2] * 3;
   useFrame(({ clock }) => {
     if (!g.current) return;

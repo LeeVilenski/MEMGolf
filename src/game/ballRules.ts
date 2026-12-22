@@ -64,6 +64,8 @@ export interface RuleState {
   shotCooldown: number;
   /** Held fast in a cobweb (last step). */
   inWeb?: boolean;
+  /** Came over an open grave too fast to be grabbed. */
+  ducked?: boolean;
 }
 
 /** How much more rolling resistance bare dirt has than felt. */
@@ -972,7 +974,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   }
 
   if (hole.course === "haunted" && !ctx.riding) {
-    const e = stepHauntedRules(b, ctx, onGround);
+    const e = stepHauntedRules(b, st, ctx, onGround);
     if (e) return e;
   }
 

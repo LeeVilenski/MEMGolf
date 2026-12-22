@@ -1,5 +1,6 @@
 // The Haunted Mansion's surfaces, drawn on canvases like the rest of the game's.
-import { canvasTexture } from "../textures";
+import type * as THREE from "three";
+import { canvasTexture, repeated } from "../textures";
 
 function rng(seed: number) {
   let s = seed;
@@ -25,14 +26,16 @@ function blotches(ctx: Ctx, size: number, r: () => number, n: number, colours: s
 }
 
 /** The drive: pale raked gravel, in a faint chequer so you can judge a putt on it. */
-export function driveTexture() {
-  return canvasTexture("haunt:drive", 256, 256, (ctx) => {
+export function driveTexture(raked = true) {
+  return canvasTexture(raked ? "haunt:drive" : "haunt:gravel", 256, 256, (ctx) => {
     const r = rng(11);
     ctx.fillStyle = "#a79a92";
     ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = "#988b85";
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillRect(128, 128, 128, 128);
+    if (raked) {
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillRect(128, 128, 128, 128);
+    }
     for (let i = 0; i < 2600; i++) {
       ctx.fillStyle = ["#c4b8ac", "#857a78", "#b5a99f", "#746a6c", "#d3c8ba"][Math.floor(r() * 5)];
       ctx.beginPath();
@@ -482,4 +485,13 @@ export function clockFaceTexture() {
       ctx.restore();
     });
   });
+}
+
+const tiles = new Map<string, THREE.Texture>();
+/** A texture tiled so many times each way: one copy for each tiling, so everything that uses it can be drawn together. */
+export function tiled(tex: THREE.Texture, rx: number, ry: number) {
+  const key = `${tex.uuid}:${rx}:${ry}`;
+  let t = tiles.get(key);
+  if (!t) tiles.set(key, (t = repeated(tex, rx, ry)));
+  return t;
 }
