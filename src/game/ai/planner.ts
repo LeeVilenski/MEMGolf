@@ -20,8 +20,8 @@ import {
   REST_TIME,
 } from "../constants";
 import { chuteAtPocket, chuteExit, onFlap } from "../pub/rules";
-import { ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules } from "../ballRules";
-import { obstacleNormal } from "../groups";
+import { IMPOSSIBLE_SPEED, ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules, type RuleCtx } from "../ballRules";
+import { BALL_GROUPS, obstacleAhead, obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 import { tubeExit } from "../pub/yard";
 
@@ -85,6 +85,63 @@ export interface SimExtras {
   from?: [number, number, number];
   /** Testing aid: if given, everything the rules did to the ball is written here, in order. */
   events?: string[];
+  /** Testing aid: put the other balls here first (their centres), and leave where they end up here. */
+  placed?: [number, number, number][];
+  /** Testing aid: if given, everything solid the ball went right through is written here. */
+  crossed?: Crossing[];
+  /** Testing aid: the fastest the ball went (once the rules had had their say). */
+  topSpeed?: number;
+}
+
+/** The ball went into one side of something solid and came out of the other: it should have bounced off. */
+export interface Crossing {
+  /** Where it went in, and where it was once clear. */
+  at: [number, number, number];
+  out: [number, number, number];
+  /** Its speed going in. */
+  speed: number;
+  /** Is it a moving obstacle? */
+  moving: boolean;
+}
+
+/** Clear by this much on the far side counts as through (the thinnest walls are 0.08); less is a corner clipped. */
+const THROUGH = 0.075;
+
+/**
+ * Watches the ball's centre step by step for anything solid it goes through.
+ * A fast ball sinks into a wall for a step before it's pushed back out: that's
+ * a bounce. Coming clear on the far side of the face it went in by isn't.
+ */
+function crossingWatch(w: World, b: NonNullable<Body>, out: Crossing[]) {
+  type V = { x: number; y: number; z: number };
+  let inside: { at: V; n: V; speed: number; moving: boolean } | null = null;
+  // (Not loose things, like skittles: they're there to be knocked flying.)
+  const solid = (c: { isSensor(): boolean; parent(): { isDynamic(): boolean } | null }) => !c.isSensor() && !c.parent()?.isDynamic();
+  return (was: V) => {
+    const p = b.translation();
+    const d = { x: p.x - was.x, y: p.y - was.y, z: p.z - was.z };
+    const l = Math.hypot(d.x, d.y, d.z);
+    // (Squeezed out at an impossible speed: the rules are about to put it back.)
+    if (l < 1e-6 || l > IMPOSSIBLE_SPEED * PHYSICS_STEP) return;
+    const ray = { origin: was, dir: { x: d.x / l, y: d.y / l, z: d.z / l } };
+    // (Anything a ball touches, except another ball.)
+    const hit = w.castRayAndGetNormal(ray as never, l, true, undefined, BALL_GROUPS & ~(1 << 2), undefined, b, solid as never);
+    if (hit && !inside && hit.timeOfImpact > 0) {
+      const t = hit.timeOfImpact;
+      inside = {
+        at: { x: was.x + ray.dir.x * t, y: was.y + ray.dir.y * t, z: was.z + ray.dir.z * t },
+        n: { ...hit.normal },
+        speed: l / PHYSICS_STEP,
+        moving: !!hit.collider.parent()?.isKinematic(),
+      };
+    }
+    if (!inside) return;
+    // Still in it?
+    if (w.projectPoint(p, true, undefined, BALL_GROUPS & ~(1 << 2), undefined, b, solid as never)?.isInside) return;
+    const { at, n, speed, moving } = inside;
+    inside = null;
+    if ((p.x - at.x) * n.x + (p.y - at.y) * n.y + (p.z - at.z) * n.z < -THROUGH) out.push({ at: [at.x, at.y, at.z], out: [p.x, p.y, p.z], speed, moving });
+  };
 }
 
 /** Run one putt in a fresh copy of the world. Uses the same ball rules as the game. */
@@ -136,13 +193,23 @@ export function simulate(
     const b = w.getRigidBody(handle);
     if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
     if (extras.from) b.setTranslation({ x: extras.from[0], y: extras.from[1], z: extras.from[2] }, true);
+    extras.placed?.forEach((q, i) => {
+      const o = w.getRigidBody(extras.others[i]);
+      if (!o) return;
+      o.setEnabled(true);
+      o.setTranslation({ x: q[0], y: q[1], z: q[2] }, true);
+      o.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      o.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    });
     const others = extras.others.map((h) => w.getRigidBody(h)).filter((o): o is Body => !!o && o.isEnabled());
     const all = [{ body: b, radius: extras.radius }, ...others.map((o) => ({ body: o, radius: BALL_RADIUS }))];
     const speed0 = Math.pow(c.power, POWER_CURVE) * MAX_SHOT_SPEED;
     b.setLinvel({ x: c.dx * speed0, y: 0, z: c.dz * speed0 }, true);
     b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
     const st = newRuleState();
+    const watch = extras.crossed ? crossingWatch(w, b, extras.crossed) : null;
     const nearObstacle = (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(w as never, p, r, b);
+    const ahead: RuleCtx["obstacleAhead"] = extras.ghost ? undefined : (p, dir, reach) => obstacleAhead(w as never, p, dir, reach, b);
     let rollTime = 0;
     let rest = 0;
     let crate = false;
@@ -166,9 +233,13 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, nearBall, burnt, ghost: extras.ghost },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost },
         PHYSICS_STEP,
       );
+      if (extras.crossed) {
+        const q = b.linvel();
+        extras.topSpeed = Math.max(extras.topSpeed ?? 0, Math.hypot(q.x, q.y, q.z));
+      }
       if (ev) extras.events?.push(ev);
       if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
@@ -240,7 +311,10 @@ export function simulate(
       simT += PHYSICS_STEP;
       if (extras.trace && s % 2 === 0) extras.trace.push([pos.x, pos.y, pos.z]);
       if (kb.length) placeKin(simT, false);
+      const was = watch && b.translation();
       w.step();
+      if (was) watch(was);
+      if (extras.placed) extras.placed = others.map((o) => { const q = o.translation(); return [q.x, q.y, q.z]; });
     }
     const p = b.translation();
     return { outcome: "timeout", end: [p.x, p.y, p.z], crate };

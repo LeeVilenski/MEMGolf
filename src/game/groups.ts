@@ -71,3 +71,25 @@ export function obstacleNormal(world: ProbeWorld, p: { x: number; y: number; z: 
   const bowl = (ix: number, iz: number, lift: number) => body?.applyImpulseAtPoint({ x: ix, y: 0, z: iz }, { x: pt.x, y: pt.y + lift, z: pt.z }, true);
   return { ...n, loose, bowl };
 }
+
+/** The bits of a Rapier world a look ahead needs. */
+interface RayWorld {
+  castRayAndGetNormal(
+    ray: never,
+    maxToi: number,
+    solid: boolean,
+    filterFlags?: number,
+    filterGroups?: number,
+    filterExcludeCollider?: never,
+    filterExcludeRigidBody?: never,
+    filterPredicate?: never,
+  ): { timeOfImpact: number; normal: { x: number; y: number; z: number } } | null;
+}
+
+const isFirmObstacle = (c: { collisionGroups(): number; isSensor(): boolean }) => isObstacleCollider(c) && c.collisionGroups() >>> 16 !== LOOSE_MEMBER;
+
+/** The first wall, post, door or cart on the way from p along the unit vector dir, within reach (nothing loose). */
+export function obstacleAhead(world: RayWorld, p: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, reach: number, own?: unknown) {
+  const hit = world.castRayAndGetNormal({ origin: p, dir } as never, reach, true, undefined, undefined, undefined, own as never, isFirmObstacle as never);
+  return hit && { d: hit.timeOfImpact, n: hit.normal };
+}

@@ -1,0 +1,49 @@
+# Runs on every push: types, the build, and every audit (see README, Checks).
+name: Checks
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  course:
+    name: Types and course layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run audit:terrain
+      - run: npm run audit:oob
+
+  play:
+    name: Play it (${{ matrix.part.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: stress pub, audit: stress, holes: "pub:1,pub:2,pub:3,pub:4,pub:5,pub:6,pub:7,pub:8,pub:9,pub:10,pub:11,pub:12,pub:13,pub:14,pub:15,pub:16,pub:17,pub:18" }
+          - { name: stress wild west, audit: stress, holes: "balls,wild-west:1,wild-west:2,wild-west:3,wild-west:4,wild-west:5,wild-west:6,wild-west:7,wild-west:8,wild-west:9,wild-west:10,wild-west:11,wild-west:12,wild-west:13,wild-west:14,wild-west:15,wild-west:16,wild-west:17,wild-west:18" }
+          - { name: shots pub, audit: shots, holes: "pub:1,pub:2,pub:3,pub:4,pub:5,pub:6,pub:7,pub:8,pub:9,pub:10,pub:11,pub:12,pub:13,pub:14,pub:15,pub:16,pub:17,pub:18" }
+          - { name: shots wild west, audit: shots, holes: "wild-west:1,wild-west:2,wild-west:3,wild-west:4,wild-west:5,wild-west:6,wild-west:7,wild-west:8,wild-west:9,wild-west:10,wild-west:11,wild-west:12,wild-west:13,wild-west:14,wild-west:15,wild-west:16,wild-west:17,wild-west:18" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start the game
+        run: |
+          npx next start -p 3100 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsSo /dev/null http://localhost:3100
+      - run: npm run audit:${{ matrix.part.audit }} -- ${{ matrix.part.holes }}

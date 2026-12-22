@@ -8,7 +8,7 @@ import { useGame } from "./store";
 import { KEG_GONE, ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { dimpleTexture } from "./textures";
-import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleNormal } from "./groups";
+import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obstacleNormal } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -22,7 +22,7 @@ import {
 } from "./constants";
 import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
-import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
@@ -240,6 +240,8 @@ export default function Ball({ player }: { player: number }) {
     () => (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(world as never, p, r, body.current ?? undefined),
     [world],
   );
+  /** What a fast ball is about to run into (see meetWall). */
+  const ahead = useMemo<RuleCtx["obstacleAhead"]>(() => (p, dir, reach) => obstacleAhead(world as never, p, dir, reach, body.current ?? undefined), [world]);
 
   /** Off walls, posts and doors: the sound of whatever it hit, louder the harder it hits. */
   const onWall = (speed: number) => {
@@ -456,6 +458,7 @@ export default function Ball({ player }: { player: number }) {
         riding,
         time: gameRefs.physTime,
         nearObstacle,
+        obstacleAhead: g.effects[player]?.ghost ? undefined : ahead,
         nearBall,
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
