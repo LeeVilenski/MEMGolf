@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -36,8 +36,8 @@ jobs:
           - { name: shots pub, audit: shots, holes: "pub:1,pub:2,pub:3,pub:4,pub:5,pub:6,pub:7,pub:8,pub:9,pub:10,pub:11,pub:12,pub:13,pub:14,pub:15,pub:16,pub:17,pub:18" }
           - { name: shots wild west, audit: shots, holes: "wild-west:1,wild-west:2,wild-west:3,wild-west:4,wild-west:5,wild-west:6,wild-west:7,wild-west:8,wild-west:9,wild-west:10,wild-west:11,wild-west:12,wild-west:13,wild-west:14,wild-west:15,wild-west:16,wild-west:17,wild-west:18" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build

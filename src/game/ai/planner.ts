@@ -313,7 +313,8 @@ export function simulate(
       if (kb.length) placeKin(simT, false);
       const was = watch && b.translation();
       w.step();
-      if (was) watch(was);
+      // (Not the first step: in a fresh copy, looking for the moved obstacles only works after one.)
+      if (was && s > 0) watch(was);
       if (extras.placed) extras.placed = others.map((o) => { const q = o.translation(); return [q.x, q.y, q.z]; });
     }
     const p = b.translation();
