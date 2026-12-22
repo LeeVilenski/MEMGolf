@@ -37,7 +37,7 @@ function fullBox(hole: HoleDef) {
 
 // The Pub's cellar and kitchen are rooms of their own: no holes next door, and they aren't seen from the bar.
 const showable = (h: HoleDef | undefined): h is HoleDef =>
-  !!h && h.setting !== "mine" && !(h.course === "pub" && (h.pubArea ?? pubAreaOf(h.number)) === "cellar");
+  !!h && h.setting !== "mine" && h.setting !== "manor" && !(h.course === "pub" && (h.pubArea ?? pubAreaOf(h.number)) === "cellar");
 
 export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const here = course[index];
@@ -46,6 +46,12 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const box = fullBox(here);
   if (!Number.isFinite(box.x1)) return [];
   const out: Neighbour[] = [];
+  // The mansion's grounds are one place, and every hole in them is already drawn where it really is.
+  if (here.course === "haunted") {
+    return course
+      .filter((h, i) => i !== index && showable(h))
+      .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }));
+  }
   const place = (hole: HoleDef, ox: number, oz: number) => {
     const b = fullBox(hole);
     out.push({

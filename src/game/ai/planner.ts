@@ -1,5 +1,6 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
+import { hauntScript } from "../haunted/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -20,7 +21,8 @@ import {
   REST_TIME,
 } from "../constants";
 import { chuteAtPocket, chuteExit, onFlap } from "../pub/rules";
-import { IMPOSSIBLE_SPEED, WALL_TOUCH, ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules, type RuleCtx } from "../ballRules";
+import { IMPOSSIBLE_SPEED, WALL_TOUCH, ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState,
+  clearImpact, onCourseSurface, overCart, restingSpeed, stepBallRules, type RuleCtx } from "../ballRules";
 import { BALL_GROUPS, obstacleAhead, obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 import { tubeExit } from "../pub/yard";
@@ -64,6 +66,8 @@ function strokesLeft(d: number) {
 }
 
 const MAX_SIM_TIME = 8;
+/** (It takes a while to bounce down two flights of stairs.) */
+const MAX_STAIRS_TIME = 17;
 
 /** Extra things a practice putt needs to know about the world. */
 export interface SimExtras {
@@ -77,6 +81,8 @@ export interface SimExtras {
   crates: [number, number, number][];
   /** Cobwebs already burnt away this turn (indices into the hole's pieces). */
   burnt?: number[];
+  /** Not the first putt: the mansion's open graves are filled in. */
+  gravesShut?: boolean;
   /** The ball is a Ghost (slips through the cat flap). */
   ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
@@ -219,7 +225,7 @@ export function simulate(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round(MAX_SIM_TIME / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
@@ -238,7 +244,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, onWall: extras.crossed ? onWall : undefined },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, onWall: extras.crossed ? onWall : undefined },
         PHYSICS_STEP,
       );
       if (extras.crossed) {
@@ -261,6 +267,20 @@ export function simulate(
         }
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
+      // Carried off by something in the mansion.
+      if (ev === "dug" || ev === "handed" || ev === "shoved" || ev === "rung" || ev === "spat" || ev === "grumbled") {
+        const s = hauntScript(hole, ev, pos, extras.radius);
+        if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
+        if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };
+        const [x, y, z] = s.legs[s.legs.length - 1].to;
+        b.setTranslation({ x, y, z }, true);
+        b.setLinvel({ x: s.end[0], y: 0, z: s.end[1] }, true);
+        b.setAngvel({ x: s.end[1] / extras.radius, y: 0, z: -s.end[0] / extras.radius }, true);
+        simT += s.legs.reduce((a, l) => a + l.dur, 0);
+        clearImpact(st);
+        rollTime = 0.1;
+        rest = 0;
+      }
       // The yard of ale: straight to the end of it (or back out, out of bounds).
       if (ev === "tube") {
         const tube = hole.pieces.find((p) => p.kind === "tube");

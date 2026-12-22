@@ -96,6 +96,9 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
   },
 };
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
+import { ebonyTexture, graveyardTexture, hallTexture } from "./haunted/textures";
+import { HauntedPieceView } from "./haunted/Pieces";
+import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
 import { ShowcaseContext, ThemeContext } from "./showcase";
@@ -117,7 +120,7 @@ const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -234,7 +237,9 @@ function Strip({ piece }: { piece: StripPiece }) {
           : piece.style === "stick"
             ? toon("#5a2e14")
             : surfaceMaterial("plank", plankTexture)
-    : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
+    : piece.style === "runner"
+      ? surfaceMaterial("haunt:runner", () => repeated(hallTexture(), 0.4, 0.4))
+      : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
     m.side = THREE.DoubleSide;
@@ -312,6 +317,8 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   cushion: wallPlanksTexture,
   brick: brickTexture,
   hedge: hedgeTexture,
+  graveyard: graveyardTexture,
+  ebony: ebonyTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -376,13 +383,13 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       </Static>
     );
   } else {
-    const cap = style === "adobe" || style === "stone" || style === "brick";
+    const cap = style === "adobe" || style === "graveyard" || style === "stone" || style === "brick";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
       <Static>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "graveyard" ? "#9095a6" : style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
@@ -1674,7 +1681,7 @@ function footprint(hole: HoleDef): Rect[] {
       for (const q of pathSamples(p).pts.filter((_, i) => i % 6 === 0)) {
         out.push({ x1: q.x - p.width, x2: q.x + p.width, z1: q.z - p.width, z2: q.z + p.width });
       }
-    } else if (p.kind === "strip") {
+    } else if (p.kind === "strip" || p.kind === "stairs") {
       const n = 6;
       for (let i = 0; i <= n; i++) {
         const x = p.from[0] + ((p.to[0] - p.from[0]) * i) / n;
@@ -1765,7 +1772,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
-  if (hole.noScenery || hole.course === "pub") return [];
+  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -2001,6 +2008,12 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <KickHorse key={i} piece={p} />;
           case "wind":
             return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
+          case "slab":
+          case "grave":
+          case "knocker":
+          case "stairs":
+          case "hauntprop":
+            return <HauntedPieceView key={i} piece={p as HauntedPiece} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).
             return <PubPieceView key={i} piece={p} />;

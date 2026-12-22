@@ -2,6 +2,8 @@
 // (ai/planner.ts), so both behave identically: rolling resistance, sand,
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
+import { stairClock, stairsSurface } from "./haunted/stairs";
+import { stepHauntedRules, type HauntEvent } from "./haunted/rules";
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
@@ -62,6 +64,8 @@ export interface RuleState {
   shotCooldown: number;
   /** Held fast in a cobweb (last step). */
   inWeb?: boolean;
+  /** Came over an open grave too fast to be grabbed. */
+  ducked?: boolean;
 }
 
 /** How much more rolling resistance bare dirt has than felt. */
@@ -294,6 +298,7 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return y;
     return null;
   }
+  if (p.kind === "stairs") return stairsSurface(p, x, z);
   if (p.kind === "strip") {
     const dx = p.to[0] - p.from[0];
     const dz = p.to[2] - p.from[2];
@@ -619,6 +624,8 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
   /** Lightning-charged this shot: burns through cobwebs. */
   charged?: boolean;
+  /** Not this player's first putt: the open graves have been filled in. */
+  gravesShut?: boolean;
   /** A Ghost ball: slips through the cat flap as it does through walls. */
   ghost?: boolean;
   /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
@@ -627,7 +634,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -880,6 +887,7 @@ function meetWall(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
  */
 export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
   const { hole, radius: r } = ctx;
+  stairClock.t = ctx.time;
   if (!ctx.riding) calmSqueeze(b, st, r);
   if (!ctx.riding && unsink(b, hole, r)) clearImpact(st);
   if (!ctx.riding) knockResponse(b, st, ctx, dt);
@@ -962,6 +970,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   // The Pub's own pieces (cat flaps, poppers...): see pub/rules.ts.
   if (hole.course === "pub" && !ctx.riding) {
     const e = stepPubRules(b, st, ctx, dt);
+    if (e) return e;
+  }
+
+  if (hole.course === "haunted" && !ctx.riding) {
+    const e = stepHauntedRules(b, st, ctx, onGround);
     if (e) return e;
   }
 

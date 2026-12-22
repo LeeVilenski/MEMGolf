@@ -32,6 +32,8 @@ export interface BallRuntime extends RuleState {
     toast?: string;
     sound?: import("./sfx").Sfx;
   };
+  /** Carried off by something in the mansion: `leg` of the script, `t` seconds into it, having set off from `from`. */
+  haunt?: { script: import("./haunted/rules").HauntScript; leg: number; t: number; from: { x: number; y: number; z: number } };
   /** Riding the yard of ale: `s` units along it, going in at `speed`, on the way back out if `back`. */
   tube?: { s: number; speed: number; back: boolean };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */

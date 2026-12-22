@@ -27,6 +27,8 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
+import { driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture } from "./haunted/textures";
+import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
   baizeTexture,
@@ -94,7 +96,7 @@ function behindWalls(m: THREE.Material) {
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -351,6 +353,8 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.holes.push(h);
     }
     const depth = piece.thickness ?? cy - DESERT_Y + 0.02;
+    const outlines = [shape.getPoints(48), shape.holes.map((h) => h.getPoints(48))] as const;
+    for (const c of piece.cuts ?? []) shape.holes.push(new THREE.Path(c.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
     geom.translate(0, -depth, 0);
@@ -359,10 +363,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
     // Always a surface mesh, never a box: where two boxes meet, the corner of
     // the next one catches a rolling ball and kicks it up.
-    top = gridTop(
-      shape.getPoints(48),
-      shape.holes.map((h) => h.getPoints(48)),
-    );
+    top = gridTop(outlines[0], outlines[1]);
     // A cambered top: drop the grid (collider and drawn top alike) and the top
     // edge of the sides to follow the warp.
     let topGeom: THREE.BufferGeometry | null = null;
@@ -389,7 +390,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     }
     const bowlMeshes = bowls.map((g) => meshArrays(g));
     return { geom, top, topGeom, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.thickness, bunkers]);
+  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.cuts, piece.thickness, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -415,6 +416,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
+    else if (surface === "drive") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(driveTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
+    else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
@@ -958,6 +963,8 @@ export function Door({ piece }: { piece: DoorPiece }) {
             </mesh>
           ))}
         </group>
+      ) : piece.style === "iron" ? (
+        <IronGate h={h} length={piece.length} />
       ) : piece.style === "ranch" ? (
         <RanchGate h={h} length={piece.length} />
       ) : (

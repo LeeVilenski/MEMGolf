@@ -23,7 +23,7 @@ function holeBounds(hole: HoleDef) {
       const [x, y, z] = p.center;
       box.expandByPoint(new THREE.Vector3(x - p.size[0] / 2, y, z - p.size[1] / 2));
       box.expandByPoint(new THREE.Vector3(x + p.size[0] / 2, y, z + p.size[1] / 2));
-    } else if (p.kind === "strip") {
+    } else if (p.kind === "strip" || p.kind === "stairs") {
       box.expandByPoint(new THREE.Vector3(...p.from));
       box.expandByPoint(new THREE.Vector3(...p.to));
     } else if (p.kind === "path") {
@@ -86,10 +86,13 @@ function offsetLook(dx: number, dz: number, turnId: number, player: number) {
 const FLY_HIGH = { height: 9.5, back: 6 };
 const FLY_LOW = { height: 3.2, back: 5 };
 const FLY_AHEAD = 1.5;
-const flyHeight = (hole: HoleDef) => (hole.course === "pub" && !hole.outdoors ? FLY_LOW : FLY_HIGH);
+const flyHeight = (hole: HoleDef) => ((hole.course === "pub" && !hole.outdoors) || hole.setting === "manor" ? FLY_LOW : FLY_HIGH);
 /** Its pace: a moment to get going, then this many m/s on average. */
 const FLY_SPEED = 5;
 const FLY_START = 1.2;
+/** How long a hole's arrival shot is, if it has one, and how long the camera takes to leave it. */
+const ARRIVE = 3.4;
+const ARRIVE_LEAVE = 1.4;
 /** How long it stays on the cup, and how long it takes to rise to the whole hole after. */
 const FLY_HOLD = 0.6;
 const FLY_RISE = 1.1;
@@ -124,6 +127,7 @@ function flyPose(r: FlyRoute, h: { height: number; back: number }, s: number, ca
 
 /** The point the flyover is over right now (or null): SeeThrough fades whatever stands between it and the camera. */
 let flyFocus: THREE.Vector3 | null = null;
+export const flyoverFocus = () => flyFocus;
 
 /**
  * Following a rolling ball. It swings round behind the ball's direction of travel
@@ -257,6 +261,10 @@ export default function CameraRig() {
     }
     if (useGame.getState().flyover) {
       flyPose(flyoverRoute(hole), flyHeight(hole), 0, camera.position, controls.target);
+      if (hole.arrival) {
+        camera.position.set(...hole.arrival.from);
+        controls.target.set(...hole.arrival.look).sub(camera.position).setLength(7).add(camera.position);
+      }
       fly.current = { state: "flying", t: 0 };
       flyScale.current.now = 1;
     } else {
@@ -342,11 +350,12 @@ export default function CameraRig() {
     let sh = shot.current;
 
     // --- What's happening? ---
-    const riding = !!rt.tube || !!rt.pour || ballInCart(g.current);
+    const hauntArc = rt.haunt?.script.legs[rt.haunt.leg]?.arc;
+    const riding = !!rt.tube || (!!rt.haunt && !hauntArc) || !!rt.pour || ballInCart(g.current);
     const ground = courseBelow(hole, ballPos.x, ballPos.z, ballPos.y + 0.05);
     if (ground !== null && ballPos.y - BALL_RADIUS - ground < SHOTS.jumpUp) fo.ground = ground;
     const up = ballPos.y - BALL_RADIUS - (ground ?? fo.ground);
-    const flying = (rt.cannon && rt.cannon.t >= 0) || (!riding && fo.t > 0.1 && up > SHOTS.jumpUp);
+    const flying = (rt.cannon && rt.cannon.t >= 0) || !!hauntArc || (!riding && fo.t > 0.1 && up > SHOTS.jumpUp);
     const cx = hole.cup[0] - ballPos.x;
     const cz = hole.cup[2] - ballPos.z;
     const cupD = Math.hypot(cx, cz);
@@ -403,7 +412,12 @@ export default function CameraRig() {
 
     // --- Where to look from ---
     let rate = 4;
-    if (sh.kind === "ride") {
+    const view = rt.haunt?.script.legs[rt.haunt.leg]?.view;
+    if (view) {
+      goalTarget.set(...view.look);
+      goalCam.set(...view.from);
+      rate = 5;
+    } else if (sh.kind === "ride") {
       // High up behind, swinging round behind the way it's going.
       let yaw = Math.atan2(off.x, off.z);
       if (speed > 0.3) yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * 1.4));
@@ -507,8 +521,18 @@ export default function CameraRig() {
       prevPhase.current = g.phase;
       if (f.state === "flying") {
         const r = flyoverRoute(hole);
-        const T = FLY_START + r.length / FLY_SPEED;
-        const along = r.length * smoothstep(f.t / T);
+        const a = hole.arrival;
+        if (a && f.t < ARRIVE) {
+          camera.position.set(...a.from).lerp(goalCam.set(...a.to), smoothstep(f.t / (ARRIVE + 1)));
+          // Aimed directly: the controls would drag it in to the player's zoom limits and stop it looking up.
+          controls.target.set(...a.look).sub(camera.position).setLength(7).add(camera.position);
+          camera.lookAt(controls.target);
+          flyFocus = r.at(0, flyFocus ?? new THREE.Vector3());
+          return;
+        }
+        const t = f.t - (a ? ARRIVE : 0);
+        const T = FLY_START + (a ? 0.8 : 0) + r.length / FLY_SPEED;
+        const along = r.length * smoothstep(t / T);
         // Pull in under anything in the way (a pub's giant tables and regulars): the
         // first pull-in that sees the route clearly, looking a metre or two ahead.
         const fs = flyScale.current;
@@ -538,10 +562,14 @@ export default function CameraRig() {
         fs.now += (want - fs.now) * (1 - Math.exp(-dt * (want < fs.now ? 4 : 1.5)));
         flyPose(r, flyHeight(hole), along, goalCam, goalTarget, fs.now);
         flyFocus = r.at(along, flyFocus ?? new THREE.Vector3());
-        const k = 1 - Math.exp(-dt * 5);
+        const k = 1 - Math.exp(-dt * 5 * (a ? 0.12 + 0.88 * smoothstep(t / ARRIVE_LEAVE) : 1));
         camera.position.lerp(goalCam, k);
         controls.target.lerp(goalTarget, k);
-        if (f.t > T + FLY_HOLD) fly.current = { state: "rising", t: 0 };
+        if (a && t < ARRIVE_LEAVE) {
+          camera.lookAt(controls.target);
+          return;
+        }
+        if (t > T + FLY_HOLD) fly.current = { state: "rising", t: 0 };
       } else {
         flyFocus = null;
         const k = 1 - Math.exp(-dt * 3.2);

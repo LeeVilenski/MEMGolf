@@ -96,7 +96,7 @@ export function door(
   closedDir: Vec2,
   swing: number,
   period: number,
-  opts: { phase?: number; style?: "batwing" | "vault" | "ranch"; height?: number } = {},
+  opts: { phase?: number; style?: "batwing" | "vault" | "ranch" | "iron"; height?: number } = {},
 ): DoorPiece {
   return { kind: "door", hinge, length, closedDir, swing, period, ...opts };
 }

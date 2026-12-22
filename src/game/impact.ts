@@ -22,6 +22,8 @@ const WALLS: Record<WallStyle, Sfx> = {
   cushion: "cushion",
   spring: "cushion",
   hedge: "soft",
+  graveyard: "stone",
+  ebony: "wood",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;
@@ -90,7 +92,7 @@ function hitOn(q: Piece, hole: HoleDef, p: P3): [number, Sfx] | null {
     case "spinner":
       return [round(q.at, q.radius), "wood"];
     case "door":
-      return [round(q.hinge, q.length), q.style === "vault" ? "metal" : "wood"];
+      return [round(q.hinge, q.length), q.style === "vault" || q.style === "iron" ? "metal" : "wood"];
     case "shutter":
       return [toLine(p, q.from[0], q.from[1], q.to[0], q.to[1]), "metal"];
     case "fruitmachine":
@@ -152,8 +154,10 @@ export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
       case "boards":
       case "bar":
       case "maple":
+      case "porch":
         return "wood";
       case "stone":
+      case "drive":
         return "stone";
       case "steel":
       case "driptray":
@@ -162,9 +166,10 @@ export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
         return "soft";
     }
   }
+  if (on.kind === "stairs") return "wood";
   if (on.kind === "strip" || on.kind === "path") {
     const s = on.style ?? "felt";
-    return s === "felt" || s === "hidden" ? "soft" : s === "rock" ? "stone" : s === "rail" || s === "brass" || s === "steel" ? "metal" : "wood";
+    return s === "felt" || s === "runner" || s === "hidden" ? "soft" : s === "rock" ? "stone" : s === "rail" || s === "brass" || s === "steel" ? "metal" : "wood";
   }
   return "soft";
 }

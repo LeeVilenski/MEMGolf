@@ -821,6 +821,11 @@ body {
   cursor: pointer;
 }
 
+/* An odd one out gets the whole row. */
+.mcourse-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .mcourse-btn.on {
   opacity: 1;
   background: #f5bd1f;

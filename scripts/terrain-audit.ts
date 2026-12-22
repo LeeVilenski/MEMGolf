@@ -9,6 +9,7 @@
 // drops into a ravine) and are not reported. Exits with 1 if anything is found.
 import { WILD_WEST } from "../src/game/holes/wildWest";
 import { PUB } from "../src/game/holes/pub";
+import { HAUNTED } from "../src/game/holes/haunted";
 import { surfaceOf } from "../src/game/ballRules";
 import type { HoleDef } from "../src/game/holes/types";
 
@@ -86,11 +87,13 @@ const INTENDED: Record<string, string[]> = {
   // The side of the plank up the crate, seen from the floor beside it.
   "pub 9": ["floor/strip"],
   // The alley's gutters: rolling off the edge into them is the point.
+  // The side of the banister where it comes down to the floor.
+  "haunted 4": ["floor/path"],
   "pub 12": ["floor/floor", "floor/strip"],
 };
 
 let problems = 0;
-for (const h of [...WILD_WEST, ...PUB]) {
+for (const h of [...WILD_WEST, ...PUB, ...HAUNTED]) {
   const { x1, x2, z1, z2 } = bounds(h);
   const found = new Map<string, { n: number; max: number; at: string }>();
   for (let x = x1; x <= x2; x += SAMPLE)

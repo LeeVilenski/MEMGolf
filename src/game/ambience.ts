@@ -9,10 +9,11 @@ import type { HoleDef } from "./holes/types";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
+  if (hole.course === "haunted") return hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -151,6 +152,10 @@ const TRIM: Record<Scene, number> = {
   kitchen: 1.6,
   garden: 0.9,
   lastOrders: 1.4,
+  gates: 0.75,
+  graveyard: 0.8,
+  porch: 0.8,
+  manor: 1.3,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -336,7 +341,75 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       note(t, "sawtooth", f, f * 1.35, 0.5, 0.008, side(), 0.12);
     });
 
+  /** An owl, a long way off: hoo... hu-hoo. */
+  const owl = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      const f = rnd(350, 420);
+      for (const [d, l] of [[0, 0.42], [0.75, 0.13], [0.95, 0.55]]) {
+        note(t + d, "sine", f * 1.04, f * 0.94, l, 0.03, pan, 0.06);
+        note(t + d, "sine", f * 2.08, f * 1.88, l, 0.004, pan, 0.06);
+      }
+    });
+  const crow = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      const n = Math.floor(rnd(2, 4));
+      for (let i = 0; i < n; i++) {
+        note(t + i * 0.36, "sawtooth", rnd(620, 700), 470, 0.21, 0.009, pan, 0.02);
+        puff(t + i * 0.36, "bandpass", 1500, 0.17, 0.02, pan, 0.02, 2);
+      }
+    });
+  /** The clock tower: one low stroke, and a long hum after it. */
+  const toll = (every: [number, number], vol: number) =>
+    often(every, (t) => {
+      for (const [k, v, l] of [[1, 1, 4.5], [2.02, 0.6, 3], [2.4, 0.4, 2.2], [3.01, 0.25, 1.4], [5.1, 0.1, 0.5]]) note(t, "sine", 196 * k, 195.4 * k, l, vol * v, 0.25, 0.006);
+    });
+  const thunder = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      puff(t, "lowpass", 210, 3.6, 0.16, pan, 0.5);
+      puff(t + rnd(0.5, 1), "lowpass", 160, 2.6, 0.18, -pan, 0.25);
+    });
+  /** Wind finding its way round a chimney: a hollow note that wanders. */
+  const moan = (vol: number, f: number) => bed(brown(ctx), vol, "bandpass", f, { q: 14, sway: 1, period: 8, sweep: f * 0.35 });
+  const clock = (vol: number) => {
+    let tock = false;
+    often([1, 1], (t) => {
+      tock = !tock;
+      note(t, "triangle", tock ? 760 : 610, tock ? 660 : 540, 0.045, vol, -0.5, 0.001);
+    });
+  };
+
   switch (scene) {
+    case "gates":
+      wind(0.26, 380);
+      moan(0.5, 330);
+      crickets(0.008);
+      owl([9, 20]);
+      crow([12, 30]);
+      creak([8, 19]);
+      break;
+    case "graveyard":
+      wind(0.22, 320);
+      moan(0.7, 290);
+      crickets(0.004);
+      owl([7, 17]);
+      toll([24, 48], 0.022);
+      break;
+    case "porch":
+      wind(0.36, 460);
+      moan(0.8, 360);
+      thunder([10, 22]);
+      creak([5, 13]);
+      toll([35, 60], 0.022);
+      break;
+    case "manor":
+      moan(0.6, 300);
+      bed(brown(ctx), 0.12, "lowpass", 240, { sway: 0.5, period: 12 });
+      clock(0.02);
+      creak([4, 12]);
+      break;
     case "morning":
       wind(0.3);
       birds([3, 8], 0.02);
