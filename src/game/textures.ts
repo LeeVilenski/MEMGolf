@@ -315,19 +315,91 @@ export function desertTexture() {
   });
 }
 
-/** Dark, stony riverbed at the bottom of a ravine. */
-export function riverbedTexture() {
-  return canvasTexture("riverbed", 128, 128, (ctx) => {
-    ctx.fillStyle = "#7a5638";
-    ctx.fillRect(0, 0, 128, 128);
+/**
+ * Canyon floor at the bottom of a pit: dark, dry mud cracked into plates, with drifts of
+ * blown sand and stones. One tile covers 8 units, drawn wrapped so no seams show.
+ */
+export function canyonTexture() {
+  const S = 512;
+  return canvasTexture("canyon", S, S, (ctx) => {
     let seed = 3;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 90; i++) {
-      ctx.fillStyle = ["#8f6a48", "#5e3f27", "#a3805a", "#6b4a30"][i % 4];
-      const r = 2 + rnd() * 6;
-      ctx.beginPath();
-      ctx.ellipse(rnd() * 128, rnd() * 128, r, r * 0.7, rnd() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Plates: every pixel belongs to its nearest point of a jittered grid, and cracks run where two are as near.
+    const N = 9;
+    const cell = S / N;
+    const pts = Array.from({ length: N * N }, (_, i) => ({
+      x: ((i % N) + 0.15 + rnd() * 0.7) * cell,
+      y: (Math.floor(i / N) + 0.15 + rnd() * 0.7) * cell,
+      tone: rnd(),
+    }));
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const gx = Math.floor(x / cell);
+        const gy = Math.floor(y / cell);
+        let d1 = 1e9;
+        let d2 = 1e9;
+        let tone = 0;
+        for (let j = gy - 1; j <= gy + 1; j++)
+          for (let i = gx - 1; i <= gx + 1; i++) {
+            const p = pts[((j + N) % N) * N + ((i + N) % N)];
+            const dx = p.x + Math.floor(i / N) * S - x;
+            const dy = p.y + Math.floor(j / N) * S - y;
+            const d = dx * dx + dy * dy;
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+              tone = p.tone;
+            } else if (d < d2) d2 = d;
+          }
+        const edge = Math.sqrt(d2) - Math.sqrt(d1);
+        // Dark in the crack, a pale curled lip beside it, then the plate's own tone.
+        const k = edge < 2.6 ? 0.55 : edge < 6 ? 1.13 : 0.92 + tone * 0.16;
+        const o = (y * S + x) * 4;
+        img.data[o] = 134 * k;
+        img.data[o + 1] = 86 * k;
+        img.data[o + 2] = 54 * k;
+        img.data[o + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    const wrap = (x: number, y: number, draw: () => void) => {
+      for (const dx of [-S, 0, S])
+        for (const dy of [-S, 0, S]) {
+          ctx.save();
+          ctx.translate(x + dx, y + dy);
+          draw();
+          ctx.restore();
+        }
+    };
+    // Sand blown over the plates.
+    for (let i = 0; i < 12; i++) {
+      const rx = 50 + rnd() * 80;
+      const ry = 25 + rnd() * 40;
+      const turn = rnd() * 3;
+      wrap(rnd() * S, rnd() * S, () => {
+        ctx.rotate(turn);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, "rgba(170,116,72,0.85)");
+        g.addColorStop(0.5, "rgba(170,116,72,0.5)");
+        g.addColorStop(1, "rgba(170,116,72,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, -1, 2, 2);
+      });
+    }
+    // Stones, each with a shadow.
+    for (let i = 0; i < 40; i++) {
+      const r = 2.5 + rnd() * rnd() * 9;
+      const turn = rnd() * 3;
+      const col = ["#a37450", "#8a5f40", "#b98a60"][i % 3];
+      wrap(rnd() * S, rnd() * S, () => {
+        for (const [d, c] of [[r * 0.35, "rgba(50,26,12,0.5)"], [0, col]] as const) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.ellipse(d, d, r, r * 0.75, turn, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
     }
   });
 }

@@ -994,7 +994,8 @@ body {
 /* Sub-screens */
 .msheet {
   border-radius: 18px;
-  overflow: hidden;
+  /* (clip, not hidden: the golfer preview sticks to the top of the screen inside it.) */
+  overflow: clip;
   background: rgba(23, 33, 54, 0.94);
   box-shadow: 0 6px 0 var(--navy-d);
 }
@@ -1096,9 +1097,14 @@ body {
   min-width: 0;
 }
 
-.mchoice-opt:disabled {
-  opacity: 0.55;
-  cursor: default;
+.mchoice-opt.locked {
+  opacity: 0.6;
+}
+
+.mchoice-opt.locked.trying {
+  opacity: 1;
+  outline: 2px dashed #f5bd1f;
+  outline-offset: -2px;
 }
 
 .mchoice-opt.on {
@@ -1186,6 +1192,51 @@ body {
   background: #0f1729;
   border-radius: 12px;
   padding: 8px 10px;
+}
+
+/* The golfer and ball as they'll look: stays at the top as the choices scroll by. */
+.look-preview {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 210px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #4a9be8 0%, #cfe8f8 72%, #e2b77c 72%, #cb9d70 100%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.35);
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.look-caption {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 41, 0.85);
+  color: #ffd23f;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Wide screens: beside the menu instead, where the hole's name was. */
+@media (min-aspect-ratio: 6/5) {
+  .look-preview {
+    position: fixed;
+    top: 50%;
+    right: max(3vw, env(safe-area-inset-right));
+    width: min(33vw, 420px);
+    height: min(82vh, 560px);
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .mmenu:has(.look-preview) .mhole-chip {
+    display: none;
+  }
 }
 
 .look-row {

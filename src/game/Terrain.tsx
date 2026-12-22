@@ -3,13 +3,13 @@
 // The ground the course is set into: level desert all round (a ball that rolls
 // off the course onto it is out of bounds), with ravines cut into it wherever
 // a hole wants a drop. Holes in an open-pit mine float over the pit instead.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { CuboidCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import type { HoleDef, Vec2 } from "./holes/types";
 import { DESERT_SIZE, DESERT_Y, GROUND_Y } from "./constants";
 import { PALETTE, SANDSTONE, toon } from "./materials";
-import { bandTexture, desertTexture, repeated, riverbedTexture } from "./textures";
+import { bandTexture, canyonTexture, desertTexture, repeated } from "./textures";
 import { hasGround } from "./ballRules";
 import { SURFACE_GROUPS } from "./groups";
 import { holeBox } from "./Course";
@@ -76,6 +76,7 @@ function vary(m: THREE.MeshToonMaterial) {
 function pitWalls(pit: Vec2[]) {
   const v: number[] = [];
   const uv: number[] = [];
+  const col: number[] = [];
   const idx: number[] = [];
   let run = 0;
   for (let i = 0; i < pit.length; i++) {
@@ -85,15 +86,100 @@ function pitWalls(pit: Vec2[]) {
     const base = v.length / 3;
     v.push(x1, GROUND_Y + 0.001, z1, x2, GROUND_Y + 0.001, z2, x2, DESERT_Y, z2, x1, DESERT_Y, z1);
     uv.push(run, 1.3, run + l, 1.3, run + l, 0, run, 0);
+    for (const k of [1.08, 1.08, 0.5, 0.5]) col.push(k, k * 0.98, k * 0.96);
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     run += l;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** Which way is into the pit, square to its edge from a to b. */
+function inward(pit: Vec2[], a: Vec2, b: Vec2): Vec2 {
+  let area = 0;
+  pit.forEach(([x, z], i) => {
+    const [x2, z2] = pit[(i + 1) % pit.length];
+    area += x * z2 - x2 * z;
+  });
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const s = Math.sign(area) || 1;
+  return [(-s * (b[1] - a[1])) / l, (s * (b[0] - a[0])) / l];
+}
+
+/** How far the gloom at the foot of a pit's walls reaches in over its floor. */
+const GLOOM = 1.1;
+
+/** Soft shade on a pit's floor along the foot of its walls, so it looks sunk in: strips fading out to nothing. */
+function pitGloom(pits: Vec2[][]) {
+  const v: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  for (const pit of pits)
+    pit.forEach((a, i) => {
+      const b = pit[(i + 1) % pit.length];
+      const [nx, nz] = inward(pit, a, b);
+      const base = v.length / 3;
+      const y = DESERT_Y + 0.012;
+      v.push(a[0], y, a[1], b[0], y, b[1], b[0] + nx * GLOOM, y, b[1] + nz * GLOOM, a[0] + nx * GLOOM, y, a[1] + nz * GLOOM);
+      col.push(0.1, 0.04, 0.02, 0.6, 0.1, 0.04, 0.02, 0.6, 0.1, 0.04, 0.02, 0, 0.1, 0.04, 0.02, 0);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Fallen rocks along the foot of the walls (only to look at: a ball down there is out of bounds already). */
+function pitRocks(pits: Vec2[][]) {
+  const out: THREE.Matrix4[] = [];
+  const m = new THREE.Object3D();
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const pit of pits)
+    pit.forEach((a, i) => {
+      const b = pit[(i + 1) % pit.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [nx, nz] = inward(pit, a, b);
+      for (let s = 0.4 + rnd() * 1.2; s < len - 0.4; s += 0.7 + rnd() * 2.2) {
+        const r = 0.09 + rnd() * rnd() * 0.3;
+        const t = s / len;
+        const off = r * 0.5 + rnd() * 0.25;
+        m.position.set(a[0] + (b[0] - a[0]) * t + nx * off, DESERT_Y + r * 0.3, a[1] + (b[1] - a[1]) * t + nz * off);
+        m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+        m.scale.set(r, r * (0.6 + rnd() * 0.4), r * (0.8 + rnd() * 0.5));
+        m.updateMatrix();
+        out.push(m.matrix.clone());
+      }
+    });
+  return out;
+}
+
+/** What makes a desert pit look like a canyon: the gloom under its walls and the rocks fallen from them. */
+function CanyonFoot({ pits }: { pits: Vec2[][] }) {
+  const gloom = useMemo(() => pitGloom(pits), [pits]);
+  const rocks = useMemo(() => {
+    const at = pitRocks(pits);
+    const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), toon("#a8683c"), at.length);
+    at.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    return mesh;
+  }, [pits]);
+  const shade = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), []);
+  useEffect(() => () => void (gloom.dispose(), rocks.geometry.dispose(), rocks.dispose()), [gloom, rocks]);
+  return (
+    <>
+      <mesh geometry={gloom} material={shade} />
+      <primitive object={rocks} />
+    </>
+  );
 }
 
 export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?: Neighbour[] }) {
@@ -143,14 +229,16 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const sand = outdoors
         ? new THREE.MeshToonMaterial({ map: repeated(roughTexture(), 1 / 3, 1 / 3), gradientMap: gm })
         : new THREE.MeshToonMaterial({ map: repeated(pubFloorTexture(), 1 / 7, 1 / 7), gradientMap: gm });
-      const bed = new THREE.MeshToonMaterial({ map: repeated(flagstoneTexture(), 1 / 3, 1 / 3), color: "#6d6258", gradientMap: gm });
+      const bed = new THREE.MeshToonMaterial({ map: repeated(flagstoneTexture(), SIZE / 3, SIZE / 3), color: "#6d6258", gradientMap: gm });
       const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
       return { sand, bed, rock };
     }
     const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 16, 1 / 16), gradientMap: gm });
     vary(sand);
-    const bed = new THREE.MeshToonMaterial({ map: repeated(riverbedTexture(), 1 / 3, 1 / 3), gradientMap: gm });
+    const bed = new THREE.MeshToonMaterial({ map: repeated(canyonTexture(), SIZE / 8, SIZE / 8), gradientMap: gm });
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
+    // The walls' own shading (darker toward the floor) is in their vertices.
+    rock.vertexColors = true;
     return { sand, bed, rock };
   }, [pub, outdoors]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
@@ -186,6 +274,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       {walls.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.rock} receiveShadow />
       ))}
+      {!pub && allPits.length > 0 && <CanyonFoot pits={allPits} />}
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { CHARACTERS } from "./avatar/golfer";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import GolferPreview from "./GolferPreview";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, loadRecords, type HoleRecords } from "./records";
@@ -166,8 +167,8 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
   );
 }
 
-/** Outfits or ball designs: plain, then each one, the locked ones showing the stars they need. */
-function Unlocks({ rewards, on, plain, stars, onPick }: { rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
+/** Outfits or ball designs: plain, then each one; tapping a locked one only tries it on in the preview. */
+function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying: Reward | null; onTry: (r: Reward) => void; rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
   return (
     <div className="mchoice small look-who">
       <button className={`mchoice-opt ${on(null) ? "on" : ""}`} onClick={() => onPick(null)}>
@@ -179,7 +180,12 @@ function Unlocks({ rewards, on, plain, stars, onPick }: { rewards: Reward[]; on:
             {r.icon} {r.name}
           </button>
         ) : (
-          <button key={r.name} className="mchoice-opt" disabled aria-label={`${r.name}: unlocks at ${r.stars} stars`}>
+          <button
+            key={r.name}
+            className={`mchoice-opt locked ${trying === r ? "trying" : ""}`}
+            aria-label={`Try ${r.name}: unlocks at ${r.stars} stars`}
+            onClick={() => onTry(r)}
+          >
             🔒 {r.name} · {r.stars}★
           </button>
         ),
@@ -188,13 +194,29 @@ function Unlocks({ rewards, on, plain, stars, onPick }: { rewards: Reward[]; on:
   );
 }
 
-function LookEditor({ player, stars, onChange }: { stars: number; player: Player; onChange: (f: (p: Player) => Player) => void }) {
+function LookEditor({ player, stars, onChange: change }: { stars: number; player: Player; onChange: (f: (p: Player) => Player) => void }) {
+  // A locked outfit or ball being tried on: shown in the preview, never kept.
+  const [trying, setTrying] = useState<Reward | null>(null);
+  const onChange = (f: (p: Player) => Player) => {
+    setTrying(null);
+    change(f);
+  };
+  const shown = useMemo(
+    () => (trying && "outfit" in trying ? { ...player.look, outfit: trying.outfit } : player.look),
+    [player.look, trying],
+  );
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
   const own = !player.look.character;
   const outfits = REWARDS.filter((r) => "outfit" in r);
   const balls = REWARDS.filter((r) => "ball" in r);
   return (
     <div className="look-editor">
+      <GolferPreview
+        look={shown}
+        colour={player.colour}
+        ball={trying && "ball" in trying ? trying.ball : player.ball}
+        caption={trying ? `🔒 ${trying.name} ${rewardKind(trying)}: ${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}` : undefined}
+      />
       <div className="look-row">
         <span>Golfer</span>
         <div className="mchoice small look-who">
@@ -212,6 +234,8 @@ function LookEditor({ player, stars, onChange }: { stars: number; player: Player
         <span>Outfit</span>
         <Unlocks
           rewards={outfits}
+          trying={trying}
+          onTry={setTrying}
           plain="Own clothes"
           stars={stars}
           on={(r) => player.look.outfit === (r && "outfit" in r ? r.outfit : undefined)}
@@ -222,6 +246,8 @@ function LookEditor({ player, stars, onChange }: { stars: number; player: Player
         <span>Ball</span>
         <Unlocks
           rewards={balls}
+          trying={trying}
+          onTry={setTrying}
           plain="Plain"
           stars={stars}
           on={(r) => player.ball === (r && "ball" in r ? r.ball : undefined)}
