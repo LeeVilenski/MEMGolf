@@ -13,6 +13,9 @@ import CpuController from "./ai/CpuController";
 import Confetti from "./Confetti";
 import { loadSavedPlayers } from "./players";
 import { readTestLink } from "./testLink";
+import { sceneFor } from "./ambience";
+import { KeyAim } from "./KeyAim";
+import { watchRound } from "./savedRound";
 import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
 import Quality from "./Quality";
 import { StillLife } from "./Static";
@@ -25,7 +28,7 @@ import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
-import { addShake, buzz, play } from "./sfx";
+import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
 import { pubLook, type PubLook } from "./pub/time";
@@ -176,6 +179,9 @@ export default function Game() {
   const pub = hole.course === "pub";
   const sky: SkyLook = pub ? pubLook(hole.number) : skyLook(hole.number);
 
+  useEffect(watchRound, []);
+  useEffect(() => setPlace(sceneFor(hole)), [hole]);
+
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players (see testLink.ts).
   useEffect(() => {
     const link = readTestLink(window.location.search, loadSavedPlayers());
@@ -242,6 +248,7 @@ export default function Game() {
           maxPolarAngle={Math.PI * 0.46}
           touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
         />
+        <KeyAim />
         <CameraRig />
         <Quality hole={hole.id} />
         <CameraShake />

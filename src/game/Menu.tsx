@@ -3,6 +3,7 @@
 import { CHARACTERS } from "./avatar/golfer";
 import GolferPreview from "./GolferPreview";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadRound, type SavedRound } from "./savedRound";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, loadRecords, type HoleRecords } from "./records";
@@ -348,11 +349,27 @@ function HolePreview() {
   );
 }
 
+/** Where a saved round got to: "The Pub · Hole 7 · +2", or who's playing. */
+function whereLeft(r: SavedRound) {
+  const holes = COURSES[r.course].holes;
+  const over = r.balls.every((b) => b.holed || b.pickedUp);
+  const hole = holes[Math.min(holes.length - 1, r.holeIndex + (over ? 1 : 0))].number;
+  const diff = r.scores[0].reduce<number>((a, sc, i) => a + (sc === null ? 0 : sc - holes[i].par), 0);
+  const how = r.players.length > 1 ? `${r.players.length} players` : diff === 0 ? "level par" : `${diff > 0 ? "+" : ""}${diff}`;
+  return { hole, text: `${COURSES[r.course].name} · Hole ${hole} · ${how}` };
+}
+
+/** Starting a new round lets go of the one that was left. */
+function ReplacesNote({ hole }: { hole: number }) {
+  return <span className="mhint">This replaces the round you left on hole {hole}.</span>;
+}
+
 /* ---------- Menu ---------- */
 
 /** Main menu: single player, practice, pass and play (online coming soon), over a flyby of the course. */
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
+  const resumeRound = useGame((s) => s.resumeRound);
   const course = useGame((s) => s.course);
   const courseId = useGame((s) => s.courseId);
   const setCourse = useGame((s) => s.setCourse);
@@ -368,6 +385,9 @@ export default function Menu() {
   const [records, setRecords] = useState<HoleRecords>({});
   useEffect(() => setBest(loadBest(courseId)), [courseId]);
   useEffect(() => setRecords(loadRecords()), []);
+  /** A round left part way through. */
+  const [left, setLeft] = useState<SavedRound | null>(null);
+  useEffect(() => setLeft(loadRound()), []);
 
   useEffect(() => {
     try {
@@ -412,12 +432,12 @@ export default function Menu() {
     } catch {
       /* ignore */
     }
-    startGame(players);
+    startGame(players, { round: true });
   };
   const startPass = () => {
     const players = named(roster.slice(0, count));
     savePlayers(players);
-    startGame(players);
+    startGame(players, { round: true });
   };
   const startPractice = (hole: number) => {
     remember(count);
@@ -432,6 +452,18 @@ export default function Menu() {
   const stars = countStars(records, ALL_HOLES);
   const starsMax = ALL_HOLES.length * CHALLENGES.length;
   const nextUp = REWARDS.find((r) => r.stars > stars);
+
+  const carryOn = () => {
+    if (!left) return;
+    // Keep the menu on the course being played, for when they're back.
+    try {
+      localStorage.setItem("memgolf.course.v1", left.course);
+    } catch {
+      /* ignore */
+    }
+    resumeRound(left);
+  };
+  const leftAt = left && whereLeft(left);
 
   const levelName = level[0].toUpperCase() + level.slice(1);
   const singleSub =
@@ -487,6 +519,7 @@ export default function Menu() {
             </div>
 
             <div className="mgrid">
+              {left && leftAt && <Tile colour="yellow" wide hero ic={ICONS.play} title="Carry on" sub={leftAt.text} onClick={carryOn} />}
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub={singleSub} onClick={() => go("single")} />
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
@@ -537,6 +570,7 @@ export default function Menu() {
                 {courseName} · {course.length} holes · Par {totalPar} · {bestText}
               </span>
             </div>
+            {leftAt && <ReplacesNote hole={leftAt.hole} />}
             <button className="mgo blue" onClick={startSingle}>
               {ICONS.play} Tee off
             </button>
@@ -577,6 +611,7 @@ export default function Menu() {
                 </div>
               ))}
             </div>
+            {leftAt && <ReplacesNote hole={leftAt.hole} />}
             <button className="mgo orange" onClick={startPass}>
               {ICONS.play} Tee off
             </button>
@@ -671,6 +706,10 @@ export default function Menu() {
               </li>
               <li>
                 <b>Power</b> — hold <i>HOLD</i>: the meter climbs, then falls back. Let go to putt. Slide off the button to cancel.
+              </li>
+              <li className="for-keys">
+                <b>Keyboard</b> — <kbd>←</kbd> <kbd>→</kbd> turn your shot (<kbd>Shift</kbd> to go slowly), <kbd>↑</kbd> <kbd>↓</kbd> tilt the view, hold <kbd>Space</kbd> to putt and{" "}
+                <kbd>Esc</kbd> to cancel. <kbd>1</kbd> <kbd>2</kbd> use power-ups, <kbd>O</kbd> overview, <kbd>C</kbd> scorecard, <kbd>Enter</kbd> next hole.
               </li>
               <li>
                 <b>Power-ups</b> — roll through a crate to pick one up, then use it from the tray on your turn.

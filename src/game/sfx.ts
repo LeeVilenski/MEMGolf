@@ -2,7 +2,11 @@
 // is synthesised with the Web Audio API (no audio files to load), haptics use
 // navigator.vibrate where the phone supports it (Android; iOS ignores it).
 //
+// The background sound for each place is in ambience.ts; it plays through here.
+//
 // Only the real game calls these, never the CPU's practice simulations.
+
+import { setScene, type Scene } from "./ambience";
 
 export type Sfx =
   | "putt"
@@ -25,6 +29,7 @@ export type Sfx =
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
+const AMBIENCE_KEY = "memgolf.ambience";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -42,12 +47,38 @@ export function setMuted(m: boolean) {
     window.localStorage.setItem(MUTE_KEY, m ? "1" : "0");
   } catch {}
   if (master) master.gain.value = m ? 0 : 0.7;
+  playScene();
   listeners.forEach((f) => f(m));
 }
 
 export function onMuteChange(f: (m: boolean) => void) {
   listeners.add(f);
   return () => void listeners.delete(f);
+}
+
+let scene: Scene | null = null;
+let ambienceOn = typeof window === "undefined" || window.localStorage?.getItem(AMBIENCE_KEY) !== "0";
+
+export function isAmbienceOn() {
+  return ambienceOn;
+}
+
+export function setAmbienceOn(on: boolean) {
+  ambienceOn = on;
+  try {
+    window.localStorage.setItem(AMBIENCE_KEY, on ? "1" : "0");
+  } catch {}
+  playScene();
+}
+
+/** Where we are, for the background sound. */
+export function setPlace(s: Scene) {
+  scene = s;
+  playScene();
+}
+
+function playScene() {
+  if (ctx && master) setScene(ctx, master, ambienceOn && !muted ? scene : null);
 }
 
 /** Browsers only start audio from a tap, so make (or wake) the context on the first one. */
@@ -68,13 +99,20 @@ export function unlockAudio() {
       d[i] = (seed / 2147483647) * 2 - 1;
     }
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  if (ctx.state !== "running" && !document.hidden) void ctx.resume();
+  playScene();
 }
 
 if (typeof window !== "undefined") {
   const unlock = () => unlockAudio();
   window.addEventListener("pointerdown", unlock, { passive: true });
   window.addEventListener("keydown", unlock);
+  // Quiet while the page is out of sight (another tab, or the phone's locked).
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.hidden) void ctx.suspend();
+    else void ctx.resume();
+  });
 }
 
 // ---------------------------------------------------------------- building blocks

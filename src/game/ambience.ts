@@ -1,0 +1,465 @@
+// Background sound: what each place sounds like when nobody's putting. The
+// desert's wind, with birds in the morning and crickets at dusk; the murmur of
+// the pub, with a fire crackling; dripping cellars and the mine. Like the sound
+// effects (sfx.ts) it's all synthesised, so there's nothing to download.
+//
+// A scene is a few "beds" that run all the time (wind, chatter, a hum) and some
+// "events" that turn up now and then (a chirp, a chink of glasses, a drip).
+import type { HoleDef } from "./holes/types";
+import { pubAreaOf } from "./pub/time";
+import { timeOfDay } from "./timeOfDay";
+
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders";
+
+export function sceneFor(hole: HoleDef): Scene {
+  if (hole.setting === "mine") return "mine";
+  if (hole.course !== "pub") return timeOfDay(hole.number);
+  if (hole.outdoors) return "garden";
+  switch (hole.pubArea ?? pubAreaOf(hole.number)) {
+    case "front":
+      return "fireside";
+    case "games":
+    case "corner":
+      return "games";
+    case "cellar":
+      return hole.number === 15 ? "kitchen" : "cellar";
+    case "garden":
+      return "lastOrders";
+    default:
+      return "bar";
+  }
+}
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+// ---------------------------------------------------------------- recordings (made once, then looped)
+
+const buffers = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+function buffer(ctx: BaseAudioContext, name: string, seconds: number, rate: number, fill: (d: Float32Array, rate: number) => void) {
+  let all = buffers.get(ctx);
+  if (!all) buffers.set(ctx, (all = new Map()));
+  let b = all.get(name);
+  if (!b) {
+    // A little extra on the end is faded over the start, so the loop has no join.
+    const lap = Math.floor(rate * 0.4);
+    const n = Math.floor(seconds * rate);
+    const raw = new Float32Array(n + lap);
+    fill(raw, rate);
+    b = ctx.createBuffer(1, n, rate);
+    const d = b.getChannelData(0);
+    d.set(raw.subarray(0, n));
+    for (let i = 0; i < lap; i++) {
+      const k = i / lap;
+      d[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k);
+    }
+    all.set(name, b);
+  }
+  return b;
+}
+
+/** Soft, rumbly noise (each step a small change from the last): wind, a room, a fire's roar. */
+const brown = (ctx: BaseAudioContext) =>
+  buffer(ctx, "brown", 7, 22050, (d) => {
+    let v = 0;
+    for (let i = 0; i < d.length; i++) {
+      v = (v + (Math.random() * 2 - 1) * 0.06) / 1.006;
+      d[i] = v * 1.6;
+    }
+  });
+
+const white = (ctx: BaseAudioContext) =>
+  buffer(ctx, "white", 3, 22050, (d) => {
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  });
+
+/**
+ * A roomful of people talking, too far off to make out: several voices, each
+ * a buzz through two "vowel" filters that change with every syllable, with
+ * gaps where they stop to listen (or drink).
+ */
+const chatter = (ctx: BaseAudioContext) =>
+  buffer(ctx, "chatter", 11, 11025, (d, rate) => {
+    for (let voice = 0; voice < 7; voice++) {
+      const pitch = voice % 3 === 2 ? rnd(170, 215) : rnd(88, 135);
+      let phase = 0;
+      let left = 0; // samples to go in this syllable
+      let len = 1;
+      let loud = 0;
+      let tune = 1;
+      let talking = Math.random() < 0.6;
+      let words = Math.floor(rnd(4, 16));
+      const f = [
+        { c: 0, a: 0, y1: 0, y2: 0 },
+        { c: 0, a: 0, y1: 0, y2: 0 },
+      ];
+      const level = rnd(0.5, 1);
+      for (let i = 0; i < d.length; i++) {
+        if (left <= 0) {
+          if (--words <= 0) {
+            talking = !talking;
+            words = Math.floor(talking ? rnd(6, 20) : rnd(2, 8));
+          }
+          len = left = Math.floor(rate * rnd(0.11, 0.26));
+          loud = talking && Math.random() < 0.88 ? rnd(0.5, 1) : 0;
+          tune = rnd(0.88, 1.18);
+          const vowel = [rnd(300, 750), rnd(900, 2100)];
+          f.forEach((r, k) => {
+            const q = 0.965 - k * 0.03;
+            r.a = -q * q;
+            r.c = 2 * q * Math.cos((2 * Math.PI * vowel[k]) / rate);
+          });
+        }
+        left--;
+        phase += (pitch * tune) / rate;
+        if (phase > 1) phase -= 1;
+        const shape = Math.sin(Math.PI * (1 - left / len));
+        const x = (phase * 2 - 1) * loud * shape * level;
+        let out = 0;
+        f.forEach((r, k) => {
+          const y = x * 0.06 + r.c * r.y1 + r.a * r.y2;
+          r.y2 = r.y1;
+          r.y1 = y;
+          out += y * (k ? 1.5 : 1);
+        });
+        d[i] += out * 0.35;
+      }
+    }
+  });
+
+// ---------------------------------------------------------------- a scene, playing
+
+type Event = { every: [number, number]; next: number; go: (t: number) => void };
+
+export interface Playing {
+  scene: Scene;
+  out: GainNode;
+  /** Line up everything due before `until` (context time). */
+  schedule: (until: number) => void;
+  stop: (after: number) => void;
+}
+
+/** Evens the scenes out by ear-level (measured above 200 Hz): a busy bar louder than a cellar, but no jumps between holes. */
+const TRIM: Record<Scene, number> = {
+  morning: 0.7,
+  noon: 0.5,
+  sunset: 0.75,
+  mine: 1.9,
+  fireside: 0.95,
+  bar: 0.7,
+  games: 0.75,
+  cellar: 1.8,
+  kitchen: 1.6,
+  garden: 0.9,
+  lastOrders: 1.4,
+};
+/** The passing sounds against the steady ones. */
+const EVENTS = 2.2;
+
+/** Start a scene, into `dest`. Works in a live context or an offline one (for tests). */
+export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene): Playing {
+  // Nothing below what a phone can play: it would only eat into the room for everything else.
+  const floor = ctx.createBiquadFilter();
+  floor.type = "highpass";
+  floor.frequency.value = 95;
+  const trim = ctx.createGain();
+  trim.gain.value = TRIM[scene];
+  const out = ctx.createGain();
+  floor.connect(trim).connect(out).connect(dest);
+  const running: AudioScheduledSourceNode[] = [];
+  const events: Event[] = [];
+
+  /** Something that plays all the time, through a filter, swelling and dying away if `sway` is given. */
+  const bed = (buf: AudioBuffer, vol: number, type: BiquadFilterType, freq: number, opts: { q?: number; sway?: number; period?: number; sweep?: number; rate?: number } = {}) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    s.playbackRate.value = opts.rate ?? 1;
+    const bq = ctx.createBiquadFilter();
+    bq.type = type;
+    bq.frequency.value = freq;
+    bq.Q.value = opts.q ?? 0.7;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    s.connect(bq).connect(g).connect(floor);
+    s.start(ctx.currentTime, Math.random() * buf.duration);
+    running.push(s);
+    // Two slow waves out of step, so it never settles into a pattern.
+    [1, 0.37].forEach((k) => {
+      if (!opts.sway && !opts.sweep) return;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = k / (opts.period ?? 9);
+      if (opts.sway) {
+        const a = ctx.createGain();
+        a.gain.value = vol * opts.sway * 0.5;
+        lfo.connect(a).connect(g.gain);
+      }
+      if (opts.sweep) {
+        const a = ctx.createGain();
+        a.gain.value = opts.sweep * 0.5;
+        lfo.connect(a).connect(bq.frequency);
+      }
+      lfo.start();
+      running.push(lfo);
+    });
+  };
+
+  const hum = (freq: number, vol: number) => {
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    o.connect(g).connect(floor);
+    o.start();
+    running.push(o);
+  };
+
+  const often = (every: [number, number], go: (t: number) => void) => events.push({ every, next: ctx.currentTime + rnd(0.3, every[1]), go });
+
+  /** One short note, somewhere to the left or right. */
+  const note = (t: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, pan = 0, attack = 0.005) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * EVENTS, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(place(pan));
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  };
+  const puff = (t: number, type: BiquadFilterType, freq: number, dur: number, vol: number, pan = 0, attack = 0.002, q = 1) => {
+    const s = ctx.createBufferSource();
+    s.buffer = white(ctx);
+    const bq = ctx.createBiquadFilter();
+    bq.type = type;
+    bq.frequency.value = freq;
+    bq.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * EVENTS, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + dur);
+    s.connect(bq).connect(g).connect(place(pan));
+    s.start(t, Math.random() * 2);
+    s.stop(t + attack + dur + 0.05);
+  };
+  const spots = new Map<number, AudioNode>();
+  function place(pan: number): AudioNode {
+    const k = Math.round(pan * 4) / 4;
+    if (!k || !ctx.createStereoPanner) return floor;
+    let p = spots.get(k);
+    if (!p) {
+      const s = ctx.createStereoPanner();
+      s.pan.value = k;
+      s.connect(floor);
+      spots.set(k, (p = s));
+    }
+    return p;
+  }
+  const side = () => rnd(-0.9, 0.9);
+
+  // ---- the things you hear
+  const wind = (vol: number, freq = 420) => {
+    bed(brown(ctx), vol, "lowpass", freq, { sway: 0.9, period: 11, sweep: freq * 0.7 });
+    bed(white(ctx), vol * 0.035, "bandpass", 900, { q: 2.5, sway: 1, period: 7, sweep: 500 });
+  };
+  /** A songbird: a phrase of quick swoops, repeated the way birds do. */
+  const birds = (every: [number, number], vol: number) =>
+    often(every, (t) => {
+      const pan = side();
+      const f = rnd(2400, 3800);
+      const phrase = Array.from({ length: Math.floor(rnd(2, 5)) }, () => ({ f: f * rnd(0.8, 1.25), to: rnd(0.75, 1.3), d: rnd(0.06, 0.14) }));
+      let at = t;
+      for (let r = 0; r < rnd(1, 3); r++) {
+        for (const n of phrase) {
+          note(at, "sine", n.f, n.f * n.to, n.d, vol, pan, 0.015);
+          at += n.d + 0.05;
+        }
+        at += 0.22;
+      }
+    });
+  /** Crickets: bursts of three fast pulses, one insect after another. */
+  const crickets = (vol: number) => {
+    for (let k = 0; k < 3; k++) {
+      const f = rnd(4100, 4900);
+      const pan = [-0.75, 0.5, 0.25][k];
+      const gap = rnd(0.62, 0.95);
+      often([gap, gap * 1.06], (t) => {
+        if ((Math.floor(t / 7) + k) % 4 === 0) return; // each has a rest now and then
+        for (let i = 0; i < 3; i++) note(t + i * 0.045, "sine", f, f, 0.035, vol, pan, 0.008);
+      });
+    }
+  };
+  const hawk = () =>
+    often([22, 45], (t) => {
+      note(t, "sawtooth", 2500, 1500, 1.1, 0.006, side(), 0.08);
+      note(t, "sine", 2520, 1500, 1.1, 0.014, 0, 0.08);
+    });
+  const cicada = () => bed(white(ctx), 0.012, "bandpass", 5200, { q: 9, sway: 1, period: 5 });
+  const talk = (vol: number) => {
+    bed(chatter(ctx), vol, "lowpass", 2300, { sway: 0.25, period: 13 });
+    bed(chatter(ctx), vol * 0.7, "lowpass", 900, { sway: 0.3, period: 17, rate: 0.93 });
+    bed(brown(ctx), vol * 0.35, "lowpass", 260);
+  };
+  const glasses = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      const f = rnd(2100, 2900);
+      [0, rnd(0.05, 0.13)].slice(0, Math.random() < 0.5 ? 1 : 2).forEach((d) => {
+        note(t + d, "sine", f, f * 0.995, 0.4, 0.014, pan, 0.002);
+        note(t + d, "sine", f * 1.67, f * 1.66, 0.22, 0.008, pan, 0.002);
+      });
+    });
+  const fire = (vol: number) => {
+    bed(brown(ctx), vol * 0.7, "lowpass", 320, { sway: 0.5, period: 4 });
+    often([0.05, 0.42], (t) => puff(t, "bandpass", rnd(1100, 4200), rnd(0.008, 0.03), vol * rnd(0.1, 0.55), 0.5, 0.001, 1.5));
+    often([5, 14], (t) => puff(t, "bandpass", 700, 0.09, vol * 1.1, 0.5, 0.001, 1.2));
+  };
+  const drips = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      const f = rnd(850, 1500);
+      // The drop, and its echo off the walls.
+      [1, 0.4, 0.16].forEach((k, i) => note(t + i * 0.21, "sine", f, f * 1.5, 0.09, 0.035 * k, i % 2 ? -pan : pan, 0.003));
+    });
+  const balls = () =>
+    often([7, 18], (t) => {
+      const pan = side();
+      note(t, "triangle", 1900, 1600, 0.04, 0.03, pan, 0.001);
+      if (Math.random() < 0.6) note(t + rnd(0.2, 0.5), "triangle", 1750, 1500, 0.04, 0.016, pan, 0.001);
+    });
+  const creak = (every: [number, number]) =>
+    often(every, (t) => {
+      const f = rnd(150, 230);
+      note(t, "sawtooth", f, f * 1.35, 0.5, 0.008, side(), 0.12);
+    });
+
+  switch (scene) {
+    case "morning":
+      wind(0.3);
+      birds([3, 8], 0.02);
+      birds([6, 14], 0.01);
+      break;
+    case "noon":
+      wind(0.45, 520);
+      cicada();
+      hawk();
+      break;
+    case "sunset":
+      wind(0.28, 360);
+      crickets(0.011);
+      break;
+    case "mine":
+      bed(brown(ctx), 0.35, "lowpass", 150, { sway: 0.5, period: 14 });
+      drips([2, 6]);
+      creak([12, 28]);
+      break;
+    case "fireside":
+      talk(0.16);
+      fire(0.24);
+      glasses([7, 18]);
+      break;
+    case "bar":
+      talk(0.4);
+      glasses([1.8, 6]);
+      break;
+    case "games":
+      talk(0.27);
+      glasses([6, 15]);
+      balls();
+      break;
+    case "cellar":
+      hum(58, 0.035);
+      hum(116.4, 0.012);
+      bed(chatter(ctx), 0.1, "lowpass", 240);
+      drips([2, 7]);
+      creak([10, 24]);
+      break;
+    case "kitchen":
+      hum(98, 0.012);
+      // Something frying.
+      bed(white(ctx), 0.022, "highpass", 3200, { sway: 0.6, period: 5 });
+      often([0.06, 0.3], (t) => puff(t, "highpass", 4200, 0.012, rnd(0.008, 0.035), 0.25, 0.001));
+      often([6, 15], (t) => {
+        const f = rnd(1300, 1900);
+        note(t, "triangle", f, f * 0.99, 0.3, 0.014, side(), 0.001);
+      });
+      bed(chatter(ctx), 0.08, "lowpass", 600);
+      break;
+    case "garden":
+      wind(0.18, 500);
+      crickets(0.008);
+      birds([9, 20], 0.01);
+      bed(chatter(ctx), 0.14, "lowpass", 800, { sway: 0.4, period: 12 });
+      glasses([10, 24]);
+      break;
+    case "lastOrders":
+      talk(0.09);
+      fire(0.16);
+      creak([14, 30]);
+      // The clock behind the bar.
+      {
+        let tock = false;
+        often([1, 1], (t) => {
+          tock = !tock;
+          note(t, "triangle", tock ? 1150 : 900, tock ? 1000 : 800, 0.03, 0.013, -0.5, 0.001);
+        });
+      }
+      break;
+  }
+
+  return {
+    scene,
+    out,
+    schedule(until) {
+      for (const e of events) {
+        // (After a pause, carry on from now rather than playing everything missed.)
+        if (e.next < ctx.currentTime) e.next = ctx.currentTime + rnd(0, e.every[0]);
+        while (e.next < until) {
+          e.go(e.next);
+          e.next += rnd(e.every[0], e.every[1]);
+        }
+      }
+    },
+    stop(after) {
+      const at = ctx.currentTime + after;
+      running.forEach((s) => s.stop(at));
+      running[0].onended = () => out.disconnect();
+    },
+  };
+}
+
+/** How loud each scene plays under the game's own sounds. */
+const LEVEL = 0.55;
+const FADE = 2.2;
+/** Look this far ahead when lining up events, and check this often (seconds). */
+const AHEAD = 1.2;
+const TICK = 0.5;
+
+let now: Playing | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Change what's playing in the background, one fading into the other. Null for quiet. */
+export function setScene(ctx: AudioContext, dest: AudioNode, scene: Scene | null) {
+  if ((now?.scene ?? null) === scene) return;
+  const t = ctx.currentTime;
+  if (now) {
+    const g = now.out.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0, t, FADE / 5);
+    now.stop(FADE);
+    now = null;
+  }
+  if (timer) clearInterval(timer);
+  timer = null;
+  if (!scene) return;
+  const p = startScene(ctx, dest, scene);
+  p.out.gain.setValueAtTime(0, t);
+  p.out.gain.setTargetAtTime(LEVEL, t, FADE / 3);
+  now = p;
+  const tick = () => ctx.state === "running" && p.schedule(ctx.currentTime + AHEAD);
+  tick();
+  timer = setInterval(tick, TICK * 1000);
+}

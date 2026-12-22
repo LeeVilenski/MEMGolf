@@ -192,7 +192,10 @@ body {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 190px;
+  min-width: 215px;
+  /* Short phones on their side: scroll rather than run off the bottom. */
+  max-height: calc(100dvh - 68px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 6px;
@@ -1939,5 +1942,40 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Keyboard hints: only where there's a mouse (so, most likely, a keyboard). */
+kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: center;
+  color: inherit;
+}
+.dial-label kbd {
+  margin-left: 6px;
+}
+.power-btn {
+  position: relative;
+}
+.power-btn kbd {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  background: #7a3e17;
+  border-color: #f2c230;
+  color: #fff8ec;
+  font-size: 12px;
+  font-weight: 800;
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .for-keys {
+    display: none !important;
   }
 }

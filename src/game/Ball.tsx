@@ -276,8 +276,10 @@ export default function Ball({ player }: { player: number }) {
     rt.chute = undefined;
     rt.tube = undefined;
     holedAt.current = null;
-    placeAt(b, PARKED);
-    b.setEnabled(false);
+    // (Carrying on with a saved round: back where it lay.)
+    const back = useGame.getState().putBack?.[player];
+    placeAt(b, back ?? PARKED);
+    b.setEnabled(!!back);
   }, [resetId, hole, player]);
 
   // Tee up at the start of the player's turn: their first turn of the hole,
