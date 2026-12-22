@@ -75,6 +75,8 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Time of day:** the sun moves across the round — a crisp morning for holes 1–6, dusty high noon for 7–12, and sunset for 13–18 (windows lit). The off-course desert is a muted ochre so the felt always reads at a glance.
 - **Landing spot:** every ball has a dark spot straight under it on whatever it would land on, so you can judge where a ball in the air off a kicker or spring will come down.
 - **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, ball knocks, bounces that sound like what was hit (wood, stone, glass, brass, cushion, carpet), cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
+- **Records:** your best score on every hole and how often you've aced it are kept on the device (`src/game/records.ts`) and shown after each hole, on the scorecard and on the menu. Rounds with one person playing count (with or without CPUs); practice and pass-and-play don't.
+- **Hole-in-one:** confetti out of the cup, a fanfare, big gold letters and a longer celebration.
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
 

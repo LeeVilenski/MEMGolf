@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
+import { recordHole, type RecordNews } from "./records";
 import { WILD_WEST } from "./holes/wildWest";
 import { COURSES, type CourseId } from "./holes/courses";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
@@ -110,7 +111,7 @@ interface GameState {
   /** Bumped on every new turn. */
   turnId: number;
   /** Most recent ball to drop: drives the celebration. */
-  lastHoled: { player: number; strokes: number; id: number } | null;
+  lastHoled: { player: number; strokes: number; id: number; news?: RecordNews } | null;
   /** Cup "suck" multiplier per player (1 = normal). Power-ups can raise it. */
   cupPull: number[];
   /** Power-ups each player is carrying (kept between holes). */
@@ -361,9 +362,13 @@ export const useGame = create<GameState>((set, get) => {
         return { balls };
       }),
 
-    ballHoled: (player) =>
+    ballHoled: (player) => {
+      const was = get();
+      if (was.balls[player].holed) return;
+      // The one person playing: does it go down in the records?
+      const mine = !was.players[player].cpu && was.players.filter((p) => !p.cpu).length === 1;
+      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole.id, was.balls[player].strokes) : undefined;
       set((s) => {
-        if (s.balls[player].holed) return {};
         const balls = s.balls.slice();
         const strokes = balls[player].strokes;
         balls[player] = { ...balls[player], holed: true };
@@ -373,12 +378,13 @@ export const useGame = create<GameState>((set, get) => {
         return {
           balls,
           scores,
-          lastHoled: { player, strokes, id: ++holedCounter },
+          lastHoled: { player, strokes, id: ++holedCounter, news },
           toast: { id: ++toastCounter, text: name + scoreName(strokes, s.hole.par) },
           // If the current player's ball topples in while they're lining up, end their turn.
           phase: player === s.current && s.phase !== "rolling" ? "rolling" : s.phase,
         };
-      }),
+      });
+    },
 
     endTurn: () => {
       const s = get();

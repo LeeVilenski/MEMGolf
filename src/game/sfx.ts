@@ -21,7 +21,8 @@ export type Sfx =
   | "zap"
   | "pickup"
   | "whoosh"
-  | "chime";
+  | "chime"
+  | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
 
@@ -215,6 +216,14 @@ export function play(s: Sfx, k = 1) {
       // A hole-in-one / good score jingle.
       [784, 988, 1175, 1568].forEach((f, i) => tone("triangle", f, f, t + i * 0.09, 0.25, 0.16));
       break;
+    case "fanfare": {
+      // A hole-in-one: da-da-da-DAAA on brass, a held chord, and the party poppers going off.
+      [523, 523, 523].forEach((f, i) => tone("sawtooth", f, f, t + 0.15 + i * 0.12, 0.12, 0.07, 0.01));
+      [523, 659, 784, 1047].forEach((f) => tone("sawtooth", f, f, t + 0.53, 1.1, 0.05, 0.02));
+      [1568, 2093, 2637, 3136].forEach((f, i) => tone("triangle", f, f, t + 0.6 + i * 0.08, 0.35, 0.09));
+      [0, 0.09, 0.2].forEach((d) => noise(t + d, 0.12, 0.35, "highpass", 1800));
+      break;
+    }
   }
 }
 

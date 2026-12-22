@@ -344,9 +344,12 @@ export default function Ball({ player }: { player: number }) {
       rt.moving = false;
       play("cup");
       buzz([25, 60, 40]);
-      // Under par (a hole-in-one included): a little fanfare.
+      // A hole-in-one: the works. Under par: a little chime.
       const st = useGame.getState().balls[player];
-      if (st && st.strokes < g.hole.par) play("chime");
+      if (st?.strokes === 1) {
+        play("fanfare");
+        buzz([40, 60, 40, 60, 40, 60, 200]);
+      } else if (st && st.strokes < g.hole.par) play("chime");
       return;
     }
 
@@ -907,7 +910,7 @@ export function TurnReferee() {
       }
       return;
     }
-    if (quiet.current > (celebrating ? 1.8 : 0.35)) {
+    if (quiet.current > (celebrating ? (g.lastHoled?.strokes === 1 ? 3 : 1.8) : 0.35)) {
       quiet.current = 0;
       g.endTurn();
     }

@@ -4,6 +4,7 @@ import { CHARACTERS } from "./avatar/golfer";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
+import { holesAced, loadRecords, type HoleRecords } from "./records";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -291,7 +292,9 @@ export default function Menu() {
   const [level, setLevel] = useState<CpuLevel>("medium");
   const [best, setBest] = useState<{ total: number; diff: number } | null>(null);
 
+  const [records, setRecords] = useState<HoleRecords>({});
   useEffect(() => setBest(loadBest(courseId)), [courseId]);
+  useEffect(() => setRecords(loadRecords()), []);
 
   useEffect(() => {
     try {
@@ -354,6 +357,7 @@ export default function Menu() {
   const bestText = best
     ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) ${medalFor(best.diff).icon}`
     : "No round yet";
+  const aced = holesAced(records, course);
   const totalPar = course.reduce((a, h) => a + h.par, 0);
 
   return (
@@ -373,7 +377,7 @@ export default function Menu() {
               </span>
               <span className="mplayer-text">
                 <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
-                <span className="mplayer-sub">{courseName} · {bestText}</span>
+                <span className="mplayer-sub">{courseName} · {bestText}{aced > 0 && ` · ⭐ ${aced}/${course.length} aced`}</span>
               </span>
               <span className="mplayer-change">Change ›</span>
             </button>
@@ -499,13 +503,17 @@ export default function Menu() {
 
         {screen === "practice" && (
           <Sheet title="Practice" colour="green" onBack={() => go("home")}>
-            <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your best.</div>
+            <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your records.</div>
             <div className="mholes">
               {course.map((h, i) => (
                 <button key={h.id} className="mhole" onClick={() => startPractice(i)}>
                   <span className="mhole-n">{h.number}</span>
                   <span className="mhole-name">{h.name}</span>
-                  <span className="mhole-par">Par {h.par}</span>
+                  <span className="mhole-par">
+                    Par {h.par}
+                    {records[h.id] && ` · Best ${records[h.id]!.best}`}
+                    {!!records[h.id]?.aces && " ⭐"}
+                  </span>
                 </button>
               ))}
             </div>

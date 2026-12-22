@@ -10,6 +10,7 @@ import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
+import Confetti from "./Confetti";
 import { loadSavedPlayers } from "./players";
 import { readTestLink } from "./testLink";
 import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
@@ -229,6 +230,7 @@ export default function Game() {
         </Suspense>
 
         <Golfer look={look} />
+        <Confetti />
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />

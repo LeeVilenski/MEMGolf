@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
+import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
 import { isMuted, onMuteChange, setMuted, unlockAudio } from "./sfx";
@@ -121,6 +122,8 @@ function Scorecard() {
     );
   };
   // Final standings (lowest total wins).
+  const oneHuman = players.filter((p) => !p.cpu).length === 1;
+  const [records] = useState(loadRecords);
   const ranking = players.map((pl, i) => ({ pl, i, ...totals[i] })).sort((a, b) => a.total - b.total);
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
@@ -160,6 +163,16 @@ function Scorecard() {
                   {half(from).map((_, i) => cell(p, from + i))}
                 </tr>
               ))}
+              {oneHuman && (
+                <tr className="sc-best">
+                  <th>Your best</th>
+                  {half(from).map((h, i) => (
+                    <td key={i} className={records[h.id]?.best === 1 ? "ace" : ""}>
+                      {records[h.id]?.best ?? "–"}
+                    </td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         ))}
@@ -437,6 +450,20 @@ function Handover() {
 }
 
 /** Everyone has finished the hole. */
+/** Under the score: a new record on this hole, or the one to beat. */
+function RecordLine() {
+  const news = useGame((s) => s.lastHoled?.news);
+  if (!news) return null;
+  const { best, beat, aces } = news;
+  return (
+    <div className="record-line">
+      {beat !== undefined && <b>New hole best! (was {beat})</b>}
+      {beat !== undefined && aces > 0 && " · "}
+      {aces > 0 ? `⭐ Aced ${aces === 1 ? "once" : `${aces} times`}` : beat === undefined && `Your best here: ${best}`}
+    </div>
+  );
+}
+
 function HoleSummary() {
   const players = useGame((s) => s.players);
   const scores = useGame((s) => s.scores);
@@ -475,6 +502,7 @@ function HoleSummary() {
             ))}
         </div>
       )}
+      <RecordLine />
       <div className="banner-buttons">
         <button className="btn" onClick={restartHole}>
           Replay
@@ -721,6 +749,7 @@ export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
   const toast = useGame((s) => s.toast);
+  const lastHoled = useGame((s) => s.lastHoled);
   const showScorecard = useGame((s) => s.showScorecard);
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
@@ -776,7 +805,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <div key={toast.id} className="toast">
+        <div key={toast.id} className={`toast ${lastHoled?.strokes === 1 && toast.text.endsWith(scoreName(1, hole.par)) ? "ace" : ""}`}>
           {toast.text}
         </div>
       )}
