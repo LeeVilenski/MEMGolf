@@ -209,10 +209,11 @@ function upTheMesa(): HoleDef {
   const rampB = ramp([-3.3, 0.9, -1], [-3.3, 1.8, -4], 2.6);
   // The goat trail: a lipped wooden pipe that leaves the bottom tier through a
   // gap in its east wall, swings north round the outside of the mesa and
-  // climbs all the way to the top, coming out pointed straight at the cup.
-  // Hit it firmly along its outside edge and the ball hugs the lip round the
-  // bends; too soft and it runs all the way back down, miss the mouth and
-  // it's over the edge.
+  // climbs all the way to the top, coming out pointed just past the cup's edge.
+  // Its mouth is narrow, so it takes a true line to get in; then the ball hugs
+  // the lip round the bends. Pace decides the rest: too soft and it runs all
+  // the way back down, too hard and it runs on past the cup and
+  // off the crumbled back of the mesa.
   const trail = path(
     [
       [3.9, 0, 9.05],
@@ -224,12 +225,20 @@ function upTheMesa(): HoleDef {
       [6.25, 1.72, -3.6],
       [6.05, 1.8, -5.3],
       [5.45, 1.8, -6.45],
-      [4.6, 1.8, -7.25],
-      [3.75, 1.8, -7.95],
+      [4.6, 1.8, -7.28],
+      [3.75, 1.8, -8.01],
     ],
     0.62,
-    { lip: 0.1, slick: true },
+    { lip: 0.1, slick: true, widths: [0.34, 0.34, 0.48, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62] },
   );
+  // The back of the mesa has crumbled away behind the cup, with no wall, right
+  // on the line out of the trail: come out too hard and you're over the cliff.
+  const crumbled: Vec2[] = [
+    [2.1, -12],
+    [1.6, -10.4],
+    [-0.7, -10.4],
+    [-1.6, -12],
+  ];
   return {
     id: "ww-03",
     course,
@@ -240,7 +249,7 @@ function upTheMesa(): HoleDef {
     tee,
     cup,
     teeAim: [3.3, 0, 4],
-    shortcutHint: "A goat trail with wooden lips: in at the east wall of the tee tier, round the mesa and out at the cup — it needs a firm putt",
+    shortcutHint: "A goat trail with wooden lips: in at the east wall of the tee tier, round the mesa and out by the cup — it needs a true line and just the right pace",
     pits: [
       [
         [5.25, 9.8],
@@ -252,7 +261,7 @@ function upTheMesa(): HoleDef {
     pieces: [
       floor(-5, 5, 5, 12),
       floor(-5, -1, 5, 2, 0.9),
-      floor(-5, -12, 5, -4, 1.8),
+      polyFloor([[-5, -4], [5, -4], [5, -12], ...crumbled, [-5, -12]], 1.8),
       rampA,
       rampB,
       trail,
@@ -279,11 +288,11 @@ function upTheMesa(): HoleDef {
         [
           [-5, -4],
           [-5, -12],
-          [5, -12],
-          [5, -4],
+          crumbled[3],
         ],
-        { y: 1.8, chamfer: CH, cut: [trail] },
+        { y: 1.8, chamfer: CH },
       ),
+      ...walls([crumbled[0], [5, -12], [5, -4]], { y: 1.8, chamfer: CH, cut: [trail] }),
       ...wall([-5, -4], [5, -4], { y: 1.8, cut: [rampB] }),
       cactus(-2.5, 8.2, 0, 0.3, 1.8),
       // Sand at the top of the first ramp soaks up an over-hit shot.
@@ -292,16 +301,8 @@ function upTheMesa(): HoleDef {
       rock(-1.8, 0.9, 0.9, 0.3),
       sand(-1.8, -8.6, 1.3, 0.9, 1.8),
       scorpion([0.2, 1.8, -6.2], [3.0, 1.8, -6.2], 5.5),
-      // A little iron backboard just past the cup, on the trail's line: a ball
-      // that comes out of the trail with pace to spare bangs off it and drops
-      // back in. (It sits off to the side of the normal way in.)
-      ...walls(arcPoints(cup[0], cup[2], 0.4, (160 * Math.PI) / 180, (280 * Math.PI) / 180, 5), {
-        y: 1.8,
-        height: 0.2,
-        thickness: 0.08,
-        style: "iron",
-      }),
       barrel(3.6, -11, 1.8),
+      decor("skull", 0.4, -11.5, -0.07, 0.3),
     ],
   };
 }
