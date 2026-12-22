@@ -60,14 +60,15 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       if (ctx.gravesShut) continue;
       // (It stays ducked till the ball's well clear: bouncing back off the headstone doesn't count as arriving.)
       if (within(p, pos.x, pos.z, -0.8)) over = true;
-      if (!within(p, pos.x, pos.z, r)) continue;
-      // Come in too fast and the hands duck: it fills in under the ball, and that's that.
-      if (st.ducked || speed > p.maxSpeed) {
+      if (!within(p, pos.x, pos.z)) continue;
+      // Come in too fast and the hands duck; but once it slows down in there they
+      // have it, and even your own grave throws it out. (A ball never just stops on an open grave.)
+      if (speed > p.maxSpeed) {
         st.ducked = true;
         continue;
       }
       if (!onGround) continue;
-      return p.named ? "handed" : "shoved";
+      return p.named && !st.ducked ? "handed" : "shoved";
     } else if (p.kind === "knocker") {
       if (pos.y - r > p.at[1] + 1.6) continue;
       // The doorbell, on the end wall of the porch. (By the time the rules see it, it may have bounced off already.)
@@ -103,14 +104,16 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     };
   }
   if (e === "handed" || e === "shoved") {
-    const g = (find(hole, "grave") as GravePiece[]).find((p) => within(p, pos.x, pos.z, r * 0.5));
+    const g = (find(hole, "grave") as GravePiece[]).find((p) => within(p, pos.x, pos.z, -r));
     if (!g) return { legs: [], end: "tee" };
     const down: Vec3 = [g.at[0], g.at[1] - 0.8, g.at[2]];
-    const up: Vec3 = [g.out[0], g.out[1] - 0.8, g.out[2]];
-    const grab: Leg = { dur: HANDS.grab, to: down, toast: g.named ? "🪦 We've been expecting you..." : "🪦 Wrong grave!", sound: "thud" };
+    // Thrown out of your own grave: the same way the others send you.
+    const exit = e === "shoved" && g.named ? ((find(hole, "grave") as GravePiece[]).find((p) => !p.named) ?? g) : g;
+    const up: Vec3 = [exit.out[0], exit.out[1] - 0.8, exit.out[2]];
+    const grab: Leg = { dur: HANDS.grab, to: down, toast: e === "handed" ? "🪦 We've been expecting you..." : g.named ? "🪦 Gently! Show some respect!" : "🪦 Wrong grave!", sound: "thud" };
     const under: Leg = { dur: HANDS.under, to: up, sound: "soft" };
-    if (g.named) return { legs: [grab, under, { dur: HANDS.toss, to: cup, arc: 2.6, sound: "whoosh" }], end: "cup" };
-    return { legs: [grab, under, { dur: 0.4, to: [g.out[0], g.out[1] + r + 0.02, g.out[2]], arc: 0.5, sound: "thud" }], end: g.push ?? [0, 0] };
+    if (e === "handed") return { legs: [grab, under, { dur: HANDS.toss, to: cup, arc: 2.6, sound: "whoosh" }], end: "cup" };
+    return { legs: [grab, under, { dur: 0.4, to: [exit.out[0], exit.out[1] + r + 0.02, exit.out[2]], arc: 0.5, sound: "thud" }], end: exit.push ?? [0, 0] };
   }
   const k = find(hole, "knocker")[0] as KnockerPiece | undefined;
   if (!k) return { legs: [], end: "tee" };

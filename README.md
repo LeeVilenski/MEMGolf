@@ -116,7 +116,7 @@ One real place, Hollowmere, with every outdoor hole where it truly stands in the
 | # | Hole | Par | What's there |
 |---|---|---|---|
 | 1 | The Gates | 2 | Past the stone angel and two pairs of iron gates. Bank off the kerb and stop on Mr Bones's slab, and he'll climb out and whack it to the cup |
-| 2 | Grave Mistake | 3 | Three open graves. The railed one with your name on it hands the ball to the cup; the others shove it out on the long way round. They're filled in after your first putt |
+| 2 | Grave Mistake | 3 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
 | 3 | The Knocker | 3 | Up the porch steps, in at the coal hatch and round into the hall. Hit the sleeping knocker and he spits you back to the tee; bank off the boot scraper to ring the doorbell and he coughs the ball into the cup |
 | 4 | Staircase test | 4 | A rough try-out: two flights of stairs that flatten into a slide now and then, and a banister |
 
