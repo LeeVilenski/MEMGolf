@@ -1,0 +1,92 @@
+// The mansion's evening: the light going as you walk from the gates to the door.
+import type { SkyLook } from "../timeOfDay";
+import type { HoleDef } from "../holes/types";
+
+export interface HauntLook extends SkyLook {
+  /** Distance the haze starts and swallows everything. */
+  fogNear: number;
+  fogFar: number;
+  /** The colour of the lowest band of sky, behind the house. */
+  glow: string;
+  stars: number;
+  /** Hours on the tower clock. */
+  hour: number;
+  /** Colour and thickness of the ground mist. */
+  mist: string;
+  mistiness: number;
+  /** Seconds between flickers of far-off lightning (0 = none). */
+  lightning: number;
+}
+
+const BASE = { time: "sunset" as const, windowsLit: true, cloudGlow: "#2c2a55" };
+
+const LOOKS: HauntLook[] = [
+  // 1: eight o'clock. The sun's just gone down behind the house.
+  {
+    ...BASE,
+    top: "#2a2560",
+    horizon: "#8a5a9c",
+    glow: "#ff9d6e",
+    fog: "#7a5c94",
+    fogNear: 34,
+    fogFar: 150,
+    hemiSky: "#c3b4ff",
+    hemiGround: "#4c4a6a",
+    hemiIntensity: 1.15,
+    sun: "#ffc6a8",
+    sunIntensity: 1.5,
+    sunOffset: [-19, 17, -13],
+    cloud: "#6a4a86",
+    stars: 0.35,
+    hour: 8,
+    mist: "#c5a9d8",
+    mistiness: 0.35,
+    lightning: 0,
+  },
+  // 2: half past. The moon's up and the mist has come in off the graves.
+  {
+    ...BASE,
+    top: "#141a48",
+    horizon: "#44508f",
+    glow: "#8d6aa6",
+    fog: "#414f86",
+    fogNear: 26,
+    fogFar: 120,
+    hemiSky: "#a5bcff",
+    hemiGround: "#3a4a5c",
+    hemiIntensity: 1.1,
+    sun: "#cfe0ff",
+    sunIntensity: 1.6,
+    sunOffset: [-15, 19, -13],
+    cloud: "#38407a",
+    stars: 0.8,
+    hour: 8.5,
+    mist: "#b4d4e6",
+    mistiness: 0.8,
+    lightning: 0,
+  },
+  // 3: nine. Black dark, a storm walking about on the hills, and the lamps lit on the porch.
+  {
+    ...BASE,
+    top: "#0e1236",
+    horizon: "#2f3a72",
+    glow: "#4a4a86",
+    fog: "#2c3768",
+    fogNear: 24,
+    fogFar: 110,
+    hemiSky: "#aab6f5",
+    hemiGround: "#584352",
+    hemiIntensity: 1.05,
+    sun: "#d9e2ff",
+    sunIntensity: 1.35,
+    sunOffset: [-15, 22, 12],
+    cloud: "#262c5c",
+    stars: 0.5,
+    hour: 9,
+    mist: "#9db4dc",
+    mistiness: 0.5,
+    lightning: 13,
+  },
+];
+
+export const hauntLook = (hole: HoleDef): HauntLook => LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

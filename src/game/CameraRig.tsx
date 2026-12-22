@@ -23,7 +23,7 @@ function holeBounds(hole: HoleDef) {
       const [x, y, z] = p.center;
       box.expandByPoint(new THREE.Vector3(x - p.size[0] / 2, y, z - p.size[1] / 2));
       box.expandByPoint(new THREE.Vector3(x + p.size[0] / 2, y, z + p.size[1] / 2));
-    } else if (p.kind === "strip") {
+    } else if (p.kind === "strip" || p.kind === "stairs") {
       box.expandByPoint(new THREE.Vector3(...p.from));
       box.expandByPoint(new THREE.Vector3(...p.to));
     } else if (p.kind === "path") {
@@ -86,7 +86,7 @@ function offsetLook(dx: number, dz: number, turnId: number, player: number) {
 const FLY_HIGH = { height: 9.5, back: 6 };
 const FLY_LOW = { height: 3.2, back: 5 };
 const FLY_AHEAD = 1.5;
-const flyHeight = (hole: HoleDef) => (hole.course === "pub" && !hole.outdoors ? FLY_LOW : FLY_HIGH);
+const flyHeight = (hole: HoleDef) => ((hole.course === "pub" && !hole.outdoors) || hole.setting === "manor" ? FLY_LOW : FLY_HIGH);
 /** Its pace: a moment to get going, then this many m/s on average. */
 const FLY_SPEED = 5;
 const FLY_START = 1.2;
@@ -124,6 +124,7 @@ function flyPose(r: FlyRoute, h: { height: number; back: number }, s: number, ca
 
 /** The point the flyover is over right now (or null): SeeThrough fades whatever stands between it and the camera. */
 let flyFocus: THREE.Vector3 | null = null;
+export const flyoverFocus = () => flyFocus;
 
 /**
  * Following a rolling ball. It swings round behind the ball's direction of travel
@@ -342,11 +343,12 @@ export default function CameraRig() {
     let sh = shot.current;
 
     // --- What's happening? ---
-    const riding = !!rt.tube || !!rt.pour || ballInCart(g.current);
+    const hauntArc = rt.haunt?.script.legs[rt.haunt.leg]?.arc;
+    const riding = !!rt.tube || (!!rt.haunt && !hauntArc) || !!rt.pour || ballInCart(g.current);
     const ground = courseBelow(hole, ballPos.x, ballPos.z, ballPos.y + 0.05);
     if (ground !== null && ballPos.y - BALL_RADIUS - ground < SHOTS.jumpUp) fo.ground = ground;
     const up = ballPos.y - BALL_RADIUS - (ground ?? fo.ground);
-    const flying = (rt.cannon && rt.cannon.t >= 0) || (!riding && fo.t > 0.1 && up > SHOTS.jumpUp);
+    const flying = (rt.cannon && rt.cannon.t >= 0) || !!hauntArc || (!riding && fo.t > 0.1 && up > SHOTS.jumpUp);
     const cx = hole.cup[0] - ballPos.x;
     const cz = hole.cup[2] - ballPos.z;
     const cupD = Math.hypot(cx, cz);

@@ -34,6 +34,7 @@ function wake(p: number, air = 0) {
   rt.cannon = undefined;
   rt.pour = undefined;
   rt.chute = undefined;
+  rt.haunt = undefined;
   clearImpact(rt);
 }
 
@@ -101,6 +102,7 @@ export function sendToTee(p: number, tee: Vec3) {
   rt.cannon = undefined;
   rt.pour = undefined;
   rt.chute = undefined;
+  rt.haunt = undefined;
 }
 
 export function applySwap(me: number, target: number) {
@@ -110,8 +112,8 @@ export function applySwap(me: number, target: number) {
   const pa = a.translation();
   const pb = b.translation();
   const s = useGame.getState();
-  runtime(me).cannon = runtime(me).pour = undefined;
-  runtime(target).cannon = runtime(target).pour = undefined;
+  runtime(me).cannon = runtime(me).pour = runtime(me).haunt = undefined;
+  runtime(target).cannon = runtime(target).pour = runtime(target).haunt = undefined;
   a.setTranslation({ x: pb.x, y: pb.y + 0.02, z: pb.z }, true);
   b.setTranslation({ x: pa.x, y: pa.y + 0.02, z: pa.z }, true);
   for (const x of [a, b]) {
@@ -125,7 +127,7 @@ export function applySwap(me: number, target: number) {
 export function applyRewind(me: number, pos: Vec3) {
   const a = body(me);
   if (!a) return;
-  runtime(me).cannon = runtime(me).pour = undefined;
+  runtime(me).cannon = runtime(me).pour = runtime(me).haunt = undefined;
   a.setTranslation({ x: pos[0], y: pos[1] + BALL_RADIUS + 0.02, z: pos[2] }, true);
   a.setLinvel({ x: 0, y: 0, z: 0 }, true);
   a.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -201,7 +203,7 @@ export function stepTrails(dt: number) {
     for (const kind of ["fire", "glue"] as TrailKind[]) {
       const key = `${p}:${kind}`;
       const b = body(p);
-      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour || rt.chute) {
+      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour || rt.chute || rt.haunt) {
         lastDrop.delete(key);
         continue;
       }
@@ -246,7 +248,7 @@ export function stepTrails(dt: number) {
   // Anyone touching someone else's trail?
   for (const [p, rt] of gameRefs.balls) {
     const b = body(p);
-    if (!b || g.balls[p]?.holed || g.effects[p]?.shield || rt.cannon || rt.pour || rt.chute) continue;
+    if (!b || g.balls[p]?.holed || g.effects[p]?.shield || rt.cannon || rt.pour || rt.chute || rt.haunt) continue;
     const cool = (fireCooldown.get(p) ?? 0) - dt;
     fireCooldown.set(p, cool);
     const t = b.translation();

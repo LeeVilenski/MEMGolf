@@ -28,6 +28,8 @@ import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
+import { hauntScript } from "./haunted/rules";
+import { hauntFx } from "./haunted/fx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -88,6 +90,49 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     clearImpact(rt);
   }
+}
+
+/** Carried off by something in the mansion: through its script a leg at a time. Returns where that ends, once it does. */
+function rideHaunt(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: HoleDef, radius: number, dt: number) {
+  const h = rt.haunt!;
+  const leg = h.script.legs[h.leg];
+  if (leg && h.t === 0) {
+    if (leg.toast) useGame.getState().showToast(leg.toast);
+    if (leg.sound) play(leg.sound);
+    if (leg.shake) addShake(leg.shake);
+    if (leg.arc) buzz([30, 20, 40]);
+  }
+  if (leg) {
+    h.t += dt;
+    const at = (k: number) => ({
+      x: h.from.x + (leg.to[0] - h.from.x) * k,
+      y: h.from.y + (leg.to[1] - h.from.y) * k + (leg.arc ?? 0) * 4 * k * (1 - k),
+      z: h.from.z + (leg.to[2] - h.from.z) * k,
+    });
+    const u = Math.min(1, h.t / leg.dur);
+    const p = at(u);
+    const q = at(Math.min(1, u + 0.01));
+    const k = 1 / (0.01 * leg.dur);
+    b.setTranslation(p, true);
+    b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
+    if (u < 1) return null;
+    h.leg++;
+    h.t = 0;
+    h.from = p;
+    if (h.leg < h.script.legs.length) return null;
+  }
+  rt.haunt = undefined;
+  clearImpact(rt);
+  const end = h.script.end;
+  if (end === "cup") {
+    b.setTranslation({ x: hole.cup[0], y: hole.cup[1] - radius * 1.2, z: hole.cup[2] }, true);
+    b.setLinvel({ x: 0, y: -1.5, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  } else if (end !== "tee") {
+    b.setLinvel({ x: end[0], y: 0, z: end[1] }, true);
+    b.setAngvel({ x: end[1] / radius, y: 0, z: -end[0] / radius }, true);
+  }
+  return end;
 }
 
 /** Rolling down the ball return inside a table: along the chute's line, then out of the end. */
@@ -275,6 +320,7 @@ export default function Ball({ player }: { player: number }) {
     rt.pour = undefined;
     rt.chute = undefined;
     rt.tube = undefined;
+    rt.haunt = undefined;
     holedAt.current = null;
     // (Carrying on with a saved round: back where it lay.)
     const back = useGame.getState().putBack?.[player];
@@ -411,6 +457,7 @@ export default function Ball({ player }: { player: number }) {
       rt.pour = undefined;
       rt.chute = undefined;
       rt.tube = undefined;
+    rt.haunt = undefined;
       clearImpact(rt);
     };
 
@@ -437,6 +484,18 @@ export default function Ball({ player }: { player: number }) {
       } else if (ride === "out") {
         g.showToast("🍺 Out of the bulb!");
         play("whoosh", 0.7);
+      }
+      return;
+    }
+    if (rt.haunt) {
+      const end = rideHaunt(b, rt, hole, radius, delta);
+      rt.rollTime = Math.min(rt.rollTime, 0.1);
+      rt.restTimer = 0;
+      if (end === "tee") {
+        // Back where you started, but nothing to pay: the putt itself was the price.
+        placeAt(b, hole.tee, radius);
+        rt.moving = false;
+        g.setRest(player, hole.tee);
       }
       return;
     }
@@ -469,6 +528,7 @@ export default function Ball({ player }: { player: number }) {
         nearBall,
         onWall,
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
+        gravesShut: (g.balls[player]?.strokes ?? 0) > 1,
         charged: !!g.effects[player]?.charged,
         ghost: !!g.effects[player]?.ghost,
         burnt: gameRefs.websBurnt,
@@ -476,6 +536,14 @@ export default function Ball({ player }: { player: number }) {
       },
       delta,
     );
+    if (event === "dug" || event === "handed" || event === "shoved" || event === "rung" || event === "spat" || event === "grumbled") {
+      const t = b.translation();
+      hauntFx.event = event;
+      hauntFx.at = gameRefs.physTime;
+      hauntFx.from = [t.x, t.y, t.z];
+      rt.haunt = { script: hauntScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
     if (event === "washed") {
       play("splash");
       buzz(30);

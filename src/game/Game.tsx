@@ -31,6 +31,8 @@ import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
+import Estate from "./haunted/Estate";
+import { hauntLook } from "./haunted/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
 
@@ -85,9 +87,9 @@ function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
  * Thick fog rolls in around a fogged player's ball: the course a few steps
  * away disappears, so they have to remember the line.
  */
-function SceneFog({ colour, indoor = false }: { colour: string; indoor?: boolean }) {
+function SceneFog({ colour, indoor = false, near, far }: { colour: string; indoor?: boolean; near?: number; far?: number }) {
   const scene = useThree((s) => s.scene);
-  const open = useMemo(() => ({ near: indoor ? 45 : 70, far: indoor ? 190 : 220, colour: new THREE.Color(colour) }), [colour, indoor]);
+  const open = useMemo(() => ({ near: near ?? (indoor ? 45 : 70), far: far ?? (indoor ? 190 : 220), colour: new THREE.Color(colour) }), [colour, indoor, near, far]);
   // Underground: the dark closes in a little way off.
   const mine = useMemo(() => ({ near: 14, far: 48, colour: new THREE.Color(MINE_DARK) }), []);
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
@@ -177,7 +179,8 @@ export default function Game() {
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
   const pub = hole.course === "pub";
-  const sky: SkyLook = pub ? pubLook(hole.number) : skyLook(hole.number);
+  const haunted = hole.course === "haunted" ? hauntLook(hole) : null;
+  const sky: SkyLook = haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
   useEffect(() => setPlace(sceneFor(hole)), [hole]);
@@ -208,13 +211,14 @@ export default function Game() {
       >
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
         <fog attach="fog" args={[sky.fog, 70, 220]} />
-        <SceneFog colour={sky.fog} indoor={pub} />
-        {!mine && !pub && <SkyDome top={sky.top} horizon={sky.horizon} />}
-        {!mine && !pub && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        <SceneFog colour={sky.fog} indoor={pub} near={haunted?.fogNear} far={haunted?.fogFar} />
+        {!mine && !pub && !haunted && <SkyDome top={sky.top} horizon={sky.horizon} />}
+        {!mine && !pub && !haunted && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
-          key={mine ? "mine" : sky.time}
+          key={mine ? "mine" : haunted ? `sun-${hole.id}` : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
         />
         <SunLight dim={mine} look={sky} />

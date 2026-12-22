@@ -2,15 +2,17 @@
 import type { HoleDef } from "./types";
 import { WILD_WEST } from "./wildWest";
 import { PUB } from "./pub";
+import { HAUNTED } from "./haunted";
 
-export type CourseId = "wild-west" | "pub";
+export type CourseId = "wild-west" | "pub" | "haunted";
 
 export const COURSES: Record<CourseId, { name: string; holes: HoleDef[] }> = {
   "wild-west": { name: "Wild West", holes: WILD_WEST },
   pub: { name: "The Pub", holes: PUB },
+  haunted: { name: "Haunted Mansion", holes: HAUNTED },
 };
 
-export const COURSE_ORDER: CourseId[] = ["wild-west", "pub"];
+export const COURSE_ORDER: CourseId[] = ["wild-west", "pub", "haunted"];
 
 export const isCourseId = (s: string | null | undefined): s is CourseId => !!s && Object.prototype.hasOwnProperty.call(COURSES, s);
 

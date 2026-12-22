@@ -42,8 +42,8 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       x2 = Math.max(x2, p.center[0] + p.size[0] / 2);
       z1 = Math.min(z1, p.center[2] - p.size[1] / 2);
       z2 = Math.max(z2, p.center[2] + p.size[1] / 2);
-    } else if (p.kind === "strip" || p.kind === "path") {
-      for (const q of p.kind === "strip" ? [p.from, p.to] : p.points) {
+    } else if (p.kind === "strip" || p.kind === "path" || p.kind === "stairs") {
+      for (const q of p.kind !== "path" ? [p.from, p.to] : p.points) {
         x1 = Math.min(x1, q[0] - 1);
         x2 = Math.max(x2, q[0] + 1);
         z1 = Math.min(z1, q[2] - 1);
@@ -72,7 +72,7 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       let ok = false;
       let plankCell = false;
       for (const p of hole.pieces) {
-        if (p.kind === "floor") {
+        if (p.kind === "floor" || p.kind === "stairs") {
           if (surfaceOf(p, x, z) !== null) ok = true;
         } else if (p.kind === "strip") {
           if (segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {

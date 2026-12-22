@@ -5,12 +5,13 @@
 // One unit is roughly one "minigolf foot"; the ball has radius BALL_RADIUS.
 
 import type { PubPiece } from "./pubTypes";
+import type { HauntedPiece } from "./hauntedTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "space-station";
+export type Theme = "wild-west" | "pub" | "haunted";
 
 /** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
 export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
@@ -26,6 +27,9 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
 /** "bar": polished mahogany (a touch quicker than felt); "driptray": a steel grille; "towel": a bar towel (slow). */
 export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel" | "lawn";
 
+/** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) and "hall" (a red patterned carpet). They all roll like felt. */
+export type HauntedSurface = "drive" | "moss" | "porch" | "hall";
+
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
   kind: "floor";
@@ -36,7 +40,7 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface;
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface;
   /**
    * Rolling resistance relative to felt (1 = felt). A pool table's cloth is
    * quicker than felt (about 0.75), a snooker table's a touch slower.
@@ -58,6 +62,8 @@ export interface FloorPiece {
   thickness?: number;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
+  /** Outlines left undrawn, though a ball still rolls over them (an open grave: the hands are quicker than gravity). */
+  cuts?: Vec2[][];
   /** Collision only: something else (a shared snooker table) draws the surface. The cup is still drawn. */
   invisible?: boolean;
 }
@@ -100,7 +106,7 @@ export interface StripPiece {
   to: Vec3;
   width: number;
   /** "brass" (a polished foot rail), "board" (a breadboard) and "stick" (a walking stick) stand on nothing: no legs. "hidden": collision only (something else, like a ladle, is drawn there). */
-  style?: "felt" | "plank" | "rail" | "brass" | "board" | "stick" | "hidden";
+  style?: "felt" | "plank" | "rail" | "brass" | "board" | "stick" | "hidden" | "runner";
   /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
@@ -196,7 +202,7 @@ export interface DoorPiece {
   period: number;
   phase?: number;
   height?: number;
-  style?: "batwing" | "vault" | "ranch";
+  style?: "batwing" | "vault" | "ranch" | "iron";
 }
 
 /** Western building used as scenery or as a set piece (no collision: give it walls). */
@@ -233,7 +239,8 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony";
+/** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
@@ -531,7 +538,8 @@ export type Piece =
   | WindPiece
   | KickHorsePiece
   | DecorPiece
-  | PubPiece;
+  | PubPiece
+  | HauntedPiece;
 
 export interface HoleDef {
   id: string;
@@ -554,8 +562,8 @@ export interface HoleDef {
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */
   noScenery?: boolean;
-  /** Surroundings: open desert (default) or an open-pit mine. */
-  setting?: "desert" | "mine";
+  /** Surroundings: open desert (default), an open-pit mine, or a dark room of the mansion. */
+  setting?: "desert" | "mine" | "manor";
   /** Short description of the risky hole-in-one shortcut (for the README / designers; never shown in game). */
   shortcutHint?: string;
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */

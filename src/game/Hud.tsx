@@ -20,7 +20,7 @@ const TURN_BANNER_MS = 750;
 const COURSE_NAMES = {
   "wild-west": "Wild West",
   pub: "The Pub",
-  "space-station": "Space Station",
+  haunted: "Haunted Mansion",
 } as const;
 
 /** Polar point on the dial. Angles in degrees, 0 = up, clockwise. */

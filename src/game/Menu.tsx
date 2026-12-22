@@ -512,7 +512,7 @@ export default function Menu() {
                     }
                   }}
                 >
-                  <span className="mcourse-ic">{id === "pub" ? "🍺" : "🌵"}</span>
+                  <span className="mcourse-ic">{id === "pub" ? "🍺" : id === "haunted" ? "👻" : "🌵"}</span>
                   {COURSES[id].name}
                 </button>
               ))}

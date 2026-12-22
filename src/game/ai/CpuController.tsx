@@ -67,6 +67,7 @@ export default function CpuController() {
         time0: gameRefs.physTime,
         burnt: [...gameRefs.websBurnt],
         ghost: !!g.effects[g.current]?.ghost,
+        gravesShut: (g.balls[g.current]?.strokes ?? 0) > 0,
         crates: [],
         trace,
         events,
@@ -82,7 +83,7 @@ export default function CpuController() {
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
       const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
-      const extras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], burnt: [...gameRefs.websBurnt], from };
+      const extras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], burnt: [...gameRefs.websBurnt], from, gravesShut: Math.hypot(from[0] - hole.tee[0], from[2] - hole.tee[2]) > 0.5 };
       const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, "hard", kin, 0, extras);
       const end = performance.now() + ms;
       while (performance.now() < end && p.best()?.outcome !== "holed" && !p.step(1));
@@ -194,7 +195,7 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
-            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost },
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0 },
           );
         }
         const done = s.planner.step(7);

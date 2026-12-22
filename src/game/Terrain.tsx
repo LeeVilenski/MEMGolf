@@ -18,6 +18,7 @@ import type { FloorPiece } from "./holes/types";
 import { CUP_RADIUS } from "./constants";
 import type { Neighbour } from "./neighbours";
 import { flagstoneTexture, oakTexture, pubFloorTexture } from "./pub/textures";
+import { ebonyTexture, wildGrassTexture } from "./haunted/textures";
 import { roughTexture } from "./pub/gardenTextures";
 
 /**
@@ -40,6 +41,7 @@ function sunkenHoles(hole: HoleDef): Vec2[][] {
     if (!floors.some((f) => bunkerOnFloor(p, f, hole.cup))) continue;
     out.push(bunkerRim({ ...p, radii: [p.radii[0] + 0.03, p.radii[1] + 0.03] }));
   }
+  for (const f of floors) for (const c of f.cuts ?? []) out.push(c);
   return out;
 }
 
@@ -185,6 +187,8 @@ function CanyonFoot({ pits }: { pits: Vec2[][] }) {
 export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?: Neighbour[] }) {
   const ground = hasGround(hole);
   const pub = hole.course === "pub";
+  const haunted = hole.course === "haunted";
+  const indoors = hole.setting === "manor";
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
   const extra = useMemo(() => {
@@ -233,6 +237,12 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
       return { sand, bed, rock };
     }
+    if (haunted) {
+      const grass = new THREE.MeshToonMaterial({ map: repeated(wildGrassTexture(), 1 / 4, 1 / 4), gradientMap: gm });
+      vary(grass);
+      const earth = new THREE.MeshToonMaterial({ color: "#3a2e34", gradientMap: gm, side: THREE.DoubleSide });
+      return { sand: indoors ? new THREE.MeshToonMaterial({ map: repeated(ebonyTexture(), 1 / 4, 1), color: "#8a7a90", gradientMap: gm }) : grass, bed: earth, rock: earth };
+    }
     const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 16, 1 / 16), gradientMap: gm });
     vary(sand);
     const bed = new THREE.MeshToonMaterial({ map: repeated(canyonTexture(), SIZE / 8, SIZE / 8), gradientMap: gm });
@@ -244,7 +254,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     rock.polygonOffsetFactor = 2;
     rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
-  }, [pub, outdoors]);
+  }, [pub, outdoors, haunted, indoors]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {
