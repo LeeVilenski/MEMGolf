@@ -100,6 +100,8 @@ interface GameState {
   overview: boolean;
   /** Showing a new hole from above, along its route from the tee to the cup; play waits until it ends (or is skipped). */
   flyover: boolean;
+  /** Slow motion (a ball heading into the cup at speed): the physics runs at SLOW_MO speed. */
+  slowMo: boolean;
   showScorecard: boolean;
   /** Short-lived message, e.g. "Out of bounds +1". `id` changes to retrigger. */
   toast: { id: number; text: string } | null;
@@ -142,6 +144,7 @@ interface GameState {
   playFlyover: () => void;
   /** The flyover is over (finished or skipped). */
   endFlyover: () => void;
+  setSlowMo: (on: boolean) => void;
   setScorecard: (open: boolean) => void;
   /** The current player putts. */
   shotTaken: () => void;
@@ -238,6 +241,7 @@ export const useGame = create<GameState>((set, get) => {
       toast: null,
       overview: false,
       flyover: flyover && flyoversOn(),
+      slowMo: false,
       showScorecard: false,
       lastHoled: null,
       resetId: resetId + 1,
@@ -267,6 +271,7 @@ export const useGame = create<GameState>((set, get) => {
     power: 0,
     overview: false,
     flyover: false,
+    slowMo: false,
     showScorecard: false,
     toast: null,
     resetId: 0,
@@ -296,7 +301,7 @@ export const useGame = create<GameState>((set, get) => {
       set(holeStart(first, players.map((_, i) => i), get().resetId));
     },
 
-    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, flyover: false, replaying: false }),
+    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, flyover: false, slowMo: false, replaying: false }),
 
     setCourse: (id) => {
       const s = get();
@@ -319,6 +324,9 @@ export const useGame = create<GameState>((set, get) => {
     toggleOverview: () => set((s) => ({ overview: !s.overview })),
     playFlyover: () => set({ flyover: true, overview: false }),
     endFlyover: () => set({ flyover: false }),
+    setSlowMo: (on) => {
+      if (get().slowMo !== on) set({ slowMo: on });
+    },
     setScorecard: (showScorecard) => set({ showScorecard }),
 
     shotTaken: () =>

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame, type Phase } from "./store";
-import { gameRefs } from "./refs";
+import { ballInCart, gameRefs } from "./refs";
+import { courseBelow } from "./ballRules";
+import { BALL_RADIUS, CUP_RADIUS } from "./constants";
 import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
 import { shake } from "./sfx";
@@ -148,6 +150,40 @@ const FOLLOW = {
   cupSpeed: 4.5,
 };
 
+/**
+ * Special shots while the ball rolls. A jump or a launch (a kicker, a jump pad,
+ * the giant gun, a powder keg, a horse's kick) is watched side-on; a ride (a
+ * minecart, the barmaid's tray, the yard of ale) from high up behind; and a ball
+ * heading into the cup at speed in slow motion, from down low beside the cup.
+ */
+const SHOTS = {
+  /** Off the ground by this much (m) counts as a jump; back down to this, landed. */
+  jumpUp: 0.35,
+  jumpDown: 0.12,
+  /** How long after landing (s) the side-on view holds. */
+  jumpHold: 0.45,
+  /** Side-on: this far out to the side, plus this much per m/s, up to this (m). */
+  jumpSide: 3.2,
+  jumpSidePerSpeed: 0.45,
+  jumpSideMax: 8,
+  /** Rides: this far behind and this high above the ball (m), held this long (s) after. */
+  rideBack: 6,
+  rideUp: 4.2,
+  rideHold: 0.7,
+  /** Into the cup: no slower than this (m/s), from as far as it rolls in this long (s), between these (m). */
+  cupSpeed: 0.7,
+  cupLead: 0.28,
+  cupFrom: [0.35, 1.1] as const,
+  /** The longest it stays in slow motion (s, real time), and how long the close-up holds after. */
+  slowFor: 1.9,
+  cupHold: 1,
+};
+
+type Shot =
+  | { kind: "jump"; dx: number; dz: number; side: number; t: number; landed: number }
+  | { kind: "ride"; t: number; off: number }
+  | { kind: "cup"; dx: number; dz: number; side: number; t: number; slow: boolean; closest: number; after: number; holed: number };
+
 /** The angle from a to b, the short way round (rad). */
 const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -245,7 +281,9 @@ export default function CameraRig() {
    * player's own zoom, which the speed pull-back is added to), and how much the
    * cup framing has taken over (0–1).
    */
-  const follow = useRef({ turn: -1, seen: 0, t: 0, prev: new THREE.Vector3(), vel: new THREE.Vector3(), dist: 0, height: 0, cup: 0 });
+  const follow = useRef({ turn: -1, seen: 0, t: 0, prev: new THREE.Vector3(), vel: new THREE.Vector3(), dist: 0, height: 0, cup: 0, ground: 0 });
+  /** The special shot playing, if any (see SHOTS). */
+  const shot = useRef<Shot | null>(null);
   const scene = useThree((s) => s.scene);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const plan = useRef<{ key: string; pose: number }>({ key: "", pose: 0 });
@@ -258,6 +296,108 @@ export default function CameraRig() {
     raycaster.near = 0.25;
     raycaster.far = len + 0.3;
     return raycaster.intersectObjects(scene.children, true).some((h) => solid(h.object));
+  };
+
+  /**
+   * Plays a special shot (see SHOTS) if the ball is jumping, riding or heading
+   * into the cup: moves the camera and returns true, or returns false to leave
+   * it to the ordinary follow.
+   */
+  const specialShot = (g: ReturnType<typeof useGame.getState>, fo: typeof follow.current, speed: number, dt: number, off: THREE.Vector3) => {
+    const rt = gameRefs.balls.get(g.current);
+    if (!rt || !controls) return false;
+    const vx = speed > 1e-3 ? fo.vel.x / speed : 0;
+    const vz = speed > 1e-3 ? fo.vel.z / speed : 0;
+    // Which side of the ball's line the camera's on now (+1 left, -1 right), to stay on that side.
+    const sideNow = (dx: number, dz: number) => (off.x * -dz + off.z * dx >= 0 ? 1 : -1);
+    let sh = shot.current;
+
+    // --- What's happening? ---
+    const riding = !!rt.tube || !!rt.pour || ballInCart(g.current);
+    const ground = courseBelow(hole, ballPos.x, ballPos.z, ballPos.y + 0.05);
+    if (ground !== null && ballPos.y - BALL_RADIUS - ground < SHOTS.jumpUp) fo.ground = ground;
+    const up = ballPos.y - BALL_RADIUS - (ground ?? fo.ground);
+    const flying = (rt.cannon && rt.cannon.t >= 0) || (!riding && fo.t > 0.1 && up > SHOTS.jumpUp);
+    const cx = hole.cup[0] - ballPos.x;
+    const cz = hole.cup[2] - ballPos.z;
+    const cupD = Math.hypot(cx, cz);
+
+    if (riding && sh?.kind !== "ride") {
+      sh = shot.current = { kind: "ride", t: 0, off: 0 };
+    } else if (flying && sh?.kind !== "jump" && sh?.kind !== "ride") {
+      const dx = speed > 0.3 ? vx : -off.x / (Math.hypot(off.x, off.z) || 1);
+      const dz = speed > 0.3 ? vz : -off.z / (Math.hypot(off.x, off.z) || 1);
+      sh = shot.current = { kind: "jump", dx, dz, side: sideNow(dx, dz), t: 0, landed: 0 };
+      // The side with a clear view of the ball.
+      goalCam.set(ballPos.x - dz * sh.side * SHOTS.jumpSide, ballPos.y + 1, ballPos.z + dx * sh.side * SHOTS.jumpSide);
+      if (blocked(ballPos, goalCam)) sh.side = -sh.side;
+    } else if (!sh && speed > SHOTS.cupSpeed && Math.abs(hole.cup[1] - ballPos.y) < 0.25) {
+      // Heading for the cup: close, coming in, and its line passes over the hole.
+      const toward = (vx * cx + vz * cz) / (cupD || 1);
+      const miss = Math.abs(vx * cz - vz * cx);
+      const from = Math.min(SHOTS.cupFrom[1], Math.max(SHOTS.cupFrom[0], speed * SHOTS.cupLead));
+      if (cupD < from && cupD > CUP_RADIUS && toward > 0.6 && miss < CUP_RADIUS + BALL_RADIUS) {
+        sh = shot.current = { kind: "cup", dx: vx, dz: vz, side: sideNow(vx, vz), t: 0, slow: true, closest: cupD, after: 0, holed: 0 };
+        const cup = new THREE.Vector3(hole.cup[0], hole.cup[1] + 0.1, hole.cup[2]);
+        goalCam.set(cup.x - vz * sh.side * 1, cup.y + 0.25, cup.z + vx * sh.side * 1);
+        if (blocked(cup, goalCam)) sh.side = -sh.side;
+        g.setSlowMo(true);
+      }
+    }
+    if (!sh) return false;
+    sh.t += dt;
+
+    // --- Is it over? ---
+    if (sh.kind === "ride") {
+      sh.off = riding ? 0 : sh.off + dt;
+      if (sh.off > SHOTS.rideHold) sh = shot.current = null;
+    } else if (sh.kind === "jump") {
+      sh.landed = flying || up > SHOTS.jumpDown ? 0 : sh.landed + dt;
+      if (sh.landed > SHOTS.jumpHold || sh.t > 6) sh = shot.current = null;
+    } else {
+      // Once it's dropped it's parked out of sight: stay on the cup, and back to full speed after a moment.
+      const holed = !!g.balls[g.current]?.holed;
+      if (holed) sh.holed += dt;
+      else sh.closest = Math.min(sh.closest, cupD);
+      if (sh.slow && (sh.holed > 0.35 || sh.t > SHOTS.slowFor || (!holed && cupD > CUP_RADIUS + 0.3 && sh.closest < cupD - 0.1) || (!holed && speed < 0.05))) {
+        sh.slow = false;
+        g.setSlowMo(false);
+        // Over the hole and out again: a lip-out.
+        if (sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 && !holed) g.showToast("😱 Lipped out!");
+      }
+      if (!sh.slow) {
+        sh.after += dt;
+        if (sh.after > SHOTS.cupHold) sh = shot.current = null;
+      }
+    }
+    if (!sh || handsOn()) return false;
+
+    // --- Where to look from ---
+    let rate = 4;
+    if (sh.kind === "ride") {
+      // High up behind, swinging round behind the way it's going.
+      let yaw = Math.atan2(off.x, off.z);
+      if (speed > 0.3) yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * 1.4));
+      goalTarget.set(ballPos.x + vx * 1.5, ballPos.y, ballPos.z + vz * 1.5);
+      goalCam.set(ballPos.x + Math.sin(yaw) * SHOTS.rideBack, ballPos.y + SHOTS.rideUp, ballPos.z + Math.cos(yaw) * SHOTS.rideBack);
+      rate = 2.5;
+    } else if (sh.kind === "jump") {
+      // Side-on to the line it took off along, far enough out to see the arc.
+      const v3 = Math.hypot(fo.vel.x, fo.vel.y, fo.vel.z);
+      const d = Math.min(SHOTS.jumpSideMax, SHOTS.jumpSide + v3 * SHOTS.jumpSidePerSpeed);
+      goalTarget.set(ballPos.x + sh.dx * 0.8, ballPos.y, ballPos.z + sh.dz * 0.8);
+      goalCam.set(goalTarget.x - sh.dz * sh.side * d - sh.dx * d * 0.25, ballPos.y + 0.8 + d * 0.15, goalTarget.z + sh.dx * sh.side * d - sh.dz * d * 0.25);
+    } else {
+      // Low beside the cup, square on to the ball's line; then on to the ball as it rolls away.
+      const k = sh.slow || sh.holed > 0 ? 0 : Math.min(1, sh.after / 0.6);
+      goalTarget.set(hole.cup[0] + (ballPos.x - hole.cup[0]) * k, hole.cup[1] + 0.05, hole.cup[2] + (ballPos.z - hole.cup[2]) * k);
+      goalCam.set(hole.cup[0] - sh.dz * sh.side * 1 - sh.dx * 0.25, hole.cup[1] + 0.32, hole.cup[2] + sh.dx * sh.side * 1 - sh.dz * 0.25);
+      rate = 6;
+    }
+    const k = 1 - Math.exp(-dt * rate);
+    controls.target.lerp(goalTarget, k);
+    camera.position.lerp(goalCam, k);
+    return true;
   };
 
   // Testing aid: ?freecam=x,y,z,tx,ty,tz pins the camera (and window.__freecam, the same six numbers and optionally a field of view, moves it).
@@ -511,6 +651,8 @@ export default function CameraRig() {
         fo.dist = Math.max(2.5, Math.hypot(off.x, off.z));
         fo.height = Math.max(1.2, off.y);
         fo.cup = 0;
+        fo.ground = ballPos.y - BALL_RADIUS;
+        shot.current = null;
       }
       fo.seen = now;
       fo.t += dt;
@@ -520,7 +662,9 @@ export default function CameraRig() {
       fo.prev.copy(ballPos);
       if (dt > 0 && step.length() < 2) fo.vel.lerp(step.divideScalar(dt), 1 - Math.exp(-dt * 6));
       const speed = Math.hypot(fo.vel.x, fo.vel.z);
+      const taken = specialShot(g, fo, speed, dt, off);
 
+      if (!taken) {
       // Near the cup and slowing: frame the ball and the cup together.
       const cx = hole.cup[0] - ballPos.x;
       const cz = hole.cup[2] - ballPos.z;
@@ -559,7 +703,15 @@ export default function CameraRig() {
         off.set(Math.sin(yaw) * dist, up, Math.cos(yaw) * dist);
       }
       camera.position.copy(controls.target).add(off);
-    } else if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
+      }
+    }
+    // Slow motion is only ever for the ball going into the cup.
+    if (g.slowMo && !(g.phase === "rolling" && shot.current?.kind === "cup" && shot.current.slow)) g.setSlowMo(false);
+    if (g.phase !== "rolling") shot.current = null;
+    // Testing aid: which special shot is playing (jump, ride, cup or cup-slow).
+    const sh = shot.current;
+    (window as unknown as { __camShot?: string }).__camShot = sh ? sh.kind + (sh.kind === "cup" && sh.slow ? "-slow" : "") : "";
+    if (g.phase === "ready" || g.phase === "aiming" || g.phase === "swinging") {
       // Lining up a shot: however the player turns the view, it turns about the
       // ball. The point it orbits is kept just ahead of the ball along the line
       // the camera faces, so the ball stays dead centre-bottom and the shot

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Physics } from "@react-three/rapier";
+import { Physics, useRapier } from "@react-three/rapier";
 import Course, { holeBox } from "./Course";
 import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
@@ -19,13 +19,25 @@ import { AimArrow, AimControls } from "./AimControls";
 import { ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
-import { GRAVITY, PHYSICS_STEP } from "./constants";
+import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play } from "./sfx";
 import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
+
+/**
+ * In slow motion the physics' own stepping is paused and this steps it instead,
+ * at SLOW_MO of the time that has passed.
+ */
+function SlowMoStepper() {
+  const { step } = useRapier();
+  useFrame((_, dt) => {
+    if (useGame.getState().slowMo) step(Math.min(dt, 0.1) * SLOW_MO);
+  });
+  return null;
+}
 
 /** Sun that keeps the current hole inside its shadow camera. */
 function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
@@ -147,6 +159,7 @@ function NeighbourHoles({ around }: { around: Neighbour[] }) {
 
 export default function Game() {
   const hole = useGame((s) => s.hole);
+  const slowMo = useGame((s) => s.slowMo);
   const holeIndex = useGame((s) => s.holeIndex);
   const course = useGame((s) => s.course);
   const around = useMemo(() => (course[holeIndex]?.id === hole.id ? neighbourLayout(course, holeIndex) : []), [course, holeIndex, hole]);
@@ -207,7 +220,8 @@ export default function Game() {
         <SfxEvents />
 
         <Suspense fallback={null}>
-          <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate>
+          <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate paused={slowMo}>
+            <SlowMoStepper />
             <Course key={hole.id} hole={hole} around={around} />
             {Array.from({ length: playerCount }, (_, i) => (
               <Ball key={i} player={i} />

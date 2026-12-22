@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGame, type Phase } from "./store";
 import { gameRefs, replayPose, replayState } from "./refs";
-import { BALL_RADIUS } from "./constants";
+import { BALL_RADIUS, SLOW_MO } from "./constants";
 
 const FRAME_GAP = 1 / 30;
 /** Longest shot we keep (seconds), so a ball stuck in a current can't fill memory. */
@@ -44,8 +44,10 @@ export function ReplayRecorder() {
       g.shotRecorded();
       return;
     }
-    r.t += Math.min(dt, 0.1);
-    r.since += Math.min(dt, 0.1);
+    // Game time, not wall time: slow motion plays back at normal speed.
+    const step = Math.min(dt, 0.1) * (g.slowMo ? SLOW_MO : 1);
+    r.t += step;
+    r.since += step;
     if (r.since >= FRAME_GAP && r.t < MAX_LENGTH) {
       r.since = 0;
       snap(r.t);

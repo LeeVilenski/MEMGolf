@@ -5,6 +5,8 @@ export const GRAVITY = -22;
 /** Gravity relative to what the launch speeds (pads, springs, zaps) were first tuned for. */
 export const GRAVITY_SCALE = GRAVITY / -32;
 export const PHYSICS_STEP = 1 / 120;
+/** How fast the game runs in slow motion (a ball heading into the cup at speed). */
+export const SLOW_MO = 0.4;
 
 /** Ball speed (units/s) at 100% power. */
 export const MAX_SHOT_SPEED = 26;
