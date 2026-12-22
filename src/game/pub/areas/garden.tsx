@@ -522,7 +522,7 @@ function SmokingShelter({ at, rotation = 0 }: { at: V3; rotation?: number }) {
         <mesh position={[0, 7.6, 0]} rotation={[-0.15, 0, 0]} material={toon("#6a6e72")} castShadow>
           <boxGeometry args={[7.4, 0.25, 5.2]} />
         </mesh>
-        <mesh position={[0, 3, -2.1]} material={toonMap(oakTexture())}>
+        <mesh position={[0, 3, -2.06]} material={toonMap(oakTexture())}>
           <boxGeometry args={[6.2, 6, 0.2]} />
         </mesh>
         <Regular at={[1, 0, 0]} rotation={-0.4} scale={0.42} coat="#5a3a3a" seed={2} />

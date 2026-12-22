@@ -538,11 +538,13 @@ function canyonLeap(): HoleDef {
         [
           [-1.5, -7],
           [-4, -7],
-          [-4, -2],
-          [-0.55, -2],
+          [-4, -3],
         ],
         { chamfer: CH },
       ),
+      // Square at the near corner: the ridge fills it right out to the walls.
+      ...wall([-4, -3], [-4, -2]),
+      ...wall([-4, -2], [-0.55, -2]),
       ...wall([0.55, -2], [4, -2]),
       ...wall([4, 8], [4, 6]),
       ...wall([4, -1.6], [4, -2]),
@@ -558,7 +560,7 @@ function canyonLeap(): HoleDef {
       // The wagon wheel on the shelf.
       spinner(5.5, 2.3, 1.25, 1.3, 3, 0.6),
       // Bunkers round the flag.
-      sand(-1.9, -4.6, 0.8, 1.2),
+      sand(-1.9, -4.95, 0.8, 1.2),
       sand(2.8, -4.9, 0.8, 1.2),
       cactus(5.5, 7.2, 0, 0.25, 1.0),
       barrel(-3.2, -6.2),

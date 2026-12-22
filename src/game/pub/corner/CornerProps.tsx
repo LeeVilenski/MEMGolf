@@ -446,7 +446,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
       return (
         <group position={at} rotation={[0, rotation, 0]}>
           <mesh position={[0, 4.5, 0]} material={woodDark} receiveShadow>
-            <boxGeometry args={[W, 9, 1]} />
+            <boxGeometry args={[W - 0.04, 9, 1]} />
           </mesh>
           {Array.from({ length: Math.round(W / 5) }, (_, i) => (
             <mesh key={i} position={[-W / 2 + 2.5 + i * 5, 4.5, 0.52]} material={wood}>
@@ -457,16 +457,16 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
             <boxGeometry args={[W, 0.6, 1.4]} />
           </mesh>
           <mesh position={[0, 19.5, -0.2]} material={toon("#e6d3a3")} receiveShadow>
-            <boxGeometry args={[W, 21, 0.6]} />
+            <boxGeometry args={[W - 0.08, 20.9, 0.56]} />
           </mesh>
           {/* timber framing */}
           {Array.from({ length: Math.round(W / 10) + 1 }, (_, i) => (
             <mesh key={`b${i}`} position={[-W / 2 + (i * W) / Math.round(W / 10), 19.5, 0.15]} material={woodDark}>
-              <boxGeometry args={[0.9, 21, 0.5]} />
+              <boxGeometry args={[0.9, 20.9, 0.5]} />
             </mesh>
           ))}
           <mesh position={[0, 29.6, 0.3]} material={woodDark}>
-            <boxGeometry args={[W, 0.8, 1.6]} />
+            <boxGeometry args={[W + 0.04, 0.76, 1.6]} />
           </mesh>
         </group>
       );

@@ -385,7 +385,7 @@ export function Jukebox({ piece }: { piece: JukeboxPiece }) {
         </mesh>
         {/* arched top */}
         <mesh position={[0, h * 0.7, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.woodLight} castShadow>
-          <cylinderGeometry args={[w / 2, w / 2, d, 32, 1, false, -Math.PI / 2, Math.PI]} />
+          <cylinderGeometry args={[w / 2, w / 2, d, 32, 1, false, Math.PI / 2, Math.PI]} />
         </mesh>
         {/* glowing bubble tubes up both sides and round the arch */}
         {[-1, 1].map((s, i) => (

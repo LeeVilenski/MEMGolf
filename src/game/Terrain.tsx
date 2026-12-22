@@ -239,6 +239,10 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
     // The walls' own shading (darker toward the floor) is in their vertices.
     rock.vertexColors = true;
+    // Where a pit runs up against the course, the course's own side shows, not a flicker of both.
+    rock.polygonOffset = true;
+    rock.polygonOffsetFactor = 2;
+    rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
   }, [pub, outdoors]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);

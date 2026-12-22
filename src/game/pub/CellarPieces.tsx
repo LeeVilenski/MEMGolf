@@ -111,8 +111,8 @@ function CleaverLeaf({ w, l, t }: { w: number; l: number; t: number }) {
         <boxGeometry args={[w, t, l]} />
       </mesh>
       {/* bright sharpened edge */}
-      <mesh position={[0, -t / 2, l - 0.03]} material={toon("#f4f7f9")}>
-        <boxGeometry args={[w * 1.001, t * 0.6, 0.06]} />
+      <mesh position={[0, -t / 2, l - 0.02]} material={toon("#f4f7f9")}>
+        <boxGeometry args={[w + 0.012, t * 0.6, 0.06]} />
       </mesh>
       {/* hole near the spine */}
       <mesh position={[w * 0.36, -t / 2, l * 0.2]} rotation={[0, 0, Math.PI / 2]} material={toon("#1d1d1f")}>
