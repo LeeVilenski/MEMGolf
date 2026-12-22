@@ -212,7 +212,8 @@ function upTheMesa(): HoleDef {
   // climbs all the way to the top, coming out pointed just past the cup's edge.
   // Its mouth is narrow, so it takes a true line to get in; then the ball hugs
   // the lip round the bends. Pace decides the rest: too soft and it runs all
-  // the way back down, too hard and it runs on past the cup across the mesa.
+  // the way back down, too hard and it runs on past the cup and
+  // off the crumbled back of the mesa.
   const trail = path(
     [
       [3.9, 0, 9.05],
@@ -230,6 +231,14 @@ function upTheMesa(): HoleDef {
     0.62,
     { lip: 0.1, slick: true, widths: [0.34, 0.34, 0.48, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62] },
   );
+  // The back of the mesa has crumbled away behind the cup, with no wall, right
+  // on the line out of the trail: come out too hard and you're over the cliff.
+  const crumbled: Vec2[] = [
+    [2.1, -12],
+    [1.6, -10.4],
+    [-0.7, -10.4],
+    [-1.6, -12],
+  ];
   return {
     id: "ww-03",
     course,
@@ -252,7 +261,7 @@ function upTheMesa(): HoleDef {
     pieces: [
       floor(-5, 5, 5, 12),
       floor(-5, -1, 5, 2, 0.9),
-      floor(-5, -12, 5, -4, 1.8),
+      polyFloor([[-5, -4], [5, -4], [5, -12], ...crumbled, [-5, -12]], 1.8),
       rampA,
       rampB,
       trail,
@@ -279,11 +288,11 @@ function upTheMesa(): HoleDef {
         [
           [-5, -4],
           [-5, -12],
-          [5, -12],
-          [5, -4],
+          crumbled[3],
         ],
-        { y: 1.8, chamfer: CH, cut: [trail] },
+        { y: 1.8, chamfer: CH },
       ),
+      ...walls([crumbled[0], [5, -12], [5, -4]], { y: 1.8, chamfer: CH, cut: [trail] }),
       ...wall([-5, -4], [5, -4], { y: 1.8, cut: [rampB] }),
       cactus(-2.5, 8.2, 0, 0.3, 1.8),
       // Sand at the top of the first ramp soaks up an over-hit shot.
@@ -293,6 +302,7 @@ function upTheMesa(): HoleDef {
       sand(-1.8, -8.6, 1.3, 0.9, 1.8),
       scorpion([0.2, 1.8, -6.2], [3.0, 1.8, -6.2], 5.5),
       barrel(3.6, -11, 1.8),
+      decor("skull", 0.4, -11.5, -0.07, 0.3),
     ],
   };
 }

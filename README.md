@@ -85,7 +85,7 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 |---|---|---|---|
 | 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, steeply banked mine plank cuts the corner — it needs real pace, and it flares wide at the far end to roll you down to the cup |
 | 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off a side wall |
-| 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup, but only the right pace drops: too soft rolls all the way back, too hard runs on past across the mesa |
+| 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup, but only the right pace drops: too soft rolls all the way back, too hard runs on past and off the crumbled back edge of the mesa, out of bounds |
 | 4 | Rattlesnake Pass | 4 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
 | 5 | Minecart Express | 4 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
 | 6 | Bank Job | 4 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks — a lamp on each hinge post shows green while it's open, blinks red as it swings (or the dynamite hole). Hit the powder keg between the doors and it blows you into the cup |
