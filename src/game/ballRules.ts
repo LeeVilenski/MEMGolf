@@ -64,7 +64,7 @@ export interface RuleState {
   shotCooldown: number;
   /** Held fast in a cobweb (last step). */
   inWeb?: boolean;
-  /** Came over an open grave too fast to be grabbed. */
+  /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
 }
 

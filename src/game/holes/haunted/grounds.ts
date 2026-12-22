@@ -108,7 +108,7 @@ const graveMistake: HoleDef = {
     [24, 0, -15],
   ],
   parSign: { at: [25.4, -1.2, -0.6], rotation: 0.5 },
-  shortcutHint: "Roll the ball softly into the railed grave with your own name on it. The other graves only shove it off to the long way round.",
+  shortcutHint: "Roll the ball softly into the railed grave with your own name on it. Too hard, or in the other graves, and it's shoved off to the long way round.",
   pieces: [
     { ...as(polyFloor(YARD_OUT), "moss"), cuts: [oblong([28.2, -8.2], [1.5, 3], LIE), oblong(THROWER, [1.5, 3], LIE), oblong(NAMED, [1.3, 3], LIE)] },
     ...walls(YARD_OUT, { closed: true, chamfer: 0.8 }),
@@ -116,7 +116,7 @@ const graveMistake: HoleDef = {
     ...headstone(28.2, -8.2, "Lady Ermintrude"),
     { kind: "grave", at: [THROWER[0], 0, THROWER[1]], size: [1.5, 3], rotation: LIE, maxSpeed: 6, ...LONG_WAY, epitaph: "Old Mr Crisp" },
     ...headstone(THROWER[0], THROWER[1], "Old Mr Crisp"),
-    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 3, named: true, out: [THROWER[0], 0, THROWER[1]] },
+    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 4.5, named: true, out: [THROWER[0], 0, THROWER[1]] },
     ...headstone(NAMED[0], NAMED[1], "@"),
     // A low iron rail round it, open at the foot.
     ...[-0.86, 0.86].map((s) => {

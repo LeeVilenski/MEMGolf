@@ -143,7 +143,11 @@ function Grave({ piece }: { piece: GravePiece }) {
     if (showcase) return;
     const now = gameRefs.physTime;
     const mine = near(hauntFx.from, piece.at);
-    const t = piece.named ? sinceHaunt("handed", now) : mine ? sinceHaunt("shoved", now) : 1e6;
+    const shoved = mine ? sinceHaunt("shoved", now) : 1e6;
+    const t = piece.named ? Math.min(sinceHaunt("handed", now), shoved) : shoved;
+    // Where it's going, underground.
+    const others = useGame.getState().hole.pieces.find((p) => p.kind === "grave" && !p.named) as GravePiece | undefined;
+    const exit = piece.named && t === shoved && others ? others.out : piece.out;
     // The hands of the grave that throws it: every grave but the named one asks if it's the one.
     const out = HANDS.grab + HANDS.under;
     const named = useGame.getState().hole.pieces.find((p) => p.kind === "grave" && p.named) as GravePiece | undefined;
@@ -170,18 +174,15 @@ function Grave({ piece }: { piece: GravePiece }) {
       }
       h.position.set(x, y, tossT < 1.6 && tossT > -0.5 ? 0 : i * 0.5 - 0.25);
       h.rotation.z = tilt;
+      h.visible = (filling.current?.userData.up ?? 0) < 0.4;
     });
     // Filled in, once this player's had their first putt.
     const g = useGame.getState();
     const b = g.balls[g.current];
-    const p = gameRefs.ball?.isEnabled() && !gameRefs.balls.get(g.current)?.haunt ? gameRefs.ball.translation() : null;
-    // A ball coming in too fast: up comes the earth to meet it.
-    const hot = !!p && Math.hypot(p.x - piece.at[0], p.z - piece.at[2]) < l / 2 + 0.4 && Math.hypot(gameRefs.ball!.linvel().x, gameRefs.ball!.linvel().z) > piece.maxSpeed;
-    if (filling.current) filling.current.userData.hot = hot || (!!p && !!filling.current.userData.hot && Math.hypot(p.x - piece.at[0], p.z - piece.at[2]) < l / 2 + 0.4);
-    const shut = !!filling.current?.userData.hot || (!!b && (b.strokes > 1 || (b.strokes === 1 && g.phase !== "rolling" && g.phase !== "holeDone")));
+    const shut = !!b && (b.strokes > 1 || (b.strokes === 1 && g.phase !== "rolling" && g.phase !== "holeDone"));
     if (filling.current) {
       const k = filling.current.userData;
-      k.up = clamp((k.up ?? 0) + (shut ? (k.hot ? 0.16 : 0.03) : -0.05));
+      k.up = clamp((k.up ?? 0) + (shut ? 0.03 : -0.05));
       filling.current.position.y = -0.7 + ease(k.up) * 0.7;
       filling.current.visible = k.up > 0.01;
     }
@@ -190,7 +191,7 @@ function Grave({ piece }: { piece: GravePiece }) {
       const u = (t - HANDS.grab) / HANDS.under;
       mole.current.visible = u > 0 && u < 1;
       if (u > 0 && u < 1) {
-        mole.current.position.set(piece.at[0] + (piece.out[0] - piece.at[0]) * u, -0.1 + Math.abs(Math.sin(u * 30)) * 0.05, piece.at[2] + (piece.out[2] - piece.at[2]) * u);
+        mole.current.position.set(piece.at[0] + (exit[0] - piece.at[0]) * u, -0.1 + Math.abs(Math.sin(u * 30)) * 0.05, piece.at[2] + (exit[2] - piece.at[2]) * u);
         mole.current.rotation.y = u * 14;
       }
     }
@@ -205,8 +206,12 @@ function Grave({ piece }: { piece: GravePiece }) {
           </group>
         ))}
         <group ref={filling} visible={false} position={[0, -0.7, 0]}>
-          <mesh position={[0, -0.03, 0]} material={toon(EARTH)} receiveShadow>
+          {/* Turfed over: plainly not a hole any more. */}
+          <mesh position={[0, -0.033, 0]} material={toon("#8a6a4c")} receiveShadow>
             <boxGeometry args={[w, 0.068, l]} />
+          </mesh>
+          <mesh position={[0, -0.029, 0]} material={toon("#6fae62")} receiveShadow>
+            <boxGeometry args={[w - 0.2, 0.068, l - 0.2]} />
           </mesh>
           {/* Somebody's left a wreath. */}
           <mesh position={[0, 0.02, -l * 0.32]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3f6b45")}>

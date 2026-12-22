@@ -911,6 +911,11 @@ export function SeeThrough() {
     const focus = g.replaying ? replayFocus() : g.flyover ? flyFocus : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
       ball.set(focus.x, focus.y, focus.z);
+      // Being passed along under the ground: look at the ground over it, don't see through that.
+      if (!g.replaying && !g.flyover && gameRefs.balls.get(g.current)?.haunt) {
+        const top = courseBelow(g.hole, ball.x, ball.z, ball.y + 1);
+        if (top !== null) ball.y = Math.max(ball.y, top + BALL_RADIUS);
+      }
       const cast = (to: THREE.Vector3, ahead = false) => {
         dir.subVectors(to, camera.position);
         const len = dir.length();
