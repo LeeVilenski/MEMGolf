@@ -198,6 +198,7 @@ const HANDS_OFF = 1.2;
  * - flyover (a new hole): follows the hole's route from above, tee to cup, rises to
  *   take in the whole hole, then swoops down behind the ball.
  * - "intro": starts high over the hole, then swoops down behind the ball.
+ * - playing the same hole again: straight to behind the ball on the tee.
  * - "frame": glides behind the ball, facing the cup, ready for the next shot.
  * - "track": keeps the ball centred, preserving however the player orbited.
  * Touching the screen to orbit cancels any automatic move.
@@ -227,9 +228,25 @@ export default function CameraRig() {
     return { target: center, position: center.clone().add(new THREE.Vector3(0, h, h * 0.35)) };
   }, [hole]);
 
-  // New hole / restart: start over the tee for a flyover, or from the overview, and swoop in.
+  /** Same hole again: cut to behind the ball once it's back on the tee (seconds left to wait for it; 0: not cutting). */
+  const cut = useRef(0);
+  const lastStart = useRef<{ hole: HoleDef; resetId: number } | null>(null);
+
+  // New hole: start over the tee for a flyover, or from the overview, and swoop in.
+  // The same hole again: no view from above, straight back to the tee.
   useEffect(() => {
     if (!controls) return;
+    const last = lastStart.current;
+    lastStart.current = { hole, resetId };
+    cut.current = 0;
+    const g = useGame.getState();
+    if (!g.flyover && g.phase !== "menu" && last?.hole === hole && last.resetId !== resetId) {
+      fly.current = { state: "off", t: 0 };
+      mode.current = "frame";
+      savedOffset.current = null;
+      cut.current = 0.5;
+      return;
+    }
     if (useGame.getState().flyover) {
       flyPose(flyoverRoute(hole), flyHeight(hole), 0, camera.position, controls.target);
       fly.current = { state: "flying", t: 0 };
@@ -589,6 +606,12 @@ export default function CameraRig() {
       return;
     }
 
+    if (cut.current > 0 && Math.hypot(ballPos.x - hole.tee[0], ballPos.z - hole.tee[2]) > 1.5) {
+      // Hold the view still until the ball has been put back on the tee.
+      cut.current -= dt;
+      return;
+    }
+
     if (mode.current === "frame") {
       // First shot looks down the hole's intended line; after that, at the cup.
       const look = (g.balls[g.current]?.strokes ?? 0) === 0 && hole.teeAim ? hole.teeAim : hole.cup;
@@ -614,7 +637,8 @@ export default function CameraRig() {
       }
       const [dist, height] = POSES[plan.current.pose];
       goalCam.set(ballPos.x - dx * dist, ballPos.y + height, ballPos.z - dz * dist);
-      const k = 1 - Math.exp(-dt * 2.6);
+      const k = cut.current > 0 ? 1 : 1 - Math.exp(-dt * 2.6);
+      cut.current = 0;
       controls.target.lerp(goalTarget, k);
       camera.position.lerp(goalCam, k);
       if (camera.position.distanceTo(goalCam) < 0.05 && controls.target.distanceTo(goalTarget) < 0.05) {
