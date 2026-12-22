@@ -22,6 +22,7 @@ import { ebonyTexture, epitaphTexture, graveyardTexture, hallTexture, windowText
 import { Bone, Skeleton } from "./Skeleton";
 import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
+import { Armour, Axe, Butler, Dance, Glider, Hound, RoomProp, Trapdoor } from "./RoomPieces";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => {
@@ -472,6 +473,7 @@ function HauntProp({ piece }: { piece: HauntPropPiece }) {
   else if (piece.item === "tomb") what = <ChestTomb text={piece.text ?? ""} />;
   else if (piece.item === "graverail") what = <GraveRail />;
   else if (piece.item === "scraper") what = <BootScraper />;
+  else what = <RoomProp item={piece.item} />;
   return (
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
       {what}
@@ -818,6 +820,20 @@ export function HauntedPieceView({ piece }: { piece: HauntedPiece }) {
       return <Knocker piece={piece} />;
     case "stairs":
       return <Stairs piece={piece} />;
+    case "armour":
+      return <Armour piece={piece} />;
+    case "axe":
+      return <Axe piece={piece} />;
+    case "trapdoor":
+      return <Trapdoor piece={piece} />;
+    case "hauntmover":
+      return <Glider piece={piece} />;
+    case "hound":
+      return <Hound piece={piece} />;
+    case "dish":
+      return <Butler piece={piece} />;
+    case "dance":
+      return <Dance piece={piece} />;
     case "hauntprop":
       return <HauntProp piece={piece} />;
   }

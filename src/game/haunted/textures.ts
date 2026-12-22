@@ -275,6 +275,91 @@ export function slateTexture() {
   });
 }
 
+/** The great hall's flagstones: big grey-violet squares, dark and light, worn at the corners. */
+export function flagsTexture() {
+  return canvasTexture("haunt:flags", 256, 256, (ctx) => {
+    const r = rng(77);
+    ctx.fillStyle = "#39364a";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const v = Math.floor(r() * 9);
+        const [a, b, c] = (i + j) % 2 ? [102, 99, 122] : [126, 121, 141];
+        ctx.fillStyle = `rgb(${a + v},${b + v},${c + v})`;
+        ctx.beginPath();
+        ctx.roundRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61, 5);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillRect(i * 64 + 4, j * 64 + 3, 56, 3);
+        for (let k = 0; k < 9; k++) {
+          ctx.fillStyle = r() < 0.5 ? "rgba(40,36,58,0.22)" : "rgba(200,196,220,0.16)";
+          ctx.fillRect(i * 64 + 6 + r() * 50, j * 64 + 6 + r() * 50, 2 + r() * 5, 2 + r() * 2);
+        }
+      }
+    ctx.strokeStyle = "rgba(35,30,50,0.6)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(70, 10);
+    ctx.lineTo(92, 34);
+    ctx.lineTo(88, 62);
+    ctx.moveTo(200, 190);
+    ctx.lineTo(180, 214);
+    ctx.lineTo(186, 250);
+    ctx.stroke();
+  });
+}
+
+/** The tablecloth: ivory damask, in a chequer so you can judge a putt on it, with a few old stains. */
+export function clothTexture() {
+  return canvasTexture("haunt:cloth", 256, 256, (ctx) => {
+    const r = rng(29);
+    ctx.fillStyle = "#e9dfc8";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#dccfb6";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(128, 128, 128, 128);
+    ctx.strokeStyle = "rgba(150,128,100,0.35)";
+    ctx.lineWidth = 2;
+    for (const [x, y] of [[64, 64], [192, 192], [192, 64], [64, 192]]) {
+      ctx.beginPath();
+      for (let a = 0; a < 8; a++) {
+        const t = (a / 8) * Math.PI * 2;
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + Math.cos(t - 0.3) * 24, y + Math.sin(t - 0.3) * 24, x + Math.cos(t) * 40, y + Math.sin(t) * 40);
+      }
+      ctx.stroke();
+    }
+    blotches(ctx, 256, r, 3, ["rgba(120,40,50,0.18)", "rgba(110,80,50,0.16)"], 5, 11);
+  });
+}
+
+/** The ballroom floor: a basket of honey and walnut, scuffed by a hundred years of the same waltz. */
+export function parquetTexture() {
+  return canvasTexture("haunt:parquet", 256, 256, (ctx) => {
+    const r = rng(101);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const flip = (i + j) % 2 === 0;
+        for (let k = 0; k < 4; k++) {
+          const v = Math.floor(r() * 16) - 8;
+          ctx.fillStyle = flip ? `rgb(${133 + v},${102 + v},${96 + v})` : `rgb(${108 + v},${82 + v},${88 + v})`;
+          if (flip) ctx.fillRect(i * 64, j * 64 + k * 16, 64, 15);
+          else ctx.fillRect(i * 64 + k * 16, j * 64, 15, 64);
+        }
+        ctx.strokeStyle = "#3b2a36";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(i * 64, j * 64, 64, 64);
+      }
+    ctx.strokeStyle = "rgba(235,215,205,0.14)";
+    for (let k = 0; k < 16; k++) {
+      ctx.lineWidth = 1 + r() * 1.5;
+      ctx.beginPath();
+      ctx.arc(r() * 256, r() * 256, 20 + r() * 60, r() * 6, r() * 6 + 0.7);
+      ctx.stroke();
+    }
+  });
+}
+
 /** Damask wallpaper with the odd strip hanging off. */
 export function wallpaperTexture() {
   return canvasTexture("haunt:paper", 256, 256, (ctx) => {
@@ -494,4 +579,39 @@ export function tiled(tex: THREE.Texture, rx: number, ry: number) {
   let t = tiles.get(key);
   if (!t) tiles.set(key, (t = repeated(tex, rx, ry)));
   return t;
+}
+
+/** A tall ballroom window: the moon through old blue glass. */
+export function moonWindowTexture() {
+  return canvasTexture("haunt:moonwindow", 128, 256, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, "#5f78c8");
+    g.addColorStop(0.45, "#a9c4f7");
+    g.addColorStop(1, "#46549a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.fillStyle = "#f2f6ff";
+    ctx.beginPath();
+    ctx.arc(80, 78, 22, 0, 7);
+    ctx.fill();
+    // Branches, scratching at it.
+    ctx.strokeStyle = "#232a55";
+    ctx.lineCap = "round";
+    const branch = (x: number, y: number, a: number, l: number, w: number) => {
+      if (l < 9) return;
+      const x2 = x + Math.cos(a) * l;
+      const y2 = y + Math.sin(a) * l;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      branch(x2, y2, a - 0.45, l * 0.72, w * 0.65);
+      branch(x2, y2, a + 0.38, l * 0.66, w * 0.65);
+    };
+    branch(-4, 250, -1.15, 62, 8);
+    ctx.fillStyle = "#1b1f42";
+    for (const x of [40, 84]) ctx.fillRect(x, 0, 4, 256);
+    for (const y of [60, 118, 176, 234]) ctx.fillRect(0, y, 128, 4);
+  });
 }

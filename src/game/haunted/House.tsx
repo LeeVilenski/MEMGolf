@@ -16,7 +16,7 @@ import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { FLOOR_Y, FRONT_Z, HOUSE_DEPTH, HOUSE_X } from "../holes/haunted/plan";
 import { clapboardTexture, clockFaceTexture, ebonyTexture, graveyardTexture, hallTexture, slateTexture, wallpaperTexture, windowTexture, tiled } from "./textures";
 import { houseFront } from "./fx";
-import { Halo, LightPool, Flame, shining } from "./Glow";
+import { Halo, LightPool, Flame, Flames, shining } from "./Glow";
 import type { HauntLook } from "./look";
 
 const TRIM = "#3a2c48";
@@ -24,7 +24,7 @@ const TRIM_LIT = "#54426a";
 
 const planeCache = new Map<string, THREE.BufferGeometry>();
 /** A wall of any outline (x, y), with windows and doors cut out, its boards in world units. */
-function wallGeometry(outline: Vec2[], holes: Vec2[][] = []) {
+export function wallGeometry(outline: Vec2[], holes: Vec2[][] = []) {
   const key = JSON.stringify([outline, holes]);
   let g = planeCache.get(key);
   if (!g) {
@@ -41,7 +41,7 @@ const box = (x1: number, y1: number, x2: number, y2: number): Vec2[] => [[x1, y1
 
 const both = new Map<THREE.Texture, THREE.Material>();
 /** (The walls are only skins: seen from either side.) */
-function skin(tex: THREE.Texture) {
+export function skin(tex: THREE.Texture) {
   let m = both.get(tex);
   if (!m) {
     m = toonMap(tex).clone();
@@ -53,7 +53,7 @@ function skin(tex: THREE.Texture) {
 const boards = () => skin(clapboardTexture());
 const slates = () => skin(slateTexture());
 
-function Beam({ at, size, rot = [0, 0, 0], c = TRIM }: { at: Vec3; size: Vec3; rot?: Vec3; c?: string }) {
+export function Beam({ at, size, rot = [0, 0, 0], c = TRIM }: { at: Vec3; size: Vec3; rot?: Vec3; c?: string }) {
   return (
     <mesh position={at} rotation={rot} material={toon(c)}>
       <boxGeometry args={size} />
@@ -569,7 +569,7 @@ function Eyes() {
   );
 }
 
-function Chandelier({ at }: { at: Vec3 }) {
+export function Chandelier({ at, lit = true }: { at: Vec3; lit?: boolean }) {
   const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (g.current) g.current.rotation.set(Math.sin(clock.elapsedTime * 0.9) * 0.05, clock.elapsedTime * 0.05, Math.cos(clock.elapsedTime * 0.7) * 0.05);
@@ -594,11 +594,9 @@ function Chandelier({ at }: { at: Vec3 }) {
           </mesh>
         ))}
       </Static>
-      {Array.from({ length: 6 }, (_, i) => (
-        <Flame key={i} at={[Math.cos((i * Math.PI) / 3) * 1.1, 0.34, Math.sin((i * Math.PI) / 3) * 1.1]} />
-      ))}
+      <Flames at={Array.from({ length: 6 }, (_, i): Vec3 => [Math.cos((i * Math.PI) / 3) * 1.1, 0.34, Math.sin((i * Math.PI) / 3) * 1.1])} />
       <Halo at={[0, 0.3, 0]} size={5.5} strength={0.4} />
-      <pointLight position={[0, -0.6, 0]} color="#ffb867" intensity={26} distance={15} decay={1.6} />
+      {lit && <pointLight position={[0, -0.6, 0]} color="#ffb867" intensity={26} distance={15} decay={1.6} />}
     </group>
   );
 }

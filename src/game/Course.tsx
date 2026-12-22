@@ -319,6 +319,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   hedge: hedgeTexture,
   graveyard: graveyardTexture,
   ebony: ebonyTexture,
+  shield: ebonyTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -2013,6 +2014,13 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "knocker":
           case "stairs":
           case "hauntprop":
+          case "armour":
+          case "axe":
+          case "trapdoor":
+          case "hauntmover":
+          case "hound":
+          case "dish":
+          case "dance":
             return <HauntedPieceView key={i} piece={p as HauntedPiece} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).

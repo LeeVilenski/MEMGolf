@@ -50,7 +50,7 @@ export default function CpuController() {
   useEffect(() => {
     const w = window as unknown as { __memgolf?: Record<string, unknown> };
     w.__memgolf = w.__memgolf ?? {};
-    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number]; crossed?: boolean; others?: [number, number, number][] } = {}) => {
+    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number]; crossed?: boolean; others?: [number, number, number][]; jumpZ?: number } = {}) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
@@ -72,6 +72,7 @@ export default function CpuController() {
         trace,
         events,
         from: opts.from,
+        jumpZ: opts.jumpZ,
       };
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
       return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };

@@ -1,18 +1,26 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { GravePiece, KnockerPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { DancePiece, GravePiece, HoundPiece, KnockerPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
+import { dancerAt, striking } from "./clock";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
-export type HauntEvent = "dug" | "handed" | "shoved" | "rung" | "spat" | "grumbled";
+/** What can take the ball away (hauntScript says where to)... */
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed"] as const;
+export type HauntEvent = (typeof CARRIED)[number];
+/** ...and what only knocks it about: the dancers. */
+export type HauntKnock = "kicked";
+export const isCarried = (e: string | null): e is HauntEvent => CARRIED.includes(e as HauntEvent);
 
 /** One stage of being carried off by something: to here, over this long, in an arc this high. */
 export interface Leg {
   dur: number;
   to: Vec3;
   arc?: number;
+  /** The way there, if it isn't straight: where the ball is at u (0 to 1). */
+  path?: (u: number) => Vec3;
   /** What's said and heard as it starts. */
   toast?: string;
   sound?: import("../sfx").Sfx;
@@ -22,14 +30,21 @@ export interface Leg {
 }
 export interface HauntScript {
   legs: Leg[];
-  /** Then: into the cup, back on the tee, or rolling on at this speed (x, z). */
-  end: "cup" | "tee" | [number, number];
+  /** Then: into the cup, back on the tee, lost (a penalty), or rolling on at this speed (x, z). */
+  end: "cup" | "tee" | "lost" | [number, number];
 }
 
 /** How long each set piece takes over each part (seconds): the drawing keeps the same time. */
 export const DIG = { lid: 0.5, lift: 0.9, flight: 1.2 };
 export const HANDS = { grab: 0.5, under: 1.5, toss: 1 };
 export const FACE = { wake: 0.8, lick: 0.28, swallow: 0.4, gulp: 1.1, cough: 0.65, chew: 0.4, spit: 1.1 };
+
+export const DROP = 0.7;
+export const FETCH = { snatch: 0.35, trot: 3, drop: 0.35 };
+export const SERVE = { catch: 0.35, lid: 1.1, plate: 0.5 };
+export const WALTZ = { lift: 0.6, dance: 6.4, set: 0.9 };
+/** A couple catches a ball this close to them. */
+const DANCE_REACH = 0.75;
 
 /** Is (x, z) on a piece's oblong? */
 function within(p: { at: Vec3; size: [number, number]; rotation?: number }, x: number, z: number, margin = 0) {
@@ -47,12 +62,13 @@ export const mouthOf = (p: KnockerPiece): Vec3 => [p.at[0], p.at[1] + 1.02, p.at
 export const batSpot = (p: SlabPiece): Vec3 => [p.at[0] + 0.1, p.at[1] + 0.95, p.at[2] + 0.45];
 
 /** Which piece has the ball at p, and what it does with it. */
-export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean): HauntEvent | null {
+export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): HauntEvent | HauntKnock | null {
   const { hole, radius: r } = ctx;
   const pos = b.translation();
   const v = b.linvel();
   const speed = Math.hypot(v.x, v.z);
   let over = false;
+  st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
   for (const p of hole.pieces) {
     if (p.kind === "slab") {
       if (onGround && speed < p.maxSpeed && within(p, pos.x, pos.z)) return "dug";
@@ -69,6 +85,33 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       }
       if (!onGround) continue;
       return p.named && !st.ducked ? "handed" : "shoved";
+    } else if (p.kind === "trapdoor") {
+      if (onGround && within(p, pos.x, pos.z, 0.1)) return "dropped";
+    } else if (p.kind === "hound") {
+      if (onGround && pos.y - r < p.at[1] + 0.2 && within(p, pos.x, pos.z)) return "fetched";
+    } else if (p.kind === "dish") {
+      if (v.y < -2 && pos.y - r < p.at[1] + 0.35 && pos.y > p.at[1] - 0.1 && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius) return "served";
+    } else if (p.kind === "dance") {
+      if (st.kicked || pos.y - r > p.at[1] + 0.9) continue;
+      const still = striking(p.strike, ctx.time);
+      for (let g = 0; g < p.rings.length; g++) {
+        for (let i = 0; i < p.rings[g].n; i++) {
+          const c = dancerAt(p, g, i, ctx.time);
+          if (Math.hypot(pos.x - c.x, pos.z - c.z) > DANCE_REACH) continue;
+          if (g === p.bride && i === 0) {
+            if (!ctx.gravesShut && onGround && speed < p.maxSpeed) return "waltzed";
+            continue;
+          }
+          if (still) continue;
+          // Swept along the way they're going, and out towards the wall.
+          const vx = c.dx * 2.6 + Math.cos(c.a) * 3.6;
+          const vz = c.dz * 2.6 + Math.sin(c.a) * 3.6;
+          b.setLinvel({ x: vx, y: 0, z: vz }, true);
+          b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+          st.kicked = 0.7;
+          return "kicked";
+        }
+      }
     } else if (p.kind === "knocker") {
       if (pos.y - r > p.at[1] + 1.6) continue;
       // The doorbell, on the end wall of the porch. (By the time the rules see it, it may have bounced off already.)
@@ -85,6 +128,42 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
 }
 
 const find = <K extends "slab" | "grave" | "knocker">(hole: HoleDef, kind: K) => hole.pieces.filter((p) => p.kind === kind);
+
+/** Along a line of points at a steady pace. */
+function along(pts: Vec3[]) {
+  const d = [0];
+  for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+  return (u: number): Vec3 => {
+    const at = Math.max(0, Math.min(1, u)) * d[d.length - 1];
+    let i = 1;
+    while (i < pts.length - 1 && d[i] < at) i++;
+    const k = (at - d[i - 1]) / (d[i] - d[i - 1] || 1);
+    const [a, b] = [pts[i - 1], pts[i]];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  };
+}
+
+/** The hound's way from where he picked the ball up to the tee, his mouth's height off the floor. */
+export function houndWay(d: HoundPiece, from: Vec3, tee: Vec3) {
+  const jaw = d.at[1] + 1.22;
+  return along([[from[0], jaw, from[2]], ...d.path.map(([x, z]): Vec3 => [x, jaw, z]), [tee[0], jaw, tee[2]]]);
+}
+
+/** The waltz: once round the outside, in round the piano, and out to the north door. */
+function waltzPath(p: DancePiece, from: Vec3, hand: number) {
+  const g = p.rings[p.bride];
+  const a0 = Math.atan2(from[2] - p.at[2], from[0] - p.at[0]);
+  const r0 = Math.hypot(from[0] - p.at[0], from[2] - p.at[2]);
+  // Round to the north (-z), the way she was going, by way of at least a turn and a half.
+  let turn = ((-Math.PI / 2 - a0) * g.dir) % (Math.PI * 2);
+  while (turn < Math.PI * 2.6) turn += Math.PI * 2;
+  return (u: number): Vec3 => {
+    const s = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+    const a = a0 + g.dir * turn * u;
+    const r = r0 + (3.4 - r0) * s((u - 0.3) / 0.35) + (g.r - 3.4) * s((u - 0.72) / 0.28);
+    return [p.at[0] + Math.cos(a) * r, hand + Math.abs(Math.sin(u * 28)) * 0.09, p.at[2] + Math.sin(a) * r];
+  };
+}
 
 /** Where the ball goes once something has taken hold of it at `pos`. */
 export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: number; z: number }, r: number): HauntScript {
@@ -114,6 +193,48 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const under: Leg = { dur: HANDS.under, to: up, sound: "soft" };
     if (e === "handed") return { legs: [grab, under, { dur: HANDS.toss, to: cup, arc: 2.6, sound: "whoosh" }], end: "cup" };
     return { legs: [grab, under, { dur: 0.4, to: [exit.out[0], exit.out[1] + r + 0.02, exit.out[2]], arc: 0.5, sound: "thud" }], end: exit.push ?? [0, 0] };
+  }
+  if (e === "dropped") return { legs: [{ dur: DROP, to: [here[0], here[1] - 3, here[2]], toast: "🕳️ Trapdoor!", sound: "wood" }], end: "lost" };
+  if (e === "fetched") {
+    const d = hole.pieces.find((p) => p.kind === "hound") as HoundPiece;
+    const way = houndWay(d, here, tee);
+    return {
+      legs: [
+        { dur: FETCH.snatch, to: way(0), toast: "🐕 Good boy! Oh. No, no...", sound: "soft" },
+        { dur: FETCH.trot, to: way(1), path: way },
+        { dur: FETCH.drop, to: tee, sound: "soft" },
+      ],
+      end: "tee",
+    };
+  }
+  if (e === "served") {
+    const view: Leg["view"] = { from: [cup[0] + 2.6, hole.cup[1] + 1.9, cup[2] + 3.2], look: [cup[0] - 0.3, hole.cup[1] + 0.9, cup[2] - 0.6] };
+    const dish: Vec3 = [cup[0], hole.cup[1] + r, cup[2]];
+    return {
+      legs: [
+        { dur: SERVE.catch, view, to: dish, toast: "🛎️ Dinner is served!", sound: "metal" },
+        { dur: SERVE.lid, view, to: dish },
+        { dur: SERVE.plate, view, to: cup, sound: "metal" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "waltzed") {
+    const p = hole.pieces.find((q) => q.kind === "dance") as DancePiece;
+    const hand = p.at[1] + 1.05;
+    const path = waltzPath(p, here, hand);
+    const down: Vec3 = [hole.cup[0], hole.cup[1] + r + 0.02, hole.cup[2] + 1.1];
+    // From up by the door, where you can see the whole floor.
+    const view: Leg["view"] = { from: [p.at[0] + 1, p.at[1] + 6.2, p.at[2] + 10.6], look: [p.at[0], p.at[1] + 0.6, p.at[2] - 1.5] };
+    return {
+      legs: [
+        { dur: WALTZ.lift, view, to: path(0), toast: "👰 May I have this dance?", sound: "chime" },
+        { dur: WALTZ.dance, view, to: path(1), path },
+        { dur: WALTZ.set, to: down },
+        { dur: 0.7, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
   }
   const k = find(hole, "knocker")[0] as KnockerPiece | undefined;
   if (!k) return { legs: [], end: "tee" };

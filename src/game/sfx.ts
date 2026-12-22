@@ -26,6 +26,8 @@ export type Sfx =
   | "pickup"
   | "whoosh"
   | "chime"
+  | "tick"
+  | "bong"
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
@@ -253,6 +255,18 @@ export function play(s: Sfx, k = 1) {
     case "chime":
       // A hole-in-one / good score jingle.
       [784, 988, 1175, 1568].forEach((f, i) => tone("triangle", f, f, t + i * 0.09, 0.25, 0.16));
+      break;
+    case "tick":
+      // A clock winding itself up to strike.
+      noise(t, 0.02, 0.14 * k, "bandpass", 1900, 1500, 3, 0.001);
+      break;
+    case "bong":
+      // The big clock: a cracked old bell, three times.
+      [0, 1.1, 2.2].forEach((d) => {
+        tone("triangle", 196, 195, t + d, 1.5, 0.2, 0.004);
+        tone("sine", 392 * 1.19, 392 * 1.185, t + d, 1, 0.09, 0.003);
+        tone("sine", 392 * 2.02, 392 * 2, t + d, 0.6, 0.05, 0.002);
+      });
       break;
     case "fanfare": {
       // A hole-in-one: da-da-da-DAAA on brass, a held chord, and the party poppers going off.
