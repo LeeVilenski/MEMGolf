@@ -24,7 +24,7 @@ for (const n of list.split(",")) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(`${base}/?course=${course}&hole=${n}`);
+  await page.goto(`${base}/?course=${course}&hole=${n}&flyover=0`);
   try {
     await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball, null, { timeout: 15000 });
   } catch {

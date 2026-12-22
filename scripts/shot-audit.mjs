@@ -38,7 +38,7 @@ async function audit(id) {
     out.push(`${ok ? "  ok  " : " FAIL "} ${text}`);
   };
   try {
-    await page.goto(`${base}/?course=${course}&hole=${n}`);
+    await page.goto(`${base}/?course=${course}&hole=${n}&flyover=0`);
     await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.plan, null, { timeout: 40000 });
     // Nobody's watching: don't draw.
     await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));

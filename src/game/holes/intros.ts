@@ -1,4 +1,4 @@
-// The one-liner on each hole's intro card: what you're up against. It never
+// The one-liner on each hole's title card, during the flyover: what you're up against. It never
 // gives away the shortcut (finding that is the game).
 import type { HoleDef } from "./types";
 
