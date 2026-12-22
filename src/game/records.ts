@@ -3,10 +3,14 @@
 // CPUs), so passing the phone round doesn't muddle whose they are; and, like
 // the best round, not practice.
 import type { HoleDef } from "./holes/types";
+import { ALL_HOLES } from "./holes/courses";
+import { REWARDS, countStars, holeStars, type Reward } from "./challenges";
 
 export interface HoleRecord {
   best: number;
   aces: number;
+  /** Finished it once without touching a wall or taking a penalty. */
+  clean?: boolean;
 }
 export type HoleRecords = Record<string, HoleRecord | undefined>;
 
@@ -16,6 +20,11 @@ export interface RecordNews {
   beat?: number;
   best: number;
   aces: number;
+  /** The hole's challenges (challenges.ts): done by now, and done for the first time with this score. */
+  stars: boolean[];
+  fresh: boolean[];
+  /** What the new stars unlocked. */
+  unlocked: Reward[];
 }
 
 const KEY = "memgolf.holes.v1";
@@ -29,17 +38,29 @@ export function loadRecords(): HoleRecords {
   }
 }
 
-export function recordHole(id: string, strokes: number): RecordNews {
+export function recordHole(hole: HoleDef, strokes: number, clean: boolean): RecordNews {
   const all = loadRecords();
+  const id = hole.id;
   const old = all[id];
-  const now: HoleRecord = { best: Math.min(old?.best ?? strokes, strokes), aces: (old?.aces ?? 0) + (strokes === 1 ? 1 : 0) };
+  const had = holeStars(old, hole);
+  const before = countStars(all, ALL_HOLES);
+  const now: HoleRecord = { best: Math.min(old?.best ?? strokes, strokes), aces: (old?.aces ?? 0) + (strokes === 1 ? 1 : 0), clean: !!old?.clean || clean };
   all[id] = now;
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch {
     /* no room, or private browsing: just don't keep it */
   }
-  return { ...now, beat: old && strokes < old.best ? old.best : undefined };
+  const stars = holeStars(now, hole);
+  const after = countStars(all, ALL_HOLES);
+  return {
+    best: now.best,
+    aces: now.aces,
+    beat: old && strokes < old.best ? old.best : undefined,
+    stars,
+    fresh: stars.map((s, i) => s && !had[i]),
+    unlocked: REWARDS.filter((r) => r.stars > before && r.stars <= after),
+  };
 }
 
 /** How many of these holes have been aced at least once. */

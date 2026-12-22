@@ -49,6 +49,29 @@ function gradientOf() {
   return (toon("#ffffff") as THREE.MeshToonMaterial).gradientMap;
 }
 
+/**
+ * Slow drifts of lighter and redder sand, tens of units across, so the tiles of the
+ * texture don't show as a grid from high up.
+ */
+function vary(m: THREE.MeshToonMaterial) {
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;").replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      {
+        vec2 p = vGround;
+        float drift = sin(p.x * 0.11 + sin(p.y * 0.07) * 1.9) * sin(p.y * 0.13 + sin(p.x * 0.05) * 2.3);
+        drift += 0.5 * sin(p.x * 0.29 + p.y * 0.17 + 1.3) * sin(p.y * 0.31 - p.x * 0.12);
+        diffuseColor.rgb *= mix(vec3(0.93, 0.88, 0.84), vec3(1.07, 1.06, 1.03), smoothstep(-1.1, 1.1, drift));
+      }`,
+    );
+  };
+  m.customProgramCacheKey = () => "desert-drift";
+}
+
 /** Inward-facing rock walls round a ravine, from the desert down to its floor. */
 function pitWalls(pit: Vec2[]) {
   const v: number[] = [];
@@ -124,7 +147,8 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
       return { sand, bed, rock };
     }
-    const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 9, 1 / 9), gradientMap: gm });
+    const sand = new THREE.MeshToonMaterial({ map: repeated(desertTexture(), 1 / 16, 1 / 16), gradientMap: gm });
+    vary(sand);
     const bed = new THREE.MeshToonMaterial({ map: repeated(riverbedTexture(), 1 / 3, 1 / 3), gradientMap: gm });
     const rock = new THREE.MeshToonMaterial({ map: repeated(bandTexture(SANDSTONE), 0.35, 0.9), gradientMap: gm, side: THREE.DoubleSide });
     return { sand, bed, rock };

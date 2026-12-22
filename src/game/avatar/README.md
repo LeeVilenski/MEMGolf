@@ -35,6 +35,7 @@ New for golf:
   in a wheelchair), and the celebrations, picked by the score: a leap and spin for a
   hole in one, a fist pump or the putter raised high under par, a salute at par, a
   shrug one over, a slump worse than that.
+- `outfits.ts`: outfits unlocked with stars, worn over any golfer: shirt, legs, shoes and a hat.
 - `golfer.ts`: builds a golfer: one of the characters, or a look made from the setup
   screen's colours and haircut.
 

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { HoleDef, Vec3 } from "./holes/types";
+import { isClean } from "./challenges";
 import { recordHole, type RecordNews } from "./records";
 import { WILD_WEST } from "./holes/wildWest";
 import { COURSES, type CourseId } from "./holes/courses";
@@ -75,6 +76,9 @@ export interface BallState {
   holed: boolean;
   /** Gave up at the stroke limit (par + 10). */
   pickedUp: boolean;
+  /** Bounces off walls (or anything else) and penalties so far on this hole, for its challenge. */
+  walls: number;
+  penalties: number;
   /** Lifted off the tee to make way for another player's tee shot: re-teed at this player's next turn. */
   lifted: boolean;
   /** Where it last came to rest (for out-of-bounds resets). */
@@ -149,6 +153,8 @@ interface GameState {
   setScorecard: (open: boolean) => void;
   /** The current player putts. */
   shotTaken: () => void;
+  /** The ball bounced off a wall (or anything else standing on the course). */
+  touchedWall: (player: number) => void;
   penalty: (player: number, strokes: number, text: string) => void;
   setRest: (player: number, at: Vec3) => void;
   setLifted: (player: number, lifted: boolean) => void;
@@ -184,6 +190,8 @@ function freshBalls(hole: HoleDef, n: number): BallState[] {
     teed: false,
     holed: false,
     pickedUp: false,
+    walls: 0,
+    penalties: 0,
     lifted: false,
     lastRest: hole.tee,
   }));
@@ -340,10 +348,18 @@ export const useGame = create<GameState>((set, get) => {
         return { balls, effects, phase: "rolling", power: 0 };
       }),
 
+    touchedWall: (player) => {
+      set((s) => {
+        const balls = s.balls.slice();
+        balls[player] = { ...balls[player], walls: balls[player].walls + 1 };
+        return { balls };
+      });
+    },
+
     penalty: (player, strokes, text) =>
       set((s) => {
         const balls = s.balls.slice();
-        balls[player] = { ...balls[player], strokes: balls[player].strokes + strokes };
+        balls[player] = { ...balls[player], strokes: balls[player].strokes + strokes, penalties: balls[player].penalties + 1 };
         return { balls, toast: { id: ++toastCounter, text } };
       }),
 
@@ -367,7 +383,7 @@ export const useGame = create<GameState>((set, get) => {
       if (was.balls[player].holed) return;
       // The one person playing: does it go down in the records?
       const mine = !was.players[player].cpu && was.players.filter((p) => !p.cpu).length === 1;
-      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole.id, was.balls[player].strokes) : undefined;
+      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, was.balls[player])) : undefined;
       set((s) => {
         const balls = s.balls.slice();
         const strokes = balls[player].strokes;

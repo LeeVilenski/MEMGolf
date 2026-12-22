@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, loadRecords, type HoleRecords } from "./records";
+import { ALL_HOLES } from "./holes/courses";
+import { CHALLENGES, REWARDS, countStars, holeStars, rewardKind, type Reward } from "./challenges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -26,7 +28,7 @@ const TRAINERS = ["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81
 /** How long each hole shows behind the menu before the next one. */
 const PREVIEW_SECONDS = 12;
 
-type Screen = "home" | "single" | "pass" | "practice" | "golfer" | "howto";
+type Screen = "home" | "single" | "pass" | "practice" | "challenges" | "golfer" | "howto";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -59,6 +61,7 @@ const ICONS = {
       <path d="M16.5 14c2.6.1 4.1 2 4.5 4.5" />
     </>,
   ),
+  star: icon(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
   lock: icon(
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
@@ -163,9 +166,33 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
   );
 }
 
-function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Player) => Player) => void }) {
+/** Outfits or ball designs: plain, then each one, the locked ones showing the stars they need. */
+function Unlocks({ rewards, on, plain, stars, onPick }: { rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
+  return (
+    <div className="mchoice small look-who">
+      <button className={`mchoice-opt ${on(null) ? "on" : ""}`} onClick={() => onPick(null)}>
+        {plain}
+      </button>
+      {rewards.map((r) =>
+        stars >= r.stars ? (
+          <button key={r.name} className={`mchoice-opt ${on(r) ? "on" : ""}`} onClick={() => onPick(r)}>
+            {r.icon} {r.name}
+          </button>
+        ) : (
+          <button key={r.name} className="mchoice-opt" disabled aria-label={`${r.name}: unlocks at ${r.stars} stars`}>
+            🔒 {r.name} · {r.stars}★
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+function LookEditor({ player, stars, onChange }: { stars: number; player: Player; onChange: (f: (p: Player) => Player) => void }) {
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
   const own = !player.look.character;
+  const outfits = REWARDS.filter((r) => "outfit" in r);
+  const balls = REWARDS.filter((r) => "ball" in r);
   return (
     <div className="look-editor">
       <div className="look-row">
@@ -180,6 +207,26 @@ function LookEditor({ player, onChange }: { player: Player; onChange: (f: (p: Pl
             </button>
           ))}
         </div>
+      </div>
+      <div className="look-row">
+        <span>Outfit</span>
+        <Unlocks
+          rewards={outfits}
+          plain="Own clothes"
+          stars={stars}
+          on={(r) => player.look.outfit === (r && "outfit" in r ? r.outfit : undefined)}
+          onPick={(r) => look({ outfit: r && "outfit" in r ? r.outfit : undefined })}
+        />
+      </div>
+      <div className="look-row">
+        <span>Ball</span>
+        <Unlocks
+          rewards={balls}
+          plain="Plain"
+          stars={stars}
+          on={(r) => player.ball === (r && "ball" in r ? r.ball : undefined)}
+          onPick={(r) => onChange((pl) => ({ ...pl, ball: r && "ball" in r ? r.ball : undefined }))}
+        />
       </div>
       {own && (
         <>
@@ -351,6 +398,15 @@ export default function Menu() {
     startGame(named([me]), { practice: true, hole });
   };
 
+  /** One hole on your own, counting towards your records (and carrying on from there). */
+  const startChallenge = (hole: number) => {
+    remember(count);
+    startGame(named([me]), { hole });
+  };
+  const stars = countStars(records, ALL_HOLES);
+  const starsMax = ALL_HOLES.length * CHALLENGES.length;
+  const nextUp = REWARDS.find((r) => r.stars > stars);
+
   const levelName = level[0].toUpperCase() + level.slice(1);
   const singleSub =
     cpus === 0 ? `Just you · ${course.length} holes` : `vs ${cpus} ${levelName} CPU${cpus > 1 ? "s" : ""} · ${course.length} holes`;
@@ -408,7 +464,8 @@ export default function Menu() {
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub={singleSub} onClick={() => go("single")} />
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
-              <Tile colour="purple" wide locked ic={ICONS.lock} title="Online" sub="Coming soon" />
+              <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars`} onClick={() => go("challenges")} />
+              <Tile colour="purple" locked ic={ICONS.lock} title="Online" sub="Coming soon" />
             </div>
 
             <div className="mfoot">
@@ -490,7 +547,7 @@ export default function Menu() {
                   <button className="mmini" onClick={() => setEditing(editing === i ? null : i)}>
                     {editing === i ? "Done" : "Look"}
                   </button>
-                  {editing === i && <LookEditor player={p} onChange={(f) => update(i, f)} />}
+                  {editing === i && <LookEditor player={p} stars={stars} onChange={(f) => update(i, f)} />}
                 </div>
               ))}
             </div>
@@ -520,6 +577,39 @@ export default function Menu() {
           </Sheet>
         )}
 
+        {screen === "challenges" && (
+          <Sheet title="Challenges" colour="purple" onBack={() => go("home")}>
+            <div className="mstars">
+              <b>
+                ★ {stars}/{starsMax}
+              </b>
+              <span>
+                {nextUp
+                  ? `${nextUp.icon} ${nextUp.name} ${rewardKind(nextUp)} in ${nextUp.stars - stars} more star${nextUp.stars - stars === 1 ? "" : "s"}`
+                  : "Everything unlocked!"}
+              </span>
+              <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
+            </div>
+            <div className="mhint">Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go.</div>
+            <div className="mholes">
+              {course.map((h, i) => (
+                <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
+                  <span className="mhole-n">{h.number}</span>
+                  <span className="mhole-name">{h.name}</span>
+                  <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
+                    {holeStars(records[h.id], h).map((s, k) => (
+                      <i key={k} className={s ? "on" : ""} title={CHALLENGES[k].label(h)}>
+                        ★
+                      </i>
+                    ))}
+                    <small>Par {h.par}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Sheet>
+        )}
+
         {screen === "golfer" && (
           <Sheet title="Your golfer" colour="navy" onBack={() => go("home")}>
             <div className="mroster-row">
@@ -534,7 +624,7 @@ export default function Menu() {
                 aria-label="Your name"
               />
             </div>
-            <LookEditor player={me} onChange={(f) => update(0, f)} />
+            <LookEditor player={me} stars={stars} onChange={(f) => update(0, f)} />
             <button
               className="mgo navy"
               onClick={() => {
@@ -564,6 +654,9 @@ export default function Menu() {
               </li>
               <li>
                 <b>Pass &amp; Play</b> — everyone takes a shot in turn; pass the phone when your name comes up.
+              </li>
+              <li>
+                <b>Challenges</b> — three stars on every hole. Stars unlock outfits and ball designs: put them on under <b>Golfer</b>.
               </li>
               <li>
                 Medals for a full round: par or better for silver, 6 under for gold. Your best is kept on this device.

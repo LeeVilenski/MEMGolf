@@ -1,6 +1,7 @@
 "use client";
 
 import { introOf } from "./holes/intros";
+import { CHALLENGES, isClean, rewardKind } from "./challenges";
 import { useGame, scoreName } from "./store";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
@@ -220,10 +221,13 @@ function RoundMedal() {
   const [isBest] = useState(() => {
     if (humans.length !== 1 || practice) return false;
     const t = totals[humans[0].i];
+    // Only a whole round can be the best one (you can jump about, or start from a challenge).
+    if (t.played < useGame.getState().course.length) return false;
     return saveBest(useGame.getState().courseId, t.total, t.diff);
   });
   if (humans.length !== 1) return null;
   const me = totals[humans[0].i];
+  if (me.played < useGame.getState().course.length) return null;
   const m = medalFor(me.diff);
   const cpuBeaten = players.every((p, i) => !p.cpu || totals[i].total > me.total);
   const hasCpus = players.some((p) => p.cpu);
@@ -449,7 +453,29 @@ function Handover() {
   );
 }
 
-/** Everyone has finished the hole. */
+/** The hole's three challenges: which are done, which were done just now, and anything they unlocked. */
+function ChallengeLine() {
+  const news = useGame((s) => s.lastHoled?.news);
+  const hole = useGame((s) => s.hole);
+  if (!news) return null;
+  return (
+    <>
+      <div className="challenge-line">
+        {CHALLENGES.map((c, i) => (
+          <span key={c.id} className={`challenge ${news.stars[i] ? "done" : ""} ${news.fresh[i] ? "fresh" : ""}`}>
+            <i>{news.stars[i] ? "★" : "☆"}</i> {c.label(hole)}
+          </span>
+        ))}
+      </div>
+      {news.unlocked.map((r) => (
+        <div key={r.name} className="unlock-line">
+          {r.icon} <b>{r.name}</b> {rewardKind(r)} unlocked! Put it on from Golfer on the menu.
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Under the score: a new record on this hole, or the one to beat. */
 function RecordLine() {
   const news = useGame((s) => s.lastHoled?.news);
@@ -459,11 +485,12 @@ function RecordLine() {
     <div className="record-line">
       {beat !== undefined && <b>New hole best! (was {beat})</b>}
       {beat !== undefined && aces > 0 && " · "}
-      {aces > 0 ? `⭐ Aced ${aces === 1 ? "once" : `${aces} times`}` : beat === undefined && `Your best here: ${best}`}
+      {aces > 0 ? `Aced ${aces === 1 ? "once" : `${aces} times`}` : beat === undefined && `Your best here: ${best}`}
     </div>
   );
 }
 
+/** Everyone has finished the hole. */
 function HoleSummary() {
   const players = useGame((s) => s.players);
   const scores = useGame((s) => s.scores);
@@ -503,6 +530,7 @@ function HoleSummary() {
         </div>
       )}
       <RecordLine />
+      <ChallengeLine />
       <div className="banner-buttons">
         <button className="btn" onClick={restartHole}>
           Replay
@@ -758,6 +786,8 @@ export default function Hud() {
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
+  // Still on for the "no walls" star (once there's been a putt to spoil it).
+  const clean = useGame((s) => s.players.length === 1 && !s.practice && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
   const flyover = useGame((s) => s.flyover);
 
   if (phase === "menu") return <Menu />;
@@ -772,6 +802,7 @@ export default function Hud() {
           {practice ? "Practice · " : ""}
           {COURSE_NAMES[hole.course]} · Par {hole.par}
           {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}
+          {clean && <span className="still-clean"> · ★ No walls yet</span>}
         </div>
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>

@@ -73,8 +73,10 @@ export default function CpuController() {
         from: opts.from,
       };
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
-      return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, others: extras.placed };
+      return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
     };
+    // How far it is to the cup by the walkable route.
+    w.__memgolf.dist = (x: number, z: number) => nav.distAt(x, z);
     w.__memgolf.plan = (from: [number, number, number], ms: number) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;

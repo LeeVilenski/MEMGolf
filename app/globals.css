@@ -277,6 +277,56 @@ body {
   color: #ffd27a;
 }
 
+.still-clean {
+  color: #ffd23f;
+}
+
+.banner .challenge-line {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+  white-space: nowrap;
+}
+
+.banner .challenge {
+  background: rgba(15, 23, 41, 0.72);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.banner .challenge i {
+  font-style: normal;
+}
+
+.banner .challenge.done {
+  color: #ffd23f;
+}
+
+.banner .challenge.fresh {
+  background: #ffd23f;
+  color: #1d2a44;
+  animation: star-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.banner .unlock-line {
+  margin: -4px 0 12px;
+  font-size: 14px;
+}
+
+.banner .unlock-line b {
+  color: #ffd23f;
+}
+
 .banner .detail {
   margin: 6px 0 14px;
   font-size: 15px;
@@ -630,6 +680,8 @@ body {
 }
 
 .mcol {
+  /* Above the backdrop's fade between holes. */
+  position: relative;
   width: min(620px, 100%);
   display: flex;
   flex-direction: column;
@@ -1044,6 +1096,11 @@ body {
   min-width: 0;
 }
 
+.mchoice-opt:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .mchoice-opt.on {
   background: #f5bd1f;
   color: #1d2a44;
@@ -1136,9 +1193,14 @@ body {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 4px 0;
+  margin: 0;
+  padding: 9px 0;
   font-size: 14px;
   font-weight: 800;
+}
+
+.look-row + .look-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .look-row > span {
@@ -1211,6 +1273,69 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.mhole.purple {
+  background: var(--c);
+  box-shadow: 0 4px 0 var(--d);
+}
+
+.mhole-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.mhole-stars i {
+  font-style: normal;
+  color: rgba(15, 23, 41, 0.4);
+}
+
+.mhole-stars i.on {
+  color: #ffd23f;
+}
+
+.mhole-stars small {
+  margin-left: 6px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Stars so far, over a bar filling towards the next unlock. */
+.mstars {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 0 12px;
+  font-weight: 700;
+  font-size: 15px;
+  border-bottom: 0;
+}
+
+.mstars b {
+  white-space: nowrap;
+  font-size: 20px;
+  color: #ffd23f;
+}
+
+.mstars::before,
+.mstars i {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 7px;
+  width: 100%;
+  border-radius: 4px;
+  background: #2c3b5c;
+}
+
+.mstars i {
+  background: #ffd23f;
 }
 
 .mhole-par {

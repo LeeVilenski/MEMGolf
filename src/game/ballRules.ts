@@ -819,6 +819,9 @@ export function unsink(b: RuleBody, hole: HoleDef, r: number) {
   return true;
 }
 
+/** Bouncing off something at least this hard (units/s, into it) counts as hitting it: you can hear it. */
+export const WALL_TOUCH = 0.6;
+
 /** Nothing in the game sends a ball anywhere near this fast (the hardest putt is 26). */
 export const IMPOSSIBLE_SPEED = 60;
 /** How fast a squeezed ball pops free instead. */

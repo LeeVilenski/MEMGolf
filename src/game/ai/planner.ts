@@ -20,7 +20,7 @@ import {
   REST_TIME,
 } from "../constants";
 import { chuteAtPocket, chuteExit, onFlap } from "../pub/rules";
-import { IMPOSSIBLE_SPEED, ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules, type RuleCtx } from "../ballRules";
+import { IMPOSSIBLE_SPEED, WALL_TOUCH, ballCollisions, cartLocal, cartRelease, cartSize, currentFlowing, fellOff, inCart, inCup, keepEntry, newRuleState, onCourseSurface, overCart, restingSpeed, stepBallRules, type RuleCtx } from "../ballRules";
 import { BALL_GROUPS, obstacleAhead, obstacleNormal } from "../groups";
 import type { RideCartPiece } from "../holes/types";
 import { tubeExit } from "../pub/yard";
@@ -91,6 +91,8 @@ export interface SimExtras {
   crossed?: Crossing[];
   /** Testing aid: the fastest the ball went (once the rules had had their say). */
   topSpeed?: number;
+  /** Testing aid: how many times it bounced off a wall or anything else (what spoils a "no walls" challenge). */
+  walls?: number;
 }
 
 /** The ball went into one side of something solid and came out of the other: it should have bounced off. */
@@ -208,6 +210,9 @@ export function simulate(
     b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
     const st = newRuleState();
     const watch = extras.crossed ? crossingWatch(w, b, extras.crossed) : null;
+    const onWall = (speed: number) => {
+      if (speed >= WALL_TOUCH) extras.walls = (extras.walls ?? 0) + 1;
+    };
     const nearObstacle = (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(w as never, p, r, b);
     const ahead: RuleCtx["obstacleAhead"] = extras.ghost ? undefined : (p, dir, reach) => obstacleAhead(w as never, p, dir, reach, b);
     let rollTime = 0;
@@ -233,7 +238,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, onWall: extras.crossed ? onWall : undefined },
         PHYSICS_STEP,
       );
       if (extras.crossed) {

@@ -7,7 +7,7 @@ import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRi
 import { useGame } from "./store";
 import { KEG_GONE, ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
-import { dimpleTexture } from "./textures";
+import { ballMaterial } from "./ballDesigns";
 import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obstacleNormal } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
@@ -22,7 +22,7 @@ import {
 } from "./constants";
 import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
-import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, type RuleCtx } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
@@ -245,7 +245,9 @@ export default function Ball({ player }: { player: number }) {
 
   /** Off walls, posts and doors: the sound of whatever it hit, louder the harder it hits. */
   const onWall = (speed: number) => {
-    if (speed < 0.6) return;
+    if (speed < WALL_TOUCH) return;
+    // Knocked into a wall on somebody else's turn doesn't count against you.
+    if (useGame.getState().current === player) useGame.getState().touchedWall(player);
     const at = body.current?.translation();
     if (at) play(impactSound(hole, at, radius), speed / 12);
     if (speed > 9) buzz(12);
@@ -654,21 +656,10 @@ export default function Ball({ player }: { player: number }) {
     }
   });
 
-  // A golf ball with hundreds of dimples, in the player's colour.
-  const ballMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: colour,
-        map: dimpleTexture(false),
-        bumpMap: dimpleTexture(true),
-        bumpScale: 2.2,
-        roughness: 0.38,
-        metalness: 0,
-        emissive: colour,
-        emissiveIntensity: 0.12,
-      }),
-    [colour],
-  );
+  // A golf ball with hundreds of dimples, in the player's colour or an unlocked design.
+  const design = useGame((s) => s.players[player]?.ball);
+  const ballMat = useMemo(() => ballMaterial(colour, design), [colour, design]);
+  useEffect(() => () => ballMat.dispose(), [ballMat]);
   const ghostMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#dff6ff", transparent: true, opacity: 0.45, depthWrite: false }),
     [],
