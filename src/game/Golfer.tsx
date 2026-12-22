@@ -226,8 +226,12 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
       // Accelerate through the ball.
       a.angle += dt * (6 + a.shot.power * 10);
       if (!a.fired && a.angle >= 0) {
-        a.fired = true;
-        gameRefs.shoot?.(a.shot.x, a.shot.z, a.shot.power);
+        if (b?.isEnabled() && gameRefs.shoot) {
+          a.fired = true;
+          gameRefs.shoot(a.shot.x, a.shot.z, a.shot.power);
+          // A shot that didn't come off hands the turn back, rather than leaving it stuck mid-swing.
+          if (useGame.getState().phase === "swinging") useGame.getState().setPhase("ready");
+        } else a.angle = 0; // The ball is still loading in: wait for it, or the shot would be lost.
       }
       if (a.angle >= 0.2 + a.shot.power * 0.7) {
         a.mode = "follow";
