@@ -185,6 +185,14 @@ type Shot =
   | { kind: "ride"; t: number; off: number }
   | { kind: "cup"; dx: number; dz: number; side: number; t: number; slow: boolean; closest: number; after: number; holed: number };
 
+/**
+ * The celebration: once the player's ball drops, the golfer pops up behind the
+ * cup facing the camera. Frame all of them (they're about 3 m tall, in scale with
+ * the ball): pull back along the same bearing
+ * (so they still face it) to this far, this high, looking at their middle.
+ */
+const CELEBRATE = { dist: 6.3, up: 2.2, look: 1, minDist: 4.2 };
+
 /** The angle from a to b, the short way round (rad). */
 const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -300,6 +308,8 @@ export default function CameraRig() {
    * cup framing has taken over (0–1).
    */
   const follow = useRef({ turn: -1, seen: 0, t: 0, prev: new THREE.Vector3(), vel: new THREE.Vector3(), dist: 0, height: 0, cup: 0, ground: 0 });
+  /** The celebration being framed: which drop, the bearing from the cup, and the camera's height and distance. */
+  const celebrate = useRef({ id: -1, bx: 0, bz: 1, up: CELEBRATE.up, dist: CELEBRATE.dist });
   /** The special shot playing, if any (see SHOTS). */
   const shot = useRef<Shot | null>(null);
   const scene = useThree((s) => s.scene);
@@ -592,6 +602,48 @@ export default function CameraRig() {
       // Back from the overview: re-frame behind the ball.
       savedOffset.current = null;
       mode.current = "frame";
+    }
+
+    // The current player's ball has dropped: frame the golfer celebrating at the cup
+    // (the ball itself is parked out of sight, so there's nothing else to follow).
+    const lh = g.lastHoled;
+    if (lh && lh.player === g.current && g.balls[g.current]?.holed && g.phase !== "ready" && g.phase !== "aiming") {
+      shot.current = null;
+      (window as unknown as { __camShot?: string }).__camShot = "";
+      if (g.slowMo) g.setSlowMo(false);
+      if (!handsOn()) {
+        const cup = new THREE.Vector3(hole.cup[0], hole.cup[1], hole.cup[2]);
+        if (celebrate.current.id !== lh.id) {
+          // Keep the bearing the camera has now; the golfer turns to face it.
+          let bx = camera.position.x - cup.x;
+          let bz = camera.position.z - cup.z;
+          const l = Math.hypot(bx, bz);
+          if (l < 0.3) {
+            camera.getWorldDirection(fwd);
+            bx = -fwd.x;
+            bz = -fwd.z;
+          }
+          const n = Math.hypot(bx, bz) || 1;
+          celebrate.current = { id: lh.id, bx: bx / n, bz: bz / n, up: CELEBRATE.up, dist: CELEBRATE.dist };
+          // Something solid in the way: look from higher up and a little closer instead.
+          const chest = cup.clone().setY(cup.y + CELEBRATE.look);
+          for (let i = 0; i < 4; i++) {
+            const c = celebrate.current;
+            goalCam.set(cup.x + c.bx * c.dist, cup.y + c.up, cup.z + c.bz * c.dist);
+            if (!blocked(chest, goalCam)) break;
+            c.up += 0.9;
+            c.dist = Math.max(CELEBRATE.minDist, c.dist - 0.25);
+          }
+        }
+        const c = celebrate.current;
+        goalTarget.set(cup.x, cup.y + CELEBRATE.look, cup.z);
+        goalCam.set(cup.x + c.bx * c.dist, cup.y + c.up, cup.z + c.bz * c.dist);
+        const k = 1 - Math.exp(-dt * 3);
+        controls.target.lerp(goalTarget, k);
+        camera.position.lerp(goalCam, k);
+      }
+      controls.update();
+      return;
     }
 
     const b = gameRefs.ball;
