@@ -1,17 +1,17 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { DancePiece, FerryPiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, NewelPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
-import type { HoleDef, Vec3 } from "../holes/types";
+import type { DancePiece, FerryPiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import { dancerAt, ferryAt, lidAt, lidOut, sinceJack, striking } from "./clock";
+import { arcing, dancerAt, ferryAt, lidAt, lidOut, mirrorYaw, pipeOf, sinceJack, striking } from "./clock";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 /** What can take the ball away (hauntScript says where to)... */
-const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept"] as const;
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept", "galvanised", "dissolved", "glassed", "piped", "blasted"] as const;
 export type HauntEvent = (typeof CARRIED)[number];
-/** ...and what only knocks it about: the dancers. */
-export type HauntKnock = "kicked";
+/** ...and what only knocks it about: the dancers, lightning and looking glasses. */
+export type HauntKnock = "kicked" | "zapped" | "mirrored";
 export const isCarried = (e: string | null): e is HauntEvent => CARRIED.includes(e as HauntEvent);
 
 /** One stage of being carried off by something: to here, over this long, in an arc this high. */
@@ -48,6 +48,9 @@ export const FRAME = { open: 0.95, slide: 1.5, roll: 0.8, grab: 0.55, chute: 1.3
 export const JACK = { throw: 1.7, rattle: 1.1, roll: 0.6, bounce: 0.6, shut: 0.9, tip: 0.6 };
 export const JAW = { snap: 0.45, gulp: 0.9, drop: 0.7 };
 export const FERRY = { settle: 0.7, cross: 3.4, tip: 0.7 };
+export const BOLT = { charge: 1.3, strike: 0.35, flight: 1.5 };
+export const GLASS = { in: 0.5, lost: 1.1, out: 0.7 };
+export const PIPE = { suck: 0.5, up: 1.1, blow: 1.2 };
 /** Any touch firmer than this and a portrait has you. */
 const TOUCH = 1.4;
 /** A couple catches a ball this close to them. */
@@ -117,6 +120,55 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
     } else if (p.kind === "jack") {
       if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.size * 0.57 + r + 0.08) return sinceJack(p, ctx.time) < p.rise ? "jacked" : "chested";
+    } else if (p.kind === "machine") {
+      if (onGround && speed < p.maxSpeed && Math.abs(pos.y - r - p.at[1]) < 0.12 && Math.abs(pos.x - p.at[0]) < p.size[0] / 2 && Math.abs(pos.z - p.at[2]) < p.size[1] / 2) return "galvanised";
+    } else if (p.kind === "acid") {
+      if (pos.y - r < p.y + 0.12 && pos.x > p.rect[0] - 0.2 && pos.x < p.rect[2] + 0.2 && pos.z > p.rect[1] - 0.2 && pos.z < p.rect[3] + 0.2) return "dissolved";
+    } else if (p.kind === "arc") {
+      if (st.kicked || pos.y - r > p.a[1] + 1.4 || !arcing(p, ctx.time)) continue;
+      const dx = p.b[0] - p.a[0];
+      const dz = p.b[2] - p.a[2];
+      const l = Math.hypot(dx, dz);
+      const u = ((pos.x - p.a[0]) * dx + (pos.z - p.a[2]) * dz) / (l * l);
+      const off = ((pos.x - p.a[0]) * dz - (pos.z - p.a[2]) * dx) / l;
+      if (u < 0 || u > 1 || Math.abs(off) > 0.3) continue;
+      // Back the way it came, and quicker than it likes.
+      const s = Math.sign(-(v.x * dz - v.z * dx) || off || 1);
+      const kick = Math.min(9, Math.max(4.5, speed * 0.8));
+      const vx = (s * dz * kick) / l + (dx / l) * (u - 0.5) * 1.5;
+      const vz = (-s * dx * kick) / l + (dz / l) * (u - 0.5) * 1.5;
+      b.setLinvel({ x: vx, y: 0, z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      st.kicked = 0.5;
+      return "zapped";
+    } else if (p.kind === "mirror") {
+      if (pos.y - r > p.at[1] + 2) continue;
+      const yaw = mirrorYaw(p, ctx.time);
+      const nx = Math.sin(yaw);
+      const nz = Math.cos(yaw);
+      if (p.empty) {
+        if (struck(b, r, p.at, nx, nz, p.width / 2, dt) > 0.6) return "glassed";
+        continue;
+      }
+      const d = (pos.x - p.at[0]) * nx + (pos.z - p.at[2]) * nz;
+      const into = -(v.x * nx + v.z * nz) * Math.sign(d);
+      if (into <= 0.05 || Math.abs(d) - r > into * dt + 0.01 || Math.abs((pos.x - p.at[0]) * nz - (pos.z - p.at[2]) * nx) > p.width / 2) continue;
+      const keep = 0.97;
+      let vx = (v.x + 2 * into * nx * Math.sign(d)) * keep;
+      let vz = (v.z + 2 * into * nz * Math.sign(d)) * keep;
+      if (p.focus && p.strike && striking(p.strike, ctx.time) && d > 0) {
+        const fx = p.focus[0] - pos.x;
+        const fz = p.focus[1] - pos.z;
+        const f = Math.hypot(fx, fz);
+        vx = (fx / f) * speed * keep;
+        vz = (fz / f) * speed * keep;
+      }
+      b.setLinvel({ x: vx, y: Math.min(v.y, 0), z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      return "mirrored";
+    } else if (p.kind === "pipes") {
+      for (let i = 0; i < p.xs.length; i++)
+        if (struck(b, r, [p.xs[i], p.y, p.z], 0, 1, p.half, dt) > 0) return striking(p.strike, ctx.time) && pipeOf(p, ctx.time) === i ? "piped" : "blasted";
     } else if (p.kind === "newel") {
       const h = pos.y - p.at[1];
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.72 && h > p.mouth - 0.3 && h < p.mouth + 0.6 && v.x > 0) return "jawed";
@@ -345,6 +397,58 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
         { dur: JACK.throw, to: p.chimney, arc: 3.2, toast: "🤡 Pop goes the weasel!", sound: "boing", shake: 0.12 },
         { dur: JACK.rattle, view, to: [p.door[0], p.door[1] + r + 0.05, p.door[2] - 0.6], sound: "wood" },
         { dur: JACK.roll, view, to: cup, sound: "chime" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "galvanised") {
+    const p = hole.pieces.find((q) => q.kind === "machine") as MachinePiece;
+    const on: Vec3 = [p.at[0], p.at[1] + r, p.at[2]];
+    const view: Leg["view"] = { from: [p.at[0] + 5.6, p.at[1] + 2.4, p.at[2] + 3], look: [p.at[0], p.at[1] + 0.9, p.at[2] - 1.4] };
+    return {
+      legs: [
+        { dur: BOLT.charge, view, to: on, toast: "⚡ More power, Igor!", sound: "whirr" },
+        { dur: BOLT.strike, view, to: [on[0], on[1] + 0.5, on[2]], sound: "zap", shake: 0.3 },
+        { dur: BOLT.flight, to: cup, arc: 4.2, toast: "🧟 It's aliiive!", sound: "bang" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "dissolved") return { legs: [{ dur: 1, to: [here[0], here[1] - 0.7, here[2]], toast: "🧪 Fzzzz...", sound: "fizz" }], end: "lost" };
+  if (e === "glassed") {
+    const p = (hole.pieces.filter((q) => q.kind === "mirror" && q.empty) as MirrorPiece[]).reduce((a, q) => (Math.hypot(q.at[0] - pos.x, q.at[2] - pos.z) < Math.hypot(a.at[0] - pos.x, a.at[2] - pos.z) ? q : a));
+    const n: Vec2 = [Math.sin(p.yaw), Math.cos(p.yaw)];
+    const inside: Vec3 = [here[0] - n[0] * 1.6, here[1], here[2] - n[1] * 1.6];
+    const back: Vec3 = [tee[0], tee[1], tee[2] + 2];
+    const view: Leg["view"] = { from: [tee[0] + 0.4, tee[1] + 2.2, tee[2] - 4.6], look: [tee[0], tee[1] + 0.5, tee[2] + 1] };
+    return {
+      legs: [
+        { dur: GLASS.in, to: inside, toast: "🪞 Nobody in that one...", sound: "chime" },
+        { dur: GLASS.lost, view, to: back, sound: "whoosh" },
+        { dur: GLASS.out, view, to: tee, sound: "glass" },
+      ],
+      end: "tee",
+    };
+  }
+  if (e === "piped" || e === "blasted") {
+    const p = hole.pieces.find((q) => q.kind === "pipes") as PipesPiece;
+    const x = p.xs.reduce((a, q) => (Math.abs(q - pos.x) < Math.abs(a - pos.x) ? q : a));
+    const inside: Vec3 = [x, p.y + 0.5, p.z - 0.7];
+    if (e === "blasted")
+      return {
+        legs: [
+          { dur: 0.25, to: inside, sound: "soft" },
+          { dur: 1.5, to: tee, arc: 2.6, toast: "🎺 Paaarp!", sound: "parp", shake: 0.15 },
+        ],
+        end: "tee",
+      };
+    const top: Vec3 = [x, p.y + 8.4, p.z - 0.7];
+    const view: Leg["view"] = { from: [x + 2.4, p.y + 3.4, p.z + 8.6], look: [x, p.y + 4, p.z] };
+    return {
+      legs: [
+        { dur: PIPE.suck, view, to: inside, toast: "🎶 It breathes in...", sound: "whoosh" },
+        { dur: PIPE.up, view, to: top, sound: "organ" },
+        { dur: PIPE.blow, to: cup, arc: 1.6, toast: "🎶 Bravo!", sound: "fanfarette" },
       ],
       end: "cup",
     };

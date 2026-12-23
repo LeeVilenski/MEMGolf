@@ -497,7 +497,7 @@ export default function Ball({ player }: { player: number }) {
       const end = rideHaunt(b, rt, hole, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
-      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "Down the crack!" : "Through the trapdoor!");
+      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "Down the crack!" : hauntFx.event === "dissolved" ? "Dissolved!" : "Through the trapdoor!");
       if (end === "tee") {
         // Back where you started, but nothing to pay: the putt itself was the price.
         placeAt(b, hole.tee, radius);
@@ -549,6 +549,13 @@ export default function Ball({ player }: { player: number }) {
       play("whoosh", 0.5);
       buzz(20);
     }
+    if (event === "zapped") {
+      g.showToast("⚡ Zapped!");
+      play("zap", 0.9);
+      addShake(0.1);
+      buzz([20, 20, 30]);
+    }
+    if (event === "mirrored") play("glass", 0.8);
     if (isCarried(event)) {
       const t = b.translation();
       hauntFx.event = event;

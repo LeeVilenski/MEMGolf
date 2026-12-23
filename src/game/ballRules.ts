@@ -1003,7 +1003,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
 
   if (hole.course === "haunted" && !ctx.riding) {
     const e = stepHauntedRules(b, st, ctx, onGround, dt);
-    if (e) return e;
+    if (e) {
+      // (Or the next step would take the change of direction for a bad bounce, and put it right.)
+      if (e === "zapped" || e === "mirrored") clearImpact(st);
+      return e;
+    }
   }
 
   for (const p of hole.pieces) {

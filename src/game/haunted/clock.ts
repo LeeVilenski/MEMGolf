@@ -1,7 +1,7 @@
 // The clock strikes: every `period` seconds, for `on` seconds, something in the
 // house changes. All on physics time, so the game, the CPU's practice putts and
 // the drawing agree about when.
-import type { BookdoorPiece, DancePiece, FerryPiece, JackPiece, LidsPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
+import type { ArcPiece, BookdoorPiece, DancePiece, FerryPiece, JackPiece, LidsPiece, MirrorPiece, PipesPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
 
 /** The clock whirrs for this long before it strikes. */
 export const WHIRR = 2;
@@ -67,4 +67,32 @@ export function ferryAt(p: FerryPiece, t: number) {
   if (u < p.wait + p.cross) return { k: ease((u - p.wait) / p.cross), rest: 0 };
   if (u < 2 * p.wait + p.cross) return { k: 1, rest: 2 * p.wait + p.cross - u };
   return { k: 1 - ease((u - 2 * p.wait - p.cross) / p.cross), rest: 0 };
+}
+
+/** Is there lightning between two coils? */
+export function arcing(p: ArcPiece, t: number) {
+  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
+  return u * p.period < p.on;
+}
+/** Seconds until there next is (0 while there is). */
+export function untilArc(p: ArcPiece, t: number) {
+  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
+  return u * p.period < p.on ? 0 : (1 - u) * p.period;
+}
+
+/** Which way a mirror faces. A turning one is in line from the moment the clock strikes till it stops, then goes round. */
+export function mirrorYaw(p: MirrorPiece, t: number) {
+  if (!p.turns || !p.strike) return p.yaw;
+  const s = sinceStrike(p.strike, t);
+  if (s < p.strike.on) return p.yaw;
+  const u = (s - p.strike.on) / (p.strike.period - p.strike.on);
+  return p.yaw + p.turns * Math.PI * 2 * u * u * (3 - 2 * u);
+}
+
+/** Which pipe the next (or present) breath in belongs to. */
+export function pipeOf(p: PipesPiece, t: number) {
+  // (From the moment it starts to wind up, it's the next one's turn to glow.)
+  const n = Math.floor((t + WHIRR) / p.strike.period + (p.strike.phase ?? 0));
+  // (Never the one straight ahead: that would be too kind.)
+  return [3, 0, 1, 4][((n % 4) + 4) % 4];
 }

@@ -60,3 +60,14 @@ export const BELOW = {
 };
 /** The doors down here: at the foot of the stairs, and out to the river. */
 export const LOW_DOOR = { half: 1.9, h: 4, crypt: 28.4, river: 28.5 };
+
+/**
+ * Three rooms nobody was meant to find, each shut away on its own: the
+ * laboratory behind the river, the attic full of mirrors, and the chapel.
+ * Nothing can be seen from one to another, so each has the place to itself.
+ */
+export const HIDDEN = {
+  lab: { x1: 7.3, z1: 5.3, x2: 29.7, z2: 31.3, h: 7.5 },
+  attic: { x1: 6.8, z1: 3.8, x2: 27.2, z2: 28.8, h: 6.5 },
+  chapel: { x1: 2.4, z1: 2.2, x2: 33.4, z2: 36.6, h: 12 },
+};

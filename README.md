@@ -70,7 +70,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned. The Haunted Mansion is being built: holes 1 to 12 are in.
+- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned. The Haunted Mansion is being built: holes 1 to 15 are in.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -127,6 +127,9 @@ One real place, Hollowmere, with every outdoor hole where it truly stands in the
 | 10 | The Grand Staircase | 4 | Two flights of real steps from the bedrooms to the cellar, with a grand piano coming down after you. When the clock strikes they flatten into a slide. Hop on the brass banister and ride it down, round the bend, into the skull on the last post: he drops the ball out by the cup. Fall off the inside and it is a long way down |
 | 11 | The Crypt | 4 | Round a bottomless crack, between the coffins and past the vampire. When the clock strikes, three coffin lids slide out over the crack one after another: hit straight across on the first chime |
 | 12 | The Ferryman | 4 | Over the underground river by the stone bridge, or down the jetty and into the ferry while it is in. Keep to the middle of the boat and he tips the ball into the cup; off to one side and it rolls out along the bank. Miss the boat and the river sweeps you down to the bridge. He only takes your first putt |
+| 13 | The Laboratory | 5 | Round the benches, minding the lightning between the coils: it throws a ball back the way it came. Or take the plank up over the acid and stop dead on the operating table. The lightning brings the monster to life and throws the ball right over the room to the cup. Short or long, it dissolves |
+| 14 | The Hall of Mirrors | 4 | Up in the attic. When the clock strikes the turning mirrors stop in line, and for a moment a moonbeam shows the way: off one, off the other, into the cup. The mirrors with nobody in them have nothing behind them, and a ball goes in and rolls out behind the tee |
+| 15 | The Organ | 5 | Up the chapel aisle, across the keys (they sound) and round behind the pipes. When the clock strikes one pipe glows and breathes in: get the ball into that one, perhaps off the side of the aisle, and it is blown out over the wall to the cup. The others blow it back to the tee |
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 

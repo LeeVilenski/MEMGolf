@@ -30,6 +30,11 @@ export type Sfx =
   | "bong"
   | "piano"
   | "creak"
+  | "whirr"
+  | "fizz"
+  | "parp"
+  | "organ"
+  | "fanfarette"
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
@@ -275,6 +280,31 @@ export function play(s: Sfx, k = 1) {
       noise(t, 0.3, 0.6, "lowpass", 700, 120);
       [65, 69, 98, 104, 147, 156, 220, 311, 466].forEach((f, i) => tone("triangle", f * vary, f * vary * 0.995, t + i * 0.012, 1.8, 0.09, 0.003));
       [880, 1245, 1661].forEach((f, i) => tone("sine", f, f * 0.99, t + 0.25 + i * 0.13, 0.7, 0.05));
+      break;
+    case "whirr":
+      // The machine warming up.
+      tone("sawtooth", 60, 480, t, 1.2, 0.07, 0.2);
+      tone("triangle", 120, 960, t, 1.2, 0.08, 0.2);
+      noise(t, 1.2, 0.1, "bandpass", 400, 3000, 2, 0.4);
+      break;
+    case "fizz":
+      noise(t, 1, 0.3, "highpass", 2600, 5200, 1, 0.03);
+      [0.1, 0.3, 0.45, 0.62].forEach((d) => tone("sine", 300 + d * 500, 700 + d * 500, t + d, 0.08, 0.1));
+      break;
+    case "parp":
+      // The rudest pipe on the organ.
+      tone("sawtooth", 92, 70, t + 0.2, 0.75, 0.2, 0.03);
+      tone("square", 94, 69, t + 0.2, 0.75, 0.08, 0.03);
+      noise(t + 0.2, 0.6, 0.12, "bandpass", 300, 180, 1.5, 0.03);
+      break;
+    case "organ": {
+      // One key, low on the left to high on the right (k).
+      const f = 98 * 2 ** (([0, 2, 3, 5, 7, 8, 11, 12, 14, 15, 17, 19, 20, 24][Math.round(k * 13)] ?? 12) / 12);
+      [1, 2, 3, 4].forEach((h, i) => tone(i ? "sine" : "triangle", f * h, f * h, t, 0.55, 0.09 / (i + 1), 0.03));
+      break;
+    }
+    case "fanfarette":
+      [392, 494, 587, 784].forEach((f, i) => [1, 2, 3].forEach((h) => tone(h > 1 ? "sine" : "triangle", f * h, f * h, t + i * 0.13, i === 3 ? 0.9 : 0.16, 0.08 / h, 0.02)));
       break;
     case "creak":
       // An old hinge.

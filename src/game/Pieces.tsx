@@ -27,7 +27,7 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
-import { tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
+import { aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -421,6 +421,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "flags") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagsTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "lab") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(labTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "attic") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(atticTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "aisle") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(aisleTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "tombs") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(tombsTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "cloth") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(clothTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "study") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(true), 0.4, 0.4), 0.4), gradientMap });

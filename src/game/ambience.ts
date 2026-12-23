@@ -9,11 +9,11 @@ import type { HoleDef } from "./holes/types";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
-  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
+  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -160,6 +160,9 @@ const TRIM: Record<Scene, number> = {
   nursery: 1.1,
   crypt: 1.3,
   river: 1,
+  lab: 1.1,
+  attic: 1.2,
+  chapel: 1.2,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -472,6 +475,26 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       bed(white(ctx), 0.05, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
       moan(0.4, 260);
       drips([3, 8]);
+      break;
+    case "lab":
+      // Mains hum, something on the boil, and drips.
+      bed(brown(ctx), 0.4, "bandpass", 100, { q: 12, sway: 0.3, period: 5 });
+      bed(brown(ctx), 0.2, "bandpass", 520, { q: 3, sway: 0.7, period: 3, sweep: 180 });
+      drips([1.5, 5]);
+      break;
+    case "attic":
+      wind(0.16, 420);
+      moan(0.6, 340);
+      creak([3, 9]);
+      break;
+    case "chapel":
+      moan(0.5, 260);
+      bed(brown(ctx), 0.1, "lowpass", 220, { sway: 0.5, period: 12 });
+      creak([10, 24]);
+      // The organist, trying something over to himself.
+      often([9, 15], (t) => {
+        [[0, 146.8], [0.9, 174.6], [1.8, 164.8], [2.7, 138.6], [3.6, 146.8]].forEach(([d, f]) => [1, 2, 3].forEach((h) => note(t + d, "sine", f * h, f * h, 1.1, 0.016 / h, 0.2, 0.06)));
+      });
       break;
     case "ballroom":
       moan(0.4, 300);

@@ -231,7 +231,7 @@ export function simulate(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;

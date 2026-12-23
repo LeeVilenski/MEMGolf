@@ -319,4 +319,81 @@ export interface FerryPiece {
   ashore: Vec3;
 }
 
-export type HauntedPiece = NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
+/** The operating table: a ball that comes to a stop on it is struck by lightning, and lands in the cup. */
+export interface MachinePiece {
+  kind: "machine";
+  /** The middle of its top. */
+  at: Vec3;
+  size: Vec2;
+  maxSpeed: number;
+}
+
+/** A vat of something that dissolves golf balls. [x1, z1, x2, z2] */
+export interface AcidPiece {
+  kind: "acid";
+  rect: [number, number, number, number];
+  y: number;
+}
+
+/** Two coils either side of the way. For `on` seconds of every `period` there's lightning between them, which throws a ball back the way it came. */
+export interface ArcPiece {
+  kind: "arc";
+  a: Vec3;
+  b: Vec3;
+  period: number;
+  on: number;
+  phase?: number;
+}
+
+/**
+ * A full-length looking glass standing on the floor; a ball comes off it as
+ * light does. One that `turns` goes round and round, and stops in line while the
+ * clock strikes. An `empty` one shows no reflection: there's nothing behind it,
+ * and a ball goes in and rolls out of the glass behind the tee.
+ */
+export interface MirrorPiece {
+  kind: "mirror";
+  at: Vec3;
+  /** Which way it faces (radians about y; 0: south). */
+  yaw: number;
+  width: number;
+  /** Half turns between strikes, and which way. */
+  turns?: number;
+  strike?: Strike;
+  empty?: boolean;
+  /** A shaving mirror: in line, everything off it goes here. */
+  focus?: Vec2;
+}
+
+/** Moonlight along the way round the mirrors, for the first `show` seconds of each strike. */
+export interface MoonbeamPiece {
+  kind: "moonbeam";
+  points: Vec3[];
+  strike: Strike;
+  show: number;
+}
+
+/**
+ * The organ pipes, their mouths along a wall facing south. Each time the clock
+ * strikes a different one breathes in, and blows whatever it gets out by the
+ * cup. All the rest (and that one, once the striking's over) blow a ball back
+ * down the aisle to the tee.
+ */
+export interface PipesPiece {
+  kind: "pipes";
+  xs: number[];
+  z: number;
+  y: number;
+  half: number;
+  strike: Strike;
+}
+
+/** The organ's keys, as big as doorsteps. They sink under a ball and sound. Only for show. [x1, z1, x2, z2] */
+export interface KeysPiece {
+  kind: "keys";
+  rect: [number, number, number, number];
+  y: number;
+  n: number;
+}
+
+export type HauntedPiece = MachinePiece | AcidPiece | ArcPiece | MirrorPiece | MoonbeamPiece | PipesPiece | KeysPiece | NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;

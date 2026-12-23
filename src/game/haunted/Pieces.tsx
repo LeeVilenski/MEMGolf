@@ -24,6 +24,7 @@ import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
 import { Blocks, Bookcase, Bookdoor, Goldbook, JackBox, NightProp, Passage, Portrait, Train } from "./NightPieces";
 import { Coffin, CrashPiano, Ferry, Lids, Newel } from "./BelowPieces";
+import { Acid, Arc, Keys, Machine, Mirror, Moonbeam, Pipes } from "./HiddenPieces";
 import { Armour, Axe, Butler, Dance, Glider, Hound, RoomProp, Trapdoor } from "./RoomPieces";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -863,6 +864,20 @@ export function HauntedPieceView({ piece }: { piece: HauntedPiece }) {
       return <Coffin piece={piece} />;
     case "ferry":
       return <Ferry piece={piece} />;
+    case "machine":
+      return <Machine piece={piece} />;
+    case "acid":
+      return <Acid piece={piece} />;
+    case "arc":
+      return <Arc piece={piece} />;
+    case "mirror":
+      return <Mirror piece={piece} />;
+    case "moonbeam":
+      return <Moonbeam piece={piece} />;
+    case "pipes":
+      return <Pipes piece={piece} />;
+    case "keys":
+      return <Keys piece={piece} />;
     case "hauntprop":
       return <HauntProp piece={piece} />;
   }

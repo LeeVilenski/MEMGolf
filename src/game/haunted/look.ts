@@ -113,6 +113,12 @@ const ROOM_LOOKS: Record<number, HauntLook> = {
   11: { ...INDOORS, ...DARK("#0e1420"), fogNear: 30, fogFar: 95, hemiSky: "#ffdcb4", hemiGround: "#3f6660", hemiIntensity: 1.3, sun: "#d8ffe8", sunIntensity: 1.2, sunOffset: [-9, 22, -8], hour: 2.5 },
   // Three: lanterns on black water.
   12: { ...INDOORS, ...DARK("#0b1520"), fogNear: 30, fogFar: 95, hemiSky: "#c4ecff", hemiGround: "#2f5a5c", hemiIntensity: 1.3, sun: "#c8fff0", sunIntensity: 1.35, sunOffset: [-8, 22, -9], hour: 3 },
+  // Half past three: green glass and lightning.
+  13: { ...INDOORS, ...DARK("#0f1c1c"), fogNear: 30, fogFar: 95, hemiSky: "#d2ffdc", hemiGround: "#40605c", hemiIntensity: 1.35, sun: "#e6fff0", sunIntensity: 1.5, sunOffset: [8, 22, 9], hour: 3.5 },
+  // Four: moonlight through the slates.
+  14: { ...INDOORS, ...DARK("#141433"), fogNear: 30, fogFar: 95, hemiSky: "#c9d2ff", hemiGround: "#5a4c74", hemiIntensity: 1.35, sun: "#e0e8ff", sunIntensity: 1.65, sunOffset: [-10, 22, 9], hour: 4 },
+  // Half past four: candles, and coloured glass.
+  15: { ...INDOORS, ...DARK("#1a1026"), fogNear: 34, fogFar: 100, hemiSky: "#ffd8c0", hemiGround: "#5a4668", hemiIntensity: 1.35, sun: "#ffdcb4", sunIntensity: 1.5, sunOffset: [-9, 24, 9], hour: 4.5 },
 };
 
 export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? (hole.throughRoom && ROOM_LOOKS[hole.number]) || INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];
