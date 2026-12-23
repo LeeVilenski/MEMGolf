@@ -22,12 +22,17 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** A hop: up and down between a and b, `h` high at the top. */
 const hop = (t: number, a: number, b: number, h: number) => (t > a && t < b ? Math.sin(((t - a) / (b - a)) * Math.PI) * h : 0);
 
-/** The putter: from the middle of the lower hand's grip to the middle of its head, and above the lower hand to the end of the grip (m). */
-export const PUTTER = { low: 0.73, top: 0.2, head: 0.13 };
+/**
+ * The putter (m): from the middle of the lower hand's grip down to its head, above the lower
+ * hand to the end of the grip, and the head's length. The shaft joins the head at its heel (the
+ * end nearest the golfer), `heel` from the middle. `lie`: the head's tilt on the shaft (rad), so
+ * its sole lies flat at address.
+ */
+export const PUTTER = { low: 0.73, top: 0.2, head: 0.13, heel: 0.065, lie: 0.3 };
 /** How far up the grip the top hand holds, above the bottom hand (m). */
 const GRIP_GAP = 0.09;
 /** Where the ball sits at address, in front of the feet (m). */
-export const BALL_AT = { x: 0, z: -0.52 };
+export const BALL_AT = { x: 0, z: -0.585 };
 
 /** The putter's turn: y down the shaft (from the grip to the head), z the face's direction (toward the target, −x), x across. */
 function putterQ(down: THREE.Vector3, face = V(-1, 0, 0)) {
@@ -54,9 +59,10 @@ export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null
   // The swing turns about the middle of the shoulders.
   const up = SHOULDER_Y - HIP;
   const pivot = V(0, hipY + up * Math.cos(lean), back - up * Math.sin(lean));
-  // At address: the head behind the ball (toward +x), its sole on the floor; the hands
-  // above it, a little ahead of the ball and in toward the body.
-  const head0 = V(BALL_AT.x + ballR + 0.05, 0.03, BALL_AT.z);
+  // At address: the middle of the head behind the ball (toward +x), its sole on the floor, so
+  // the shaft comes down to the heel, nearer the feet; the hands above it, a little ahead of
+  // the ball and in toward the body.
+  const head0 = V(BALL_AT.x + ballR + 0.05, 0.03, BALL_AT.z + PUTTER.heel);
   const sole = V(0, -0.006, 0);
   const shaftEnd = head0.clone().add(sole);
   const grip0 = V(BALL_AT.x - 0.05, 0, -0.3);
