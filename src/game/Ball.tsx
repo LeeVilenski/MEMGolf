@@ -28,8 +28,8 @@ import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
-import { hauntScript, isCarried } from "./haunted/rules";
-import { hauntFx } from "./haunted/fx";
+import { hauntScript, inJaws, isCarried } from "./haunted/rules";
+import { hauntFx, sinceHaunt } from "./haunted/fx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -565,6 +565,15 @@ export default function Ball({ player }: { player: number }) {
       buzz([40, 30, 60]);
     }
     if (event === "mirrored") play("glass", 0.8);
+    if (event === "hushed") {
+      g.showToast("🤫 Shhhh!");
+      play("whoosh", 0.4);
+      buzz(20);
+    }
+    if (event === "latched") {
+      hauntFx.latch = gameRefs.physTime;
+      play("stone", 0.6);
+    }
     if (isCarried(event)) {
       const t = b.translation();
       hauntFx.event = event;
@@ -768,8 +777,9 @@ export default function Ball({ player }: { player: number }) {
   const markerMat = useMemo(() => toon(colour), [colour]);
   const look = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    // The real ball steps aside while a replay plays.
-    if (look.current) look.current.visible = !useGame.getState().replaying;
+    // The real ball steps aside while a replay plays, and while the hound has it (he draws it in his teeth).
+    const carried = player === useGame.getState().current && !!runtime(player).haunt && inJaws(sinceHaunt("fetched", gameRefs.physTime));
+    if (look.current) look.current.visible = !useGame.getState().replaying && !carried;
     const m = marker.current;
     const b = body.current;
     if (!m || !b) return;

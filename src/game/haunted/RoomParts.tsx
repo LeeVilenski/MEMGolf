@@ -11,6 +11,8 @@ import type { Vec2, Vec3 } from "../holes/types";
 import { DOORWAY, FLOOR_Y as Y, HOUSE_X as X } from "../holes/haunted/plan";
 import { Beam, wallGeometry } from "./House";
 import { Flame, Halo, shining } from "./Glow";
+import { Oil } from "./Oils";
+import type { Sitter } from "./paintOil";
 import { ebonyTexture, moonWindowTexture, tiled, windowTexture } from "./textures";
 
 export const BRASS = "#d9a441";
@@ -158,41 +160,14 @@ export function Light({ at, colour = "#ffb65c", flame = "#ffd36b", s = 1 }: { at
   );
 }
 
-/** Another of the family. None of them look pleased. */
-export function Portrait({ at, w = 1.7, h = 2.2, coat, face = "#c9c7a4", hair, beard = false }: { at: Vec3; w?: number; h?: number; coat: string; face?: string; hair: string; beard?: boolean }) {
+const BACKS = ["#2f3a35", "#3a2c44", "#3f2c30", "#2a3a4a", "#44302c"];
+/** Another of the family. None of them look pleased. (Who they are follows from what they're wearing.) */
+export function Portrait({ at, w = 1.7, h = 2.2, coat, face = "#cdb48e", hair, beard = false }: { at: Vec3; w?: number; h?: number; coat: string; face?: string; hair: string; beard?: boolean }) {
+  const n = parseInt(coat.slice(1), 16) + parseInt(hair.slice(1), 16);
+  const sitter: Sitter = { coat, skin: face, hair, extra: beard ? "beard" : (["bun", "hat", "ruff", "bald", "plain"] as const)[n % 5], back: BACKS[n % 7 % 5] };
   return (
     <group position={at} rotation={[0, 0, Math.sin(at[0] * 9) * 0.03]}>
-      <Beam at={[0, 0, 0.05]} size={[w, h, 0.12]} c="#c08f3a" />
-      <Beam at={[0, 0, 0.09]} size={[w - 0.3, h - 0.3, 0.08]} c="#33263c" />
-      <group position={[0, -0.1, 0.14]} scale={[w / 2.2, h / 2.9, 1]}>
-        <mesh position={[0, -0.75, 0]} scale={[1, 0.8, 0.05]} material={toon(coat)}>
-          <sphereGeometry args={[0.75, 14, 8]} />
-        </mesh>
-        <mesh position={[0, 0.52, 0]} scale={[1.05, 1, 0.05]} material={toon(hair)}>
-          <sphereGeometry args={[0.5, 14, 8]} />
-        </mesh>
-        <mesh position={[0, 0.3, 0.02]} scale={[0.8, 1.1, 0.07]} material={toon(face)}>
-          <sphereGeometry args={[0.48, 14, 8]} />
-        </mesh>
-        {beard && (
-          <mesh position={[0, -0.15, 0.05]} scale={[0.75, 1, 0.05]} material={toon(hair)}>
-            <sphereGeometry args={[0.36, 12, 8]} />
-          </mesh>
-        )}
-        {[-1, 1].map((s) => (
-          <group key={s} position={[s * 0.16, 0.38, 0.09]}>
-            <mesh material={toon("#f7f1cf")}>
-              <circleGeometry args={[0.075, 10]} />
-            </mesh>
-            <mesh position={[0.02, 0, 0.004]} material={toon("#1b1020")}>
-              <circleGeometry args={[0.036, 8]} />
-            </mesh>
-            <mesh position={[0, 0.12, 0.004]} rotation={[0, 0, s * 0.3]} material={toon(hair)}>
-              <planeGeometry args={[0.2, 0.045]} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      <Oil sitter={sitter} w={w} h={h} rim={0.17} />
     </group>
   );
 }

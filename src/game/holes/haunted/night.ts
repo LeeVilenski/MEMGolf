@@ -26,11 +26,24 @@ const L = NIGHT.library;
 const lib = (x: number, z: number): Vec2 => [L.x1 + x, L.z1 + z];
 const lib3 = (x: number, z: number, y = Y): Vec3 => [L.x1 + x, y, L.z1 + z];
 const ROWS = [6.9, 13.8];
-const shelf = (x1: number, x2: number, z: number): Piece[] => [solid(lib(x1, z), lib(x2, z), 1.2, 0.7), { kind: "bookcase", from: lib(x1, z), to: lib(x2, z), y: Y, height: 2.3, depth: 0.7 }];
+/** Bookcases too tall to hop over. */
+const shelf = (x1: number, x2: number, z: number): Piece[] => [solid(lib(x1, z), lib(x2, z), 2.3, 0.7), { kind: "bookcase", from: lib(x1, z), to: lib(x2, z), y: Y, height: 2.3, depth: 0.7 }];
 const strike = { period: 15, on: 5, phase: 0.45 };
-/** The bookcase along the east wall stands this far out. */
+/** The shelves along the west wall stand this far out, on a plinth this high. */
 const CASE = 0.6;
-const GOLD_Z = 12.9;
+/** The book that isn't one: on the line west from the second bank. */
+export const BOOK_Z = 8.4;
+/** The way out of the passage, in the north wall. */
+export const WAY_OUT = 8;
+/** A corner of the room cut off by a low bookcase, to bank off: the two ends of its front. */
+const nook = (cornerX: number, cornerZ: number, size: number, north: boolean): Piece[] => {
+  const a = lib(cornerX, cornerZ + (north ? size : -size));
+  const b = lib(cornerX - size, cornerZ);
+  return [
+    { ...solid(a, b, 1.15, 0.2), style: "shield" },
+    { kind: "hauntprop", item: "nook", at: lib3(cornerX, cornerZ), rotation: north ? Math.PI / 2 : 0, size },
+  ];
+};
 
 const passage: HoleDef = {
   id: "haunted-7",
@@ -40,41 +53,49 @@ const passage: HoleDef = {
   par: 4,
   tee: lib3(3, 18),
   cup: lib3(11.5, 3),
-  teeAim: lib3(8, 14),
+  teeAim: lib3(14, 17.6),
   noScenery: true,
   setting: "manor",
   throughRoom: true,
   wallStyle: "ebony",
-  arrival: { from: lib3(9, 20.4, Y + 1.8), to: lib3(9.5, 16.5, Y + 4.2), look: lib3(10.5, 5, Y + 1.6) },
-  flyover: [lib3(13.4, 17), lib3(13.6, 10.4), lib3(3, 9.8), lib3(3, 4)],
+  flyover: [lib3(13.2, 17.2), lib3(13.4, 9.6), lib3(3, 9.4), lib3(2.6, 4)],
   parSign: { at: lib3(17.4, 19.6, Y - 0.6), rotation: -0.5 },
-  powerups: [lib3(13.8, 16.6), lib3(2.4, 5)],
-  shortcutHint: "One book on the east wall is gold. Hit it hard enough to push it in: the bookcase spins round and sends the ball down the passage behind, out by the cup.",
+  // Between the two banks: it has to be used on the way across to the far wall.
+  fixedPowerups: [{ at: lib3(13.8, 12.6), kind: "spring", keep: true }],
+  powerups: [lib3(2.4, 5), lib3(5.6, 11.8)],
+  shortcutHint: "One of the books in the middle of the room, along the far wall, has a keyhole in its spine. Go off both corner banks, picking up the Spring between them, and jump to hit it: the bookcase spins round, and there's a passage behind.",
   pieces: [
     as(floor(L.x1, L.z1, L.x2, L.z2, Y), "study"),
-    // (Not across the gold book's case: that opens.)
-    ...walls(rect(L.x1, L.z1, L.x2, L.z2), { ...up, height: 0.6, closed: true, cut: [gapIn(lib3(16, GOLD_Z), "x", 3.1)] }),
+    // (Not across the bookcase that opens, or the way out.)
+    ...walls(rect(L.x1, L.z1, L.x2, L.z2), { ...up, height: 0.6, closed: true, cut: [gapIn(lib3(0, BOOK_Z), "x", 3.1), gapIn(lib3(WAY_OUT, 0), "z", 1.3)] }),
+    solid(lib(WAY_OUT - 0.9, 0), lib(WAY_OUT + 0.9, 0), 0.6, 0.34),
     ...shelf(0, 4.2, ROWS[1]),
     ...shelf(8.4, 11.6, ROWS[1]),
     ...shelf(4.4, 7.8, ROWS[0]),
     ...shelf(11.8, 16, ROWS[0]),
     { kind: "bookdoor", hinge: lib3(4.2, ROWS[1]), length: 4.2, open: 1.5, strike },
     { kind: "bookdoor", hinge: lib3(11.8, ROWS[0]), length: 4, flip: true, open: 1.5, strike },
-    // All along the east wall: books, one of them gold.
-    solid(lib(16 - CASE / 2, 0), lib(16 - CASE / 2, 21), 1.2, CASE),
+    // Two corners to go round: a bank in each.
+    ...nook(15.83, 20.83, 4.9, false),
+    ...nook(15.83, 7.2, 3.1, true),
+    // All along the west wall: books, one of them not.
+    solid(lib(CASE / 2, 0), lib(CASE / 2, 21), 2.4, CASE),
     {
       kind: "goldbook",
-      at: lib3(16 - CASE, GOLD_Z),
-      half: 0.47,
-      minHit: 7,
+      at: lib3(CASE, BOOK_Z),
+      facing: 1,
+      half: 0.32,
+      high: [0.6, 1.6],
+      minHit: 3.2,
       strike,
-      path: [lib3(16.9, GOLD_Z), lib3(19.4, 11.7), lib3(19.4, 4), lib3(16.6, 2.9)],
+      view: { from: lib3(-6.5, -7, Y + 9), look: lib3(1.5, 2, Y) },
+      path: [lib3(-0.9, BOOK_Z), lib3(-2.4, BOOK_Z - 1), lib3(-2.4, -0.4), lib3(-1, -1.9), lib3(WAY_OUT - 1, -1.9), lib3(WAY_OUT, -1), lib3(WAY_OUT, 0.5)],
     },
-    { kind: "passage", points: [lib(16.3, GOLD_Z), lib(18, 12.7), lib(19.4, 11.7), lib(19.4, 4), lib(18.6, 3), lib(16.1, 2.9)], y: Y, width: 1.7 },
+    { kind: "passage", points: [lib(-0.3, BOOK_Z), lib(-1.2, BOOK_Z), lib(-2.4, BOOK_Z - 1.1), lib(-2.4, -0.5), lib(-1, -1.9), lib(WAY_OUT - 1, -1.9), lib(WAY_OUT, -1), lib(WAY_OUT, -0.1)], y: Y, width: 1.5 },
     // A globe on a stand, in the middle of everything.
-    { kind: "post", at: lib3(7.9, 10.35), radius: 0.62, height: 1.4, style: "pump", hidden: true },
-    { kind: "hauntprop", item: "globe", at: lib3(7.9, 10.35) },
-    { kind: "hauntmover", item: "ladder", from: lib3(1, 8.4), to: lib3(1, 12.3), period: 7 },
+    { kind: "post", at: lib3(7.9, 10.6), radius: 0.62, height: 1.4, style: "pump", hidden: true },
+    { kind: "hauntprop", item: "globe", at: lib3(7.9, 10.6) },
+    { kind: "hauntmover", item: "ladder", from: lib3(1.45, 10.6), to: lib3(1.45, 12.6), period: 7 },
   ],
 };
 
@@ -89,8 +110,14 @@ export const GALLERY: Vec2[] = [gal(0, 26.1), gal(0, 11.3), gal(20, 11.3), gal(2
 export const DOOR_AT = 8.8;
 const portrait = (x: number, z: number, facing: 1 | -1, who: number, more: object = {}): Piece => ({ kind: "portrait", at: gal3(x, z + facing * 0.17), facing, width: 1.9, who, ...more });
 const chute = gal3(2.3, 24.6);
-/** The bust's plinth stands cornerwise: the face the ball comes off. */
-const BUST: [Vec2, Vec2] = [gal(0.317, 15.51), gal(1.05, 14.17)];
+/**
+ * The bust's plinth stands cornerwise: the face the ball comes off. It's turned
+ * so that a ball straight up from the tee goes off it into the bare wall; one
+ * that's come off the wall on the right first goes to the door.
+ */
+const BUST_AT = [0.42, 14.62];
+const BUST_YAW = 1.228;
+const BUST = [1, -1].map((s): Vec2 => gal(BUST_AT[0] + Math.sin(BUST_YAW) * 0.26 - s * Math.cos(BUST_YAW) * 0.76, BUST_AT[1] + Math.cos(BUST_YAW) * 0.26 + s * Math.sin(BUST_YAW) * 0.76)) as [Vec2, Vec2];
 
 const gallery: HoleDef = {
   id: "haunted-8",
@@ -106,11 +133,10 @@ const gallery: HoleDef = {
   throughRoom: true,
   storey: 1,
   wallStyle: "ebony",
-  arrival: { from: gal3(3, 24, Y + 1.7), to: gal3(2.4, 20, Y + 2.7), look: gal3(2.3, 11, Y + 1.8) },
   flyover: [gal3(2.1, 13.6), gal3(14, 14.2), gal3(23, 14.4), gal3(23, 6)],
   parSign: { at: gal3(6, 22.4, Y - 0.6), rotation: -0.4 },
   powerups: [gal3(12.4, 13.6), gal3(22.3, 8.6)],
-  shortcutHint: "Every portrait watches the ball but one. Bank off the marble bust into the one that's looking away: it's a door, with a slide behind it down to the cup.",
+  shortcutHint: "Every portrait watches the ball but one: he's a door, and the bust is his latch. Come off the right-hand wall on to the front of the bust, and off that into him before he shuts again.",
   pieces: [
     as(polyFloor(GALLERY, Y), "hall"),
     ...walls(GALLERY, { ...up, height: 0.6, closed: true, cut: [gapIn(gal3(DOOR_AT, 11.3), "z", 1.5), gapIn(gal3(12.5, 5.4), "z", 1.3)] }),
@@ -118,6 +144,7 @@ const gallery: HoleDef = {
     solid(gal(DOOR_AT - 1.2, 11.3), gal(DOOR_AT + 1.2, 11.3), 1.2, 0.34),
     portrait(2.3, 11.3, 1, 0),
     portrait(DOOR_AT, 11.3, 1, 1, {
+      latch: BUST,
       path: [gal3(DOOR_AT, 10.4), gal3(DOOR_AT + 0.4, 9.2), gal3(12, 7), gal3(12.5, 5)],
     }),
     portrait(13.3, 11.3, 1, 2),
@@ -127,8 +154,8 @@ const gallery: HoleDef = {
     portrait(17.8, 15.9, -1, 6),
     { kind: "passage", points: [gal(DOOR_AT, 11), gal(DOOR_AT + 0.4, 9.2), gal(12, 7), gal(12.5, 5.6)], y: Y, width: 1.6 },
     { ...solid(BUST[0], BUST[1], 1.2, 0.2), style: "shield" },
-    solid(BUST[1], gal(0, 14.17), 1.2, 0.2),
-    { kind: "hauntprop", item: "bust", at: gal3(0.42, 14.62), rotation: 1.067 },
+    solid(BUST[1], [G.x1, BUST[1][1]], 1.2, 0.2),
+    { kind: "hauntprop", item: "bust", at: gal3(BUST_AT[0], BUST_AT[1]), rotation: BUST_YAW },
   ],
 };
 
@@ -154,7 +181,6 @@ const nursery: HoleDef = {
   throughRoom: true,
   storey: 1,
   wallStyle: "ebony",
-  arrival: { from: nur3(9.5, 20, Y + 1.7), to: nur3(9.3, 16.5, Y + 4.6), look: nur3(10.5, 5, Y + 1) },
   flyover: [nur3(16, 17.8), nur3(16.4, 10.6), nur3(3.4, 10), nur3(3, 4)],
   parSign: { at: nur3(20.3, 18.6, Y - 0.6), rotation: -0.4 },
   powerups: [nur3(16.6, 17.8), nur3(2.6, 6.6)],

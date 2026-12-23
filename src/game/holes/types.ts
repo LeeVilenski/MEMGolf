@@ -559,8 +559,6 @@ export interface HoleDef {
    * that isn't the way the hole is meant to be played.
    */
   flyover?: Vec3[];
-  /** Before the flyover, a few seconds looking at the place: the camera drifts from here to there, looking at a point. */
-  arrival?: { from: Vec3; to: Vec3; look: Vec3 };
   /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */

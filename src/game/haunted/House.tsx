@@ -7,6 +7,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { Oil, eyesOf } from "./Oils";
 import { toon, toonMap } from "../materials";
 import { Static } from "../Static";
 import { gameRefs } from "../refs";
@@ -474,23 +475,12 @@ function Hall() {
       {/* A great-uncle, over the cup. His eyes are holes. */}
       <group position={[0.2, Y + 3.6, -9.5]} userData={{ fade: true, noCam: true }}>
         <Static>
-          <Beam at={[0, 0, 0]} size={[2.6, 3.3, 0.14]} c="#c08f3a" />
-          <Beam at={[0, 0, 0.06]} size={[2.2, 2.9, 0.1]} c="#38283c" />
-          <mesh position={[0, -0.9, 0.13]} scale={[1, 0.95, 0.08]} material={toon("#5a2436")}>
-            <sphereGeometry args={[0.85, 16, 12]} />
-          </mesh>
-          <mesh position={[0, 0.35, 0.14]} scale={[0.85, 1.1, 0.1]} material={toon("#c9c7a4")}>
-            <sphereGeometry args={[0.55, 16, 12]} />
-          </mesh>
-          <mesh position={[0, 0.78, 0.16]} scale={[1, 0.5, 0.1]} material={toon("#8f8c94")}>
-            <sphereGeometry args={[0.56, 14, 10]} />
-          </mesh>
-          <mesh position={[0, 0.02, 0.2]} scale={[1.7, 0.4, 0.1]} material={toon("#8f8c94")}>
-            <sphereGeometry args={[0.2, 12, 8]} />
-          </mesh>
+          <group position={[0, 0, -0.05]}>
+            <Oil sitter={{ coat: "#5a2436", skin: "#cdb890", hair: "#a7a2a8", extra: "beard", back: "#33402f" }} w={2.6} h={3.3} eyes={false} rim={0.24} />
+          </group>
           {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.18, 0.42, 0.2]} material={toon("#15101c")}>
-              <circleGeometry args={[0.085, 12]} />
+            <mesh key={s} position={[s * UNCLE.x, UNCLE.y, 0]} scale={[1, 0.62, 1]} material={toon("#15101c")}>
+              <circleGeometry args={[0.1, 16]} />
             </mesh>
           ))}
         </Static>
@@ -541,6 +531,7 @@ function Hall() {
   );
 }
 
+const UNCLE = eyesOf(2.6, 3.3, 0.24);
 /** The portrait's eyes: they come and look at you when they think you're lining up a putt. */
 function Eyes() {
   const g = useRef<THREE.Group>(null);
@@ -554,7 +545,7 @@ function Eyes() {
   return (
     <group ref={g}>
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * 0.18, 0.42, 0.21]}>
+        <group key={s} position={[s * UNCLE.x, UNCLE.y + 0.02, 0.006]}>
           <mesh>
             <circleGeometry args={[0.05, 12]} />
             <meshBasicMaterial color="#f7f1cf" />

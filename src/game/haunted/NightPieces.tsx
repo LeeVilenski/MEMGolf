@@ -13,6 +13,8 @@ import { OBSTACLE_GROUPS } from "../groups";
 import { useKinematicTrack } from "../kinematics";
 import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
+import { Oil, eyesOf } from "./Oils";
+import type { Sitter } from "./paintOil";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
@@ -54,17 +56,17 @@ function booksPlane(w: number, h: number) {
 }
 
 /** A case of books, both sides, its length along x and its foot at the origin. */
-export function Shelves({ length, height, depth, back = true }: { length: number; height: number; depth: number; back?: boolean }) {
-  const face = useMemo(() => booksPlane(length - 0.16, height - 0.3), [length, height]);
+export function Shelves({ length, height, depth, back = true, plinth = 0.2 }: { length: number; height: number; depth: number; back?: boolean; plinth?: number }) {
+  const face = useMemo(() => booksPlane(length - 0.16, height - plinth - 0.1), [length, height, plinth]);
   return (
     <>
       <mesh position={[0, height / 2, 0]} material={toon("#24161f")} castShadow receiveShadow>
         <boxGeometry args={[length - 0.06, height - 0.1, depth - 0.16]} />
       </mesh>
       {(back ? [1, -1] : [1]).map((s) => (
-        <mesh key={s} geometry={face} position={[0, height / 2 + 0.05, s * (depth / 2 - 0.06)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]} material={books()} receiveShadow />
+        <mesh key={s} geometry={face} position={[0, (height + plinth - 0.1) / 2, s * (depth / 2 - 0.06)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]} material={books()} receiveShadow />
       ))}
-      <Box at={[0, 0.1, 0]} size={[length, 0.2, depth]} c={WOOD} />
+      <Box at={[0, plinth / 2, 0]} size={[length, plinth, depth]} c={WOOD} />
       <Box at={[0, height - 0.05, 0]} size={[length + 0.08, 0.14, depth + 0.1]} c={WOOD_LIT} />
       {[-1, 1].map((s) => (
         <Box key={s} at={[s * (length / 2 - 0.05), height / 2, 0]} size={[0.12, height, depth]} c={WOOD} />
@@ -116,48 +118,109 @@ export function Bookdoor({ piece }: { piece: BookdoorPiece }) {
 
 const CASE_W = 3.2;
 const CASE_H = 5;
+/** The west wall's shelves start this high (the same as BookWall's in NightRooms.tsx). */
+const PLINTH = 0.55;
 /** The bookcase that isn't one: it spins right round. */
 export function Goldbook({ piece }: { piece: GoldbookPiece }) {
   const showcase = useContext(ShowcaseContext);
   const all = useRef<THREE.Group>(null);
   const spin = useRef<THREE.Group>(null);
-  const gold = useRef<THREE.Group>(null);
+  const book = useRef<THREE.Group>(null);
+  const f = piece.facing;
   useChimes(piece.strike, "🕦 It strikes! The bookcases swing open", showcase);
   useFrame(({ camera }) => {
-    if (!spin.current || !gold.current || !all.current) return;
-    // (Part of the east wall, so it's only there from inside, like the rest of it.)
-    all.current.visible = showcase || camera.position.x < piece.at[0] + 0.3;
+    if (!spin.current || !book.current || !all.current) return;
+    // (Part of the wall, so it's only there from inside, like the rest of it.)
+    all.current.visible = showcase || (camera.position.x - piece.at[0]) * f > -0.3;
     const now = gameRefs.physTime;
     const t = showcase ? 1e6 : sinceHaunt("shelved", now);
     spin.current.rotation.y = ramp(t, 0.08, SHELF.spin) * Math.PI * 2 * (t < SHELF.spin + 0.1 ? 0.5 : 0);
+    // It slides out, just a little, while the clock strikes.
     const s = sinceStrike(piece.strike, now);
-    // It creeps out while the clock strikes, and somebody pushes it back.
     const out = showcase ? 0 : ramp(s, 0.2, 1.4) * (1 - ramp(s, piece.strike.on - 0.5, piece.strike.on));
-    gold.current.position.x = t < 2 ? 0.16 : -0.03 - out * 0.14;
+    book.current.position.z = t < 2 ? -0.1 : 0.02 + out * 0.1;
   });
   return (
     <group ref={all} position={piece.at}>
-      <group position={[0.3, 0, 0]} userData={{ noCam: true, noFade: true }}>
+      <group position={[-f * 0.3, 0, 0]} userData={{ noCam: true, noFade: true }}>
         <group ref={spin}>
-          <group rotation={[0, -Math.PI / 2, 0]}>
+          <group rotation={[0, (f * Math.PI) / 2, 0]}>
             <Static>
-              <Shelves length={CASE_W} height={CASE_H} depth={0.6} />
+              <Shelves length={CASE_W} height={CASE_H} depth={0.6} plinth={PLINTH} />
             </Static>
-          </group>
-          <group ref={gold}>
-            <group position={[-0.3, 0.62, 0]}>
-              <Static>
-                <Box at={[0, 0, 0]} size={[0.12, 0.84, 0.34]} c="#d2a040" />
-                <Box at={[-0.065, 0.25, 0]} size={[0.01, 0.07, 0.34]} c="#8a5a1c" />
-                <Box at={[-0.065, -0.27, 0]} size={[0.01, 0.07, 0.34]} c="#8a5a1c" />
-                <mesh position={[-0.068, 0, 0]} rotation={[0, -Math.PI / 2, 0]} material={toon("#8a5a1c")}>
-                  <circleGeometry args={[0.09, 12]} />
-                </mesh>
-              </Static>
+            {/* No title. Just the one small keyhole. */}
+            <group ref={book}>
+              <group position={[0, PLINTH + 0.115 + 0.4, 0.2]}>
+                <Static>
+                  <Box at={[0, 0, 0]} size={[0.27, 0.8, 0.16]} c="#5b2436" />
+                  {[-0.3, 0.32].map((y) => (
+                    <Box key={y} at={[0, y, 0.081]} size={[0.27, 0.03, 0.006]} c="#8a5f34" />
+                  ))}
+                  <mesh position={[0, 0.06, 0.084]} material={toon("#d9a441")}>
+                    <circleGeometry args={[0.052, 14]} />
+                  </mesh>
+                  <mesh position={[0, 0.07, 0.087]} material={toon("#140b12")}>
+                    <circleGeometry args={[0.018, 10]} />
+                  </mesh>
+                  <Box at={[0, 0.045, 0.087]} size={[0.014, 0.04, 0.002]} c="#140b12" />
+                </Static>
+              </group>
             </group>
           </group>
         </group>
       </group>
+      {/* Something heavy's been round here before: it's worn the carpet. */}
+      <group position={[-f * 0.3, 0.012, 0]} userData={{ noCam: true, noFade: true }}>
+        <Static>
+          {[1.52, 1.34].map((r, i) => (
+            <mesh key={r} rotation={[-Math.PI / 2, 0, f > 0 ? -1.22 : Math.PI - 1.22]} material={toon(i ? "#1d5136" : "#17442d")}>
+              <ringGeometry args={[r, r + (i ? 0.03 : 0.06), 30, 1, 0, 2.44]} />
+            </mesh>
+          ))}
+        </Static>
+      </group>
+    </group>
+  );
+}
+
+/** A corner of the library made into a seat for nobody: a low bookcase across it, and what's been left on top. (The corner's at the origin; the walls run off along -x and -z.) */
+function Nook({ size }: { size: number }) {
+  const H = 1.15;
+  const long = size * Math.SQRT2;
+  const top = useMemo(() => {
+    const s = new THREE.Shape([[0.04, 0.04], [-size - 0.1, 0.04], [0.04, size + 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }, [size]);
+  const m = size * 0.27;
+  return (
+    <group userData={{ noCam: true, noFade: true }}>
+      <Static>
+        <group position={[-size / 2 + 0.07, 0, -size / 2 + 0.07]} rotation={[0, (-Math.PI * 3) / 4, 0]}>
+          <Shelves length={long - 0.1} height={H} depth={0.34} back={false} />
+          {/* A brass rail along the front, to bank off. */}
+          <mesh position={[0, 0.13, 0.19]} rotation={[0, 0, Math.PI / 2]} material={toon(BRASS)} castShadow>
+            <cylinderGeometry args={[0.045, 0.045, long - 0.3, 8]} />
+          </mesh>
+        </group>
+        <mesh geometry={top} position={[0, H, 0]} material={toon(WOOD_LIT)} castShadow receiveShadow />
+        {/* A tottering pile, and a skull keeping somebody's place. */}
+        {["#7a2a34", "#2f4f6b", "#8a6a34", "#3d5c43"].map((c, i) => (
+          <Box key={c} at={[-m, H + 0.18 + i * 0.16, -m]} size={[0.86 - i * 0.08, 0.15, 0.62]} rot={[0, 0.5 + i * 0.4, 0]} c={c} cast />
+        ))}
+        <group position={[-m, H + 0.98, -m]} rotation={[0, (-Math.PI * 3) / 4, 0]}>
+          <mesh scale={[0.9, 0.95, 1.05]} material={toon("#e8e0c8")} castShadow>
+            <sphereGeometry args={[0.24, 12, 10]} />
+          </mesh>
+          <Box at={[0, -0.18, 0.11]} size={[0.22, 0.14, 0.2]} c="#d9cfb2" />
+          {[-0.085, 0.085].map((x) => (
+            <mesh key={x} position={[x, -0.01, 0.215]} material={toon("#1a1118")}>
+              <sphereGeometry args={[0.06, 8, 6]} />
+            </mesh>
+          ))}
+        </group>
+      </Static>
     </group>
   );
 }
@@ -321,21 +384,14 @@ function Globe() {
 
 // ------------------------------------------------------------------ the portraits
 
-interface Sitter {
-  coat: string;
-  skin: string;
-  hair: string;
-  extra: "beard" | "bun" | "hat" | "ruff" | "bald";
-  back: string;
-}
 const FAMILY: Sitter[] = [
-  { coat: "#6d2438", skin: "#cfc6a4", hair: "#d8d4dc", extra: "beard", back: "#2f3a35" },
-  { coat: "#3d5a72", skin: "#d6c4b0", hair: "#5a3a30", extra: "bun", back: "#3a2c44" },
-  { coat: "#4a4a30", skin: "#c0bfa0", hair: "#2c2430", extra: "hat", back: "#3f2c30" },
-  { coat: "#2c2c44", skin: "#cbbfae", hair: "#9a5a34", extra: "ruff", back: "#2a3a4a" },
-  { coat: "#5c3060", skin: "#d2c8ba", hair: "#e6dfe6", extra: "bun", back: "#2c3a30" },
-  { coat: "#27424a", skin: "#c6bd98", hair: "#8f8c94", extra: "bald", back: "#44302c" },
-  { coat: "#7a4a2a", skin: "#cbb89c", hair: "#3a2a28", extra: "beard", back: "#2f2f48" },
+  { coat: "#6d2438", skin: "#cfb48c", hair: "#d8d4dc", extra: "beard", back: "#2f3a35", hold: "cane" },
+  { coat: "#2f5a72", skin: "#dcc0a4", hair: "#5a3a30", extra: "bun", back: "#3a2c44", hold: "lily" },
+  { coat: "#4a4a30", skin: "#c4b08a", hair: "#2c2430", extra: "hat", back: "#3f2c30", hold: "skull" },
+  { coat: "#34345a", skin: "#d6bfa2", hair: "#9a5a34", extra: "ruff", back: "#2a3a4a", hold: "candle" },
+  { coat: "#5c3060", skin: "#d8c2b0", hair: "#e6dfe6", extra: "bun", back: "#2c3a30", hold: "cat" },
+  { coat: "#27424a", skin: "#c9b48a", hair: "#8f8c94", extra: "bald", back: "#44302c", hold: "book" },
+  { coat: "#7a4a2a", skin: "#cbaa88", hair: "#3a2a28", extra: "beard", back: "#2f2f48", hold: "skull" },
 ];
 const FRAME_H = 3.5;
 
@@ -349,6 +405,7 @@ export function Portrait({ piece }: { piece: PortraitPiece }) {
   const W = piece.width;
   const who = FAMILY[piece.who % FAMILY.length];
   const door = !!piece.path;
+  const look = eyesOf(W, FRAME_H);
   useFrame(({ camera, clock }, dt) => {
     if (!all.current || !swing.current || !pupils.current || !eyes.current || !arms.current) return;
     all.current.visible = showcase || (camera.position.z - piece.at[2]) * piece.facing > 0;
@@ -370,8 +427,8 @@ export function Portrait({ piece }: { piece: PortraitPiece }) {
       ey = -Math.min(0.9, 1.6 / z);
     }
     const k = 1 - Math.exp(-dt * 10);
-    pupils.current.position.x += (ex * 0.05 - pupils.current.position.x) * k;
-    pupils.current.position.y += (ey * 0.035 - pupils.current.position.y) * k;
+    pupils.current.position.x += (ex * 0.034 - pupils.current.position.x) * k;
+    pupils.current.position.y += (ey * 0.017 - pupils.current.position.y) * k;
     eyes.current.scale.y = c % 5.3 < 0.13 ? 0.1 : 1;
     // Painted hands.
     const t = mine ? sinceHaunt("snatched", now) : 1e6;
@@ -389,19 +446,29 @@ export function Portrait({ piece }: { piece: PortraitPiece }) {
         <group ref={swing}>
           <group position={[W / 2, FRAME_H / 2 + 0.06, 0]}>
             <Static>
-              <Sitting who={who} w={W} />
+              <Oil sitter={who} w={W} h={FRAME_H} eyes={false} />
+              {/* A brass plate. */}
+              <Box at={[0, -FRAME_H / 2 + 0.1, 0.13]} size={[0.7, 0.13, 0.02]} c="#ecc566" />
             </Static>
-            <group ref={eyes} position={[0, 0.76, 0.035]}>
-              {[-0.17, 0.17].map((x) => (
-                <mesh key={x} position={[x, 0, 0]} scale={[1.3, 0.8, 1]} material={shining("#f8f2d6")}>
-                  <circleGeometry args={[0.085, 14]} />
+            <group ref={eyes} position={[0, look.y, 0.038]}>
+              {[-1, 1].map((q) => (
+                <mesh key={q} position={[q * look.x, 0, 0]} scale={[1, 0.55, 1]} material={toon(q < 0 ? "#d8caa2" : "#a8997a")}>
+                  <circleGeometry args={[0.047 * look.u, 18]} />
                 </mesh>
               ))}
               <group ref={pupils}>
-                {[-0.17, 0.17].map((x) => (
-                  <mesh key={x} position={[x, 0, 0.006]} material={shining("#1b1020")}>
-                    <circleGeometry args={[0.042, 10]} />
-                  </mesh>
+                {[-1, 1].map((q) => (
+                  <group key={q} position={[q * look.x, 0, 0]}>
+                    <mesh position={[0, 0, 0.002]} material={toon("#5a3f28")}>
+                      <circleGeometry args={[0.0245 * look.u, 14]} />
+                    </mesh>
+                    <mesh position={[0, 0, 0.004]} material={shining("#0d070c")}>
+                      <circleGeometry args={[0.013 * look.u, 10]} />
+                    </mesh>
+                    <mesh position={[-0.009 * look.u, 0.01 * look.u, 0.006]} material={shining("#fff6de")}>
+                      <circleGeometry args={[0.0058 * look.u, 8]} />
+                    </mesh>
+                  </group>
                 ))}
               </group>
             </group>
@@ -429,61 +496,18 @@ export function Portrait({ piece }: { piece: PortraitPiece }) {
   );
 }
 
-function Sitting({ who, w }: { who: Sitter; w: number }) {
-  const H = FRAME_H;
-  const flat = (at: Vec3, r: number, scale: Vec3, c: string, key?: string) => (
-    <mesh key={key} position={at} scale={scale} material={toon(c)}>
-      <circleGeometry args={[r, 22]} />
-    </mesh>
-  );
-  return (
-    <>
-      <Box at={[0, 0, -0.06]} size={[w - 0.2, H - 0.2, 0.06]} c={who.back} />
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <Box at={[(s * (w - 0.18)) / 2, 0, 0]} size={[0.2, H, 0.18]} c="#c9963c" />
-          <Box at={[(s * (w - 0.44)) / 2, 0, -0.01]} size={[0.07, H - 0.3, 0.1]} c={BRASS_DARK} />
-          <Box at={[0, (s * (H - 0.18)) / 2, 0]} size={[w, 0.2, 0.18]} c="#c9963c" />
-          {[-1, 1].map((q) => (
-            <mesh key={q} position={[(s * (w - 0.18)) / 2, (q * (H - 0.18)) / 2, 0.07]} material={toon("#ecc566")}>
-              <sphereGeometry args={[0.16, 10, 8]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      {/* The sitter: a big dark coat, and a small cross face. */}
-      {flat([0, -1.25, -0.022], 0.86, [1, 1.25, 1], who.coat)}
-      {flat([0, -0.12, -0.02], 0.42, [1.35, 0.8, 1], who.coat)}
-      {who.extra === "ruff" && flat([0, 0.18, -0.012], 0.42, [1.15, 0.45, 1], "#e9e4d6")}
-      {who.extra !== "bald" && flat([0, 0.88, -0.01], 0.44, [1.05, 1.05, 1], who.hair)}
-      {who.extra === "bun" && flat([0, 1.33, -0.012], 0.2, [1, 1, 1], who.hair)}
-      <mesh position={[0, 0.2, -0.012]} material={toon(who.skin)}>
-        <planeGeometry args={[0.24, 0.4]} />
-      </mesh>
-      {flat([0, 0.66, 0], 0.4, [0.86, 1.12, 1], who.skin)}
-      {who.extra === "beard" && flat([0, 0.33, 0.008], 0.3, [0.95, 1, 1], who.hair)}
-      {who.extra === "hat" && (
-        <>
-          <Box at={[0, 1.02, 0.01]} size={[1, 0.08, 0.02]} c="#1d1a28" />
-          <Box at={[0, 1.25, 0.01]} size={[0.62, 0.44, 0.02]} c="#1d1a28" />
-        </>
-      )}
-      {/* Brows, nose, and a mouth that's never once turned up. */}
-      {[-1, 1].map((s) => (
-        <Box key={s} at={[s * 0.18, 0.92, 0.014]} size={[0.22, 0.045, 0.01]} rot={[0, 0, s * 0.25]} c={who.extra === "bald" ? "#6b6470" : who.hair} />
-      ))}
-      <Box at={[0, 0.62, 0.012]} size={[0.07, 0.2, 0.01]} c="#a8906f" />
-      <Box at={[0, 0.42, 0.016]} size={[0.2, 0.035, 0.01]} c="#7a4a44" />
-      {/* A brass plate. */}
-      <Box at={[0, -H / 2 + 0.1, 0.1]} size={[0.7, 0.14, 0.02]} c="#ecc566" />
-    </>
-  );
-}
 
 /** Great-aunt somebody in marble, on a plinth set cornerwise. */
+/** Somebody's great-uncle, in marble. Knock him and his head turns to the door he works. */
 function Bust() {
   const marble = "#d5d2e2";
+  const head = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const t = gameRefs.physTime - hauntFx.latch;
+    if (head.current) head.current.rotation.y = 0.1 + (t < 0 ? 0 : 0.75 * ramp(t, 0, 0.18) * (1 - ramp(t, 1.7, 2.6)));
+  });
   return (
+    <>
     <Static>
       <mesh position={[0, 0.6, 0]} material={toonMap(tiled(graveyardTexture(), 0.3, 0.3), "#cfc8e2")} castShadow receiveShadow>
         <boxGeometry args={[1.45, 1.2, 0.72]} />
@@ -496,6 +520,9 @@ function Bust() {
       <mesh position={[0, 1.95, 0]} material={toon(marble)}>
         <cylinderGeometry args={[0.12, 0.17, 0.4, 10]} />
       </mesh>
+    </Static>
+    <group ref={head}>
+      <Static>
       <mesh position={[0, 2.28, 0.02]} scale={[0.86, 1.1, 0.95]} material={toon(marble)} castShadow>
         <sphereGeometry args={[0.28, 14, 12]} />
       </mesh>
@@ -510,7 +537,9 @@ function Bust() {
           <sphereGeometry args={[0.045, 8, 6]} />
         </mesh>
       ))}
-    </Static>
+      </Static>
+    </group>
+    </>
   );
 }
 
@@ -951,9 +980,10 @@ function DollsHouse() {
   );
 }
 
-export function NightProp({ item }: { item: HauntPropPiece["item"] }) {
+export function NightProp({ item, size = 4 }: { item: HauntPropPiece["item"]; size?: number }) {
   if (item === "globe") return <Globe />;
   if (item === "bust") return <Bust />;
   if (item === "dollshouse") return <DollsHouse />;
+  if (item === "nook") return <Nook size={size} />;
   return null;
 }

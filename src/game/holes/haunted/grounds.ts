@@ -52,7 +52,6 @@ const gates: HoleDef = {
   noScenery: true,
   wallStyle: "graveyard",
   // Outside the gates, with the house up at the end of the drive.
-  arrival: { from: [10.6, 1.5, 34], to: [11.9, 2.2, 28.5], look: [14, 6.6, -4] },
   parSign: { at: [16.2, -1.2, 17], rotation: -0.35 },
   shortcutHint: "Bank off the right-hand kerb, past the stone angel, and stop on the grave slab: its skeleton knocks the ball over the wall to the cup.",
   pieces: [
@@ -101,7 +100,6 @@ const graveMistake: HoleDef = {
   teeAim: [25.5, 0, -10],
   noScenery: true,
   wallStyle: "graveyard",
-  arrival: { from: [36.5, 1.7, 4.5], to: [34, 2.3, 2.6], look: [22, 3.6, -14] },
   flyover: [
     [31, 0, -8],
     [30, 0, -14.4],
@@ -154,7 +152,6 @@ const knocker: HoleDef = {
   teeAim: at3(18, 0, 14),
   noScenery: true,
   wallStyle: "graveyard",
-  arrival: { from: [18.9, 1.2, -14.4], to: [17.7, 1.8, -16.8], look: [15, 6, -32] },
   flyover: [at3(17.5, Y, 15), at3(11.7, Y, 14), at3(11.5, Y, 6.4)],
   parSign: { at: [HOUSE_X + 4.6, -1.2, FRONT_Z + 9.4], rotation: -0.3 },
   shortcutHint: "Bank off the boot scraper, along the porch, and ring the doorbell good and hard. The knocker wakes up, swallows the ball and coughs it into the cup.",

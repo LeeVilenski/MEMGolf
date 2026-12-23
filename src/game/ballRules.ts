@@ -67,6 +67,8 @@ export interface RuleState {
   inWeb?: boolean;
   /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
+  /** When it last knocked the bust that works the door in the gallery. */
+  latch?: number;
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -1006,7 +1008,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const e = stepHauntedRules(b, st, ctx, onGround, dt);
     if (e) {
       // (Or the next step would take the change of direction for a bad bounce, and put it right.)
-      if (e === "zapped" || e === "mirrored" || e === "belled") clearImpact(st);
+      if (e === "zapped" || e === "mirrored" || e === "belled" || e === "hushed") clearImpact(st);
       return e;
     }
   }

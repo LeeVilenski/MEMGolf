@@ -8,7 +8,8 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, CylinderCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import type { ArmourPiece, AxePiece, DancePiece, DishPiece, HauntMoverPiece, HauntPropPiece, HoundPiece, TrapdoorPiece } from "../holes/hauntedTypes";
 import type { Vec3 } from "../holes/types";
-import { CUP_RADIUS, PHYSICS_STEP } from "../constants";
+import { BALL_RADIUS, CUP_RADIUS, PHYSICS_STEP } from "../constants";
+import { ballMaterial } from "../ballDesigns";
 import { OBSTACLE_GROUPS } from "../groups";
 import { useKinematicTrack } from "../kinematics";
 import { surfaceMaterial, toon, toonGradient, toonMap } from "../materials";
@@ -19,7 +20,7 @@ import { useGame } from "../store";
 import { repeated } from "../textures";
 import { dancerAt, sinceStrike } from "./clock";
 import { hauntFx, sinceHaunt } from "./fx";
-import { FETCH, SERVE, WALTZ, houndWay } from "./rules";
+import { FETCH, SERVE, WALTZ, houndWay, inJaws } from "./rules";
 import { useChimes } from "./chimes";
 import { Horse, Ladder } from "./NightPieces";
 import { skin, wallGeometry } from "./House";
@@ -432,57 +433,95 @@ function Crockery() {
 // ------------------------------------------------------------------ the hound, and the butler with the silver dish
 
 const TROT = FETCH.snatch + FETCH.trot;
+const HOME = TROT + FETCH.drop + FETCH.off;
+/** His head up, and down at the floor: where it joins his neck (height, forward) and how far it's tipped. */
+const HEAD_UP = { y: 1.32, z: 0.76, tip: 0 };
+const HEAD_DOWN = { y: 0.53, z: 1, tip: 0.9 };
+/** Where he holds a ball, from the middle of his head (height, forward). */
+const TEETH = { y: -0.18, z: 0.42 };
+/** Where his neck comes out of his shoulders. */
+const NECK = { y: 0.94, z: 0.44 };
 
 export function Hound({ piece }: { piece: HoundPiece }) {
   const showcase = useContext(ShowcaseContext);
   const me = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
+  const neck = useRef<THREE.Group>(null);
+  const jaw = useRef<THREE.Group>(null);
+  const held = useRef<THREE.Mesh>(null);
   const tail = useRef<THREE.Group>(null);
   const legs = useRef<(THREE.Group | null)[]>([]);
-  const st = useRef({ x: piece.at[0], z: piece.at[2], yaw: Math.PI / 2, gait: 0, way: null as null | ((u: number) => Vec3), from: 0 });
+  const player = useGame((g) => g.players[g.current]);
+  const ball = useMemo(() => (player ? ballMaterial(player.colour, player.ball) : toon("#ffffff")), [player?.colour, player?.ball]);
+  // (x, z: where his mouth is, not his middle.)
+  const st = useRef({ x: piece.at[0], z: piece.at[2], yaw: Math.PI / 2, gait: 0, way: null as null | ((u: number) => Vec3), from: 0, x0: 0, z0: 0 });
   useFrame(({ clock }, dt) => {
-    if (!me.current || !head.current || !tail.current) return;
+    if (!me.current || !head.current || !neck.current || !jaw.current || !held.current || !tail.current) return;
     const s = st.current;
     const c = clock.elapsedTime;
     const t = showcase ? 1e6 : sinceHaunt("fetched", gameRefs.physTime);
-    let tx: number;
-    let tz: number;
-    let quick = 14;
-    if (t < TROT + 3.6) {
+    const [ox, oz] = [s.x, s.z];
+    /** Head down for the ball, and to put it on the tee. */
+    let down = 0;
+    let turn = 8;
+    let facing: number | null = null;
+    if (t < HOME + 3) {
       if (s.from !== hauntFx.at) {
         s.from = hauntFx.at;
         s.way = houndWay(piece, hauntFx.from, useGame.getState().hole.tee);
+        s.x0 = s.x;
+        s.z0 = s.z;
       }
-      // Out to the tee with the ball in his teeth, and home again looking pleased.
-      const u = t < TROT ? (t - FETCH.snatch) / FETCH.trot : 1 - (t - TROT - 0.6) / 3;
-      [tx, , tz] = s.way!(clamp(u));
+      if (t < FETCH.snatch) {
+        // A bound across the rug, nose down, and up with it in his teeth.
+        const k = ramp(t, 0, FETCH.run);
+        s.x = s.x0 + (hauntFx.from[0] - s.x0) * k;
+        s.z = s.z0 + (hauntFx.from[2] - s.z0) * k;
+        down = ramp(t, FETCH.run * 0.6, FETCH.bite - 0.05) * (1 - ramp(t, FETCH.bite, FETCH.snatch));
+        turn = 14;
+        if (k < 0.98) facing = Math.atan2(hauntFx.from[0] - s.x0, hauntFx.from[2] - s.z0);
+      } else {
+        // Out to the tee with it, down on the peg, and home again looking pleased.
+        const u = t < TROT ? (t - FETCH.snatch) / FETCH.trot : t < HOME ? 1 : 1 - (t - HOME) / 3;
+        [s.x, , s.z] = s.way!(clamp(u));
+        down = ramp(t, TROT - 0.1, TROT + FETCH.drop - 0.05) * (1 - ramp(t, TROT + FETCH.drop, HOME));
+      }
     } else {
       // Up and down the rug, waiting for something to drop off the table.
       const u = Math.sin(c * 0.55);
-      tx = piece.at[0] + Math.sin(u * 1.4) * (piece.size[0] / 2 - 1.2);
-      tz = piece.at[2] + Math.sin(c * 0.31) * 0.7;
-      quick = 3;
+      const k = 1 - Math.exp(-dt * 3);
+      s.x += (piece.at[0] + Math.sin(u * 1.4) * (piece.size[0] / 2 - 1.2) - s.x) * k;
+      s.z += (piece.at[2] + Math.sin(c * 0.31) * 0.7 - s.z) * k;
     }
-    const k = 1 - Math.exp(-dt * quick);
-    const dx = (tx - s.x) * k;
-    const dz = (tz - s.z) * k;
-    s.x += dx;
-    s.z += dz;
-    const v = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
-    if (v > 0.25) {
-      let turn = Math.atan2(dx, dz) - s.yaw;
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      s.yaw += turn * (1 - Math.exp(-dt * 8));
+    const dx = s.x - ox;
+    const dz = s.z - oz;
+    const v = Math.min(12, Math.hypot(dx, dz) / Math.max(dt, 1e-3));
+    if (facing === null && v > 0.25) facing = Math.atan2(dx, dz);
+    if (facing !== null) {
+      const d = facing - s.yaw;
+      s.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * turn));
     }
     s.gait += dt * Math.min(22, 3 + v * 3.2) * clamp(v * 3);
-    // (His mouth, not his middle, is where the ball is.)
-    me.current.position.set(s.x - Math.sin(s.yaw) * 1.05, piece.at[1] + Math.abs(Math.sin(s.gait)) * Math.min(0.09, v * 0.02), s.z - Math.cos(s.yaw) * 1.05);
+    const mix = (a: number, b: number) => a + (b - a) * down;
+    const nod = t < HOME ? 0 : 0.12 + Math.sin(c * 1.3) * 0.07;
+    const tip = mix(HEAD_UP.tip, HEAD_DOWN.tip) + nod;
+    const hy = mix(HEAD_UP.y, HEAD_DOWN.y);
+    const hz = mix(HEAD_UP.z, HEAD_DOWN.z);
+    head.current.position.set(0, hy, hz);
+    head.current.rotation.set(tip, v < 1 && t > HOME ? Math.sin(c * 0.8) * 0.35 : 0, 0);
+    // His neck, from his shoulders to wherever his head's got to.
+    neck.current.rotation.x = Math.atan2(hz - NECK.z, hy - NECK.y);
+    neck.current.scale.y = Math.hypot(hz - NECK.z, hy - NECK.y) / 0.5;
+    const has = inJaws(t);
+    held.current.visible = has;
+    jaw.current.rotation.x = has ? 0.3 : 0.05 + 0.45 * ramp(t, 0.2, FETCH.run) * (t < FETCH.bite ? 1 : 0);
+    // Put his teeth on the spot, and the rest of him behind them.
+    const reach = hz + TEETH.y * Math.sin(tip) + TEETH.z * Math.cos(tip);
+    me.current.position.set(s.x - Math.sin(s.yaw) * reach, piece.at[1] + Math.abs(Math.sin(s.gait)) * Math.min(0.09, v * 0.02) * (1 - down), s.z - Math.cos(s.yaw) * reach);
     me.current.rotation.y = s.yaw;
-    const swing = Math.min(0.65, v * 0.16);
+    const swing = Math.min(0.65, v * 0.16) * (1 - down);
     legs.current.forEach((l, i) => l && (l.rotation.x = Math.sin(s.gait + (i === 0 || i === 3 ? 0 : Math.PI)) * swing));
-    tail.current.rotation.set(-0.7, 0, Math.sin(c * (t < TROT + 3 ? 16 : 5)) * 0.4);
-    head.current.rotation.x = t < TROT ? -0.05 : 0.12 + Math.sin(c * 1.3) * 0.07;
-    head.current.rotation.y = v < 1 ? Math.sin(c * 0.8) * 0.35 : 0;
+    tail.current.rotation.set(-0.7, 0, Math.sin(c * (t < HOME + 3 ? 16 : 5)) * 0.4);
   });
   const fur = toon("#3b3550");
   const pale = toon("#574f70");
@@ -518,31 +557,40 @@ export function Hound({ piece }: { piece: HoundPiece }) {
           <mesh position={[0, 0.86, 0.36]} scale={[1, 1.15, 1]} material={fur} castShadow>
             <sphereGeometry args={[0.31, 12, 10]} />
           </mesh>
-          <mesh position={[0, 1.12, 0.58]} rotation={[0.75, 0, 0]} material={fur} castShadow>
-            <cylinderGeometry args={[0.16, 0.22, 0.5, 10]} />
-          </mesh>
           {/* His ribs show. He'd like you to know that. */}
           {[-0.28, -0.12, 0.04].map((z) => (
             <mesh key={z} position={[0, 0.88, z - 0.1]} material={pale}>
               <torusGeometry args={[0.252, 0.018, 5, 18]} />
             </mesh>
           ))}
-          <mesh position={[0, 1.1, 0.6]} rotation={[-0.8, 0, 0]} material={toon("#a3243c")}>
-            <torusGeometry args={[0.19, 0.035, 6, 16]} />
-          </mesh>
-          <mesh position={[0, 0.92, 0.75]} material={toon(BRASS)}>
-            <sphereGeometry args={[0.05, 8, 6]} />
-          </mesh>
         </Static>
+        <group ref={neck} position={[0, NECK.y, NECK.z]} rotation={[0.7, 0, 0]}>
+          <Static>
+            <mesh position={[0, 0.25, 0]} material={fur} castShadow>
+              <cylinderGeometry args={[0.16, 0.22, 0.56, 10]} />
+            </mesh>
+            <mesh position={[0, 0.26, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#a3243c")}>
+              <torusGeometry args={[0.19, 0.035, 6, 16]} />
+            </mesh>
+            <mesh position={[0, 0.22, 0.23]} material={toon(BRASS)}>
+              <sphereGeometry args={[0.05, 8, 6]} />
+            </mesh>
+          </Static>
+        </group>
         <group ref={head} position={[0, 1.32, 0.76]}>
           <Static>
             <mesh material={fur} castShadow scale={[0.95, 0.9, 1.05]}>
               <sphereGeometry args={[0.24, 12, 10]} />
             </mesh>
-            <mesh position={[0, -0.07, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={pale} castShadow>
-              <capsuleGeometry args={[0.115, 0.22, 4, 10]} />
+            <mesh position={[0, -0.045, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={pale} castShadow>
+              <capsuleGeometry args={[0.1, 0.22, 4, 10]} />
             </mesh>
-            <mesh position={[0, -0.01, 0.46]} material={toon("#15101c")}>
+            {[-1, 1].map((s) => (
+              <mesh key={s} position={[s * 0.066, -0.145, 0.385]} rotation={[Math.PI, 0, 0]} material={toon("#f6f1df")}>
+                <coneGeometry args={[0.018, 0.07, 6]} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.01, 0.45]} material={toon("#15101c")}>
               <sphereGeometry args={[0.06, 8, 6]} />
             </mesh>
             {[-1, 1].map((s) => (
@@ -556,6 +604,20 @@ export function Hound({ piece }: { piece: HoundPiece }) {
               </group>
             ))}
           </Static>
+          <group ref={jaw} position={[0, -0.12, 0.06]}>
+            <Static>
+              <mesh position={[0, -0.02, 0.17]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.45]} material={pale} castShadow>
+                <capsuleGeometry args={[0.075, 0.22, 4, 10]} />
+              </mesh>
+              <mesh position={[0, 0.012, 0.18]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.3]} material={toon("#c9546a")}>
+                <capsuleGeometry args={[0.045, 0.2, 4, 8]} />
+              </mesh>
+            </Static>
+          </group>
+          {/* The ball, while he's got it. (Ball.tsx puts the real one out of sight.) */}
+          <mesh ref={held} visible={false} position={[0, TEETH.y, TEETH.z]} material={ball} castShadow>
+            <sphereGeometry args={[BALL_RADIUS, 24, 16]} />
+          </mesh>
         </group>
         <group ref={tail} position={[0, 1, -0.68]}>
           <mesh position={[0, 0.02, -0.28]} rotation={[-Math.PI / 2, 0, 0]} material={fur}>
@@ -601,6 +663,7 @@ export function Butler({ piece }: { piece: DishPiece }) {
   const dome = useMemo(() => lathe([[1.28, 0], [1.26, 0.06], [1.18, 0.34], [0.92, 0.66], [0.5, 0.86], [0, 0.92]], 24), []);
   // Where he holds the lid while he waits: up by his shoulder.
   const HOLD: Vec3 = [-1.55, 2.15, -0.95];
+  // (Drawn the other way round while you play his hole: on the far side of the dish from the way in. From the next room, out of the way of the tee.)
   useFrame(({ clock }) => {
     if (!lid.current || !man.current || !arm.current) return;
     const c = clock.elapsedTime;
@@ -634,6 +697,7 @@ export function Butler({ piece }: { piece: DishPiece }) {
           <ringGeometry args={[piece.radius - 0.245, piece.radius - 0.2, 40]} />
         </mesh>
       </Static>
+      <group scale={[showcase ? 1 : -1, 1, 1]}>
       <group ref={lid} position={HOLD} userData={{ noCam: true, noFade: true }}>
         <Static>
           <mesh geometry={dome} material={silver} castShadow />
@@ -696,6 +760,7 @@ export function Butler({ piece }: { piece: DishPiece }) {
           </group>
           <Halo at={[0, 1.7, -0.2]} size={4.2} colour="#8fb0ff" strength={0.3} />
         </group>
+      </group>
       </group>
     </group>
   );

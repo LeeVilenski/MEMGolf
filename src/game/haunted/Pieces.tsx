@@ -477,7 +477,7 @@ function HauntProp({ piece }: { piece: HauntPropPiece }) {
   else if (piece.item === "tomb") what = <ChestTomb text={piece.text ?? ""} />;
   else if (piece.item === "graverail") what = <GraveRail />;
   else if (piece.item === "scraper") what = <BootScraper />;
-  else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse") what = <NightProp item={piece.item} />;
+  else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse" || piece.item === "nook") what = <NightProp item={piece.item} size={piece.size} />;
   else what = <RoomProp item={piece.item} />;
   return (
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>

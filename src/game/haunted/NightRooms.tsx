@@ -10,7 +10,7 @@ import { Static } from "../Static";
 import { gameRefs } from "../refs";
 import type { Vec2, Vec3 } from "../holes/types";
 import { FLOOR_Y as Y, NIGHT, SMALL_DOOR } from "../holes/haunted/plan";
-import { DOOR_AT, GALLERY } from "../holes/haunted/night";
+import { BOOK_Z, DOOR_AT, GALLERY, WAY_OUT } from "../holes/haunted/night";
 import { Beam, skin, wallGeometry } from "./House";
 import { Halo, LightPool, shining } from "./Glow";
 import { BRASS, Bracket, Light, Sconce, Side, TallWindow, box } from "./RoomParts";
@@ -51,7 +51,7 @@ function BookWall({ x1, x2, h, d = 0.16, y1 = 0.55 }: { x1: number; x2: number; 
 /** Books along the west wall that lean out for a look as the ball goes by. */
 function Nosy({ length }: { length: number }) {
   const g = useRef<THREE.Group>(null);
-  const spots = useMemo(() => Array.from({ length: 11 }, (_, i) => ({ x: ((i + 0.5) / 11 - 0.5) * (length - 2), y: [1.36, 2.41, 1.36, 3.46][i % 4], c: ["#b0483f", "#4f7fa8", "#c79a3e", "#6c9a5c"][i % 4] })), [length]);
+  const spots = useMemo(() => Array.from({ length: 11 }, (_, i) => ({ x: ((i + 0.5) / 11 - 0.5) * (length - 2), y: [1.36, 2.41, 1.36, 3.46][i % 4], c: ["#b0483f", "#4f7fa8", "#c79a3e", "#6c9a5c"][i % 4] })).filter(({ x }) => Math.abs(x - length / 2 + BOOK_Z) > 1.8), [length]);
   useFrame((_, dt) => {
     if (!g.current?.parent) return;
     const b = gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
@@ -155,15 +155,19 @@ export function Library({ live }: { live: boolean }) {
   const l = R.z2 - R.z1;
   const door = -(SMALL_DOOR.library - cx);
   const H = 5.4;
-  // Along the east wall x runs south: the gold book's case is at 12.9 of 21, the way out at 2.9.
-  const gold = 12.9 - l / 2;
-  const out = 2.9 - l / 2;
+  // Along the west wall x runs north, and along the north wall it runs east: the bookcase that opens, and the way out.
+  const door7 = l / 2 - BOOK_Z;
+  const out = WAY_OUT - w / 2;
   return (
     <>
       <Side a={[R.x1, R.z1]} b={[R.x2, R.z1]} h={R.h} paper={paper} dado={0}>
         <Static>
           <BookWall x1={-w / 2} x2={-5.1} h={H} />
-          <BookWall x1={-2.5} x2={2.5} h={H} />
+          <BookWall x1={-2.5} x2={out - 0.9} h={H} />
+          <BookWall x1={out - 0.9} x2={out + 0.9} h={H} y1={1.5} />
+          <BookWall x1={out + 0.9} x2={2.5} h={H} />
+          {/* Where the ball comes out: a mousehole for a very large mouse. */}
+          <mesh geometry={wallGeometry([[-0.6, 0], [0.6, 0], [0.6, 0.6], [0.42, 1], [0, 1.16], [-0.42, 1], [-0.6, 0.6]])} position={[out, 0.01, 0.205]} material={toon("#120c18")} />
           <BookWall x1={5.1} x2={w / 2} h={H} />
           {[-3.8, 3.8].map((x) => (
             <group key={x}>
@@ -180,22 +184,20 @@ export function Library({ live }: { live: boolean }) {
           <BookWall x1={door + 2.2} x2={w / 2} h={H} />
         </Static>
       </Side>
-      <Side a={[R.x1, R.z2]} b={[R.x1, R.z1]} h={R.h} paper={paper} dado={0}>
+      <Side a={[R.x1, R.z2]} b={[R.x1, R.z1]} h={R.h} paper={paper} dado={0} cut={[box(door7 - 1.62, 0, door7 + 1.62, 5.02)]}>
+        <Static>
+          <BookWall x1={-l / 2} x2={door7 - 1.65} h={5} d={0.6} />
+          <BookWall x1={door7 + 1.65} x2={l / 2} h={5} d={0.6} />
+          {/* The rail the ladder runs on. */}
+          <Beam at={[0, 4.45, 0.78]} size={[l - 0.4, 0.09, 0.09]} c={BRASS} />
+        </Static>
+        <group position={[0, 0, 0.44]}>
+          <Nosy length={l} />
+        </group>
+      </Side>
+      <Side a={[R.x2, R.z1]} b={[R.x2, R.z2]} h={R.h} paper={paper} dado={0}>
         <Static>
           <BookWall x1={-l / 2} x2={l / 2} h={H} />
-          {/* The rail the ladder runs on. */}
-          <Beam at={[0, 4.45, 0.34]} size={[l - 0.4, 0.09, 0.09]} c={BRASS} />
-        </Static>
-        <Nosy length={l} />
-      </Side>
-      <Side a={[R.x2, R.z1]} b={[R.x2, R.z2]} h={R.h} paper={paper} dado={0} cut={[box(gold - 1.62, 0, gold + 1.62, 5.02)]}>
-        <Static>
-          <BookWall x1={-l / 2} x2={out - 0.9} h={5} d={0.6} />
-          <BookWall x1={out - 0.9} x2={out + 0.9} h={5} d={0.6} y1={1.5} />
-          <BookWall x1={out + 0.9} x2={gold - 1.65} h={5} d={0.6} />
-          <BookWall x1={gold + 1.65} x2={l / 2} h={5} d={0.6} />
-          {/* Where the ball comes out: a mousehole for a very large mouse. */}
-          <mesh geometry={wallGeometry([[-0.6, 0], [0.6, 0], [0.6, 0.6], [0.42, 1], [0, 1.16], [-0.42, 1], [-0.6, 0.6]])} position={[out, 0.01, 0.645]} material={toon("#120c18")} />
         </Static>
       </Side>
       <Ceiling x1={R.x1} x2={R.x2} zs={[R.z1 + 4, R.z1 + 10.4, R.z1 + 17]} y={Y + R.h - 0.3} />
