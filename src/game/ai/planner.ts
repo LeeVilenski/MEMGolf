@@ -1,6 +1,7 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
 import { hauntScript, isCarried } from "../haunted/rules";
+import { islandScript, isIslandCarried } from "../island/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -87,6 +88,8 @@ export interface SimExtras {
   burnt?: number[];
   /** Not the first putt: the mansion's open graves are filled in. */
   gravesShut?: boolean;
+  /** A real player's plans: they don't get to know which shell it is. */
+  blind?: boolean;
   /** The ball is a Ghost (slips through the cat flap). */
   ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
@@ -262,7 +265,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, onWall: extras.crossed ? onWall : undefined },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, blind: extras.blind, onWall: extras.crossed ? onWall : undefined },
         PHYSICS_STEP,
       );
       if (extras.crossed) {
@@ -285,9 +288,9 @@ export function simulate(
         }
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
-      // Carried off by something in the mansion.
-      if (isCarried(ev)) {
-        const s = hauntScript(hole, ev, pos, extras.radius);
+      // Carried off by something in the mansion, or on the island.
+      if (isCarried(ev) || isIslandCarried(ev)) {
+        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : islandScript(hole, ev, pos, extras.radius);
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
         if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };

@@ -38,6 +38,8 @@ import Hidden from "./haunted/Hidden";
 import { dawn } from "./haunted/fx";
 import High from "./haunted/High";
 import { hauntLook } from "./haunted/look";
+import Island from "./island/Island";
+import { islandLook } from "./island/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
 
@@ -189,7 +191,8 @@ export default function Game() {
   const look = useGame((s) => s.players[s.current]?.look);
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted" ? hauntLook(hole) : null;
-  const sky: SkyLook = haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
+  const island = hole.course === "island" ? islandLook(hole) : null;
+  const sky: SkyLook = island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
   useEffect(() => setPlace(sceneFor(hole)), [hole]);
@@ -228,10 +231,11 @@ export default function Game() {
         {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 12 && hole.number < 16 && <Hidden key={`hidden-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 15 && <High key={`high-${hole.id}`} hole={hole} />}
+        {island && <Island hole={hole} look={island} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
-          key={mine ? "mine" : haunted ? `sun-${hole.id}` : sky.time}
+          key={mine ? "mine" : haunted || island ? `sun-${hole.id}` : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
         />
         <SunLight dim={mine} look={sky} />

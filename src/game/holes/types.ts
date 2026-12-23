@@ -6,12 +6,13 @@
 
 import type { PubPiece } from "./pubTypes";
 import type { HauntedPiece } from "./hauntedTypes";
+import type { IslandPiece } from "./islandTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "haunted";
+export type Theme = "wild-west" | "pub" | "haunted" | "island";
 
 /** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
 export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
@@ -30,6 +31,9 @@ export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" 
 /** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) "hall" (a red patterned carpet), "flags" (the great hall's stone), "cloth" (a tablecloth), "study" (the library's green carpet), "playroom" (the nursery's) and "parquet" (the ballroom floor). They all roll like felt. */
 export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom" | "tombs" | "lab" | "attic" | "aisle" | "slates";
 
+/** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" grabs a ball like a shallow bunker. */
+export type IslandSurface = "beach" | "wetsand";
+
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
   kind: "floor";
@@ -40,7 +44,7 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface;
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface;
   /**
    * Rolling resistance relative to felt (1 = felt). A pool table's cloth is
    * quicker than felt (about 0.75), a snooker table's a touch slower.
@@ -242,7 +246,7 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood";
 /** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. "shield": a suit of armour's, which gives back nearly all a ball brings. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
@@ -542,7 +546,8 @@ export type Piece =
   | KickHorsePiece
   | DecorPiece
   | PubPiece
-  | HauntedPiece;
+  | HauntedPiece
+  | IslandPiece;
 
 export interface HoleDef {
   id: string;

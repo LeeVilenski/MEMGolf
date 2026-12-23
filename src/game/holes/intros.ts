@@ -23,6 +23,11 @@ const INTROS: Partial<Record<HoleDef["course"], string[]>> = {
     "Six dust devils and nowhere to hide.",
     "Last one, partner. Make it count.",
   ],
+  island: [
+    "Every shipwreck gets a second shot. Round the boat.",
+    "Three crabs, three shells, and they'd like a word.",
+    "Round the lagoon. Ignore the fin.",
+  ],
   pub: [
     "In off the street, through the lobby to the bar.",
     "Past the armchairs and the roaring fire.",

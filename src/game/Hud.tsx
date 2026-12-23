@@ -22,6 +22,7 @@ const COURSE_NAMES = {
   "wild-west": "Wild West",
   pub: "The Pub",
   haunted: "Haunted Mansion",
+  island: "Mulligan's Island",
 } as const;
 
 /** Polar point on the dial. Angles in degrees, 0 = up, clockwise. */

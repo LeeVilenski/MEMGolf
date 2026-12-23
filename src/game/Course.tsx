@@ -98,6 +98,9 @@ const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: It
 const BIG_PROPS = new Set<string>(["watertower", "windmill", "wagon", "train", "boardwalk", "outhouse", "well"]);
 import { ebonyTexture, graveyardTexture, hallTexture } from "./haunted/textures";
 import { HauntedPieceView } from "./haunted/Pieces";
+import { driftwoodTexture, duneTexture } from "./island/textures";
+import { IslandPieceView } from "./island/Pieces";
+import type { IslandPiece } from "./holes/islandTypes";
 import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
@@ -120,7 +123,7 @@ const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -320,6 +323,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   graveyard: graveyardTexture,
   ebony: ebonyTexture,
   shield: ebonyTexture,
+  driftwood: driftwoodTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -340,6 +344,7 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
   const sand = useSandstone();
   const mat = useMemo(() => {
     if (style === "sandstone") return sand;
+    if (style === "driftwood") return [toonMap(driftwoodTexture()), toonMap(logEndTexture(), "#fff2e2"), toonMap(logEndTexture(), "#fff2e2")];
     if (style === "logs") return [toonMap(barkTexture()), toonMap(logEndTexture()), toonMap(logEndTexture())];
     return toonMap(WALL_TEX[style]());
   }, [style, sand]);
@@ -364,7 +369,7 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
         receiveShadow
       />
     );
-  } else if (style === "logs") {
+  } else if (style === "logs" || style === "driftwood") {
     // Two stacked logs, a little proud of the ends.
     const r = Math.min(thickness / 2, (height + 0.06) / 4);
     visual = (
@@ -1773,7 +1778,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
-  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted") return [];
+  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -2009,6 +2014,13 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <KickHorse key={i} piece={p} />;
           case "wind":
             return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
+          case "wave":
+          case "buoy":
+          case "shells":
+          case "lagoon":
+          case "surfboard":
+          case "isleprop":
+            return <IslandPieceView key={i} piece={p as IslandPiece} />;
           case "slab":
           case "grave":
           case "knocker":

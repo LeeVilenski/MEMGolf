@@ -4,6 +4,7 @@
 // that stops the ball hopping into the air for no reason.
 import { FLOOR_Y } from "./holes/haunted/plan";
 import { stairClock, stairsSurface } from "./haunted/stairs";
+import { stepIslandRules, type IslandEvent, type IslandKnock } from "./island/rules";
 import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
@@ -73,6 +74,8 @@ export interface RuleState {
   ducked?: boolean;
   /** When it last knocked the bust that works the door in the gallery. */
   latch?: number;
+  /** The island: how many times it's skipped off the water. */
+  skips?: number;
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -103,6 +106,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   maple: 0.3,
   steel: 0.8,
   lawn: 1.25,
+  wetsand: 4,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -644,6 +648,8 @@ export interface RuleCtx {
   charged?: boolean;
   /** Not this player's first putt: the open graves have been filled in. */
   gravesShut?: boolean;
+  /** A computer player's practice putt, which mustn't find out what a player couldn't know (which shell it is). */
+  blind?: boolean;
   /** A Ghost ball: slips through the cat flap as it does through walls. */
   ghost?: boolean;
   /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
@@ -652,7 +658,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -1048,6 +1054,14 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     if (e) {
       // (Or the next step would take the change of direction for a bad bounce, and put it right.)
       if (e === "zapped" || e === "mirrored" || e === "belled" || e === "hushed") clearImpact(st);
+      return e;
+    }
+  }
+
+  if (hole.course === "island" && !ctx.riding) {
+    const e = stepIslandRules(b, st, ctx, onCourse(hole, pos.x, pos.z), onGround, dt);
+    if (e) {
+      if (e === "skimmed") clearImpact(st);
       return e;
     }
   }
