@@ -827,7 +827,7 @@ function bounceOff(b: RuleBody, st: RuleState, ctx: RuleCtx, pv: { x: number; y:
     const on = last && ctx.time - last.t < 3 && last.z - p.z > 4;
     // (Rattling about on the same one doesn't count.)
     if (!last || on || ctx.time - last.t > 0.3) st.rung = { n: on ? last.n + 1 : 1, z: p.z, t: ctx.time };
-    if (on && st.rung!.n === 3) {
+    if (on && st.rung!.n === 3 && ctx.hole.course === "haunted") {
       const cx = ctx.hole.cup[0] - p.x;
       const cz = ctx.hole.cup[2] - p.z;
       const l = Math.hypot(cx, cz) || 1;
