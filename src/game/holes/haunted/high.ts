@@ -2,6 +2,7 @@
 // (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, channel, floor, path, polyFloor, walls } from "../build";
+import { bank } from "./bank";
 import { HIGH } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], more: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...more });
@@ -17,7 +18,7 @@ const B = HIGH.belfry;
 const BEAMS = channel([[8, 30], [8, 19.4], [17, 19.4], [17, 27.6], [27, 27.6], [27, 7], [9.6, 7]], 3);
 const bells = { period: 13, on: 4, phase: 0.35 };
 const corner = (x: number, z: number, sx: number, sz: number): Piece[] =>
-  walls([[x + sx * 1.5, z - sz * 1.4], [x + sx * 1.5, z + sz * 1.5], [x - sx * 1.4, z + sz * 1.5]], { y: B, height: 0.4, style: "ebony", chamfer: 0.9 });
+  walls([[x + sx * 1.5, z - sz * 2.2], [x + sx * 1.5, z + sz * 1.5], [x - sx * 2.2, z + sz * 1.5]], { y: B, height: 0.4, style: "ebony", chamfer: 1.7 });
 
 const belfry: HoleDef = {
   ...INDOORS,
@@ -145,6 +146,12 @@ const daybreak: HoleDef = {
       closed: true,
       cut: [...PUFFERS.map((p) => gap(at3(p.x, p.edge - 1, R), at3(p.x, p.edge + 1, R), 3.2)), gap(at3(28.6, 32.05, R), at3(31, 31.05, R), 0.9)],
     }),
+    ...bank([7, 34.4], 1, -1, 3, "roof", R),
+    ...bank([7, 22], 1, 1, 3, "roof", R),
+    ...bank([29, 26], -1, -1, 3, "roof", R),
+    ...bank([29, 13.4], -1, 1, 3, "roof", R),
+    ...bank([7, 17.4], 1, -1, 3, "roof", R),
+    ...bank([7, 4.4], 1, 1, 3, "roof", R),
     path(GUTTER, 0.8, { style: "banister", lip: 0.06, widths: [0.44, 0.6, 0.74, 0.74, 0.74, 0.74, 0.74] }),
     { kind: "gargoyle", at: at3(29.55, 8.55, R - 0.52), reach: 0.8, maxSpeed: 4.6 },
     ...PUFFERS.map((p): Piece => ({ kind: "puffer", at: at3(p.x, p.z, R), reach: p.edge + 0.6 - p.z, half: 1.15, period: p.period, on: 1.5, phase: p.phase, push: 9 })),

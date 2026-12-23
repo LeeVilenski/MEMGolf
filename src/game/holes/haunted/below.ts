@@ -3,6 +3,7 @@
 // (See plan.ts for where they stand. These holes go south: +z.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, WallPiece } from "../types";
 import { floor, path, polyFloor, walls } from "../build";
+import { bank } from "./bank";
 import { BELOW, FLOOR_Y as Y, TOP } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], more: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...more });
@@ -34,7 +35,7 @@ const staircase: HoleDef = {
   wallStyle: "ebony",
   flyover: [[8, TOP, 28], [8, MID, 11.5], [8.6, MID, 6], [13, MID, 6], [24, Y, 6], [28, Y, 7]],
   parSign: { at: [3.5, TOP - 0.6, 29.4], rotation: 0.4 },
-  powerups: [[9.6, MID, 5.2], [28.8, Y, 5]],
+  powerups: [[9.6, MID, 5.2], [27.4, Y, 5.8]],
   shortcutHint: "Hop on to the brass banister at the top and ride it all the way down, round the bend and into the skull on the last post: he swallows the ball and it drops out by the cup.",
   pieces: [
     as(floor(8 - W, 28, 8 + W, 34.4, TOP), "hall", { thickness: 0.6 }),
@@ -43,13 +44,14 @@ const staircase: HoleDef = {
     { kind: "wall", from: [8 - W, 28], to: [8 - W, 12], y: TOP, y2: MID, height: 0.7, style: "ebony" },
     { kind: "wall", from: [8 + W, 28], to: [8 + W, 12], y: TOP, y2: MID, height: 0.45, thickness: 0.2, style: "ebony" },
     as(floor(8 - W, 6 - W, 13, 12, MID), "hall", { thickness: 0.6 }),
-    ...walls([[8 - W, 12], [8 - W, 6 - W], [13, 6 - W]], { y: MID, height: 0.7, style: "ebony", chamfer: 2.6 }),
+    ...walls([[8 - W, 12], [8 - W, 6 - W], [13, 6 - W]], { y: MID, height: 0.7, style: "ebony", chamfer: 3.4 }),
     ...rail([[8 + W, 12], [13, 12], [13, 6 + W]], MID, 0.45),
     { kind: "stairs", from: [13, MID, 6], to: [24, Y, 6], width: W * 2, steps: 11, slide },
     { kind: "wall", from: [13, 6 - W], to: [24, 6 - W], y: MID, y2: Y, height: 0.7, style: "ebony" },
     { kind: "wall", from: [13, 6 + W], to: [24, 6 + W], y: MID, y2: Y, height: 0.45, thickness: 0.2, style: "ebony" },
     as(floor(24, 6 - W, 31.2, 16.4, Y), "flags"),
     ...walls([[24, 6 - W], [31.2, 6 - W], [31.2, 16.4], [24, 16.4], [24, 6 + W]], { y: Y, height: 0.6, style: "ebony", chamfer: 1.4 }),
+    ...bank([31.2, 6 - W], -1, 1, 3.3, "bones"),
     // The banister.
     path(
       [
@@ -62,7 +64,7 @@ const staircase: HoleDef = {
         [24.3, Y + 0.85, 9.75],
       ],
       0.7,
-      { style: "banister", lip: 0.07, widths: [0.34, 0.42, 0.6, 0.7, 0.7, 0.7, 0.7] },
+      { style: "banister", grip: true, lip: 0.07, widths: [0.26, 0.36, 0.58, 0.7, 0.7, 0.7, 0.7] },
     ),
     { kind: "newel", at: [25.1, Y, 9.75], mouth: 0.9 },
     { kind: "post", at: [25.1, Y, 9.75], radius: 0.36, height: 1.7, style: "pump", hidden: true },
@@ -78,6 +80,8 @@ const HALF = 2.3;
 /** The crack: its north and south lips, and how far east it runs. */
 const LIP = { n: 29.4 + HALF, s: 40.9 - HALF, x: 47.4 - HALF };
 const LANE = 28.4;
+/** The lids, and the tee and cup in line with them: over to the right, so there's a corner to play off on the left. */
+const OVER = 29.3;
 const coffin = (x: number, z: number, rotation: number, who: "vampire" | "shut" = "shut"): Piece[] => {
   const c = Math.cos(rotation) * 0.9;
   const s = Math.sin(rotation) * 0.9;
@@ -90,26 +94,30 @@ const crypt: HoleDef = {
   number: 11,
   name: "The Crypt",
   par: 4,
-  tee: [LANE, Y, 19.6],
-  cup: [28.5, Y, 41],
-  teeAim: [LANE, Y, 34],
+  tee: [OVER, Y, 19.6],
+  cup: [OVER, Y, 41],
+  teeAim: [OVER, Y, 34],
   noScenery: true,
   setting: "manor",
   throughRoom: true,
   storey: -1,
   wallStyle: "graveyard",
-  flyover: [[28.6, Y, 29], [40, Y, 29.4], [47.2, Y, 30.4], [47.2, Y, 40], [38, Y, 41]],
+  flyover: [[28.6, Y, 29.4], [36, Y, 30.4], [41.2, Y, 28.6], [47.2, Y, 30.4], [47.2, Y, 40], [38, Y, 41]],
   parSign: { at: [31.3, Y - 0.6, 25.4], rotation: 2.6 },
   powerups: [[47.6, Y, 29], [42, Y, 41.4]],
-  shortcutHint: "When the clock strikes, three coffin lids slide out over the crack, one after another. Hit straight across on the first chime and each gets there just in time.",
+  shortcutHint: "When the clock strikes, three coffin lids slide out over the crack, one after another. Hit straight across while they're out: they go back one after another, too.",
   pits: [[[LANE - HALF - 0.2, LIP.n - 0.2], [LIP.x + 0.2, LIP.n - 0.2], [LIP.x + 0.2, LIP.s + 0.2], [LANE - HALF - 0.2, LIP.s + 0.2]]],
   pieces: [
     as(polyFloor([[LANE - HALF, C.z1 + 0.1], [LANE + HALF, C.z1 + 0.1], [LANE + HALF, 29.4 - HALF], [47.4 + HALF, 29.4 - HALF], [47.4 + HALF, 40.9 + HALF], [LANE - HALF, 40.9 + HALF], [LANE - HALF, LIP.s], [LIP.x, LIP.s], [LIP.x, LIP.n], [LANE - HALF, LIP.n]], Y), "tombs"),
     ...walls([[LANE - HALF, LIP.n], [LANE - HALF, C.z1 + 0.1], [LANE + HALF, C.z1 + 0.1], [LANE + HALF, 29.4 - HALF], [47.4 + HALF, 29.4 - HALF], [47.4 + HALF, 40.9 + HALF], [LANE - HALF, 40.9 + HALF], [LANE - HALF, LIP.s]], { y: Y, height: 0.6, style: "graveyard" }),
-    ...walls([[LANE - HALF, LIP.n], [LIP.x, LIP.n], [LIP.x, LIP.s], [LANE - HALF, LIP.s]], { y: Y, height: 0.4, thickness: 0.26, style: "graveyard", cut: [gapAt(LANE, LIP.n, 1.7), gapAt(LANE, LIP.s, 1.7)] }),
-    { kind: "lids", x: LANE, z1: LIP.n, z2: LIP.s, width: 1.7, n: 3, strike: { period: 13, on: 5, phase: 0.3 }, first: 0.55, step: 0.3, stay: 1.5 },
-    ...coffin(38.9, 28.25, 0),
-    ...coffin(34.9, 30.55, 0),
+    ...walls([[LANE - HALF, LIP.n], [LIP.x, LIP.n], [LIP.x, LIP.s], [LANE - HALF, LIP.s]], { y: Y, height: 0.4, thickness: 0.26, style: "graveyard", cut: [gapAt(OVER, LIP.n, 1.7), gapAt(OVER, LIP.s, 1.7)] }),
+    { kind: "lids", x: OVER, z1: LIP.n, z2: LIP.s, width: 1.7, n: 3, strike: { period: 14, on: 6, phase: 0.3 }, first: 0.45, step: 0.4, stay: 4.2 },
+    ...bank([LANE - HALF, LIP.n], 1, -1, 1.95, "bones"),
+    ...bank([47.4 + HALF, 29.4 - HALF], -1, 1, 3.4, "bones"),
+    ...bank([47.4 + HALF, 40.9 + HALF], -1, -1, 3.4, "bones"),
+    // (Either side: a ball off the corner can slip between them.)
+    ...coffin(36, 28.25, 0),
+    ...coffin(41.2, 30.55, 0),
     ...coffin(48.55, 35.4, 0, "vampire"),
     ...coffin(40.2, 42.05, 0),
   ],
@@ -119,7 +127,8 @@ const crypt: HoleDef = {
 
 const R = BELOW.river;
 const BANK = { n: 58.7, s: 66.8 };
-const JETTY = 28.5;
+/** (Over to the left of the lane, so there's a corner to play off on the right.) */
+const JETTY = 27.7;
 const BRIDGE = 6.5;
 const near: Vec2[] = [[26.3, R.z1 + 0.2], [30.7, R.z1 + 0.2], [30.7, BANK.n], [4.3, BANK.n], [4.3, 54.3], [26.3, 54.3]];
 const far: Vec2[] = [[4.3, BANK.s], [25.2, BANK.s], [25.2, 71.2], [4.3, 71.2]];
@@ -163,6 +172,9 @@ const ferry: HoleDef = {
       water: [R.x1, BANK.n, R.x2, BANK.s],
       ashore: [9.4, Y, 56.6],
     },
+    ...bank([30.7, BANK.n], -1, -1, 1.95, "rock"),
+    ...bank([4.3, 54.3], 1, 1, 3.3, "candles"),
+    ...bank([4.3, 71.2], 1, -1, 3.3, "rock"),
     // Stalagmites along the far bank.
     { kind: "post", at: [11.6, Y, 68], radius: 0.42, height: 1.6, style: "rock" },
     { kind: "post", at: [14.6, Y, 70], radius: 0.5, height: 1.9, style: "rock" },

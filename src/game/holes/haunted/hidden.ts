@@ -2,6 +2,7 @@
 // chapel with its organ. Each is a room of its own. (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { channel, floor, polyFloor, walls } from "../build";
+import { bank } from "./bank";
 import { FLOOR_Y as Y } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], more: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...more });
@@ -38,6 +39,10 @@ const laboratory: HoleDef = {
     as(polyFloor(WAY, Y), "lab"),
     ...wall(WAY, 0.6, { closed: true, cut: [plank] }),
     plank,
+    ...bank([7.8, 30.8], 1, -1, 3.3, "lab"),
+    ...bank([7.8, 16.8], 1, 1, 3.3, "lab"),
+    ...bank([29.2, 21.2], -1, -1, 3.3, "lab"),
+    ...bank([29.2, 5.8], -1, 1, 3.3, "lab"),
     as(floor(TABLE.x - TABLE.w / 2, TABLE.z - TABLE.d / 2, TABLE.x + TABLE.w / 2, TABLE.z + TABLE.d / 2, TABLE.y), "steel", { thickness: 0.2, roll: 2.6 }),
     { kind: "machine", at: [TABLE.x, TABLE.y, TABLE.z], size: [TABLE.w, TABLE.d], maxSpeed: 0.9 },
     { kind: "acid", rect: [VAT.x1, VAT.z1, VAT.x2, VAT.z2], y: Y - 0.55 },
@@ -84,11 +89,14 @@ const mirrors: HoleDef = {
     ...wall([[17, 11], [27, 11]]),
     { kind: "mirror", at: at3(...M1), yaw: -Math.PI / 2, width: 1.2, turns: 1, strike },
     { kind: "mirror", at: at3(...M2), yaw: Math.PI / 2, width: 1.2, turns: -1, strike, focus: CUP14 },
+    ...bank([7, 17], 1, 1, 3.2, "trunk"),
+    ...bank([27, 28.6], -1, -1, 3.4, "trunk"),
+    ...bank([27, 11], -1, 1, 3.1, "trunk"),
     // These ones have nobody in them.
-    empty(10, 17, 0, 1, 2.2),
+    empty(12.4, 17, 0, 1, 2.2),
     empty(16.4, 28.6, 0, -1, 2.2),
-    empty(27, 25.4, -1, 0, 2.2),
-    empty(24.4, 11, 0, 1, 2.2),
+    empty(27, 23, -1, 0, 2.2),
+    empty(21.6, 11, 0, 1, 2.2),
     empty(7, 14, 1, 0, 2.2),
     empty(9.6, 4, 0, 1, 2.2),
     { kind: "moonbeam", points: [at3(...T14), at3(20.4, 16), at3(14, 9.6), at3(...CUP14)], strike, show: 1.6 },
@@ -125,6 +133,10 @@ const organ: HoleDef = {
     ...wall([[AISLE.x1, KEYS.z2], [KEYS.x1, KEYS.z2], [KEYS.x1, KEYS.z1], [4.8, KEYS.z1]]),
     ...wall([[AISLE.x2, KEYS.z2], [KEYS.x2, KEYS.z2], [KEYS.x2, KEYS.z1], [8.8, KEYS.z1]], 0.8),
     ...wall([[4.8, KEYS.z1], [4.8, 2.6], [31.4, 2.6], [31.4, 12.6], [21.6, 12.6], [21.6, 8.6], [27.4, 8.6], [27.4, 6.6], [8.8, 6.6], [8.8, KEYS.z1]]),
+    ...bank([4.8, 2.6], 1, 1, 3, "candles"),
+    ...bank([31.4, 2.6], -1, 1, 3, "candles"),
+    ...bank([31.4, 12.6], -1, -1, 3, "candles"),
+    ...bank([KEYS.x1, KEYS.z2], 1, -1, 3.8, "candles"),
     { kind: "keys", rect: [KEYS.x1, KEYS.z1, KEYS.x2, KEYS.z2], y: Y, n: 14 },
     { kind: "pipes", xs: PIPES, z: KEYS.z1 + 0.17, y: Y, half: 0.62, strike: chimes },
   ],

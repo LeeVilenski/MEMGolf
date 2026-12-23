@@ -1,5 +1,6 @@
 "use client";
 
+import { lostText } from "./misses";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -64,7 +65,7 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const flight = c.flight ?? CANNON_FLIGHT;
   const arc = c.arc ?? CANNON_ARC;
   if (c.t === dt || c.t - dt < 0) {
-    useGame.getState().showToast(c.toast ?? (c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!"));
+    useGame.getState().showToast(c.toast ?? (c.kick ? "🐴 KICKED!" : c.keg ? "💥 KABOOM!" : "💥 BANG!"), "event");
     if (!c.keg && !c.kick && !c.toast) gameRefs.cannonFired = gameRefs.physTime;
     play(c.sound ?? (c.kick ? "thud" : "bang"));
     addShake(c.toast ? 0.08 : c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
@@ -97,7 +98,7 @@ function rideHaunt(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const h = rt.haunt!;
   const leg = h.script.legs[h.leg];
   if (leg && h.t === 0) {
-    if (leg.toast) useGame.getState().showToast(leg.toast);
+    if (leg.toast) useGame.getState().showToast(leg.toast, "event");
     if (leg.sound) play(leg.sound);
     if (leg.shake) addShake(leg.shake);
     if (leg.arc) buzz([30, 20, 40]);
@@ -268,7 +269,6 @@ function shootCurrent(dx: number, dz: number, power: number) {
  * bounds, resting) run on the fixed physics step for every moving ball.
  */
 /** What's said of a ball that's left the course. */
-const lostText = (id: string) => (id === "haunted-16" ? "Lost down the tower!" : id === "haunted-18" ? "Off the roof!" : "Out of bounds");
 
 export default function Ball({ player }: { player: number }) {
   const body = useRef<RapierRigidBody>(null);
@@ -444,7 +444,7 @@ export default function Ball({ player }: { player: number }) {
     // Whoever's ball leaves the course pays the penalty — even if someone else knocked it off.
     const isShooter = player === g.current;
     const sendBack = (text: string) => {
-      const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball: `;
+      const who = isShooter || g.players.length === 1 ? "" : `${g.players[player].name}'s ball`;
       // Sent straight back off the spot it was just put on? That spot is no
       // good: go to the tee instead, and don't charge again for it.
       // Or it was put back on a spot that wouldn't hold it (the very edge of a
@@ -452,7 +452,7 @@ export default function Ball({ player }: { player: number }) {
       const again =
         gameRefs.physTime - rt.sentBackAt < 0.5 || strokesKey(player) === rt.sentBackStrokes;
       rt.sentBackAt = gameRefs.physTime;
-      if (!again) g.penalty(player, 1, `${who}${text}  +1`);
+      if (!again) g.penalty(player, 1, text, who);
       rt.sentBackStrokes = strokesKey(player);
       // (Never back onto a spot that's off the course itself: that would loop.)
       const [rx, ry, rz] = state.lastRest;
@@ -489,9 +489,9 @@ export default function Ball({ player }: { player: number }) {
       rt.restTimer = 0;
       if (ride === "back") {
         play("thud", 0.6);
-        sendBack("Too slow! Rolled back out of the yard");
+        sendBack("🍺 Too slow!");
       } else if (ride === "out") {
-        g.showToast("🍺 Out of the bulb!");
+        g.showToast("🍺 Out of the bulb!", "event");
         play("whoosh", 0.7);
       }
       return;
@@ -500,7 +500,7 @@ export default function Ball({ player }: { player: number }) {
       const end = rideHaunt(b, rt, hole, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
-      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "Down the crack!" : hauntFx.event === "choked" ? "Coughed off the roof!" : hauntFx.event === "dissolved" ? "Dissolved!" : "Through the trapdoor!");
+      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "🕳️ Down the crack!" : hauntFx.event === "choked" ? "🗿 Coughed off the roof!" : hauntFx.event === "dissolved" ? "🧪 Dissolved!" : "🕳️ Through the trapdoor!");
       if (end === "tee") {
         // Back where you started, but nothing to pay: the putt itself was the price.
         placeAt(b, hole.tee, radius);
@@ -547,26 +547,26 @@ export default function Ball({ player }: { player: number }) {
       delta,
     );
     if (event === "kicked") {
-      g.showToast("👻 Mind the dancers!");
+      g.showToast("👻 Mind the dancers!", "event");
       play("soft", 1);
       play("whoosh", 0.5);
       buzz(20);
     }
     if (event === "zapped") {
-      g.showToast("⚡ Zapped!");
+      g.showToast("⚡ Zapped!", "event");
       play("zap", 0.9);
       addShake(0.1);
       buzz([20, 20, 30]);
     }
     if (event === "belled") {
-      g.showToast("🔔 BONG!");
+      g.showToast("🔔 BONG!", "event");
       play("bong");
       addShake(0.15);
       buzz([40, 30, 60]);
     }
     if (event === "mirrored") play("glass", 0.8);
     if (event === "hushed") {
-      g.showToast("🤫 Shhhh!");
+      g.showToast("🤫 Shhhh!", "event");
       play("whoosh", 0.4);
       buzz(20);
     }
@@ -585,7 +585,7 @@ export default function Ball({ player }: { player: number }) {
     if (event === "washed") {
       play("splash");
       buzz(30);
-      sendBack("Washed away");
+      sendBack("Washed away!");
       return;
     }
     if (event === "desert") {
@@ -597,20 +597,20 @@ export default function Ball({ player }: { player: number }) {
     if (event === "pocket") {
       play("thud");
       buzz(30);
-      sendBack("Pocketed! Out of bounds");
+      sendBack("Pocketed!");
       return;
     }
     if (event === "chute") {
       const ch = chuteAtPocket(hole, pos.x, pos.z);
       if (ch) {
         rt.chute = { d: 0, piece: ch };
-        g.showToast("🎱 Down the ball return!");
+        g.showToast("🎱 Down the ball return!", "event");
         play("whoosh", 0.7);
         return;
       }
     }
     if (event === "cue") {
-      g.showToast("🎱 Struck by the cue!");
+      g.showToast("🎱 Struck by the cue!", "event");
       play("bang", 0.35);
       addShake(0.08);
       buzz(25);
@@ -623,7 +623,7 @@ export default function Ball({ player }: { player: number }) {
     if (event === "binned") {
       play("thud");
       buzz(30);
-      sendBack("BAR BAR BAR: in the bin");
+      sendBack("🎰 In the bin!");
       return;
     }
     if (event === "jackpot") {
@@ -632,12 +632,12 @@ export default function Ball({ player }: { player: number }) {
       if (fm && fm.kind === "fruitmachine") {
         const t = b.translation();
         rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "🍒🍒🍒 JACKPOT!", sound: "boing" };
-        g.showToast("🎰 Spinning...");
+        g.showToast("🎰 Spinning...", "event");
         return;
       }
     }
     if (event === "lemons" || event === "bell") {
-      g.showToast(event === "bell" ? "🔔🔔🔔 Three bells! A crate drops out too" : "🍋 Lemons: out you pop");
+      g.showToast(event === "bell" ? "🔔🔔🔔 Three bells! A crate drops out too" : "🍋 Lemons: out you pop", "event");
       play("whoosh", 0.7);
       if (event === "bell") dropBellCrate(hole);
       rt.restTimer = 0;
@@ -645,16 +645,16 @@ export default function Ball({ player }: { player: number }) {
     }
     if (event === "bowled") {
       cornerFx.bowledAt = gameRefs.physTime;
-      g.showToast("🎳 Flattened by the skittle ball!");
+      g.showToast("🎳 Flattened by the skittle ball!", "event");
       play("thud", 0.9);
       addShake(0.12);
       buzz(40);
     }
     if (event === "tunnel") {
-      g.showToast("Down the mine shaft!");
+      g.showToast("Down the mine shaft!", "event");
       play("whoosh");
     }
-    if (event === "tunnelBack") g.showToast("Wrong way! Back up the shaft");
+    if (event === "tunnelBack") g.showToast("Wrong way! Back up the shaft", "event");
     if (event === "slapped") {
       play("knock", 0.9);
       buzz(25);
@@ -665,19 +665,19 @@ export default function Ball({ player }: { player: number }) {
       buzz(20);
     }
     if (event === "shot") {
-      g.showToast("💥 Shot down!");
+      g.showToast("💥 Shot down!", "event");
       play("bang", 0.6);
       addShake(0.15);
       buzz(40);
     }
     if (event === "stung") {
-      g.showToast("🦂 Stung! Sent packing");
+      g.showToast("🦂 Stung! Sent packing", "event");
       play("whoosh", 0.8);
       addShake(0.12);
       buzz(40);
     }
     if (event === "grazed") {
-      g.showToast("💨 Took a bullet — still rolling!");
+      g.showToast("💨 Took a bullet — still rolling!", "event");
       play("bang", 0.4);
       buzz(20);
     }
@@ -686,13 +686,13 @@ export default function Ball({ player }: { player: number }) {
       if (gun && gun.kind === "cannon") {
         const t = b.translation();
         rt.cannon = { t: -CANNON_LOAD, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
-        g.showToast("🔫 Loaded...");
+        g.showToast("🔫 Loaded...", "event");
         return;
       }
     }
     if (event === "tube") {
       enterTube(b, rt);
-      g.showToast("🍺 Down the yard of ale...");
+      g.showToast("🍺 Down the yard of ale...", "event");
       play("whoosh");
       return;
     }
@@ -707,21 +707,21 @@ export default function Ball({ player }: { player: number }) {
       // The horse bucks: a beat to wind up, then the ball is booted in a high arc into the cup.
       const t = b.translation();
       gameRefs.horseKicked = gameRefs.physTime;
-      g.showToast("🐴 Whoa there...");
+      g.showToast("🐴 Whoa there...", "event");
       rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
       return;
     }
     if (event === "web" && isShooter) {
-      g.showToast("🕸️ Stuck in a cobweb!");
+      g.showToast("🕸️ Stuck in a cobweb!", "event");
       play("thud", 0.3);
     }
     if (event === "burn") {
-      g.showToast("⚡ Burnt through the cobweb!");
+      g.showToast("⚡ Burnt through the cobweb!", "event");
       play("bang", 0.35);
       addShake(0.08);
     }
     if (event === "pad") {
-      g.showToast("🦘 Boing!");
+      g.showToast("🦘 Boing!", "event");
       play("boing");
       buzz(15);
     }

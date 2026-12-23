@@ -3,6 +3,7 @@
 import type { FloorPiece, HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import type { ArmourPiece } from "../hauntedTypes";
 import { arcPoints, floor, polyFloor, ramp, wall, walls } from "../build";
+import { bank } from "./bank";
 import { FLOOR_Y as Y, HOUSE_X as X, ROOMS } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"]): FloorPiece => ({ ...f, surface });
@@ -138,6 +139,8 @@ const dinner: HoleDef = {
   pieces: [
     as(floor(D.x1, D.z1, D.x2, D.z2, Y), "porch"),
     ...walls(rect(D.x1, D.z1, D.x2, D.z2), { ...up, height: 0.6, closed: true, chamfer: 0.9 }),
+    ...bank([D.x1, D.z2], 1, -1, 2.8, "urn"),
+    ...bank([D.x1, D.z1], 1, 1, 2.8, "urn"),
     // The table, its cloth down to the floor, and the end leaf let down as a way up.
     as(floor(X - TW, dz(TABLE.far), X + TW, dz(TABLE.near), TABLE.top), "cloth"),
     { ...leaf, style: "runner" },

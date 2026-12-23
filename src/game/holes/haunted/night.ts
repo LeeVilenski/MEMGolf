@@ -2,6 +2,7 @@
 // gallery and the nursery at the end of it. (See plan.ts for where they stand.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3, WallPiece } from "../types";
 import { floor, polyFloor, walls } from "../build";
+import { bank } from "./bank";
 import { FLOOR_Y as Y, NIGHT } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"]): FloorPiece => ({ ...f, surface });
@@ -142,6 +143,8 @@ const gallery: HoleDef = {
     ...walls(GALLERY, { ...up, height: 0.6, closed: true, cut: [gapIn(gal3(DOOR_AT, 11.3), "z", 1.5), gapIn(gal3(12.5, 5.4), "z", 1.3)] }),
     solid(gal(11.6, 5.4), gal(13.4, 5.4), 0.6, 0.34),
     solid(gal(DOOR_AT - 1.2, 11.3), gal(DOOR_AT + 1.2, 11.3), 1.2, 0.34),
+    ...bank(gal(24.6, 15.9), -1, -1, 3.4, "urn"),
+    ...bank(gal(24.6, 0), -1, 1, 3.6, "urn"),
     portrait(2.3, 11.3, 1, 0),
     portrait(DOOR_AT, 11.3, 1, 1, {
       latch: BUST,
@@ -190,6 +193,10 @@ const nursery: HoleDef = {
     ...walls(rect(N.x1, N.z1, N.x2, N.z2), { ...up, height: 0.6, closed: true, chamfer: 0.8 }),
     ...blocks(0, 12.6, 14),
     ...blocks(6.4, 19, 6.8),
+    ...bank(nur(19, 20.5), -1, -1, 3.6, "toys"),
+    ...bank(nur(19, 7.25), -1, 1, 2.8, "toys"),
+    ...bank(nur(0, 13.55), 1, -1, 2.8, "toys"),
+    ...bank(nur(0, 0), 1, 1, 3.2, "toys"),
     {
       kind: "jack",
       at: nur3(7.9, 15.75),

@@ -142,6 +142,8 @@ export interface PathPiece {
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
   slick?: boolean;
+  /** The ball hugs it, however sharply it falls away: no flying off over the bends. (It can still go over the side.) */
+  grip?: boolean;
   /**
    * Length kept untilted at the [start, end] of a banked path (where it lies on
    * a floor), so it meets the floor flush. Default: the bank eases in over the

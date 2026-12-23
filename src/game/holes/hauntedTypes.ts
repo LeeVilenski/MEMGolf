@@ -67,15 +67,19 @@ export interface StairsPiece {
   slide?: { period: number; on: number; phase?: number };
 }
 
+/** What's stood across a corner to bank off (see haunted/bank.ts). */
+export type CornerLook = "bed" | "urn" | "toys" | "bones" | "rock" | "lab" | "trunk" | "candles" | "roof";
+
 /** Something that stands on a hole but only needs drawing (hidden walls or posts make it solid). */
 export interface HauntPropPiece {
   kind: "hauntprop";
-  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse" | "nook";
+  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse" | "nook" | "corner";
+  look?: CornerLook;
   at: Vec3;
   rotation?: number;
   scale?: number;
   text?: string;
-  /** A nook: how long its two walls are. */
+  /** A nook or corner: how long its two walls are. */
   size?: number;
 }
 

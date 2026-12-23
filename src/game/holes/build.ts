@@ -72,10 +72,10 @@ export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: num
 export function path(
   points: Vec3[],
   width: number,
-  opts: { bank?: number; lip?: number; style?: PathPiece["style"]; slick?: boolean; unbanked?: [number, number]; widths?: number[] } = {},
+  opts: { bank?: number; lip?: number; style?: PathPiece["style"]; slick?: boolean; grip?: boolean; unbanked?: [number, number]; widths?: number[] } = {},
 ): PathPiece {
   const w = opts.widths ? Math.max(width, ...opts.widths) : width;
-  return { kind: "path", points, width: w, widths: opts.widths, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, unbanked: opts.unbanked };
+  return { kind: "path", points, width: w, widths: opts.widths, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, grip: opts.grip, unbanked: opts.unbanked };
 }
 
 export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
