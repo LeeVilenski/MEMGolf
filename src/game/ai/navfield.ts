@@ -95,6 +95,10 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           if (segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) < t) ok = false;
         } else if (p.kind === "post") {
           if (Math.hypot(x - p.at[0], z - p.at[2]) < p.radius + BALL_RADIUS) ok = false;
+        } else if (p.kind === "bookdoor") {
+          // Shut, bar a few seconds now and then. Count on it, and a CPU sits in front of it for ever.
+          const way = p.flip ? -1 : 1;
+          if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + BALL_RADIUS) ok = false;
         }
         if (!ok) break;
       }

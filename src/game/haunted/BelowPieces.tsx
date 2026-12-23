@@ -105,7 +105,7 @@ export function CrashPiano({ piece }: { piece: CrashPianoPiece }) {
     const now = gameRefs.physTime;
     const s = st.current;
     const b = showcase ? null : theBall();
-    if (s.at < 0 && b && useGame.getState().phase === "rolling" && b.z < piece.after[0] && b.y > piece.after[1]) {
+    if (s.at < 0 && b && useGame.getState().phase === "rolling" && b.z < piece.after[0] && b.y > piece.after[1] && b.x < piece.over[0] + 4) {
       s.at = now;
       play("creak", 1);
     }
@@ -142,7 +142,6 @@ export function CrashPiano({ piece }: { piece: CrashPianoPiece }) {
         s.told = true;
         play("piano");
         addShake(0.3);
-        useGame.getState().showToast("🎹 Mind the piano!");
       }
     }
     if (dust.current) {

@@ -1,0 +1,16 @@
+// What's said when a ball's lost. Falling in a hole that's there to be fallen
+// in gets a headline of its own; anywhere else is plain out of bounds.
+const LOST: Record<string, string> = {
+  "ww-01": "Off the plank!",
+  "ww-03": "Off the mesa!",
+  "ww-07": "Into the canyon!",
+  "pub-04": "Off the bar!",
+  "pub-05": "Off the bar!",
+  "pub-06": "Off the bar!",
+  "haunted-10": "Over the banisters!",
+  "haunted-16": "Down the tower!",
+  "haunted-18": "Off the roof!",
+};
+/** Out of bounds, plain and simple. */
+export const OOB = "OOB!";
+export const lostText = (hole: string) => LOST[hole] ?? OOB;

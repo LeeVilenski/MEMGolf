@@ -2,7 +2,8 @@
 
 import { introOf } from "./holes/intros";
 import { CHALLENGES, isClean, rewardKind } from "./challenges";
-import { useGame, scoreName } from "./store";
+import { useGame, type Toast, scoreName } from "./store";
+import { OOB } from "./misses";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
@@ -889,6 +890,30 @@ function OptionsMenu() {
   );
 }
 
+/** What's just happened, in the lettering it deserves. */
+function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: string }) {
+  if (!toast.style) return <div className={`toast ${ace ? "ace" : ""}`}>{toast.text}</div>;
+  const [, icon, words] = /^(\p{Extended_Pictographic}\uFE0F?)?\s*(.*)$/u.exec(toast.text) ?? ["", "", "", toast.text];
+  if (toast.style === "event")
+    return (
+      <div className={`toast callout event lettering-${course}`}>
+        {icon && <span className="icon">{icon}</span>}
+        <span className="words">{words}</span>
+      </div>
+    );
+  const oob = toast.text === OOB;
+  return (
+    <div className={`toast callout miss ${oob ? "oob" : ""} lettering-${course}`} role="status">
+      {toast.whose && <span className="whose">{toast.whose}</span>}
+      {icon && <span className="icon">{icon}</span>}
+      <span className="words">{words}</span>
+      <span className="cost">
+        {oob && "Out of bounds · "}+{toast.strokes} stroke{toast.strokes === 1 ? "" : "s"}
+      </span>
+    </div>
+  );
+}
+
 export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
@@ -952,9 +977,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <div key={toast.id} className={`toast ${lastHoled?.strokes === 1 && toast.text.endsWith(scoreName(1, hole.par)) ? "ace" : ""}`}>
-          {toast.text}
-        </div>
+        <Callout key={toast.id} toast={toast} ace={lastHoled?.strokes === 1 && toast.text.endsWith(scoreName(1, hole.par))} course={hole.course} />
       )}
 
       {phase === "handover" && !showScorecard && !flyover && <Handover />}

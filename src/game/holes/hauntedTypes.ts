@@ -67,14 +67,20 @@ export interface StairsPiece {
   slide?: { period: number; on: number; phase?: number };
 }
 
+/** What's stood across a corner to bank off (see haunted/bank.ts). */
+export type CornerLook = "bed" | "urn" | "toys" | "bones" | "rock" | "lab" | "trunk" | "candles" | "roof";
+
 /** Something that stands on a hole but only needs drawing (hidden walls or posts make it solid). */
 export interface HauntPropPiece {
   kind: "hauntprop";
-  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse";
+  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse" | "nook" | "corner";
+  look?: CornerLook;
   at: Vec3;
   rotation?: number;
   scale?: number;
   text?: string;
+  /** A nook or corner: how long its two walls are. */
+  size?: number;
 }
 
 /** Something that happens for `on` seconds each time the clock strikes, every `period`. */
@@ -176,12 +182,23 @@ export interface BookdoorPiece {
   strike: Strike;
 }
 
-/** The gold book in the shelves on an east wall (`at`: its face, at the floor). Pushed in hard, it spins the bookcase and the ball goes along `path` to the cup. */
+/**
+ * The book that isn't one, in the shelves along a wall (`at`: their face, at the
+ * floor). It's up on a shelf, so only a ball in the air can hit it; hit hard
+ * enough, it spins the bookcase and the ball goes along `path` to the cup. A
+ * ball in the air that hits any other book is told to be quiet.
+ */
 export interface GoldbookPiece {
   kind: "goldbook";
   at: Vec3;
+  /** Which way the shelves face: 1 east, -1 west. */
+  facing: 1 | -1;
   half: number;
+  /** How far off the floor the middle of the ball has to be (from, to). */
+  high: [number, number];
   minHit: number;
+  /** Where to watch the ride from. */
+  view: { from: Vec3; look: Vec3 };
   /** It slides out a little on each strike. */
   strike: Strike;
   path: Vec3[];
@@ -197,7 +214,9 @@ export interface PassagePiece {
 
 /**
  * A full-length portrait, down to the skirting. Hit one and painted hands take
- * the ball back to the tee; the one with a `path` is a door, and doesn't watch you.
+ * the ball back to the tee; the one with a `path` is a door, and doesn't watch
+ * you. It's only off the latch for a moment after a ball has hit `latch` (the
+ * front of the bust): otherwise it has hands like the rest.
  */
 export interface PortraitPiece {
   kind: "portrait";
@@ -208,6 +227,7 @@ export interface PortraitPiece {
   width: number;
   who: number;
   path?: Vec3[];
+  latch?: [Vec2, Vec2];
 }
 
 /** A row of alphabet blocks (a hidden wall makes it solid). */

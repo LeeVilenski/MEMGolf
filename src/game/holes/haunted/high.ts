@@ -2,6 +2,7 @@
 // (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, channel, floor, path, polyFloor, walls } from "../build";
+import { bank } from "./bank";
 import { HIGH } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], more: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...more });
@@ -17,7 +18,7 @@ const B = HIGH.belfry;
 const BEAMS = channel([[8, 30], [8, 19.4], [17, 19.4], [17, 27.6], [27, 27.6], [27, 7], [9.6, 7]], 3);
 const bells = { period: 13, on: 4, phase: 0.35 };
 const corner = (x: number, z: number, sx: number, sz: number): Piece[] =>
-  walls([[x + sx * 1.5, z - sz * 1.4], [x + sx * 1.5, z + sz * 1.5], [x - sx * 1.4, z + sz * 1.5]], { y: B, height: 0.4, style: "ebony", chamfer: 0.9 });
+  walls([[x + sx * 1.5, z - sz * 2.2], [x + sx * 1.5, z + sz * 1.5], [x - sx * 2.2, z + sz * 1.5]], { y: B, height: 0.4, style: "ebony", chamfer: 1.7 });
 
 const belfry: HoleDef = {
   ...INDOORS,
@@ -30,7 +31,6 @@ const belfry: HoleDef = {
   teeAim: at3(8, 20, B),
   storey: 5,
   lostBelow: B - 7,
-  arrival: { from: at3(9.4, 33.4, B + 1.6), to: at3(9, 32, B + 5), look: at3(9.4, 12, B + 1) },
   flyover: [at3(9, 19.6, B), at3(17, 20, B), at3(17, 27.4, B), at3(26.6, 27.4, B), at3(27, 8, B)],
   parSign: { at: at3(11.4, 31.2, B - 0.6), rotation: -0.3 },
   powerups: [at3(17.6, 27, B), at3(27, 17, B)],
@@ -73,7 +73,6 @@ const clockwork: HoleDef = {
   cup: at3(7.2, 7, UP),
   teeAim: at3(8, 24, E),
   storey: 6,
-  arrival: { from: at3(6.8, 35, E + 1.6), to: at3(7, 34.4, E + 5), look: at3(12, 16, E + 0.6) },
   flyover: [at3(9.6, 23.6, E), at3(16, 23.4, E), at3(24, 26.4, E), at3(29.4, 22, E), at3(29, 11, UP), at3(20, 7.6, UP)],
   parSign: { at: at3(9.6, 32.4, E - 0.6), rotation: -0.3 },
   powerups: [at3(17, 23.5, E), at3(17, 7.4, UP)],
@@ -134,7 +133,6 @@ const daybreak: HoleDef = {
   lostBelow: R - 2.4,
   outdoors: true,
   wallStyle: "graveyard",
-  arrival: { from: at3(29.4, 37, R + 1.4), to: at3(30.4, 38.6, R + 5.6), look: at3(16, 18, R) },
   flyover: [at3(10, 32, R), at3(9.4, 24.4, R), at3(26, 24, R), at3(26.6, 15.6, R), at3(9.6, 15.2, R), at3(9.4, 7, R)],
   parSign: { at: at3(22.4, 35.2, R - 0.8), rotation: 0.2 },
   powerups: [at3(9, 28, R), at3(27, 20, R), at3(9, 11, R)],
@@ -148,6 +146,12 @@ const daybreak: HoleDef = {
       closed: true,
       cut: [...PUFFERS.map((p) => gap(at3(p.x, p.edge - 1, R), at3(p.x, p.edge + 1, R), 3.2)), gap(at3(28.6, 32.05, R), at3(31, 31.05, R), 0.9)],
     }),
+    ...bank([7, 34.4], 1, -1, 3, "roof", R),
+    ...bank([7, 22], 1, 1, 3, "roof", R),
+    ...bank([29, 26], -1, -1, 3, "roof", R),
+    ...bank([29, 13.4], -1, 1, 3, "roof", R),
+    ...bank([7, 17.4], 1, -1, 3, "roof", R),
+    ...bank([7, 4.4], 1, 1, 3, "roof", R),
     path(GUTTER, 0.8, { style: "banister", lip: 0.06, widths: [0.44, 0.6, 0.74, 0.74, 0.74, 0.74, 0.74] }),
     { kind: "gargoyle", at: at3(29.55, 8.55, R - 0.52), reach: 0.8, maxSpeed: 4.6 },
     ...PUFFERS.map((p): Piece => ({ kind: "puffer", at: at3(p.x, p.z, R), reach: p.edge + 0.6 - p.z, half: 1.15, period: p.period, on: 1.5, phase: p.phase, push: 9 })),

@@ -103,6 +103,8 @@ export interface SimExtras {
   topSpeed?: number;
   /** Testing aid: use a Spring as the ball passes this z, going north. */
   jumpZ?: number;
+  /** The same, coming back west past this x (having been east of it). */
+  jumpX?: number;
   /** Testing aid: how many times it bounced off a wall or anything else (what spoils a "no walls" challenge). */
   walls?: number;
 }
@@ -243,6 +245,10 @@ export function simulate(
         for (const cr of extras.crates)
           if (Math.hypot(pos.x - cr[0], pos.z - cr[2]) < 0.42 && Math.abs(pos.y - cr[1]) < 0.6) crate = true;
 
+      if (extras.jumpX !== undefined && b.linvel().x < -2 && pos.x < extras.jumpX && pos.x > extras.jumpX - 1) {
+        extras.jumpX = undefined;
+        extras.jumpZ = 1e6;
+      }
       if (extras.jumpZ !== undefined && pos.z < extras.jumpZ) {
         extras.jumpZ = undefined;
         const q = b.linvel();

@@ -67,6 +67,8 @@ export interface RuleState {
   inWeb?: boolean;
   /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
+  /** When it last knocked the bust that works the door in the gallery. */
+  latch?: number;
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -914,6 +916,40 @@ function meetWall(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
  * One physics step of ball rules for a moving ball. Returns an event the
  * caller may want to react to (toast, penalty).
  */
+/**
+ * A ball on a rail with `grip` stays on it: where the rail tips over, so does
+ * the way the ball's going, instead of it taking off and bouncing down.
+ */
+function hugRail(b: RuleBody, hole: HoleDef, r: number) {
+  for (const p of hole.pieces) {
+    if (p.kind !== "path" || !p.grip) continue;
+    const pos = b.translation();
+    if (surfaceOf(p, pos.x, pos.z) === null) continue;
+    const { pts } = pathSamples(p);
+    let i = 0;
+    for (let k = 1; k < pts.length; k++) if ((pts[k].x - pos.x) ** 2 + (pts[k].z - pos.z) ** 2 < (pts[i].x - pos.x) ** 2 + (pts[i].z - pos.z) ** 2) i = k;
+    const a = pts[Math.max(0, i - 1)];
+    const c = pts[Math.min(pts.length - 1, i + 1)];
+    const run = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+    const fall = (c.y - a.y) / run;
+    const tilt = Math.hypot(1, fall);
+    const y = pts[i].y + fall * (((pos.x - pts[i].x) * (c.x - a.x) + (pos.z - pts[i].z) * (c.z - a.z)) / run);
+    const gap = pos.y - y - r * tilt;
+    if (gap < -0.06 || gap > 0.3) continue;
+    const v = b.linvel();
+    // Along the rail (downhill and all), across it, and up off it.
+    const tx = (c.x - a.x) / run;
+    const tz = (c.z - a.z) / run;
+    const flat = v.x * tx + v.z * tz;
+    const off = (v.y - flat * fall) / tilt;
+    if (off <= 0.02 && gap < 0.012) continue;
+    const along = (flat + v.y * fall) / tilt;
+    const side = -v.x * tz + v.z * tx;
+    b.setLinvel({ x: (tx * along) / tilt - tz * side, y: (fall * along) / tilt, z: (tz * along) / tilt + tx * side }, true);
+    if (gap > 0.004) b.setTranslation({ x: pos.x, y: y + r * tilt + 0.002, z: pos.z }, true);
+  }
+}
+
 export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): RuleEvent {
   const { hole, radius: r } = ctx;
   stairClock.t = ctx.time;
@@ -921,6 +957,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   if (!ctx.riding && unsink(b, hole, r)) clearImpact(st);
   if (!ctx.riding) knockResponse(b, st, ctx, dt);
   else clearImpact(st);
+  if (!ctx.riding) hugRail(b, hole, r);
   let pos = b.translation();
   let v = b.linvel();
   st.air = Math.max(0, st.air - dt);
@@ -1006,7 +1043,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const e = stepHauntedRules(b, st, ctx, onGround, dt);
     if (e) {
       // (Or the next step would take the change of direction for a bad bounce, and put it right.)
-      if (e === "zapped" || e === "mirrored" || e === "belled") clearImpact(st);
+      if (e === "zapped" || e === "mirrored" || e === "belled" || e === "hushed") clearImpact(st);
       return e;
     }
   }

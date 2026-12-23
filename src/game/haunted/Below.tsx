@@ -155,7 +155,7 @@ function Stairwell({ live }: { live: boolean }) {
       </Side>
       {/* The cellar at the bottom of it all. */}
       <Side a={[S.well, S.z1]} b={[S.x2, S.z1]} h={S.low} paper={stone} dado={0}>
-        <Barrels at={[2, 0, 0.2]} />
+        <Barrels at={[1.25, 0, 0.2]} />
       </Side>
       <Side a={[S.x2, S.z1]} b={[S.x2, S.foot]} h={S.low} paper={stone} dado={0} />
       <Side a={[S.x2, S.foot]} b={[S.well, S.foot]} h={S.low} paper={stone} dado={0} door={(S.x2 + S.well) / 2 - LOW_DOOR.crypt} gap={LOW_DOOR} />
@@ -664,9 +664,7 @@ function River({ live }: { live: boolean }) {
         </Static>
       </group>
       <CandleStand at={[26.5, Y, V.z1 + 1.2]} />
-      <CandleStand at={[4.9, Y, 55]} h={1.6} />
       <CandleStand at={[24.6, Y, 70.5]} h={1.6} />
-      <CandleStand at={[4.9, Y, 70.6]} h={1.5} />
       <LightPool at={[28.5, Y + 0.004, 48]} size={6} strength={0.34} />
       <LightPool at={[7, Y + 0.004, 56]} size={6} strength={0.34} />
       <LightPool at={[21.5, Y + 0.004, 69]} size={[7, 5]} strength={0.34} />

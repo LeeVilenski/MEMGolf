@@ -2,6 +2,7 @@
 // how they fit together.)
 import type { FloorPiece, HoleDef, Piece, Vec2, WallPiece } from "../types";
 import { door, floor, polyFloor, ramp, rampWalls, wall, walls } from "../build";
+import { bank } from "./bank";
 import { FLOOR_Y, FRONT_Z, HOUSE_X } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"]): FloorPiece => ({ ...f, surface });
@@ -52,12 +53,13 @@ const gates: HoleDef = {
   noScenery: true,
   wallStyle: "graveyard",
   // Outside the gates, with the house up at the end of the drive.
-  arrival: { from: [10.6, 1.5, 34], to: [11.9, 2.2, 28.5], look: [14, 6.6, -4] },
   parSign: { at: [16.2, -1.2, 17], rotation: -0.35 },
   shortcutHint: "Bank off the right-hand kerb, past the stone angel, and stop on the grave slab: its skeleton knocks the ball over the wall to the cup.",
   pieces: [
     { ...as(polyFloor(GATES_OUT), "drive"), cuts: [oblong([12, 11], [0.9, 1.5])] },
     ...walls(GATES_OUT, { closed: true, chamfer: 0.9 }),
+    ...bank([9.5, 9.5], 1, 1, 2, "bed", 0),
+    ...bank([22.9, 14.5], -1, -1, 3, "bed", 0),
     { kind: "post", at: [12, 0, 15.6], radius: 1.1, height: 0.7, style: "tombstone", hidden: true },
     { kind: "hauntprop", item: "angel", at: [12, 0, 15.6] },
     { kind: "slab", at: [12, 0, 11], size: [1.1, 1.7], maxSpeed: 0.7 },
@@ -101,7 +103,6 @@ const graveMistake: HoleDef = {
   teeAim: [25.5, 0, -10],
   noScenery: true,
   wallStyle: "graveyard",
-  arrival: { from: [36.5, 1.7, 4.5], to: [34, 2.3, 2.6], look: [22, 3.6, -14] },
   flyover: [
     [31, 0, -8],
     [30, 0, -14.4],
@@ -112,6 +113,7 @@ const graveMistake: HoleDef = {
   pieces: [
     { ...as(polyFloor(YARD_OUT), "moss"), cuts: [oblong([28.2, -8.2], [1.5, 3], LIE), oblong(THROWER, [1.5, 3], LIE), oblong(NAMED, [1.3, 3], LIE)] },
     ...walls(YARD_OUT, { closed: true, chamfer: 0.8 }),
+    ...bank([32.5, -17], -1, 1, 2.6, "bed", 0),
     { kind: "grave", at: [28.2, 0, -8.2], size: [1.5, 3], rotation: LIE, maxSpeed: 6, ...LONG_WAY, epitaph: "Lady Ermintrude" },
     ...headstone(28.2, -8.2, "Lady Ermintrude"),
     { kind: "grave", at: [THROWER[0], 0, THROWER[1]], size: [1.5, 3], rotation: LIE, maxSpeed: 6, ...LONG_WAY, epitaph: "Old Mr Crisp" },
@@ -154,7 +156,6 @@ const knocker: HoleDef = {
   teeAim: at3(18, 0, 14),
   noScenery: true,
   wallStyle: "graveyard",
-  arrival: { from: [18.9, 1.2, -14.4], to: [17.7, 1.8, -16.8], look: [15, 6, -32] },
   flyover: [at3(17.5, Y, 15), at3(11.7, Y, 14), at3(11.5, Y, 6.4)],
   parSign: { at: [HOUSE_X + 4.6, -1.2, FRONT_Z + 9.4], rotation: -0.3 },
   shortcutHint: "Bank off the boot scraper, along the porch, and ring the doorbell good and hard. The knocker wakes up, swallows the ball and coughs it into the cup.",
@@ -177,6 +178,8 @@ const knocker: HoleDef = {
     as(polyFloor([at(10, 12.4), at(10, 4.5), at(14, 4.5), at(14, 7.5), at(13, 7.5), at(13, 12.4)], Y), "porch"),
     ...walls([at(10, 12.4), at(10, 4.5), at(14, 4.5), at(14, 3), at(22.5, 3), at(22.5, 11.5), at(14, 11.5), at(14, 7.5), at(13, 7.5), at(13, 12.4)], { ...up, style: "ebony", chamfer: 0.9 }),
     as(rect(14, 3, 22.5, 11.5, Y), "hall"),
+    ...bank(at(9.5, 16.9), 1, -1, 2.4, "bed"),
+    ...bank(at(10, 4.5), 1, 1, 2.3, "urn"),
   ],
 };
 

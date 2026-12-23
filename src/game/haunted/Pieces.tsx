@@ -15,6 +15,7 @@ import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
+import { Corner } from "./Banks";
 import { hauntFx, houseFront, sinceHaunt } from "./fx";
 import { DIG, FACE, HANDS, batSpot, mouthOf } from "./rules";
 import { flight, slideAt, stepAt } from "./stairs";
@@ -477,7 +478,8 @@ function HauntProp({ piece }: { piece: HauntPropPiece }) {
   else if (piece.item === "tomb") what = <ChestTomb text={piece.text ?? ""} />;
   else if (piece.item === "graverail") what = <GraveRail />;
   else if (piece.item === "scraper") what = <BootScraper />;
-  else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse") what = <NightProp item={piece.item} />;
+  else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse" || piece.item === "nook") what = <NightProp item={piece.item} size={piece.size} />;
+  else if (piece.item === "corner") what = <Corner size={piece.size ?? 3} look={piece.look ?? "urn"} />;
   else what = <RoomProp item={piece.item} />;
   return (
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>

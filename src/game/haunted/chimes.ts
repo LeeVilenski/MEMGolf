@@ -26,7 +26,7 @@ export function useChimes(strike: Strike, toast: string, quiet: boolean) {
       }
       if (since < strike.on && s.last > since + 1) {
         play("bong");
-        if (!s.told) g.showToast(toast);
+        if (!s.told) g.showToast(toast, "event");
         s.told = true;
       }
     }

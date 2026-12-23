@@ -142,6 +142,8 @@ export interface PathPiece {
   lip?: number;
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
   slick?: boolean;
+  /** The ball hugs it, however sharply it falls away: no flying off over the bends. (It can still go over the side.) */
+  grip?: boolean;
   /**
    * Length kept untilted at the [start, end] of a banked path (where it lies on
    * a floor), so it meets the floor flush. Default: the bank eases in over the
@@ -559,8 +561,6 @@ export interface HoleDef {
    * that isn't the way the hole is meant to be played.
    */
   flyover?: Vec3[];
-  /** Before the flyover, a few seconds looking at the place: the camera drifts from here to there, looking at a point. */
-  arrival?: { from: Vec3; to: Vec3; look: Vec3 };
   /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
   parSign?: { at: Vec3; rotation?: number };
   /** Skip the automatically generated desert scenery around the hole. */

@@ -3,6 +3,7 @@
 import type { FloorPiece, HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import type { ArmourPiece } from "../hauntedTypes";
 import { arcPoints, floor, polyFloor, ramp, wall, walls } from "../build";
+import { bank } from "./bank";
 import { FLOOR_Y as Y, HOUSE_X as X, ROOMS } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"]): FloorPiece => ({ ...f, surface });
@@ -55,7 +56,6 @@ const armour: HoleDef = {
   setting: "manor",
   throughRoom: true,
   wallStyle: "ebony",
-  arrival: { from: [X + 1.2, Y + 1.1, H.z2 - 1], to: [X - 0.5, Y + 1.9, H.z2 - 5], look: [X, Y + 2.6, H.z1] },
   flyover: [
     [X + 3.3, Y, hz(7)],
     [X + 3.3, Y, hz(22)],
@@ -126,7 +126,6 @@ const dinner: HoleDef = {
   setting: "manor",
   throughRoom: true,
   wallStyle: "ebony",
-  arrival: { from: [X - 3, Y + 4.6, D.z2 - 0.8], to: [X - 1.2, Y + 4.2, D.z2 - 5], look: [X, Y + 2, D.z1 + 4] },
   flyover: [
     [X - 5.6, Y, dz(5)],
     [X - 7, Y, dz(20)],
@@ -140,6 +139,8 @@ const dinner: HoleDef = {
   pieces: [
     as(floor(D.x1, D.z1, D.x2, D.z2, Y), "porch"),
     ...walls(rect(D.x1, D.z1, D.x2, D.z2), { ...up, height: 0.6, closed: true, chamfer: 0.9 }),
+    ...bank([D.x1, D.z2], 1, -1, 2.8, "urn"),
+    ...bank([D.x1, D.z1], 1, 1, 2.8, "urn"),
     // The table, its cloth down to the floor, and the end leaf let down as a way up.
     as(floor(X - TW, dz(TABLE.far), X + TW, dz(TABLE.near), TABLE.top), "cloth"),
     { ...leaf, style: "runner" },
@@ -211,7 +212,6 @@ const waltz: HoleDef = {
   setting: "manor",
   throughRoom: true,
   wallStyle: "ebony",
-  arrival: { from: [B.x + 0.6, Y + 1.7, B.z2 - 3.2], to: [B.x, Y + 3.4, B.z2 - 7], look: [B.x, Y + 2.2, B.z - 6] },
   flyover: arcPoints(B.x, B.z, 7.6, 1.2, -1.25, 4).map(([x, z]): Vec3 => [x, Y, z]),
   parSign: { at: [B.x + 4.6, Y - 0.6, B.z2 - 3.4], rotation: -0.3 },
   powerups: [

@@ -86,6 +86,16 @@ export interface BallState {
   lastRest: Vec3;
 }
 
+/** Something to say, up on the screen. */
+export interface Toast {
+  id: number;
+  text: string;
+  /** "event": a set piece, in the course's own lettering. "miss": the same, writ large, with what it cost. */
+  style?: "event" | "miss";
+  strokes?: number;
+  whose?: string;
+}
+
 interface GameState {
   /** Which course is picked (the menu's course switcher). */
   courseId: CourseId;
@@ -110,7 +120,7 @@ interface GameState {
   slowMo: boolean;
   showScorecard: boolean;
   /** Short-lived message, e.g. "Out of bounds +1". `id` changes to retrigger. */
-  toast: { id: number; text: string } | null;
+  toast: Toast | null;
   /** Bumped on every new hole / restart (camera intro, ball resets). */
   resetId: number;
   /** Bumped on every new turn. */
@@ -150,7 +160,7 @@ interface GameState {
   previewHole: (index: number) => void;
   setPhase: (p: Phase) => void;
   setPower: (p: number) => void;
-  showToast: (text: string) => void;
+  showToast: (text: string, style?: Toast["style"]) => void;
   toggleOverview: () => void;
   /** Fly over the hole again (from the options menu). */
   playFlyover: () => void;
@@ -162,7 +172,8 @@ interface GameState {
   shotTaken: () => void;
   /** The ball bounced off a wall (or anything else standing on the course). */
   touchedWall: (player: number) => void;
-  penalty: (player: number, strokes: number, text: string) => void;
+  /** `whose`: a line above it, when it isn't the player's own. */
+  penalty: (player: number, strokes: number, text: string, whose?: string) => void;
   setRest: (player: number, at: Vec3) => void;
   setLifted: (player: number, lifted: boolean) => void;
   ballHoled: (player: number) => void;
@@ -383,7 +394,7 @@ export const useGame = create<GameState>((set, get) => {
 
     setPhase: (phase) => set({ phase }),
     setPower: (power) => set({ power }),
-    showToast: (text) => set({ toast: { id: ++toastCounter, text } }),
+    showToast: (text, style) => set({ toast: { id: ++toastCounter, text, style } }),
     toggleOverview: () => set((s) => ({ overview: !s.overview })),
     playFlyover: () => set({ flyover: true, overview: false }),
     endFlyover: () => set({ flyover: false }),
@@ -410,11 +421,11 @@ export const useGame = create<GameState>((set, get) => {
       });
     },
 
-    penalty: (player, strokes, text) =>
+    penalty: (player, strokes, text, whose) =>
       set((s) => {
         const balls = s.balls.slice();
         balls[player] = { ...balls[player], strokes: balls[player].strokes + strokes, penalties: balls[player].penalties + 1 };
-        return { balls, toast: { id: ++toastCounter, text } };
+        return { balls, toast: { id: ++toastCounter, text, style: "miss", strokes, whose } };
       }),
 
     setRest: (player, at) =>

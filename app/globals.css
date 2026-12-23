@@ -357,6 +357,118 @@ body {
   animation-duration: 3s;
 }
 
+/* Set pieces and lost balls, in the course's own lettering. */
+.lettering-haunted {
+  --face: var(--font-haunted);
+  --ink: #c9ff6b;
+  --edge: #1c0b2e;
+  --glow: rgba(120, 255, 90, 0.45);
+  --spacing: 0.05em;
+}
+
+.lettering-wild-west {
+  --face: var(--font-west);
+  --ink: #ffe2a0;
+  --edge: #3d1a0a;
+  --glow: rgba(60, 20, 0, 0.5);
+}
+
+.lettering-pub {
+  --face: var(--font-pub);
+  --ink: #fff0b8;
+  --edge: #0f3a28;
+  --glow: rgba(0, 0, 0, 0.5);
+}
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
+  text-shadow: none;
+  font-weight: 400;
+  line-height: 1.05;
+  pointer-events: none;
+}
+
+.callout .icon {
+  font-size: 0.8em;
+  margin-bottom: 0.1em;
+}
+
+/* The outline's drawn behind the letters, so it doesn't eat into them. */
+.callout .words {
+  font-family: var(--face), var(--font-menu), system-ui, sans-serif;
+  letter-spacing: var(--spacing, 0.01em);
+  text-wrap: balance;
+  color: var(--ink);
+  -webkit-text-stroke: 0.16em var(--edge);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.06em 0 var(--edge)) drop-shadow(0 0 0.3em var(--glow));
+}
+
+.callout.event {
+  font-size: clamp(26px, 6.4vw, 40px);
+  animation-duration: 1.9s;
+}
+
+.callout.miss {
+  top: 20%;
+  font-size: clamp(42px, 11.5vw, 84px);
+  animation: slam 2.3s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.callout.miss.oob {
+  font-size: clamp(64px, 19vw, 132px);
+}
+
+.callout .whose {
+  font: 800 18px var(--font-menu), system-ui, sans-serif;
+  color: #fff8ec;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.callout .cost {
+  margin-top: 10px;
+  padding: 5px 14px 6px;
+  border-radius: 999px;
+  background: #d8352a;
+  color: #fff;
+  font: 900 17px/1.2 var(--font-menu), system-ui, sans-serif;
+  box-shadow: 0 3px 0 #7d1711, 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(2.1) rotate(5deg);
+  }
+  11% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.94) rotate(-4deg);
+  }
+  17% {
+    transform: translate(-50%, 0) scale(1.03) rotate(-2deg);
+  }
+  22%,
+  84% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(-2.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.97) rotate(-2.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callout.miss {
+    animation: pop 2.3s ease-out forwards;
+  }
+}
+
 @keyframes pop {
   0% {
     opacity: 0;
