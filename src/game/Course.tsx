@@ -2021,6 +2021,14 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "hound":
           case "dish":
           case "dance":
+          case "bookcase":
+          case "bookdoor":
+          case "goldbook":
+          case "passage":
+          case "portrait":
+          case "blocks":
+          case "jack":
+          case "train":
             return <HauntedPieceView key={i} piece={p as HauntedPiece} />;
           default:
             // The Pub's own pieces (cat flaps, poppers...).

@@ -70,7 +70,7 @@ export interface StairsPiece {
 /** Something that stands on a hole but only needs drawing (hidden walls or posts make it solid). */
 export interface HauntPropPiece {
   kind: "hauntprop";
-  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard";
+  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse";
   at: Vec3;
   rotation?: number;
   scale?: number;
@@ -115,7 +115,7 @@ export interface TrapdoorPiece {
 /** Something sliding to and fro on its own: a dining chair, or crockery floating over the cloth. */
 export interface HauntMoverPiece {
   kind: "hauntmover";
-  item: "chair" | "plates";
+  item: "chair" | "plates" | "ladder" | "horse";
   from: Vec3;
   to: Vec3;
   period: number;
@@ -156,4 +156,97 @@ export interface DancePiece {
   strike: Strike;
 }
 
-export type HauntedPiece = SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
+/** A free-standing bookcase (hidden walls make it solid). */
+export interface BookcasePiece {
+  kind: "bookcase";
+  from: Vec2;
+  to: Vec2;
+  y: number;
+  height: number;
+  depth: number;
+}
+
+/** A bookcase on a hinge, filling a gap: it runs east from the hinge (west if `flip`), and swings `open` radians to the north (south if `flip`) while the clock strikes. */
+export interface BookdoorPiece {
+  kind: "bookdoor";
+  hinge: Vec3;
+  length: number;
+  flip?: boolean;
+  open: number;
+  strike: Strike;
+}
+
+/** The gold book in the shelves on an east wall (`at`: its face, at the floor). Pushed in hard, it spins the bookcase and the ball goes along `path` to the cup. */
+export interface GoldbookPiece {
+  kind: "goldbook";
+  at: Vec3;
+  half: number;
+  minHit: number;
+  /** It slides out a little on each strike. */
+  strike: Strike;
+  path: Vec3[];
+}
+
+/** A narrow way behind the walls. Only drawn: the ball's carried along it. */
+export interface PassagePiece {
+  kind: "passage";
+  points: Vec2[];
+  y: number;
+  width: number;
+}
+
+/**
+ * A full-length portrait, down to the skirting. Hit one and painted hands take
+ * the ball back to the tee; the one with a `path` is a door, and doesn't watch you.
+ */
+export interface PortraitPiece {
+  kind: "portrait";
+  /** Middle of its face, at the floor. */
+  at: Vec3;
+  /** 1: faces south, -1: north. */
+  facing: 1 | -1;
+  width: number;
+  who: number;
+  path?: Vec3[];
+}
+
+/** A row of alphabet blocks (a hidden wall makes it solid). */
+export interface BlocksPiece {
+  kind: "blocks";
+  from: Vec2;
+  to: Vec2;
+  y: number;
+  size: number;
+}
+
+/**
+ * A jack-in-the-box. Every `period` he springs up: a ball that reaches the box
+ * in the first `rise` seconds is thrown to the dolls' house chimney and rattles
+ * down it to the cup. Any other time it bounces into the toy chest, which tips
+ * it out at `out`. He only plays with a player's first putt.
+ */
+export interface JackPiece {
+  kind: "jack";
+  at: Vec3;
+  size: number;
+  period: number;
+  rise: number;
+  /** How long he stays up altogether. */
+  up: number;
+  chest: Vec3;
+  out: Vec3;
+  chimney: Vec3;
+  door: Vec3;
+}
+
+/** A clockwork train going round and round an oval. */
+export interface TrainPiece {
+  kind: "train";
+  at: Vec3;
+  rx: number;
+  rz: number;
+  cars: number;
+  period: number;
+}
+
+export type HauntedPiece = BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;

@@ -122,15 +122,15 @@ export function porchTexture() {
 }
 
 /** The hall carpet: wine red with a gold and black lattice of eyes, if you look closely. */
-export function hallTexture() {
-  return canvasTexture("haunt:hall", 256, 256, (ctx) => {
-    ctx.fillStyle = "#7c1f33";
+export function hallTexture(green = false) {
+  return canvasTexture(green ? "haunt:study" : "haunt:hall", 256, 256, (ctx) => {
+    ctx.fillStyle = green ? "#2f6350" : "#7c1f33";
     ctx.fillRect(0, 0, 256, 256);
     const eye = (x: number, y: number, s: number) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
-      ctx.fillStyle = "#5c1226";
+      ctx.fillStyle = green ? "#1f4a3e" : "#5c1226";
       ctx.beginPath();
       ctx.moveTo(0, -46);
       ctx.lineTo(46, 0);
@@ -153,7 +153,7 @@ export function hallTexture() {
       ctx.restore();
     };
     for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]]) eye(x, y, 1);
-    ctx.strokeStyle = "#a8432f";
+    ctx.strokeStyle = green ? "#4f8a62" : "#a8432f";
     ctx.lineWidth = 5;
     for (const [x, y] of [[128, 0], [128, 256], [0, 128], [256, 128]]) {
       ctx.beginPath();
@@ -361,14 +361,14 @@ export function parquetTexture() {
 }
 
 /** Damask wallpaper with the odd strip hanging off. */
-export function wallpaperTexture() {
-  return canvasTexture("haunt:paper", 256, 256, (ctx) => {
-    ctx.fillStyle = "#3f5a55";
+export function wallpaperTexture(red = false) {
+  return canvasTexture(red ? "haunt:redpaper" : "haunt:paper", 256, 256, (ctx) => {
+    ctx.fillStyle = red ? "#7a3048" : "#3f5a55";
     ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = "#4b6a62";
+    ctx.fillStyle = red ? "#8a3a52" : "#4b6a62";
     for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 32, 256);
     const motif = (x: number, y: number) => {
-      ctx.fillStyle = "#7d9a80";
+      ctx.fillStyle = red ? "#bd7f5c" : "#7d9a80";
       // A bat, or a flower: it depends how long you look.
       ctx.beginPath();
       ctx.moveTo(x, y - 20);
@@ -613,5 +613,129 @@ export function moonWindowTexture() {
     ctx.fillStyle = "#1b1f42";
     for (const x of [40, 84]) ctx.fillRect(x, 0, 4, 256);
     for (const y of [60, 118, 176, 234]) ctx.fillRect(0, y, 128, 4);
+  });
+}
+
+/** Four shelves of old books, spines out. (Two shelves' height is one unit of v either way.) */
+export function booksTexture() {
+  return canvasTexture("haunt:books", 512, 512, (ctx) => {
+    const r = rng(451);
+    ctx.fillStyle = "#1c1220";
+    ctx.fillRect(0, 0, 512, 512);
+    const spines = ["#7a2a34", "#2f4f6b", "#3d5c43", "#8a6a34", "#54395f", "#6b4030", "#33506a", "#8c4a3a", "#4a4a5e", "#69713e"];
+    for (let s = 0; s < 4; s++) {
+      const base = s * 128 + 114;
+      let x = 3;
+      while (x < 505) {
+        const w = 11 + r() * 17;
+        const h = 72 + r() * 32;
+        if (r() < 0.06) {
+          x += w * 1.3;
+          continue;
+        }
+        ctx.fillStyle = spines[Math.floor(r() * spines.length)];
+        ctx.fillRect(x, base - h, w, h);
+        ctx.fillStyle = "rgba(255,255,255,0.14)";
+        ctx.fillRect(x + 1, base - h, 2.5, h);
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.fillRect(x + w - 2.5, base - h, 2.5, h);
+        ctx.fillStyle = r() < 0.6 ? "#c9a45a" : "#d9cfb6";
+        for (const k of r() < 0.5 ? [0.16, 0.8] : [0.24]) ctx.fillRect(x + 2.5, base - h + h * k, w - 6, 3);
+        if (r() < 0.35) ctx.fillRect(x + 3, base - h * 0.62, w - 7, h * 0.2);
+        x += w + 1;
+      }
+      ctx.fillStyle = "#6a4540";
+      ctx.fillRect(0, base, 512, 14);
+      ctx.fillStyle = "#8a5f50";
+      ctx.fillRect(0, base, 512, 4);
+    }
+  });
+}
+
+/** The nursery's carpet: faded blue, with moons, stars and rockets worn half away. */
+export function playroomTexture() {
+  return canvasTexture("haunt:playroom", 512, 512, (ctx) => {
+    const r = rng(88);
+    ctx.fillStyle = "#56659e";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = "#5f70ab";
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) ctx.fillRect(i * 64, j * 64, 64, 64);
+    const star = (x: number, y: number, s: number) => {
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+        const l = k % 2 ? s * 0.45 : s;
+        ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      }
+      ctx.fill();
+    };
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const x = i * 128 + 64 + (j % 2 ? 20 : -20);
+        const y = j * 128 + 64;
+        ctx.fillStyle = (i + j) % 3 ? "#d8c48a" : "#d79aa8";
+        if ((i + j) % 2) star(x, y, 24);
+        else {
+          ctx.beginPath();
+          ctx.arc(x, y, 23, 0.6, 5.2);
+          ctx.quadraticCurveTo(x - 6, y - 2, x + 19, y + 13);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#c9d2f2";
+        star(x + 52, y + 40, 7);
+      }
+    blotches(ctx, 512, r, 14, ["rgba(50,58,100,0.3)", "rgba(120,130,180,0.2)"], 14, 40);
+  });
+}
+
+/** Nursery wallpaper: candy stripes that have gone the colour of old teeth, and a frieze of rabbits, one of which has turned round. */
+export function nurseryPaperTexture() {
+  return canvasTexture("haunt:nurserypaper", 256, 256, (ctx) => {
+    ctx.fillStyle = "#8d7ba8";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#a08fba";
+    for (let i = 0; i < 4; i++) ctx.fillRect(i * 64, 0, 32, 256);
+    const rabbit = (x: number, y: number, eyes: boolean) => {
+      ctx.fillStyle = eyes ? "#4a3b66" : "#d9c6dc";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 16, 12, 16, 0, 0, 7);
+      ctx.ellipse(x, y - 6, 9, 9, 0, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x - 5, y - 24, 3.6, 13, -0.15, 0, 7);
+      ctx.ellipse(x + 5, y - 24, 3.6, 13, 0.15, 0, 7);
+      ctx.fill();
+      if (eyes) {
+        ctx.fillStyle = "#ffe48a";
+        ctx.fillRect(x - 5, y - 8, 3.5, 3.5);
+        ctx.fillRect(x + 1.5, y - 8, 3.5, 3.5);
+      }
+    };
+    rabbit(48, 70, false);
+    rabbit(112, 134, false);
+    rabbit(176, 70, false);
+    rabbit(240 - 12, 198, true);
+    rabbit(48, 198, false);
+  });
+}
+
+/** The faces of the alphabet blocks: four letters to the picture. */
+export function blockTexture() {
+  return canvasTexture("haunt:block", 256, 256, (ctx) => {
+    const c = [["#c25a5a", "B"], ["#4f86b5", "O"], ["#6da35c", "O"], ["#cda04a", "!"]];
+    c.forEach(([col, letter], i) => {
+      const x = (i % 2) * 128;
+      const y = Math.floor(i / 2) * 128;
+      ctx.fillStyle = "#e6d6b4";
+      ctx.fillRect(x, y, 128, 128);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 12;
+      ctx.strokeRect(x + 10, y + 10, 108, 108);
+      ctx.fillStyle = col;
+      ctx.font = "bold 84px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(letter, x + 64, y + 68);
+    });
   });
 }

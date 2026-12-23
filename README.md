@@ -70,7 +70,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned. The Haunted Mansion is being built: its first six holes and a rough staircase test are in.
+- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned. The Haunted Mansion is being built: its front nine and a rough staircase test are in.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -121,7 +121,10 @@ One real place, Hollowmere, with every outdoor hole where it truly stands in the
 | 4 | Suits of Armour | 3 | Half past nine, in the great hall. The red carpet runs straight to the cup, over two trapdoors. Clang the ball off three shields in a zigzag past two swinging axes, and the third knight bats it in |
 | 5 | Dinner Is Served | 3 | Pick up the Spring on the way up on to the long table, thread the floating plates and candlesticks, and jump at the very end: over the hound, into the butler's silver dish. Drop short and the hound takes the ball back to the tee. Or go round the side, minding the chairs |
 | 6 | The Last Waltz | 3 | Eleven o'clock in the ballroom. Roll the ball gently to the bride's feet as she passes the door and she waltzes it round to the cup; the other ghosts kick it aside. When the clock strikes they all stand still. She only dances with your first putt |
-| 7 | Staircase test | 4 | A rough try-out: two flights of stairs that flatten into a slide now and then, and a banister |
+| 7 | The Secret Passage | 4 | Bookcases on hinges that open while the clock strikes, a ladder that rolls by itself; the ace: knock the gold book in, and the bookcase spins round onto a hidden passage |
+| 8 | The Portrait Gallery | 4 | Every portrait watches the ball but one, which is a door; bank off the bust to hit it. The others send you down the laundry chute, back to the tee |
+| 9 | The Nursery | 4 | A clockwork train, a rocking horse, and a jack-in-the-box who throws the ball down the dolls' house chimney if you catch him springing up. One chance |
+| 10 | Staircase test | 4 | A rough try-out: two flights of stairs that flatten into a slide now and then, and a banister |
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 

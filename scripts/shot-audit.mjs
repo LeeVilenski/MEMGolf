@@ -21,7 +21,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = Object.entries({ pub: 18, "wild-west": 18, haunted: 7 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`));
+const all = Object.entries({ pub: 18, "wild-west": 18, haunted: 10 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`));
 const queue = process.argv[2]?.split(",") ?? all;
 /** Milliseconds to look for each putt. */
 const THINK = 2500;

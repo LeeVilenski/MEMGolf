@@ -30,3 +30,16 @@ export const ROOMS = {
 };
 /** The way through from one to the next. */
 export const DOORWAY = { half: 2.5, h: 5 };
+
+/**
+ * The library's through a small door under the ballroom clock. The gallery and
+ * the nursery are upstairs: nothing down here can be seen from there, so they're
+ * laid out on the same level, further north, with a door from one to the other.
+ */
+export const NIGHT = {
+  library: { x1: 5, z1: -160.3, x2: 21, z2: -139.3, h: 7.6 },
+  gallery: { x1: 4.7, z1: -212.6, x2: 29.3, z2: -186.5, h: 5.6 },
+  nursery: { x1: 8, z1: -234.5, x2: 27, z2: -214, h: 6 },
+};
+/** The small doors: into the library, and into the nursery. */
+export const SMALL_DOOR = { half: 1.5, h: 3.1, library: HOUSE_X, nursery: 18 };

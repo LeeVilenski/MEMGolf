@@ -14,7 +14,7 @@ const run = (pts: Vec2[], y: number, height = 0.6) => walls(pts, { y, height, st
 export const STAIRS_TEST: HoleDef = {
   id: "haunted-stairs-test",
   course: "haunted",
-  number: 7,
+  number: 10,
   name: "Staircase test",
   par: 4,
   tee: [8, TOP, 32.2],

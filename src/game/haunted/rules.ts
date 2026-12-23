@@ -1,14 +1,14 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { DancePiece, GravePiece, HoundPiece, KnockerPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { DancePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import { dancerAt, striking } from "./clock";
+import { dancerAt, sinceJack, striking } from "./clock";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 /** What can take the ball away (hauntScript says where to)... */
-const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed"] as const;
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested"] as const;
 export type HauntEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: the dancers. */
 export type HauntKnock = "kicked";
@@ -43,6 +43,11 @@ export const DROP = 0.7;
 export const FETCH = { snatch: 0.35, trot: 3, drop: 0.35 };
 export const SERVE = { catch: 0.35, lid: 1.1, plate: 0.5 };
 export const WALTZ = { lift: 0.6, dance: 6.4, set: 0.9 };
+export const SHELF = { spin: 1.2, run: 2.6, roll: 0.9 };
+export const FRAME = { open: 0.95, slide: 1.5, roll: 0.8, grab: 0.55, chute: 1.3, drop: 0.45 };
+export const JACK = { throw: 1.7, rattle: 1.1, roll: 0.6, bounce: 0.6, shut: 0.9, tip: 0.6 };
+/** Any touch firmer than this and a portrait has you. */
+const TOUCH = 1.4;
 /** A couple catches a ball this close to them. */
 const DANCE_REACH = 0.75;
 
@@ -53,6 +58,18 @@ function within(p: { at: Vec3; size: [number, number]; rotation?: number }, x: n
   const dx = x - p.at[0];
   const dz = z - p.at[2];
   return Math.abs(dx * c - dz * s) < p.size[0] / 2 - margin && Math.abs(dx * s + dz * c) < p.size[1] / 2 - margin;
+}
+
+/** How hard the ball's hitting a flat face at `at`, looking along (nx, nz), within `half` of its middle (0: it isn't). It's caught as it arrives, before any bounce can blunt it. */
+function struck(b: RuleBody, r: number, at: Vec3, nx: number, nz: number, half: number, dt: number) {
+  const p = b.translation();
+  const v = b.linvel();
+  const dx = p.x - at[0];
+  const dz = p.z - at[2];
+  const into = -(v.x * nx + v.z * nz);
+  const gap = dx * nx + dz * nz - r;
+  if (into <= 0 || gap > into * dt + 0.03 || gap < -0.4 || Math.abs(dx * nz - dz * nx) > half || p.y - r > at[1] + 1.2) return 0;
+  return into;
 }
 
 /** The mouth of the face on the door. */
@@ -91,6 +108,13 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       if (onGround && pos.y - r < p.at[1] + 0.2 && within(p, pos.x, pos.z)) return "fetched";
     } else if (p.kind === "dish") {
       if (v.y < -2 && pos.y - r < p.at[1] + 0.35 && pos.y > p.at[1] - 0.1 && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.radius) return "served";
+    } else if (p.kind === "goldbook") {
+      if (struck(b, r, p.at, -1, 0, p.half, dt) >= p.minHit) return "shelved";
+    } else if (p.kind === "portrait") {
+      if (struck(b, r, p.at, 0, p.facing, p.width / 2, dt) > TOUCH) return p.path ? "unmasked" : "snatched";
+    } else if (p.kind === "jack") {
+      if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.size * 0.57 + r + 0.08) return sinceJack(p, ctx.time) < p.rise ? "jacked" : "chested";
     } else if (p.kind === "dance") {
       if (st.kicked || pos.y - r > p.at[1] + 0.9) continue;
       const still = striking(p.strike, ctx.time);
@@ -232,6 +256,82 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
         { dur: WALTZ.dance, view, to: path(1), path },
         { dur: WALTZ.set, to: down },
         { dur: 0.7, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "shelved") {
+    const p = hole.pieces.find((q) => q.kind === "goldbook") as GoldbookPiece;
+    const way = along(p.path.map(([x, y, z]): Vec3 => [x, y + r + 0.02, z]));
+    // Round with the bookcase, half a turn about its middle.
+    const spin = (u: number): Vec3 => {
+      const a = Math.PI * u * u * (3 - 2 * u);
+      return [p.at[0] + 0.3 - Math.cos(a) * 0.5, here[1] + 0.25 * Math.sin(a), p.at[2] + (here[2] - p.at[2]) * (1 - u) + Math.sin(a) * 0.35];
+    };
+    const start = way(0);
+    const end = way(1);
+    const view: Leg["view"] = { from: [p.at[0] - 3.7, p.at[1] + 2.4, p.at[2] + 2.7], look: [p.at[0], p.at[1] + 1.1, p.at[2]] };
+    const over: Leg["view"] = { from: [end[0] + 7.5, p.at[1] + 5.6, (start[2] + end[2]) / 2 + 3.2], look: [end[0] + 2, p.at[1], (start[2] + end[2]) / 2 - 0.6] };
+    return {
+      legs: [
+        { dur: SHELF.spin, view, to: spin(1), path: spin, toast: "📚 Click...", sound: "stone", shake: 0.1 },
+        { dur: 0.25, view: over, to: start },
+        { dur: SHELF.run, view: over, to: end, path: way, sound: "whoosh" },
+        { dur: SHELF.roll, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "unmasked" || e === "snatched") {
+    const p = (hole.pieces.filter((q) => q.kind === "portrait") as PortraitPiece[]).reduce((a, q) => (Math.hypot(q.at[0] - pos.x, q.at[2] - pos.z) < Math.hypot(a.at[0] - pos.x, a.at[2] - pos.z) ? q : a));
+    const view: Leg["view"] = { from: [p.at[0] + 1.7, p.at[1] + 2, p.at[2] + p.facing * 4], look: [p.at[0], p.at[1] + 1.5, p.at[2]] };
+    if (e === "snatched") {
+      const chute: Leg["view"] = { from: [tee[0] - 0.6, tee[1] + 2.4, tee[2] - 5.4], look: [tee[0], tee[1] + 1.3, tee[2] + 1] };
+      const inside: Vec3 = [p.at[0], p.at[1] + 1.5, p.at[2] - p.facing * 0.5];
+      return {
+        legs: [
+          { dur: FRAME.grab, view, to: inside, toast: "🖼️ Hands off the paintings!", sound: "whoosh" },
+          { dur: FRAME.chute, view, to: [inside[0], inside[1] - 2.8, inside[2]], toast: "🧺 Down the laundry chute", sound: "thud" },
+          { dur: 0.05, view: chute, to: [tee[0], tee[1] + 2.6, tee[2]] },
+          { dur: FRAME.drop, view: chute, to: tee, sound: "soft" },
+          { dur: 0.35, view: chute, to: tee },
+        ],
+        end: "tee",
+      };
+    }
+    const way = along(p.path!.map(([x, y, z]): Vec3 => [x, y + r + 0.02, z]));
+    const a = way(0);
+    const z = way(1);
+    // From behind the wall: it's only there from the corridor.
+    const over: Leg["view"] = { from: [z[0] + 4.2, p.at[1] + 5, a[2] - 0.3], look: [(a[0] + z[0]) / 2 + 0.9, p.at[1], z[2] + 1.2] };
+    return {
+      legs: [
+        { dur: FRAME.open, view, to: a, toast: "🖼️ Nobody was watching...", sound: "wood" },
+        { dur: FRAME.slide, view: over, to: z, path: way, sound: "whoosh" },
+        { dur: FRAME.roll, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "jacked" || e === "chested") {
+    const p = hole.pieces.find((q) => q.kind === "jack") as JackPiece;
+    if (e === "chested") {
+      const chest: Vec3 = [p.chest[0], p.chest[1] + 0.7, p.chest[2]];
+      return {
+        legs: [
+          { dur: JACK.bounce, to: chest, arc: 1.5, toast: "🧸 Missed him! Into the toy box", sound: "boing" },
+          { dur: JACK.shut, to: chest, sound: "wood" },
+          { dur: JACK.tip, to: [p.out[0], p.out[1] + r + 0.02, p.out[2]], arc: 1.3, sound: "soft" },
+        ],
+        end: [0.8, 0.3],
+      };
+    }
+    const view: Leg["view"] = { from: [p.door[0] - 2.6, p.at[1] + 2.7, p.door[2] + 5], look: [p.door[0] + 0.2, p.at[1] + 1.4, p.door[2] - 0.8] };
+    return {
+      legs: [
+        { dur: JACK.throw, to: p.chimney, arc: 3.2, toast: "🤡 Pop goes the weasel!", sound: "boing", shake: 0.12 },
+        { dur: JACK.rattle, view, to: [p.door[0], p.door[1] + r + 0.05, p.door[2] - 0.6], sound: "wood" },
+        { dur: JACK.roll, view, to: cup, sound: "chime" },
       ],
       end: "cup",
     };

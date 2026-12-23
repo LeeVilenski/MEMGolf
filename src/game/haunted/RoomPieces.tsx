@@ -13,14 +13,15 @@ import { OBSTACLE_GROUPS } from "../groups";
 import { useKinematicTrack } from "../kinematics";
 import { surfaceMaterial, toon, toonGradient, toonMap } from "../materials";
 import { gameRefs } from "../refs";
-import { play } from "../sfx";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { WHIRR, dancerAt, sinceStrike, untilStrike } from "./clock";
+import { dancerAt, sinceStrike } from "./clock";
 import { hauntFx, sinceHaunt } from "./fx";
 import { FETCH, SERVE, WALTZ, houndWay } from "./rules";
+import { useChimes } from "./chimes";
+import { Horse, Ladder } from "./NightPieces";
 import { skin, wallGeometry } from "./House";
 import { Flames, Halo, shining } from "./Glow";
 import { clothTexture, ebonyTexture, hallTexture, tiled } from "./textures";
@@ -336,7 +337,17 @@ export function Glider({ piece }: { piece: HauntMoverPiece }) {
   });
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.from} {...BUMPER}>
-      {piece.item === "chair" ? (
+      {piece.item === "ladder" ? (
+        <>
+          <CuboidCollider args={[0.4, 0.6, 0.42]} position={[0, 0.6, 0]} collisionGroups={OBSTACLE_GROUPS} />
+          <Ladder />
+        </>
+      ) : piece.item === "horse" ? (
+        <>
+          <CuboidCollider args={[1.05, 0.6, 0.42]} position={[0, 0.6, 0]} collisionGroups={OBSTACLE_GROUPS} />
+          <Horse />
+        </>
+      ) : piece.item === "chair" ? (
         <>
           <CuboidCollider args={[0.42, 0.55, 0.42]} position={[0, 0.55, 0]} collisionGroups={OBSTACLE_GROUPS} />
           <group rotation={[0, piece.rotation ?? 0, 0]} userData={{ noCam: true, noFade: true }}>
@@ -773,7 +784,8 @@ export function Dance({ piece }: { piece: DancePiece }) {
   const showcase = useContext(ShowcaseContext);
   const couples = useRef<(THREE.Group | null)[]>([]);
   const arms = useRef<THREE.Group>(null);
-  const st = useRef({ dim: 1, last: -1, tick: 0, told: false });
+  const st = useRef({ dim: 1 });
+  useChimes(piece.strike, "🕚 It strikes! They all stand still", showcase);
   const list = useMemo(() => piece.rings.flatMap((r, g) => Array.from({ length: r.n }, (_, i) => ({ g, i }))), [piece]);
   // (Materials of their own, so the whole company can fade together.)
   const mats = useMemo(() => {
@@ -787,20 +799,6 @@ export function Dance({ piece }: { piece: DancePiece }) {
     const still = since < piece.strike.on;
     const w = showcase ? 1e6 : sinceHaunt("waltzed", now);
     const waltz = w < WALTZ.lift + WALTZ.dance + WALTZ.set;
-    if (!showcase && useGame.getState().phase !== "menu" && !useGame.getState().flyover) {
-      // It whirrs, then it strikes. (Never twice for the same strike.)
-      const left = untilStrike(piece.strike, now);
-      if (!still && left < WHIRR && Math.floor(left / 0.25) !== s.tick) {
-        s.tick = Math.floor(left / 0.25);
-        play("tick", 0.5);
-      }
-      if (still && s.last > since + 1) {
-        play("bong");
-        if (!s.told) useGame.getState().showToast("🕚 It strikes! They all stand still");
-        s.told = true;
-      }
-    }
-    s.last = since;
     // Stood still, or making room for the bride: they thin out to almost nothing.
     const want = still || waltz ? 0.42 : 1;
     s.dim += (want - s.dim) * (1 - Math.exp(-dt * 5));

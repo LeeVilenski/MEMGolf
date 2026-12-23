@@ -22,6 +22,7 @@ import { ebonyTexture, epitaphTexture, graveyardTexture, hallTexture, windowText
 import { Bone, Skeleton } from "./Skeleton";
 import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
+import { Blocks, Bookcase, Bookdoor, Goldbook, JackBox, NightProp, Passage, Portrait, Train } from "./NightPieces";
 import { Armour, Axe, Butler, Dance, Glider, Hound, RoomProp, Trapdoor } from "./RoomPieces";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -473,6 +474,7 @@ function HauntProp({ piece }: { piece: HauntPropPiece }) {
   else if (piece.item === "tomb") what = <ChestTomb text={piece.text ?? ""} />;
   else if (piece.item === "graverail") what = <GraveRail />;
   else if (piece.item === "scraper") what = <BootScraper />;
+  else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse") what = <NightProp item={piece.item} />;
   else what = <RoomProp item={piece.item} />;
   return (
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
@@ -834,6 +836,22 @@ export function HauntedPieceView({ piece }: { piece: HauntedPiece }) {
       return <Butler piece={piece} />;
     case "dance":
       return <Dance piece={piece} />;
+    case "bookcase":
+      return <Bookcase piece={piece} />;
+    case "bookdoor":
+      return <Bookdoor piece={piece} />;
+    case "goldbook":
+      return <Goldbook piece={piece} />;
+    case "passage":
+      return <Passage piece={piece} />;
+    case "portrait":
+      return <Portrait piece={piece} />;
+    case "blocks":
+      return <Blocks piece={piece} />;
+    case "jack":
+      return <JackBox piece={piece} />;
+    case "train":
+      return <Train piece={piece} />;
     case "hauntprop":
       return <HauntProp piece={piece} />;
   }
