@@ -19,7 +19,7 @@ import { drawnBack } from "./clock";
 import { islandFx } from "./fx";
 import type { IslandLook } from "./look";
 import { Bit, Blob, Log, Palm, Rock, Tube } from "./Pieces";
-import { SKIM_MIN, atSea } from "./rules";
+import { SKIM, atSea } from "./rules";
 import { lavaRockTexture } from "./textures";
 
 const still = { noCam: true, noFade: true };
@@ -211,7 +211,7 @@ function Pebble() {
 /** (Not while a ball's skipping itself.) */
 const useGameQuiet = () => {
   const v = gameRefs.ball?.linvel();
-  return !v || Math.hypot(v.x, v.z) < SKIM_MIN * 0.5;
+  return !v || Math.hypot(v.x, v.z) < SKIM.min * 0.5;
 };
 
 /** The fin. Round and round. */

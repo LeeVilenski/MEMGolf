@@ -15,8 +15,8 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { logEndTexture, plankTexture, repeated } from "../textures";
 import { islandFx, sinceIsland } from "./fx";
-import { REACH, runUp, shellsAt, waveAt } from "./clock";
-import { BOARD, CLAW, PIPE, SURF, crabWay } from "./rules";
+import { SEA, runUp, shellsAt, waterAt, waterline, waveAt } from "./clock";
+import { BOARD, CLAW, PIPE, crabWay } from "./rules";
 import { boardTexture, driftwoodTexture, duneTexture } from "./textures";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -255,7 +255,7 @@ function Bank({ size, look }: { size: number; look: IslandBankLook }) {
 // ------------------------------------------------------------------ crabs
 
 /** A crab, facing +z. Its legs are still: whoever moves it can wiggle the group. */
-export function Crab({ scale = 1, c = "#f0563f" }: { scale?: number; c?: string }) {
+export function Crab({ scale = 1, c = "#f0563f", holding }: { scale?: number; c?: string; holding?: boolean }) {
   return (
     <group scale={scale}>
       <Blob at={[0, 0.2, 0]} r={0.28} c={c} scale={[1.25, 0.6, 0.9]} />
@@ -269,7 +269,7 @@ export function Crab({ scale = 1, c = "#f0563f" }: { scale?: number; c?: string 
             <Tube key={z} at={[k * 0.38, 0.12, -z]} r={0.022} r2={0.035} h={0.34} rot={[(i - 1) * 0.3, 0, k * 1.05]} c={c} n={5} />
           ))}
           <Tube at={[k * 0.34, 0.2, 0.25]} r={0.045} h={0.26} rot={[0.9, 0, k * -0.5]} c={c} n={6} />
-          <group position={[k * 0.38, 0.28, 0.4]}>
+          <group position={holding ? [k * 0.2, 0.4, 0.5] : [k * 0.38, 0.28, 0.4]} rotation={[0, holding ? k * -0.7 : 0, 0]}>
             <Blob at={[0, 0, 0]} r={0.12} c={c} scale={[0.8, 0.7, 1.2]} />
             <Blob at={[k * -0.06, 0.03, 0.14]} r={0.06} c={c} scale={[0.6, 0.6, 1.5]} />
             <Blob at={[k * 0.06, 0.03, 0.13]} r={0.05} c={c} scale={[0.6, 0.6, 1.5]} />
@@ -306,6 +306,11 @@ function HermitShell() {
   );
 }
 
+/** How far in front of itself a crab holds a ball. */
+const HOLD = 0.56;
+/** How long the pipe's uncovered for a ball to go down it. */
+const DOWN = PIPE.roll + PIPE.swirl + PIPE.in + 0.7;
+
 function Shells({ piece }: { piece: ShellsPiece }) {
   const showcase = useContext(ShowcaseContext);
   const crabs = useRef<(THREE.Group | null)[]>([]);
@@ -313,10 +318,12 @@ function Shells({ piece }: { piece: ShellsPiece }) {
   const pipe = useRef<THREE.Group>(null);
   const runner = useRef<THREE.Group>(null);
   const way = useRef<{ at: number; go: (u: number) => Vec3 } | null>(null);
-  useFrame(() => {
+  const heading = useRef(0);
+  useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const s = shellsAt(piece, showcase ? 8 : t);
     const right = showcase ? 1e6 : sinceIsland("shelled", t);
+    // (They stop and watch while a ball goes down the pipe.)
+    const s = shellsAt(piece, showcase ? 8 : right < DOWN ? islandFx.at : t);
     const wrong = showcase ? 1e6 : Math.min(sinceIsland("clawed", t), sinceIsland("peeked", t));
     const busy = wrong < CLAW.grab + CLAW.run + CLAW.bow + 0.8;
     // (Whichever's got the ball: the nearest to where it went in.)
@@ -328,14 +335,17 @@ function Shells({ piece }: { piece: ShellsPiece }) {
       const moving = s.phase === "shuffle";
       g.position.set(c.x, 0.02 + (moving ? Math.abs(Math.sin(t * 22 + i)) * 0.05 : 0), c.z);
       g.rotation.z = moving ? Math.sin(t * 22 + i * 2) * 0.06 : Math.sin(t * 1.7 + i * 2) * 0.02;
-      const hit = right < 1.6 && i === 0;
-      const lift = Math.max(i === 0 ? s.lift : 0, hit ? Math.sin(clamp(right / 1.6) * Math.PI) : 0);
+      // Hop back off the pipe, and on again after.
+      const off = i === 0 && right < DOWN ? ease(right / 0.35) * (1 - ease((right - DOWN + 0.4) / 0.35)) : 0;
+      const lift = Math.max(i === 0 ? s.lift : 0, off * 0.35);
+      g.position.z -= off * 1.05;
+      g.position.y += Math.sin(off * Math.PI) * 0.35;
       lid.position.y = 0.16 + lift * 0.85;
       lid.rotation.x = -lift * 0.45;
       g.visible = !(busy && near[i] === Math.min(...near));
       if (i === 0 && pipe.current) {
         // Only there to be seen when the shell's up. (No peeking from a low angle.)
-        pipe.current.visible = lift > 0.03;
+        pipe.current.visible = lift > 0.03 || off > 0;
         pipe.current.position.set(c.x, 0.012, c.z);
       }
     });
@@ -343,15 +353,18 @@ function Shells({ piece }: { piece: ShellsPiece }) {
       runner.current.visible = busy;
       if (busy) {
         const at = islandFx.at;
+        if (way.current?.at !== at) heading.current = 0;
         if (way.current?.at !== at) way.current = { at, go: crabWay(piece, islandFx.from, useGame.getState().hole.tee) };
-        const u = ease(0) + clamp((wrong - CLAW.grab) / CLAW.run);
+        const u = clamp((wrong - CLAW.grab) / CLAW.run);
         const p = way.current.go(u);
         const q = way.current.go(Math.min(1, u + 0.02));
-        // Sideways, as crabs do; then he turns round and takes a bow.
-        const heading = u < 0.98 ? Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.PI / 2 : 0;
+        // Sideways, as crabs do, holding the ball out in front; then round to face you for a bow.
+        const run = u < 0.98 && u > 0 ? Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.PI / 2 : 0;
+        heading.current += Math.atan2(Math.sin(run - heading.current), Math.cos(run - heading.current)) * Math.min(1, dt * 9);
+        const h = heading.current;
         const bow = Math.sin(clamp((wrong - CLAW.grab - CLAW.run) / (CLAW.bow + 0.4)) * Math.PI);
-        runner.current.position.set(p[0], 0.02 + (u > 0 && u < 1 ? Math.abs(Math.sin(wrong * 24)) * 0.07 : 0), p[2]);
-        runner.current.rotation.set(bow * 0.55, heading, 0);
+        runner.current.position.set(p[0] - Math.sin(h) * HOLD, 0.02 + (u > 0 && u < 1 ? Math.abs(Math.sin(u * 40)) * 0.04 : 0), p[2] - Math.cos(h) * HOLD);
+        runner.current.rotation.set(bow * 0.45, h, 0, "YXZ");
       }
     }
   });
@@ -377,7 +390,7 @@ function Shells({ piece }: { piece: ShellsPiece }) {
       ))}
       <group ref={runner} visible={false}>
         <Static>
-          <Crab scale={0.92} />
+          <Crab scale={0.92} holding />
           <group position={[0, 0.16, -0.2]} rotation={[-0.5, 0, 0]} scale={0.95}>
             <mesh geometry={shellGeometry} material={toon("#ffd9b0")} castShadow />
           </group>
@@ -417,9 +430,11 @@ function Wave({ piece }: { piece: WavePiece }) {
   useFrame(() => {
     const t = gameRefs.physTime;
     const called = t - islandFx.buoy;
-    const w = called >= 0 && called < 3.1 ? { since: called, big: true } : waveAt(t);
-    const reach = runUp(w.since) * (w.big ? REACH.big : REACH.small);
-    const up = w.since < 1.2;
+    // (The buoy's goes right up the beach. It's for show: only other people's balls are taken by it.)
+    const big = called >= 0 && called < SEA.up + SEA.hang + SEA.back;
+    const w = { since: big ? called : waveAt(t).since, big };
+    const edge = (x: number) => (big ? piece.wet[3] - runUp(called) * 7.2 : waterline(piece, x, t));
+    const up = w.since < SEA.up;
     const a = sheet.attributes.position as THREE.BufferAttribute;
     const f = foam.attributes.position as THREE.BufferAttribute;
     const l = lip.attributes.position as THREE.BufferAttribute;
@@ -428,26 +443,80 @@ function Wave({ piece }: { piece: WavePiece }) {
       const wob = Math.sin(x * 1.3 + t * 0.8) * 0.12 + Math.sin(x * 2.9 - t) * 0.07;
       // (It fades out past the ends of the straight.)
       const off = Math.max(0, Math.abs(x - mid) - 12.7) * 2.6;
-      const z = z2 - Math.max(-0.35, reach + wob * Math.min(1, reach) - off);
+      const reach = z2 - edge(x);
+      const held = !big && x > piece.lee[0] && x < piece.lee[2] && reach > 3;
+      const z = z2 - Math.max(-0.35, reach + (held ? 0 : wob * Math.min(1, reach)) - off);
       a.setXYZ(i * 2, x, 0.022, z);
-      a.setXYZ(i * 2 + 1, x, -0.1, z2 + 1.6);
-      const wide = (w.big ? 0.42 : 0.24) * (0.8 + 0.35 * Math.sin(x * 4.1 + t * 1.5));
+      a.setXYZ(i * 2 + 1, x, 0.014, z2 + 0.08);
+      const wide = (w.big ? 0.5 : 0.36) * (0.8 + 0.35 * Math.sin(x * 4.1 + t * 1.5));
       f.setXYZ(i * 2, x, 0.03, z - 0.04);
       f.setXYZ(i * 2 + 1, x, 0.03, z + wide);
-      // The body of the big one, standing up behind its front as it runs in.
-      const tall = w.big && up ? 0.42 * Math.sin(clamp(w.since / 1.2) * Math.PI) * Math.max(0, 1 - off) : 0;
+      // The body of the wave, standing up behind its front as it runs in.
+      const tall = up ? (w.big ? 0.5 : 0.24) * Math.sin(clamp(w.since / SEA.up) * Math.PI) * Math.max(0, 1 - off) : 0;
       l.setXYZ(i * 2, x, 0.03 + tall, z + 0.25 + tall * 0.3);
       l.setXYZ(i * 2 + 1, x, 0.02, z + 1.5);
     }
     a.needsUpdate = f.needsUpdate = l.needsUpdate = true;
     foamMat.opacity = 0.35 + 0.6 * runUp(w.since);
-    lipMat.opacity = w.big && up ? 0.8 : 0;
+    lipMat.opacity = up ? 0.8 : 0;
   });
   return (
     <group userData={scenery}>
       <mesh geometry={sheet} material={sheetMat} renderOrder={2} />
       <mesh geometry={lip} material={lipMat} renderOrder={3} />
       <mesh geometry={foam} material={foamMat} renderOrder={4} />
+      <Coconut piece={piece} />
+    </group>
+  );
+}
+
+/** A coconut the sea's playing with. It goes where the water takes it, by the same rules as a ball: along the shore, round the wreck and in towards the cup. */
+function Coconut({ piece }: { piece: WavePiece }) {
+  const g = useRef<THREE.Group>(null);
+  const way = useMemo(() => {
+    // (Worked out once: from the moment a wave breaks.)
+    const pts: [number, number][] = [];
+    let x = 8.6;
+    let z = 13.1;
+    let vx = 2;
+    let vz = 0;
+    const dt = 1 / 60;
+    for (let t = 0.12; t < SEA.swell; t += dt) {
+      const w = waterAt(piece, x, z, t);
+      if (!w?.coming) {
+        vx *= 1 - 0.6 * dt;
+        vz *= 1 - 3 * dt;
+      } else {
+        vx += (w.x - vx) * SEA.grip * dt;
+        vz += (w.z - vz) * SEA.grip * dt;
+      }
+      x += vx * dt;
+      z += vz * dt;
+      if (x > 8 && x < piece.lee[2] - 0.6) z = Math.max(z, piece.lee[3] + 0.32);
+      pts.push([x, z]);
+    }
+    return pts;
+  }, [piece]);
+  useFrame(() => {
+    if (!g.current) return;
+    const { n, since } = waveAt(gameRefs.physTime);
+    // Every third wave has it.
+    const i = Math.floor((since - 0.12) * 60);
+    const on = n % 3 === 0 && i >= 0 && i < way.length;
+    g.current.visible = on;
+    if (!on) return;
+    const [x, z] = way[i];
+    const fade = Math.min(1, i / 12, (way.length - i) / 20);
+    g.current.position.set(x, 0.12 + Math.sin(since * 9) * 0.03, z);
+    g.current.rotation.set(z * 5, 0, -x * 5);
+    g.current.scale.setScalar(Math.max(0.01, fade));
+  });
+  return (
+    <group ref={g} visible={false}>
+      <Blob at={[0, 0, 0]} r={0.15} c="#7a4f2c" />
+      {[-0.5, 0, 0.5].map((a) => (
+        <Blob key={a} at={[Math.sin(a) * 0.1, 0.08, 0.115]} r={0.025} c="#2c1a10" />
+      ))}
     </group>
   );
 }
@@ -595,7 +664,7 @@ function Castle() {
 function PipeEnd() {
   const g = useRef<THREE.Group>(null);
   useFrame(() => {
-    const t = sinceIsland("shelled", gameRefs.physTime) - PIPE.in - PIPE.under;
+    const t = sinceIsland("shelled", gameRefs.physTime) - (PIPE.roll + PIPE.swirl + PIPE.in + PIPE.under);
     if (g.current) g.current.scale.setScalar(t > -1 && t < 0.6 ? 1 + Math.max(0, Math.sin((t + 1) * 14)) * 0.08 : 1);
   });
   return (
@@ -702,6 +771,3 @@ export function IslandPieceView({ piece }: { piece: IslandPiece }) {
       return null;
   }
 }
-
-/** (How long the surf's ride is, for the splashes that follow it.) */
-export const SURF_TIME = SURF.lift + SURF.ride;

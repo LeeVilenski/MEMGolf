@@ -6,25 +6,21 @@ import type { ShellsPiece, SurfboardPiece, WavePiece } from "../holes/islandType
 import { COAST } from "../holes/island/plan";
 import type { HauntScript, Leg } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
-import { REACH, rising, runUp, shellsAt, waveAt } from "./clock";
+import { SEA, shellsAt, waterAt, waveAt } from "./clock";
 
 /** What can take the ball away (islandScript says where to)... */
-const CARRIED = ["surfed", "beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged"] as const;
+const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged"] as const;
 export type IslandEvent = (typeof CARRIED)[number];
-/** ...and what only knocks it about: a skip off the water, and the buoy. */
-export type IslandKnock = "skimmed" | "buoyed";
+/** ...and what only knocks it about: a skip off the water, the buoy, and a wave. */
+export type IslandKnock = "skimmed" | "buoyed" | "waved";
 export const isIslandCarried = (e: string | null): e is IslandEvent => CARRIED.includes(e as IslandEvent);
 
-/** Any slower than this and a ball sinks instead of skipping. */
-export const SKIM_MIN = 11;
-/** How much of its pace it keeps with each skip, and how much of that goes into the hop. */
-const SKIM_KEEP = 0.88;
-const SKIM_HOP = 0.15;
-/** A ball slower than this on the wet sand has as good as stopped, and the waves leave it alone. */
+/** Any slower than `min` and a ball sinks instead of skipping. How much of its pace it keeps with each skip, and how much of that goes into the hop. */
+export const SKIM = { min: 8.5, keep: 0.92, hop: 0.15 };
+/** A ball slower than this on the dry sand has as good as stopped, and the waves leave it alone. */
 const ADRIFT = 0.25;
 
-export const SURF = { lift: 0.35, ride: 3, drop: 0.5 };
-export const PIPE = { in: 0.35, under: 1.5, out: 0.7 };
+export const PIPE = { roll: 0.45, swirl: 0.85, in: 0.3, under: 1.2, out: 0.7 };
 export const CLAW = { grab: 0.7, run: 2.6, bow: 0.6 };
 export const BOARD = { bend: 0.4, flight: 1.1 };
 
@@ -52,9 +48,9 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
   if (!onCourse && pos.y - r < 0.004 && v.y < 0.05) {
     const lagoon = hole.pieces.some((p) => p.kind === "lagoon" && inPoly(p.outline, pos.x, pos.z));
     if (lagoon || atSea(pos.x, pos.z)) {
-      if (speed < SKIM_MIN) return lagoon || !hole.pieces.some((p) => p.kind === "wave") ? "sunk" : "beached";
+      if (speed < SKIM.min) return lagoon || !hole.pieces.some((p) => p.kind === "wave") ? "sunk" : "beached";
       b.setTranslation({ x: pos.x, y: r + 0.005, z: pos.z }, true);
-      b.setLinvel({ x: v.x * SKIM_KEEP, y: speed * SKIM_KEEP * SKIM_HOP, z: v.z * SKIM_KEEP }, true);
+      b.setLinvel({ x: v.x * SKIM.keep, y: speed * SKIM.keep * SKIM.hop, z: v.z * SKIM.keep }, true);
       st.air = 1.2;
       st.skips = (st.skips ?? 0) + 1;
       return "skimmed";
@@ -64,16 +60,24 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
   for (const p of hole.pieces) {
     if (p.kind === "wave") {
       const [x1, z1, x2, z2] = p.wet;
-      if (!onGround || speed < ADRIFT || pos.x < x1 || pos.x > x2 || pos.z < z1 || pos.z > z2) continue;
-      const w = waveAt(time);
-      if (!rising(w.since) || pos.z < z2 - runUp(w.since) * (w.big ? REACH.big : REACH.small)) continue;
-      if (w.big) return "surfed";
-      // A little one only nudges it back up the beach.
-      const k = Math.min(1, 7 * dt);
-      const vx = v.x * (1 - k * 0.5);
-      const vz = v.z + (-2.2 - v.z) * k;
+      if (!onCourse || !onGround || pos.x < x1 || pos.x > x2 || pos.z > z2) continue;
+      const sloping = pos.z > z1 + 0.4;
+      if (!sloping && speed < ADRIFT) continue;
+      let vx = v.x;
+      let vz = v.z + (sloping ? SEA.slope * dt : 0);
+      const w = waterAt(p, pos.x, pos.z, time);
+      if (w) {
+        const k = Math.min(1, (w.coming ? SEA.grip : SEA.suck) * dt);
+        vx += (w.x - vx) * k;
+        vz += (w.z - vz) * k;
+      } else if (!sloping) continue;
       b.setLinvel({ x: vx, y: v.y, z: vz }, true);
       b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      const { n } = waveAt(time);
+      if (w?.coming && sloping && st.wave !== n) {
+        st.wave = n;
+        return "waved";
+      }
     } else if (p.kind === "buoy") {
       // (It's a rubber bumper as well: this only rings it.)
       if (st.kicked || pos.y - r > p.at[1] + 1.2 || Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) > p.radius + r + 0.05) continue;
@@ -120,6 +124,9 @@ export function alongLine(pts: Vec3[]) {
   };
 }
 
+/** Which place a ball touched a shell in, once they've stopped (x, z). */
+export const pipeUnder = (p: ShellsPiece, [x]: Vec3): Vec2 => [p.at[0] + Math.max(-1, Math.min(1, Math.round((x - p.at[0]) / p.gap))) * p.gap, p.at[2]];
+
 /** A crab's way back to the tee with the ball, from where it was. */
 export const crabWay = (p: ShellsPiece, from: Vec3, tee: Vec3) => alongLine([[from[0], 0, from[2]], ...p.back.map(([x, z]): Vec3 => [x, 0, z]), [tee[0], 0, tee[2] - 0.55]]);
 
@@ -129,52 +136,41 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   const tee: Vec3 = [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
   const wave = hole.pieces.find((p) => p.kind === "wave") as WavePiece | undefined;
-  if (e === "surfed" && wave) {
-    const crest = 0.34;
-    // Along the shore from wherever it was picked up.
-    const ahead = wave.surf.filter(([x], i) => x > here[0] + 1 || i > wave.surf.length - 3);
-    const way = alongLine([[here[0], crest, here[2]], ...ahead.map(([x, z], i): Vec3 => [x, i === ahead.length - 1 ? r + 0.05 : crest, z])]);
-    const bob = (u: number): Vec3 => {
-      const [x, y, z] = way(u);
-      return [x, y + Math.sin(u * 22) * 0.05 * (1 - u), z];
-    };
-    const mid = (wave.wet[0] + wave.wet[2]) / 2;
-    const view: Leg["view"] = { from: [mid + 1, 7.5, wave.wet[3] + 9.5], look: [mid + 2.5, 0, wave.wet[1] - 0.5] };
-    return {
-      legs: [
-        { dur: SURF.lift, to: bob(0), toast: "Surf's up!", sound: "splash" },
-        { dur: SURF.ride, view, to: bob(1), path: bob, sound: "whoosh" },
-        { dur: SURF.drop, view, to: cup, sound: "soft" },
-      ],
-      end: "cup",
-    };
-  }
-  if ((e === "beached" || e === "dragged") && wave) {
-    const [x1, , x2, z2] = wave.wet;
-    const back: Vec3 =
-      e === "dragged" ? [wave.drag[0] + ((here[0] * 7) % 1) * 1.6, r + 0.02, wave.drag[1] + ((here[0] * 3) % 1) * 0.8] : [Math.max(x1 + 1.2, Math.min(x2 - 1.5, here[0]) - 4), r + 0.02, z2 - 1.7];
-    const out: Vec3 = [(here[0] + back[0]) / 2, 0.1, z2 + 0.5];
-    const way = alongLine([[here[0], Math.max(-0.05, here[1] - 0.08), here[2]], out, back]);
+  if (e === "beached") return { legs: [{ dur: 1.1, to: [here[0] + 0.3, -0.35, here[2] + 2.6], sound: "splash" }], end: "lost", lost: "Out to sea!" };
+  if (e === "dragged" && wave) {
+    // Off the dry sand, down to the water's edge and back along to the tee end.
+    const [, , , z2] = wave.wet;
+    const back: Vec3 = [wave.drag[0] + ((here[0] * 7) % 1) * 1.6, r + 0.02, wave.drag[1] + ((here[0] * 3) % 1) * 0.6];
+    const way = alongLine([here, [here[0] - 0.4, 0.2, z2 - 1.4], [back[0] + 0.8, 0.2, z2 - 1.4], back]);
     const bob = (u: number): Vec3 => {
       const [x, y, z] = way(u);
       return [x, y + Math.sin(u * 20) * 0.06 * (1 - u), z];
     };
-    return {
-      legs: [{ dur: e === "dragged" ? 2.6 : 1.9, to: back, path: bob, toast: e === "dragged" ? "Swept back down the beach!" : "The tide brings it back", sound: "splash" }],
-      end: [0, -0.2],
-    };
+    return { legs: [{ dur: 2.8, to: back, path: bob, toast: "Swept back down the beach!", sound: "splash" }], end: [0, -0.2] };
   }
   if (e === "shelled") {
-    const down: Vec3 = [here[0], -0.6, here[2]];
+    // The crab hops back off its pipe, and the ball rolls up to it, round the rim and down.
+    const shells = hole.pieces.find((p) => p.kind === "shells") as ShellsPiece;
+    const at = pipeUnder(shells, here);
+    const from = Math.atan2(here[2] - at[1], here[0] - at[0]);
+    const RIM = 0.24;
+    const rim = (u: number): Vec3 => {
+      const a = from + u * Math.PI * 3.4;
+      const k = RIM * (1 - u * 0.85);
+      return [at[0] + Math.cos(a) * k, r + 0.09 - u * 0.12, at[1] + Math.sin(a) * k];
+    };
+    const near: Leg["view"] = { from: [at[0] - 0.6, 2.3, at[1] + 3], look: [at[0], 0.1, at[1]] };
     const view: Leg["view"] = { from: [cup[0] - 3.4, 2.7, cup[2] + 3.4], look: [cup[0] + 0.2, 0.3, cup[2] - 0.4] };
     const pipe = hole.pieces.find((p) => p.kind === "isleprop" && p.item === "pipe");
     const mouth: Vec3 = pipe?.kind === "isleprop" ? [pipe.at[0], 0.75, pipe.at[2]] : [cup[0], 0.6, cup[2] - 1];
     return {
       legs: [
-        { dur: PIPE.in, to: down, toast: "That's the one!", sound: "wood" },
-        { dur: PIPE.under, view, to: [mouth[0], -0.6, mouth[2]], sound: "whoosh" },
+        { dur: PIPE.roll, view: near, to: rim(0), toast: "That's the one!", sound: "wood" },
+        { dur: PIPE.swirl, view: near, to: rim(1), path: rim, sound: "soft" },
+        { dur: PIPE.in, view: near, to: [at[0], -0.6, at[1]], sound: "whoosh" },
+        { dur: PIPE.under, view, to: [mouth[0], -0.6, mouth[2]] },
         { dur: 0.2, view, to: mouth },
-        { dur: PIPE.out, view, to: cup, arc: 0.9, toast: "Click click click!", sound: "boing" },
+        { dur: PIPE.out, view, to: cup, arc: 0.9, sound: "boing" },
       ],
       end: "cup",
     };
@@ -184,7 +180,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     const way = crabWay(p, here, tee);
     const held = (u: number): Vec3 => {
       const [x, , z] = way(u);
-      return [x, 0.62 + Math.abs(Math.sin(u * 40)) * 0.05, z];
+      return [x, 0.4 + Math.abs(Math.sin(u * 40)) * 0.04, z];
     };
     return {
       legs: [

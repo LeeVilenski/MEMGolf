@@ -142,8 +142,8 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 
 The fourth course, being built three holes at a time (1 to 3 so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
-1. **Washed Up:** round your wrecked boat. Every fourth wave is a big one; a ball still rolling on the wet sand when it comes in gets surfed to the cup.
-2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Watch the shuffle, and roll into the right one once they've stopped.
+1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
+2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
 3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
 
 - **Clockwork:** the waves and the shells run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is.

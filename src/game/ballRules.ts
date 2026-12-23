@@ -76,6 +76,8 @@ export interface RuleState {
   latch?: number;
   /** The island: how many times it's skipped off the water. */
   skips?: number;
+  /** ...and the last wave to catch it. */
+  wave?: number;
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -106,7 +108,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   maple: 0.3,
   steel: 0.8,
   lawn: 1.25,
-  wetsand: 4,
+  wetsand: 1,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */

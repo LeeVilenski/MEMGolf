@@ -595,13 +595,20 @@ export default function Ball({ player }: { player: number }) {
       play("splash", 0.6);
       buzz(12);
     }
+    if (event === "waved") {
+      g.showToast("Surf's up!", "event");
+      const t = b.translation();
+      splashAt(t.x, t.z, gameRefs.physTime);
+      play("splash", 0.5);
+      buzz(15);
+    }
     if (event === "buoyed") {
-      // A big wave, at once, for everybody else's ball that's lying on the wet sand.
+      // A big wave, at once, right up on to the dry sand, for everybody else's ball.
       islandFx.buoy = gameRefs.physTime;
       g.showToast("Ding! Here comes a big one", "event");
       play("bell", 0.8, 392);
       play("whoosh", 0.8);
-      const wet = hole.pieces.find((p) => p.kind === "wave")?.wet;
+      const wet = hole.pieces.find((p) => p.kind === "wave")?.soak;
       for (const [other, ort] of gameRefs.balls) {
         if (!wet || other === player || !ort.body?.isEnabled() || ort.haunt || g.balls[other]?.holed) continue;
         const o = ort.body.translation();

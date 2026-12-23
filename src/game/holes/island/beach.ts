@@ -29,7 +29,7 @@ const washedUp: HoleDef = {
   wallStyle: "driftwood",
   flyover: [[9.8, 0, 7.8], [10.2, 0, 3.2], [18.8, 0, 3], [19.2, 0, 7.8]],
   parSign: { at: [5, -1.2, 4.2], rotation: -1.2 },
-  shortcutHint: "Putt down on to the wet sand so the ball's still rolling when the big wave (every fourth) comes in: it surfs the ball round the boat to the cup.",
+  shortcutHint: "Go between the wreck and the sea, and meet a wave as it comes in: it pushes the ball along the shore and up to the cup. Meet one going out, or hit it too hard, and it's out to sea.",
   pieces: [
     as(polyFloor(DRY), "beach"),
     as(polyFloor(WET), "wetsand"),
@@ -41,7 +41,7 @@ const washedUp: HoleDef = {
     ...bank([21.3, 0.7], -1, 1, mitre(LANE1), "driftwood"),
     ...bank([16.7, 10.3], 1, -1, mitre(LANE1), "nest"),
     { kind: "isleprop", item: "boat", at: [14.5, 0, 8.1] },
-    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], surf: [[10.5, 13.4], [14.5, 13.3], [19.5, 13.1], [22.6, 11.8], [24, 10.4]], drag: [2.2, 12.6] },
+    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], lee: [7.9, 5.3, 21.1, 11.2], cove: [24.4, 9.2], soak: [0.7, 7, 25.8, 14.4], drag: [2.2, 9.2] },
     { kind: "buoy", at: [24.6, 0, 13.1], radius: 0.42 },
     { kind: "post", at: [24.6, 0, 13.1], radius: 0.42, height: 1, style: "bumper", hidden: true },
   ],
@@ -78,7 +78,7 @@ const shellGame: HoleDef = {
   shortcutHint: "One of the three crabs lifts its shell to show a pipe, then they shuffle. Follow it, and once they've stopped, roll into the right one: the pipe comes out at the cup.",
   pieces: [
     as(polyFloor(place(2, POOLS)), "beach"),
-    as(polyFloor(place(2, POOL)), "wetsand", 1),
+    as(polyFloor(place(2, POOL)), "wetsand"),
     ...walls(place(2, [[0.2, 20.3], [0.2, 7.7], ...POOL, ...REST]), { closed: true }),
     // (As big as there's room for beside the pool: straight up from the tee comes off it square.)
     ...bank(corner(2, 0.2, 7.7), 1, 1, 3.1, "castle"),
@@ -86,7 +86,7 @@ const shellGame: HoleDef = {
     ...bank(corner(2, 18.8, 12.3), -1, -1, mitre(LANE2) + 0.7, "castle"),
     ...bank(corner(2, 14.2, 0.7), 1, 1, mitre(LANE2) + 0.5, "nest"),
     ...castle(10.6, 10.3),
-    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.5, period: 11, show: 1.9, shuffle: 4, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
+    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.5, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
     { kind: "isleprop", item: "pipe", at: pt(2, 24.3, 1.7), rotation: -0.6 },
     { kind: "isleprop", item: "starfish", at: pt(2, 8.1, 6.2), rotation: 0.4 },
   ],
@@ -124,7 +124,7 @@ const skippingStones: HoleDef = {
     { kind: "lagoon", outline: LAGOON },
     { kind: "strip", from: pt(3, ...ROCK.from), to: pt(3, ...ROCK.to, 0.16), width: 1.5, launch: true, hidden: true },
     { kind: "isleprop", item: "flatrock", at: pt(3, ...ROCK.from), rotation: Math.atan2(SKIM[0], SKIM[1]) },
-    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 1.5, skips: 3, maxSpeed: 11, bay: pt(3, 30, 17.6, -0.1) },
+    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 1.5, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
     hiddenWall(corner(3, BOARD[0] - SKIM[1] * 0.7, BOARD[1] + SKIM[0] * 0.7), corner(3, BOARD[0] + SKIM[1] * 0.7, BOARD[1] - SKIM[0] * 0.7), 1.3, 0.12),
   ],
 };

@@ -2,13 +2,16 @@
 // when they do it in island/clock.ts, and what they look like in island/Pieces.tsx.
 import type { Vec2, Vec3 } from "./types";
 
-/** Waves running up a strip of wet sand: three little ones, then a big one that carries a rolling ball off to the cup. */
+/** Waves running up a strip of sloping wet sand. The water really moves: it pushes a rolling ball in and along, then sucks it out. */
 export interface WavePiece {
   kind: "wave";
   /** The wet sand: x1, z1, x2, z2. The sea's along the z2 side. */
   wet: [number, number, number, number];
-  /** The way the big one takes a ball: along the shore, and up to the cup. */
-  surf: Vec2[];
+  /** What keeps the water out (x1, z1, x2, z2), and where it curls in to once it's past. */
+  lee: [number, number, number, number];
+  cove: Vec2;
+  /** What the buoy's wave washes over (x1, z1, x2, z2). */
+  soak: [number, number, number, number];
   /** Where balls dragged off by it are left. */
   drag: Vec2;
 }
@@ -31,6 +34,8 @@ export interface ShellsPiece {
   period: number;
   show: number;
   shuffle: number;
+  /** How many moves there are in the shuffle. */
+  moves: number;
   /** The way back to the tee, for a crab with your ball. */
   back: Vec2[];
 }
