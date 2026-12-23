@@ -100,9 +100,9 @@ function pocketRocket(): HoleDef {
       ...rack([-2.2, -0.2], [-1.5, 5.3], y, R, true),
       // The cue ball, left where the last player's shot finished.
       { kind: "poolball", at: [-1.05, y + R, 1.7], radius: R, colour: "#f8f4ea", loose: true },
-      // A yellow beside the way back across the table: the bank has to be clean.
-      { kind: "poolball", at: [-1.22, y + R, -4.65], radius: R, colour: "#f2c21b" },
-      { kind: "poolball", at: [-1.1, y + R, -3.33], radius: R, colour: "#c8261c" },
+      // A yellow and a red up the far end, well clear of the bank's way back across the table to the cup.
+      { kind: "poolball", at: [-2.3, y + R, -3.5], radius: R, colour: "#f2c21b" },
+      { kind: "poolball", at: [0.6, y + R, -5.2], radius: R, colour: "#c8261c" },
       // A stray red by the baulk cushion, across the two-cushion way round.
       { kind: "poolball", at: [-0.72, y + R, 5.98], radius: R, colour: "#c8261c" },
     ],
@@ -148,6 +148,9 @@ function chalkAndCue(): HoleDef {
       ...clump(at(0.42, 0.75), 7, 0.3),
       ...clump(at(0.42, -0.85), 7, 1.1),
       ...clump([1.2, -1.6], 3, 2.0),
+      // Two reds side by side across the straight line from the tee to the cup (well right of the cue's line).
+      red([0.68, 2.7]),
+      red([1.0, 2.62]),
       // The brown, pink and black on their spots (the table's own markings), the blue knocked off its.
       ball(realSpot(SNOOKER_TABLE, "brown"), "#6b3d1c"),
       ball(realSpot(SNOOKER_TABLE, "pink"), "#e87aa8"),
