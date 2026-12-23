@@ -2,7 +2,7 @@
 
 import { introOf } from "./holes/intros";
 import { CHALLENGES, isClean, rewardKind } from "./challenges";
-import { useGame, type Toast, scoreName } from "./store";
+import { useGame, type Toast, scoreName, scoreTone } from "./store";
 import { OOB } from "./misses";
 import Menu from "./Menu";
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +23,7 @@ const COURSE_NAMES = {
   "wild-west": "Wild West",
   pub: "The Pub",
   haunted: "Haunted Mansion",
+  island: "Mulligan's Island",
 } as const;
 
 /** Polar point on the dial. Angles in degrees, 0 = up, clockwise. */
@@ -135,7 +136,7 @@ function Scorecard() {
         <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · {COURSE_NAMES[course[0]?.course ?? "wild-west"]}</div>
         {done && players.length > 1 && (
           <div className="sc-winner">
-            🏆 {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
+            {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
           </div>
         )}
         {done && <RoundMedal />}
@@ -236,9 +237,9 @@ function RoundMedal() {
   const hasCpus = players.some((p) => p.cpu);
   return (
     <div className="sc-medal">
-      <span className="medal-icon">{m.icon}</span> {m.name} medal · {me.total} ({vsPar(me.diff)})
+      <span className={`medal ${m.name.toLowerCase()}`}>{m.name}</span> medal · {me.total} ({vsPar(me.diff)})
       {isBest && <span className="new-best"> · New best!</span>}
-      {hasCpus && <div>{cpuBeaten ? "You beat the CPUs! 🤠" : "The CPUs got you this time."}</div>}
+      {hasCpus && <div>{cpuBeaten ? "You beat the CPUs!" : "The CPUs got you this time."}</div>}
     </div>
   );
 }
@@ -260,7 +261,7 @@ function PlayerStrip() {
           <div key={p} className={`chip ${p === current ? "active" : ""} ${b.holed || b.pickedUp ? "done" : ""}`}>
             <span className="dot" style={{ background: players[p].colour }} />
             <span className="chip-name">{players[p].name}</span>
-            <StatusBadges player={p} />
+            <StatusBadges player={p} carried />
             <span className="chip-strokes">{status}</span>
             <span className="chip-total">{vsPar(totals[p].diff)}</span>
           </div>
@@ -270,23 +271,25 @@ function PlayerStrip() {
   );
 }
 
-function StatusBadges({ player }: { player: number }) {
+/** What a player's under, and (with `carried`) what they've got up their sleeve. */
+function StatusBadges({ player, carried = false }: { player: number; carried?: boolean }) {
   const fx = useGame((s) => s.effects[player]);
   const inv = useGame((s) => s.inventory[player]);
   if (!fx) return null;
   return (
     <span className="badges">
-      {fx.shield && <span title="Shield">🛡️</span>}
-      {fx.frozen && <span title="Frozen">🧊</span>}
-      {fx.spiked && <span title="Stuck on a cactus">🌵</span>}
-      {fx.fogged && <span title="Fogged">🌫️</span>}
-      {fx.fire && <span title="Leaving a fire trail">🔥</span>}
-      {fx.glue && <span title="Leaving a glue trail">🧴</span>}
-      {inv?.map((k, i) => (
-        <span key={i} className="carried" title={POWER_UPS[k].name}>
-          {POWER_UPS[k].icon}
-        </span>
-      ))}
+      {fx.shield && <span>Shield</span>}
+      {fx.frozen && <span>Frozen</span>}
+      {fx.spiked && <span>Spiked</span>}
+      {fx.fogged && <span>Fogged</span>}
+      {fx.fire && <span>On fire</span>}
+      {fx.glue && <span>Glue</span>}
+      {carried &&
+        inv?.map((k, i) => (
+          <span key={i} className="carried">
+            {POWER_UPS[k].name}
+          </span>
+        ))}
     </span>
   );
 }
@@ -317,6 +320,7 @@ function PowerTray() {
   const fx = useGame((s) => s.effects[s.current]);
   const usePowerUp = useGame((s) => s.usePowerUp);
   const showToast = useGame((s) => s.showToast);
+  const course = useGame((s) => s.hole.course);
   const [picking, setPicking] = useState<number | null>(null);
 
   const holed = useGame((s) => s.balls[s.current]?.holed);
@@ -332,7 +336,7 @@ function PowerTray() {
           useGame.getState().setEffect(current, { spring: false });
         }}
       >
-        🦘 JUMP!
+        JUMP!
       </button>
     ) : null;
   const replaying = useGame((s) => s.replaying);
@@ -344,11 +348,11 @@ function PowerTray() {
     const def = POWER_UPS[kind];
     if (def.needsTarget) {
       const targets = players.map((_, p) => p).filter((p) => canTarget(kind, current, p));
-      if (targets.length === 0) return showToast(`${def.icon} No one to use it on yet`);
+      if (targets.length === 0) return showToast(`No one to use it on yet`);
       if (targets.length === 1) return void usePowerUp(slot, targets[0]);
       return setPicking(slot);
     }
-    if (kind === "rewind" && !useGame.getState().prevShot[current]) return showToast("⏪ Nothing to rewind yet");
+    if (kind === "rewind" && !useGame.getState().prevShot[current]) return showToast("Nothing to rewind yet");
     usePowerUp(slot);
   };
 
@@ -370,8 +374,7 @@ function PowerTray() {
             }}
             onClick={() => !rolling && tap(i)}
           >
-            <span className="power-icon">{POWER_UPS[k].icon}</span>
-            <span className="power-name">{POWER_UPS[k].name}</span>
+            <span className={`power-name ${POWER_UPS[k].attack ? "attack" : ""} lettering-${course}`}>{POWER_UPS[k].name}</span>
             <kbd className="for-keys">{i + 1}</kbd>
           </button>
         ))}
@@ -381,7 +384,7 @@ function PowerTray() {
         <div className="handover" onClick={() => setPicking(null)}>
           <div className="handover-card target-card" onClick={(e) => e.stopPropagation()}>
             <div className="handover-hole">
-              {POWER_UPS[inv[picking]].icon} {POWER_UPS[inv[picking]].name} — who&apos;s getting it?
+              {POWER_UPS[inv[picking]].name} — who&apos;s getting it?
             </div>
             <div className="target-list">
               {players.map((pl, p) =>
@@ -398,7 +401,7 @@ function PowerTray() {
                     }}
                   >
                     {pl.name}
-                    {useGame.getState().effects[p]?.shield ? " 🛡️" : ""}
+                    {useGame.getState().effects[p]?.shield ? " (shielded)" : ""}
                   </button>
                 ) : null,
               )}
@@ -493,7 +496,7 @@ function ChallengeLine() {
       </div>
       {news.unlocked.map((r) => (
         <div key={r.name} className="unlock-line">
-          {r.icon} <b>{r.name}</b> {rewardKind(r)} unlocked! Put it on from Golfer on the menu.
+          <b>{r.name}</b> {rewardKind(r)} unlocked! Put it on from Golfer on the menu.
         </div>
       ))}
     </>
@@ -513,7 +516,7 @@ function RecordLine() {
         </b>
       </div>
     );
-  if (news.assisted) return <div className="record-line">🧲 In one, with a Magnet&apos;s help: not one for the ace collection</div>;
+  if (news.assisted) return <div className="record-line">In one, with a Magnet&apos;s help: not one for the ace collection</div>;
   return (
     <div className="record-line">
       {beat !== undefined && <b>New hole best! (was {beat})</b>}
@@ -556,7 +559,9 @@ function HoleSummary() {
     <div className={`banner board-${hole.course}`}>
       {solo ? (
         <>
-          <div className="title">{scoreName(mine, hole.par)}</div>
+          <div className={`title score ${scoreTone(mine, hole.par)} lettering-${hole.course}`}>
+            <span className="words">{scoreName(mine, hole.par)}</span>
+          </div>
           <div className="detail">
             {mine} stroke{mine === 1 ? "" : "s"} · Par {hole.par} · Round {vsPar(totals[0].diff)}
           </div>
@@ -572,7 +577,7 @@ function HoleSummary() {
                 <span className="dot" style={{ background: pl.colour }} />
                 <span className="summary-name">{pl.name}</span>
                 <span className="summary-score">
-                  {sc} · {scoreName(sc, hole.par)}
+                  {sc} · <b className={`score-name ${scoreTone(sc, hole.par)} lettering-${hole.course}`}>{scoreName(sc, hole.par)}</b>
                 </span>
                 <span className="summary-total">{vsPar(totals[p].diff)}</span>
               </div>
@@ -854,22 +859,22 @@ function OptionsMenu() {
           <div className="options-menu" role="menu">
             {canReplay && (
               <button role="menuitem" onClick={pick(() => setReplaying(true))}>
-                <span>⟲</span> Replay last shot
+                Replay last shot
               </button>
             )}
             <button role="menuitem" onClick={pick(toggleOverview)}>
-              <span>🗺️</span> {overview ? "Back to ball" : "Overview"}
+              {overview ? "Back to ball" : "Overview"}
             </button>
             {(phase === "ready" || phase === "holeDone") && !cpuTurn && (
               <button role="menuitem" onClick={pick(playFlyover)}>
-                <span>🦅</span> Fly over the hole
+                Fly over the hole
               </button>
             )}
             <button role="menuitem" onClick={pick(() => setScorecard(true))}>
-              <span>📋</span> Scorecard
+              Scorecard
             </button>
             <button role="menuitem" onClick={pick(restartHole)}>
-              <span>↺</span> Restart hole
+              Restart hole
             </button>
             <button
               role="menuitem"
@@ -878,7 +883,7 @@ function OptionsMenu() {
                 setMuted(!muted);
               }}
             >
-              <span>{muted ? "🔇" : "🔊"}</span> Sound {muted ? "off" : "on"}
+              Sound {muted ? "off" : "on"}
             </button>
             {!muted && (
               <button
@@ -888,11 +893,11 @@ function OptionsMenu() {
                   setA(!ambience);
                 }}
               >
-                <span>{ambience ? "🍃" : "🤫"}</span> Background {ambience ? "on" : "off"}
+                Background {ambience ? "on" : "off"}
               </button>
             )}
             <button role="menuitem" onClick={pick(backToMenu)}>
-              <span>🏠</span> Main menu
+              Main menu
             </button>
           </div>
         </>
@@ -903,21 +908,20 @@ function OptionsMenu() {
 
 /** What's just happened, in the lettering it deserves. */
 function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: string }) {
-  if (!toast.style) return <div className={`toast ${ace ? "ace" : ""}`}>{toast.text}</div>;
-  const [, icon, words] = /^(\p{Extended_Pictographic}\uFE0F?)?\s*(.*)$/u.exec(toast.text) ?? ["", "", "", toast.text];
-  // Holed: chalked up (or painted) on a board, so it reads over the golfer and the confetti.
+  const words = toast.text;
   if (toast.style === "score")
     return (
-      <div className={`toast callout score ${ace ? "ace-board" : ""} lettering-${course}`} role="status">
+      <div className={`toast callout score ${toast.tone} ${ace ? "ace-board" : ""} lettering-${course}`} role="status">
         {toast.whose && <span className="whose">{toast.whose}</span>}
-        <span className="words">{toast.text}</span>
+        <span className="words">{words}</span>
         <span className="tally">{toast.strokes === 1 ? "in one stroke" : `in ${toast.strokes} strokes`}</span>
       </div>
     );
-  if (toast.style === "event")
+  // (Anything long enough to need reading is set plain.)
+  if (!toast.style && words.length > 34) return <div className="toast">{words}</div>;
+  if (toast.style !== "miss")
     return (
       <div className={`toast callout event lettering-${course}`}>
-        {icon && <span className="icon">{icon}</span>}
         <span className="words">{words}</span>
       </div>
     );
@@ -925,7 +929,6 @@ function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: s
   return (
     <div className={`toast callout miss ${oob ? "oob" : ""} lettering-${course}`} role="status">
       {toast.whose && <span className="whose">{toast.whose}</span>}
-      {icon && <span className="icon">{icon}</span>}
       <span className="words">{words}</span>
       <span className="cost">
         {oob && "Out of bounds · "}+{toast.strokes} stroke{toast.strokes === 1 ? "" : "s"}
@@ -938,7 +941,6 @@ export default function Hud() {
   const hole = useGame((s) => s.hole);
   const phase = useGame((s) => s.phase);
   const toast = useGame((s) => s.toast);
-  const lastHoled = useGame((s) => s.lastHoled);
   const showScorecard = useGame((s) => s.showScorecard);
   const player = useGame((s) => s.players[s.current]);
   const solo = useGame((s) => s.players.length === 1);
@@ -979,12 +981,12 @@ export default function Hud() {
         <div className="fog-overlay">
           <div className="fog-layer a" />
           <div className="fog-layer b" />
-          <span>🌫️ Fogged in!</span>
+          <span>Fogged in!</span>
         </div>
       )}
       {frozen && (phase === "ready" || phase === "aiming") && (
         <div className="frost-overlay">
-          <span>🧊 FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
+          <span>FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
       {!flyover && <PowerDial cap={Math.min(frozen ? FREEZE_CAP : 1, spiked ? SPIKED_CAP : 1)} />}
@@ -998,7 +1000,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <Callout key={toast.id} toast={toast} ace={toast.style === "score" && lastHoled?.strokes === 1} course={hole.course} />
+        <Callout key={toast.id} toast={toast} ace={toast.style === "score" && toast.strokes === 1} course={hole.course} />
       )}
 
       {phase === "handover" && !showScorecard && !flyover && <Handover />}

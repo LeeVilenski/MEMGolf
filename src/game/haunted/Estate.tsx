@@ -1,6 +1,6 @@
 "use client";
 
-// The grounds of Hollowmere: everything round the holes that isn't a hole. The
+// The grounds of Bogey Manor: everything round the holes that isn't a hole. The
 // sky, the gates, the drive, the churchyard and the trees are all where plan.ts
 // puts them, whichever hole you're on.
 import { useEffect, useMemo, useRef } from "react";
@@ -312,7 +312,7 @@ function Pumpkin({ at, yaw = 0, s = 1 }: { at: Vec3; yaw?: number; s?: number })
 }
 
 /** Something on a gatepost: it looks at you, then away. */
-function Crow({ at }: { at: Vec3 }) {
+export function Crow({ at }: { at: Vec3 }) {
   const head = useRef<THREE.Group>(null);
   const me = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -422,14 +422,14 @@ function Mist({ look }: { look: HauntLook }) {
 export function Gates() {
   const stone = toonMap(tiled(graveyardTexture(), 0.55, 6));
   const name = useMemo(() => {
-    const m = new THREE.MeshBasicMaterial({ map: gateNameTexture("HOLLOWMERE"), color: "#ffe2a0", fog: false, transparent: true, side: THREE.DoubleSide, alphaTest: 0.35 });
+    const m = new THREE.MeshBasicMaterial({ map: gateNameTexture("BOGEY MANOR"), color: "#ffe2a0", fog: false, transparent: true, side: THREE.DoubleSide, alphaTest: 0.35 });
     return m;
   }, []);
-  // Bent to follow the arch.
+  // Bent to follow the arch, midway between its two rails.
   const banner = useMemo(() => {
-    const g = new THREE.PlaneGeometry(5.7, 0.92, 24, 1);
+    const g = new THREE.PlaneGeometry(5.9, 0.9, 24, 1);
     const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.62 * (1 - (p.getX(i) / 2.85) ** 2));
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.8 * (1 - (p.getX(i) / (GATE.half + 0.45)) ** 2));
     return g;
   }, []);
   const iron = toon(IRON);
@@ -451,8 +451,8 @@ export function Gates() {
             <mesh position={[0, 4.72, 0]} material={toon("#7a7e90")} castShadow>
               <boxGeometry args={[1, 0.2, 1]} />
             </mesh>
-            {/* The gate, standing open along the drive outside the kerb. */}
-            <group position={[s * -0.42, 0, -0.35]} rotation={[0, Math.PI + s * 0.12, 0]}>
+            {/* The gate, folded right back along the fence: never between you and the ball. */}
+            <group position={[s * 0.4, 0, 0.5]} rotation={[0, s * (Math.PI / 2 - 0.12), 0]} userData={{ noFade: true, noCam: true }}>
               <IronGate h={3.4} length={2.9} />
             </group>
           </group>
@@ -480,7 +480,7 @@ export function Gates() {
             </mesh>
           );
         })}
-        <mesh geometry={banner} position={[0, 5.08, 0.02]} material={name} />
+        <mesh geometry={banner} position={[0, 5.36, 0.02]} material={name} />
       </Static>
       {/* Lanterns on the posts. */}
       {[-1, 1].map((s) => (

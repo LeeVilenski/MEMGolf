@@ -21,7 +21,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = Object.entries({ pub: 18, "wild-west": 18, haunted: 18 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`));
+const all = Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 9 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`));
 const queue = process.argv[2]?.split(",") ?? all;
 /** Milliseconds to look for each putt. */
 const THINK = 2500;
@@ -38,10 +38,21 @@ async function audit(id) {
     out.push(`${ok ? "  ok  " : " FAIL "} ${text}`);
   };
   try {
+    // Nobody's watching: don't draw, from the very first frame (drawing in software
+    // while the big rooms load can take longer than the wait for them).
+    await page.addInitScript(() => {
+      let made;
+      Object.defineProperty(window, "__memgolfGl", {
+        configurable: true,
+        get: () => made,
+        set: (m) => {
+          m.gl.render = () => {};
+          made = m;
+        },
+      });
+    });
     await page.goto(`${base}/?course=${course}&hole=${n}&flyover=0`);
     await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.plan, null, { timeout: 40000 });
-    // Nobody's watching: don't draw.
-    await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
     await page.waitForTimeout(500);
     const played = await page.evaluate(async (think) => {
       const { store, plan, refs } = window.__memgolf;

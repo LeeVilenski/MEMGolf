@@ -19,6 +19,8 @@ const LEAD = 3.2;
 const AIM_TIME = 1.0;
 /** Roughly how long the golfer's downswing takes before contact. */
 const SWING_TIME = 0.12;
+/** How many times to look again, waiting for a cart to come round, before playing the best there is. */
+const MAX_WAITS = 4;
 
 type Stage = "idle" | "settle" | "tactics" | "boosted" | "planning" | "aiming" | "shot";
 
@@ -87,11 +89,14 @@ export default function CpuController() {
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
       const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
-      const extras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], burnt: [...gameRefs.websBurnt], from, gravesShut: Math.hypot(from[0] - hole.tee[0], from[2] - hole.tee[2]) > 0.5 };
-      const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, "hard", kin, 0, extras);
-      const end = performance.now() + ms;
-      while (performance.now() < end && p.best()?.outcome !== "holed" && !p.step(1));
-      return p.best();
+      const extras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], burnt: [...gameRefs.websBurnt], from, blind: true, gravesShut: Math.hypot(from[0] - hole.tee[0], from[2] - hole.tee[2]) > 0.5 };
+      // (Waiting for a cart to come round if there's nothing worth playing yet, as the CPUs do.)
+      for (let wait = 0; ; wait++) {
+        const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, "hard", kin, wait * 2, extras);
+        const end = performance.now() + ms;
+        while (performance.now() < end && p.best()?.outcome !== "holed" && !p.step(1));
+        if (wait >= MAX_WAITS || !p.worthWaiting) return p.best();
+      }
     };
   }, [world, rapier, hole, nav]);
   const st = useRef({
@@ -103,6 +108,8 @@ export default function CpuController() {
     launchAt: 0,
     /** Route distance to the cup when the putt was struck (for Rewind). */
     startDist: Infinity,
+    /** Times we've held off this putt for a cart. */
+    waits: 0,
     /** Our putt has started rolling this turn. */
     rolled: false,
   });
@@ -171,6 +178,7 @@ export default function CpuController() {
         if (s.t > 0.35 && g.phase === "ready") {
           s.stage = "planning";
           s.t = 0;
+          s.waits = 0;
         }
         break;
       case "planning": {
@@ -199,10 +207,15 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
-            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
           );
         }
         const done = s.planner.step(7);
+        if (done && s.waits < MAX_WAITS && s.planner.worthWaiting) {
+          s.waits++;
+          s.planner = null;
+          break;
+        }
         // Start lining up so the putter meets the ball at the planned moment.
         if (done && gameRefs.physTime >= s.launchAt - AIM_TIME - SWING_TIME) {
           s.shot = s.planner.choose(level);

@@ -8,6 +8,8 @@ import { toon } from "../materials";
 
 const BONE = "#efe7d2";
 const HOLLOW = "#241a2c";
+/** The middle of the shovel's blade, from his shoulders: up, and out in front. */
+export const SHOVEL = [-0.38, 1.25];
 
 /** A bone from a to b, knobbly at both ends. */
 export function Bone({ a, b, r = 0.045 }: { a: [number, number, number]; b: [number, number, number]; r?: number }) {
@@ -97,19 +99,23 @@ export function Skeleton({ arms, head, jaw }: { arms: RefObject<THREE.Group | nu
         </mesh>
       </group>
       <group ref={arms} position={[0, 0.92, 0]}>
-        <Bone a={[-0.34, 0, 0]} b={[-0.42, -0.34, 0.16]} r={0.035} />
-        <Bone a={[-0.42, -0.34, 0.16]} b={[-0.1, -0.42, 0.46]} r={0.03} />
-        <Bone a={[0.34, 0, 0]} b={[0.4, -0.3, 0.2]} r={0.035} />
-        <Bone a={[0.4, -0.3, 0.2]} b={[0.16, -0.52, 0.5]} r={0.03} />
-        <group position={[0.02, -0.48, 0.5]} rotation={[0, 0, 1.15]}>
-          <mesh position={[0, -0.35, 0]} material={toon("#7a5236")} castShadow>
-            <cylinderGeometry args={[0.032, 0.032, 1.5, 7]} />
+        {/* Both hands on the shovel, which points straight out in front: the flat of its blade is at SHOVEL. */}
+        <Bone a={[-0.34, 0, 0]} b={[-0.36, -0.3, 0.2]} r={0.035} />
+        <Bone a={[-0.36, -0.3, 0.2]} b={[0, -0.28, 0.4]} r={0.03} />
+        <Bone a={[0.34, 0, 0]} b={[0.32, -0.26, 0.32]} r={0.035} />
+        <Bone a={[0.32, -0.26, 0.32]} b={[0, -0.32, 0.68]} r={0.03} />
+        <group position={[0, SHOVEL[0], SHOVEL[1]]} rotation={[0.12, 0, 0]}>
+          <mesh position={[0, 0, -0.62]} rotation={[Math.PI / 2, 0, 0]} material={toon("#7a5236")} castShadow>
+            <cylinderGeometry args={[0.032, 0.032, 0.95, 7]} />
           </mesh>
-          <mesh position={[0, 0.42, 0]} material={toon("#7a5236")}>
-            <boxGeometry args={[0.22, 0.05, 0.05]} />
+          <mesh position={[0, 0, -1.1]} material={toon("#7a5236")}>
+            <boxGeometry args={[0.05, 0.22, 0.05]} />
           </mesh>
-          <mesh position={[0, -1.3, 0]} scale={[1, 1, 0.25]} material={toon("#8f97a8")} castShadow>
-            <sphereGeometry args={[0.24, 12, 8]} />
+          <mesh scale={[0.2, 0.85, 1.15]} material={toon("#aab2c4")} castShadow>
+            <sphereGeometry args={[0.24, 14, 10]} />
+          </mesh>
+          <mesh position={[0, 0, -0.27]} rotation={[Math.PI / 2, 0, 0]} material={toon("#7d8496")}>
+            <cylinderGeometry args={[0.045, 0.06, 0.2, 7]} />
           </mesh>
         </group>
       </group>

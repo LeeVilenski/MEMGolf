@@ -3,6 +3,7 @@
 import { chaserAt, dogHasBall, noseBall, stepChaser, type ChaserState } from "../pub/chaser";
 import { hauntScript, isCarried } from "../haunted/rules";
 import { letOut } from "../west/rules";
+import { islandScript, isIslandCarried } from "../island/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -69,6 +70,8 @@ function strokesLeft(d: number) {
 }
 
 const MAX_SIM_TIME = 8;
+/** (A long putt on a rolling deck, or down a river.) */
+const MAX_AFLOAT_TIME = 12;
 /** (It takes a while to bounce down two flights of stairs, or all the way up the great hall.) */
 const MAX_STAIRS_TIME = 17;
 
@@ -89,6 +92,8 @@ export interface SimExtras {
   burnt?: number[];
   /** Not the first putt: the mansion's open graves are filled in. */
   gravesShut?: boolean;
+  /** A real player's plans: they don't get to know which shell it is. */
+  blind?: boolean;
   /** The ball is a Ghost (slips through the cat flap). */
   ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
@@ -184,6 +189,7 @@ export function simulate(
     const placeKin = (t: number, teleport: boolean) => {
       for (const { k, body } of kb) {
         const pose = k.track.pose(k.t0 + lead + t);
+        if (pose.solid !== undefined) for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(pose.solid);
         if (pose.p) {
           if (teleport) body.setTranslation(pose.p, false);
           else body.setNextKinematicTranslation(pose.p);
@@ -246,7 +252,7 @@ export function simulate(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
@@ -275,7 +281,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, onWall: extras.crossed ? onWall : undefined },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, blind: extras.blind, onWall: extras.crossed ? onWall : undefined },
         PHYSICS_STEP,
       );
       if (extras.crossed) {
@@ -309,9 +315,9 @@ export function simulate(
         rest = 0;
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
-      // Carried off by something in the mansion.
-      if (isCarried(ev)) {
-        const s = hauntScript(hole, ev, pos, extras.radius);
+      // Carried off by something in the mansion, or on the island.
+      if (isCarried(ev) || isIslandCarried(ev)) {
+        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : islandScript(hole, ev, pos, extras.radius);
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
         if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };
@@ -547,6 +553,16 @@ export class ShotPlanner {
       this.robust.push(entry);
       for (let i = 0; i < 12; i++) this.robustQueue.push({ of: entry, shot: this.jitter(r) });
     }
+  }
+
+  /**
+   * On a hole with a ride-on cart: nothing gets us much closer from here, so
+   * it's better to wait for the cart to come round than to nudge the ball along.
+   */
+  get worthWaiting() {
+    if (!this.hole.pieces.some((p) => p.kind === "ridecart")) return false;
+    const best = this.best();
+    return !best || best.cost > strokesLeft(this.startCost) - 0.5;
   }
 
   /** The best putt found so far, struck perfectly (for the shot audit). */

@@ -14,6 +14,7 @@ import {
   TrimeshCollider,
   useBeforePhysicsStep,
   type RapierRigidBody,
+  type RapierCollider,
 } from "@react-three/rapier";
 import type {
   HoleDef,
@@ -28,6 +29,7 @@ import type {
   Vec2,
 } from "./holes/types";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
+import { beachTexture, deckTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -96,7 +98,7 @@ function behindWalls(m: THREE.Material) {
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -417,6 +419,12 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
     else if (surface === "drive") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(driveTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "beach") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(beachTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "wetsand") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(wetSandTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "trail") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(trailTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "mud") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mudTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "riverbed") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(riverbedTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "deck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(deckTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
@@ -969,16 +977,22 @@ export function Door({ piece }: { piece: DoorPiece }) {
   };
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(), []);
+  const iron = piece.style === "iron";
+  // An iron gate folds back flat against the kerb. Nearly there, it stops being
+  // solid, so it can't pin a ball or leave one shut in behind it.
+  const solidAt = (t: number) => Math.abs(angleAt(t) / piece.swing) < 0.7;
+  const leaf = useRef<RapierCollider>(null);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
     time.current += PHYSICS_STEP;
+    if (iron && leaf.current && leaf.current.isEnabled() !== solidAt(time.current)) leaf.current.setEnabled(solidAt(time.current));
     e.set(0, yaw0 + angleAt(time.current), 0);
     q.setFromEuler(e);
     body.current.setNextKinematicRotation(q);
   });
   useKinematicTrack(body, time, (t) => {
     const r = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw0 + angleAt(t), 0));
-    return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
+    return { q: { x: r.x, y: r.y, z: r.z, w: r.w }, solid: iron ? solidAt(t) : undefined };
   });
   const vault = piece.style === "vault";
   // Vault doors have a signal lamp on top of the hinge post: green while the
@@ -1006,7 +1020,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
       </group>
     )}
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.hinge} rotation={[0, yaw0, 0]} {...BUMPER}>
-      <CuboidCollider args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
+      <CuboidCollider ref={leaf} args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
       {vault ? (
         <group position={[0, h / 2, piece.length / 2]}>
           <mesh material={toon("#8a8f99")} castShadow>
@@ -1022,7 +1036,9 @@ export function Door({ piece }: { piece: DoorPiece }) {
           ))}
         </group>
       ) : piece.style === "iron" ? (
-        <IronGate h={h} length={piece.length} />
+        <group userData={{ noFade: true, noCam: true }}>
+          <IronGate h={h} length={piece.length} />
+        </group>
       ) : piece.style === "ranch" ? (
         <RanchGate h={h} length={piece.length} />
       ) : (

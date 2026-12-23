@@ -73,7 +73,7 @@ export type CornerLook = "bed" | "urn" | "toys" | "bones" | "rock" | "lab" | "tr
 /** Something that stands on a hole but only needs drawing (hidden walls or posts make it solid). */
 export interface HauntPropPiece {
   kind: "hauntprop";
-  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse" | "nook" | "corner";
+  item: "angel" | "tomb" | "headstone" | "scraper" | "graverail" | "lampstand" | "candlestick" | "piano" | "tablecloth" | "fireguard" | "globe" | "bust" | "dollshouse" | "nook" | "corner" | "yard";
   look?: CornerLook;
   at: Vec3;
   rotation?: number;

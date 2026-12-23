@@ -48,7 +48,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **HOLD to putt** (right-hand side): press and hold the button — the power meter climbs to full and falls back again — and let go to putt at the power shown. To cancel, slide your finger off the button and let go, or press Esc.
 - **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
 - **Keyboard:** ← → (or A D) turn the shot, slowly at first and with Shift held; ↑ ↓ tilt the view; hold Space to putt (Esc cancels), and Space again to jump with a Spring armed. 1 and 2 use power-ups, O is the overview, C the scorecard, Enter the next hole.
-- **Background sound** changes with the place: desert wind with birds in the morning and crickets at sunset, the mine, the pub's chatter, fire and glasses, the cellar, the beer garden. The Haunted Mansion has a creeping tune of its own, played differently in every room, and things that go bump over it: cackles, ghosts, creaking boards, footsteps upstairs, thunder (`haunted/score.ts`). All synthesised (`ambience.ts`); it can be turned off on its own in the ☰ menu, and stops when the page is hidden.
+- **Background sound** changes with the place: desert wind with birds in the morning and crickets at sunset, the mine, the pub's fire, with pints being pulled, pool shots, darts and a quiet murmur (`pub/sounds.ts`), the cellar, the beer garden. The Haunted Mansion has a creeping tune of its own, played differently in every room, and things that go bump over it: cackles, ghosts, creaking boards, footsteps upstairs, thunder (`haunted/score.ts`). All synthesised (`ambience.ts`); it can be turned off on its own in the ☰ menu, and stops when the page is hidden.
 - **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
 - **Following the ball:** once a putt has been rolling a moment, the camera swings slowly round behind the way the ball is going, looks ahead of it and pulls back as it speeds up; near the cup it frames the ball and the cup together, looking along the line between them. Turning the view yourself while it rolls takes over.
 - **Special shots:** a jump or a launch (a kicker, a jump pad, the giant gun, a powder keg, a horse's kick) is watched side-on; a ride (a minecart, the barmaid's tray, the yard of ale) from high up behind; and a ball heading into the cup at speed in slow motion, from down low beside the cup, with a *Lipped out!* if it rolls over the edge and out. Slow motion slows the physics (and the obstacles with it), not the camera or the replay.
@@ -72,7 +72,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable; Space Station is planned.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable, and so are the first three holes of Mulligan's Island.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -140,12 +140,12 @@ The Crooked Pheasant, from the front door at lunchtime to last orders: the front
 
 ## The Haunted Mansion
 
-One real place, Hollowmere, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.
+One real place, Bogey Manor, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.
 
 | # | Hole | Par | What's there |
 |---|---|---|---|
 | 1 | The Gates | 2 | Past the stone angel and two pairs of iron gates. Bank off the kerb and stop on Mr Bones's slab, and he'll climb out and whack it to the cup |
-| 2 | Grave Mistake | 3 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
+| 2 | Grave Mistake | 2 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
 | 3 | The Knocker | 3 | Up the porch steps, in at the coal hatch and round into the hall. Hit the sleeping knocker and he spits you back to the tee; bank off the boot scraper to ring the doorbell and he coughs the ball into the cup |
 | 4 | Suits of Armour | 3 | Half past nine, in the great hall. The red carpet runs straight to the cup, over two trapdoors. Clang the ball off three shields in a zigzag past two swinging axes, and the third knight bats it in |
 | 5 | Dinner Is Served | 3 | Pick up the Spring on the way up on to the long table, thread the floating plates and candlesticks, and jump at the very end: over the hound, into the butler's silver dish. Drop short and the hound takes the ball back to the tee. Or go round the side, minding the chairs |
@@ -165,10 +165,28 @@ One real place, Hollowmere, with every outdoor hole where it truly stands in the
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 
+## Mulligan's Island
+
+The fourth course, half built (the front nine so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+
+1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
+2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
+3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
+4. **Pelican Pier:** down a jetty and back. Out through a gap in the rail there's a plank to a fish crate, and a pelican who dives into it every few seconds: be in it when she does and she'll carry the ball to the cup. A second or so early and the crate's tipped into the sea.
+5. **X Marks the Spot:** across the diggings and round to the cup. The map joins up landmarks in pairs, a different set each round: stop where the two lines would cross and the ball drops into the treasure cave.
+6. **All Hands:** along the deck of a galleon that rolls, and balls roll with it. Past the cargo and the open hold; a long putt at the right moment bends round the lot. (The deck stays flat: it's the rest of the world that tilts, `island/Heel.tsx`.)
+7. **Monkey Business:** up to the treehouse by the ramps, or knock the leaning palm and be on the low end of the see-saw when its coconut lands on the other. First putt only.
+8. **Let Sleeping Snakes Lie:** through the bamboo, or off the mossy log and into the python's mouth while he's yawning. Touch any bamboo on the way and he won't open it.
+9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
+
+- **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), and a python and a crocodile who can be set on whoever's next (8 and 9). See `island/mess.ts`.
+- **Clockwork:** the waves, the shells, the pelican, the ship and the python run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, or where the treasure is.
+- **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
+
 ## Checks
 
 - `npm run typecheck`
-- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west` or `-- haunted` for one course): seams between surfaces, and where a ball may be played from.
+- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.

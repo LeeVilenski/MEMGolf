@@ -14,6 +14,7 @@ export type Sfx =
   | "stone"
   | "glass"
   | "metal"
+  | "bat"
   | "cushion"
   | "soft"
   | "knock"
@@ -205,6 +206,13 @@ export function play(s: Sfx, k = 1, note = 220) {
       tone("sine", 2350 * vary, 2340 * vary, t, 0.45, 0.07 + 0.16 * k, 0.001);
       tone("sine", 3920 * vary, 3900 * vary, t, 0.28, 0.04 + 0.1 * k, 0.001);
       tone("sine", 6150 * vary, 6120 * vary, t, 0.14, 0.02 + 0.06 * k, 0.001);
+      break;
+    case "bat":
+      // A shovel, flat on: the crack, the clang, and the weight of it.
+      noise(t, 0.05, 0.55 * k, "bandpass", 3000, 1500, 1.2, 0.001);
+      tone("triangle", 1240, 1225, t, 0.5, 0.2 * k, 0.001);
+      tone("sine", 1970, 1945, t, 0.34, 0.12 * k, 0.001);
+      tone("sine", 210, 90, t, 0.14, 0.45 * k, 0.001);
       break;
     case "metal":
       // A lower, longer ping off brass or steel.

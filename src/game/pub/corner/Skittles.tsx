@@ -121,7 +121,7 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
     }
     if (fallen > hits.current) {
       play("wood", 0.5 + 0.1 * (fallen - hits.current));
-      if (fallen >= piece.spots.length && hits.current < piece.spots.length) useGame.getState().showToast("🎳 A floorer! All nine down");
+      if (fallen >= piece.spots.length && hits.current < piece.spots.length) useGame.getState().showToast("A floorer! All nine down");
       hits.current = fallen;
     }
   });

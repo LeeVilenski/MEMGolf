@@ -403,7 +403,7 @@ export default function CameraRig() {
         g.setSlowMo(false);
         // Over the hole and well out again: a lip-out. (One still hanging on the edge is on its way in.)
         if (!holed && cupD > CUP_RADIUS + BALL_RADIUS * 1.2) {
-          g.showToast(sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 ? "😱 Lipped out!" : "😮 So close!", "event");
+          g.showToast(sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 ? "Lipped out!" : "So close!", "event");
           play("gasp");
         }
       }

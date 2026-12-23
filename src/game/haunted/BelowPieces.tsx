@@ -328,7 +328,7 @@ export function Coffin({ piece }: { piece: CoffinPiece }) {
 
 // ------------------------------------------------------------------ the sliding lids
 
-const TOASTS = "⚰️ The lids are sliding!";
+const TOASTS = "The lids are sliding!";
 export function Lids({ piece }: { piece: LidsPiece }) {
   const showcase = useContext(ShowcaseContext);
   useChimes(piece.strike, TOASTS, showcase);

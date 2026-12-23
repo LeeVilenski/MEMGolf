@@ -356,7 +356,7 @@ export function DartThrow({ piece }: { piece: DartThrowPiece }) {
           }
         }
       }, 280);
-      if (next.current === 1) useGame.getState().showToast("🎯 The darts team throws again...");
+      if (next.current === 1) useGame.getState().showToast("The darts team throws again...");
     }
   });
 

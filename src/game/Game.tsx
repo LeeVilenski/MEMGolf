@@ -39,6 +39,10 @@ import Hidden from "./haunted/Hidden";
 import { dawn } from "./haunted/fx";
 import High from "./haunted/High";
 import { hauntLook } from "./haunted/look";
+import { Heel } from "./island/Heel";
+import Island from "./island/Island";
+import { islandLive } from "./island/fx";
+import { islandLook } from "./island/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
 
@@ -185,12 +189,15 @@ export default function Game() {
   const course = useGame((s) => s.course);
   const around = useMemo(() => (course[holeIndex]?.id === hole.id ? neighbourLayout(course, holeIndex) : []), [course, holeIndex, hole]);
   const mine = hole.setting === "mine";
+  // (Aboard ship it's everything else that rolls.)
+  const afloat = hole.pieces.some((p) => p.kind === "shipdeck");
 
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted" ? hauntLook(hole) : null;
-  const sky: SkyLook = haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
+  const island = hole.course === "island" ? islandLook(hole) : null;
+  const sky: SkyLook = island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
   useEffect(() => setPlace(sceneFor(hole)), [hole]);
@@ -203,7 +210,7 @@ export default function Game() {
       useGame.getState().startGame(link.players);
       if (link.hole) useGame.getState().goToHole(link.hole - 1);
     }
-    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
+    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive };
   }, []);
 
   return (
@@ -222,18 +229,27 @@ export default function Game() {
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
         <fog attach="fog" args={[sky.fog, 70, 220]} />
         <SceneFog colour={sky.fog} indoor={pub} near={haunted?.fogNear} far={haunted?.fogFar} sunrise={haunted?.dawn?.fog} />
-        {!mine && !pub && !haunted && <SkyDome top={sky.top} horizon={sky.horizon} />}
+        {!mine && !pub && !haunted && (
+          <Heel on={afloat}>
+            <SkyDome top={sky.top} horizon={sky.horizon} />
+          </Heel>
+        )}
         {!mine && !pub && !haunted && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
         {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number < 10 && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 12 && hole.number < 16 && <Hidden key={`hidden-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 15 && <High key={`high-${hole.id}`} hole={hole} />}
+        {island && (
+          <Heel on={afloat}>
+            <Island hole={hole} look={island} />
+          </Heel>
+        )}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
-          key={mine ? "mine" : haunted ? `sun-${hole.id}` : sky.time}
+          key={mine ? "mine" : haunted || island ? `sun-${hole.id}` : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
         />
         <SunLight dim={mine} look={sky} />
@@ -251,7 +267,9 @@ export default function Game() {
             <CpuController />
             <PowerFx />
           </Physics>
-          <NeighbourHoles key={hole.id} around={around} />
+          <Heel key={`heel-${hole.id}`} on={afloat}>
+            <NeighbourHoles key={hole.id} around={around} />
+          </Heel>
         </Suspense>
 
         <Golfer look={look} />

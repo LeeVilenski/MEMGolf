@@ -53,10 +53,16 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const box = fullBox(here);
   if (!Number.isFinite(box.x1)) return [];
   const out: Neighbour[] = [];
-  // The mansion's grounds are one place, and every hole in them is already drawn where it really is.
-  if (here.course === "haunted") {
+  // The mansion's grounds are one place (and so is the island), and every hole in them is already drawn where it really is.
+  if (here.course === "haunted" || here.course === "island") {
+    // (The island's big: only what's near enough to make out, and the ship and the jetty, which you can see for miles.)
+    const near = (h: HoleDef) => {
+      if (h.course !== "island" || h.number === 4 || h.number === 6) return true;
+      const b = fullBox(h);
+      return Math.hypot(Math.max(0, b.x1 - box.x2, box.x1 - b.x2), Math.max(0, b.z1 - box.z2, box.z1 - b.z2)) < 30;
+    };
     return course
-      .filter((h, i) => i !== index && showable(h))
+      .filter((h, i) => i !== index && showable(h) && near(h))
       .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }));
   }
   const place = (hole: HoleDef, ox: number, oz: number) => {

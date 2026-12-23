@@ -144,8 +144,8 @@ export function saveBest(course: string, total: number, diff: number): boolean {
   }
 }
 
-export function medalFor(diff: number): { icon: string; name: string } {
-  if (diff <= -6) return { icon: "🥇", name: "Gold" };
-  if (diff <= 0) return { icon: "🥈", name: "Silver" };
-  return { icon: "🥉", name: "Bronze" };
+export function medalFor(diff: number): { name: string } {
+  if (diff <= -6) return { name: "Gold" };
+  if (diff <= 0) return { name: "Silver" };
+  return { name: "Bronze" };
 }

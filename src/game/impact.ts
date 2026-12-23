@@ -25,6 +25,7 @@ const WALLS: Record<WallStyle, Sfx> = {
   graveyard: "stone",
   ebony: "wood",
   shield: "metal",
+  driftwood: "wood",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;
@@ -88,7 +89,7 @@ function hitOn(q: Piece, hole: HoleDef, p: P3): [number, Sfx] | null {
       if (!level(Math.min(y, y2), Math.abs(y2 - y) + (q.height ?? 0.45))) return null;
       // (The dartboard's wires are fences of hidden walls no higher than this.)
       const wire = q.hidden && (q.height ?? 0.45) <= 0.12 && hole.pieces.some((b) => b.kind === "dartboard");
-      return [toLine(p, q.from[0], q.from[1], q.to[0], q.to[1]) - (q.thickness ?? 0.34) / 2, wire ? "metal" : WALLS[q.style ?? hole.wallStyle ?? "sandstone"]];
+      return [toLine(p, q.from[0], q.from[1], q.to[0], q.to[1]) - (q.thickness ?? 0.34) / 2, wire ? "metal" : hole.course === "island" && q.style === "shield" ? "wood" : WALLS[q.style ?? hole.wallStyle ?? "sandstone"]];
     }
     case "post":
       return level(q.at[1], q.height) ? [round(q.at, q.radius), POSTS[q.style ?? "cactus"]] : null;

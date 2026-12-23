@@ -35,12 +35,12 @@ export const countStars = (records: HoleRecords, holes: HoleDef[]) =>
   holes.reduce((n, h) => n + holeStars(records[h.id], h).filter(Boolean).length, 0);
 
 /** Earned with `stars`, or by acing every hole of a course (`aces`; stars is then 0). */
-export type Reward = { name: string; icon: string; stars: number; aces?: Theme } & ({ ball: BallDesign } | { outfit: OutfitId });
+export type Reward = { name: string; stars: number; aces?: Theme } & ({ ball: BallDesign } | { outfit: OutfitId });
 
 /** For a full set of aces: every hole of a course in one, on your own two feet (no Magnet). */
 export const ACE_REWARDS: Reward[] = [
-  { ball: "poncho", name: "Poncho", icon: "🌵", stars: 0, aces: "wild-west" },
-  { ball: "pint", name: "Pint", icon: "🍺", stars: 0, aces: "pub" },
+  { ball: "poncho", name: "Poncho", stars: 0, aces: "wild-west" },
+  { ball: "pint", name: "Pint", stars: 0, aces: "pub" },
 ];
 
 /** Aced it fair and square at least once. */
@@ -51,16 +51,16 @@ export const earned = (r: Reward, stars: number, acedAll: (course: Theme) => boo
 
 /** In the order they're earned; both courses together have 108 stars. */
 export const REWARDS: Reward[] = [
-  { ball: "stripe", name: "Stripe", icon: "🎯", stars: 3 },
-  { outfit: "hawaiian", name: "Hawaiian", icon: "🌺", stars: 8 },
-  { ball: "beach", name: "Beach ball", icon: "🏖️", stars: 15 },
-  { outfit: "cowboy", name: "Cowboy", icon: "🤠", stars: 24 },
-  { ball: "eight", name: "Eight ball", icon: "🎱", stars: 34 },
-  { outfit: "landlord", name: "Landlord", icon: "🍺", stars: 46 },
-  { ball: "marble", name: "Marble", icon: "🌀", stars: 58 },
-  { outfit: "sheriff", name: "Sheriff", icon: "⭐", stars: 72 },
-  { ball: "gold", name: "Gold", icon: "🥇", stars: 86 },
-  { outfit: "champion", name: "Champion", icon: "👑", stars: 100 },
+  { ball: "stripe", name: "Stripe", stars: 3 },
+  { outfit: "hawaiian", name: "Hawaiian", stars: 8 },
+  { ball: "beach", name: "Beach ball", stars: 15 },
+  { outfit: "cowboy", name: "Cowboy", stars: 24 },
+  { ball: "eight", name: "Eight ball", stars: 34 },
+  { outfit: "landlord", name: "Landlord", stars: 46 },
+  { ball: "marble", name: "Marble", stars: 58 },
+  { outfit: "sheriff", name: "Sheriff", stars: 72 },
+  { ball: "gold", name: "Gold", stars: 86 },
+  { outfit: "champion", name: "Champion", stars: 100 },
 ];
 
 export const rewardKind = (r: Reward) => ("ball" in r ? "ball" : "outfit");

@@ -36,8 +36,8 @@ const gatePair = (a: Vec2, b: Vec2, period: number, phase: number): Piece[] => {
   const l = Math.hypot(dx, dz);
   const leaf = l / 2 - 0.05;
   return [
-    door([a[0], 0, a[1]], leaf, [dx / l, dz / l], 1.45, period, { phase, style: "iron", height: 1.15 }),
-    door([b[0], 0, b[1]], leaf, [-dx / l, -dz / l], -1.45, period, { phase, style: "iron", height: 1.15 }),
+    door([a[0], 0, a[1]], leaf, [dx / l, dz / l], Math.PI / 2, period, { phase, style: "iron", height: 1.15 }),
+    door([b[0], 0, b[1]], leaf, [-dx / l, -dz / l], -Math.PI / 2, period, { phase, style: "iron", height: 1.15 }),
   ];
 };
 
@@ -97,7 +97,7 @@ const graveMistake: HoleDef = {
   course: "haunted",
   number: 2,
   name: "Grave Mistake",
-  par: 3,
+  par: 2,
   tee: [30, 0, -1.5],
   cup: [18, 0, -14],
   teeAim: [25.5, 0, -10],
@@ -128,7 +128,8 @@ const graveMistake: HoleDef = {
     { kind: "hauntprop", item: "graverail", at: [NAMED[0], 0, NAMED[1]], rotation: LIE },
     // The family tomb, square across the straight line to the cup.
     ...[-0.25, 0.25].map((o): Piece => hiddenWall([19.1 - o * 0.72, -10.5 - o * 0.69], [21.1 - o * 0.72, -12.6 - o * 0.69], 1, 0.55)),
-    { kind: "hauntprop", item: "tomb", at: [20.1, 0, -11.55], rotation: 0.81, text: "HOLLOWMERE" },
+    { kind: "hauntprop", item: "tomb", at: [20.1, 0, -11.55], rotation: 0.81, text: "THE BOGEYS" },
+    { kind: "hauntprop", item: "yard", at: [0, 0, 0] },
   ],
 };
 

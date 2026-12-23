@@ -17,11 +17,12 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { Corner } from "./Banks";
 import { hauntFx, houseFront, sinceHaunt } from "./fx";
-import { DIG, FACE, HANDS, batSpot, mouthOf } from "./rules";
+import { DIG, FACE, HANDS, batSpot, batter, mouthOf } from "./rules";
 import { flight, slideAt, stepAt } from "./stairs";
 import { ebonyTexture, epitaphTexture, graveyardTexture, hallTexture, windowTexture, tiled } from "./textures";
 import { Bone, Skeleton } from "./Skeleton";
-import { Halo, shining } from "./Glow";
+import { Flames, Halo, shining } from "./Glow";
+import { Crow } from "./Estate";
 import { Spear, IRON } from "./IronGate";
 import { Blocks, Bookcase, Bookdoor, Goldbook, JackBox, NightProp, Passage, Portrait, Train } from "./NightPieces";
 import { Coffin, CrashPiano, Ferry, Lids, Newel } from "./BelowPieces";
@@ -77,7 +78,10 @@ function Slab({ piece }: { piece: SlabPiece }) {
     return [edge, edge, top, edge, edge, edge];
   }, []);
   const hit = DIG.lid + DIG.lift;
-  const bat = batSpot(piece);
+  const cup = useGame((g) => g.hole.cup);
+  const stance = batter(piece, cup);
+  const bat = batSpot(piece, cup);
+  const flash = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (showcase || !lid.current || !man.current) return;
     const t = sinceHaunt("dug", gameRefs.physTime);
@@ -88,15 +92,24 @@ function Slab({ piece }: { piece: SlabPiece }) {
     lid.current.position.x = away * -1.35;
     lid.current.rotation.z = rattle * 1.2 + away * 0.12;
     lid.current.position.y = Math.abs(rattle) + away * 0.14;
-    const up = ramp(t, DIG.lid * 0.7, hit - 0.3) * (1 - ramp(t, hit + 1.9, hit + 2.7));
+    const up = ramp(t, DIG.lid * 0.7, DIG.lid + 0.45) * (1 - ramp(t, hit + 1.9, hit + 2.7));
     man.current.visible = up > 0.01;
     man.current.position.y = -1.9 + up * 1.85;
     if (arms.current) {
-      // Wind up, whack, follow through; then lean on it, pleased.
-      const wind = ramp(t, DIG.lid + 0.3, hit - 0.12);
-      const swing = ramp(t, hit - 0.12, hit + 0.1);
-      const rest = ramp(t, hit + 0.7, hit + 1.1);
-      arms.current.rotation.set(-0.5 * wind + 0.35 * swing, -1.7 * wind + 3.1 * swing - 1.4 * rest, 0);
+      // Wind up over his shoulder, right round through the ball (it's dead in front of
+      // him, blade square, as it lands), and up over the other one. Then lean on it, pleased.
+      const wind = ramp(t, DIG.lid + 0.3, hit - 0.35);
+      const swing = ramp(t, hit - 0.19, hit + 0.19);
+      const rest = ramp(t, hit + 0.9, hit + 1.4);
+      const round = (-2.2 * wind + (2.2 * wind + 2.2) * swing) * (1 - rest);
+      const lift = (0.75 * wind * (1 - Math.sin(Math.min(1, swing) * Math.PI)) + (1 - wind) * -0.9) * (1 - rest) - 0.9 * rest;
+      arms.current.rotation.set(-lift, round * 0.7, 0, "YXZ");
+      man.current.rotation.set(0, stance.yaw + round * 0.3, 0);
+    }
+    if (flash.current) {
+      const f = (t - hit) / 0.16;
+      flash.current.visible = f >= 0 && f < 1;
+      flash.current.scale.setScalar(0.5 + f * 1.1);
     }
     if (head.current) {
       head.current.rotation.y = -0.3 * ramp(t, hit, hit + 0.3) + Math.sin(t * 6) * 0.08;
@@ -112,8 +125,16 @@ function Slab({ piece }: { piece: SlabPiece }) {
           <boxGeometry args={[w, 0.09, l]} />
         </mesh>
       </group>
-      <group ref={man} visible={false} position={[bat[0] - piece.at[0] - 0.15, -1.9, bat[2] - piece.at[2] - 0.6]}>
+      <group ref={man} visible={false} position={[stance.x - piece.at[0], -1.9, stance.z - piece.at[2]]}>
         <Skeleton arms={arms} head={head} jaw={jaw} />
+      </group>
+      {/* Crack! */}
+      <group ref={flash} visible={false} position={[bat[0] - piece.at[0], bat[1] - piece.at[1], bat[2] - piece.at[2]]} rotation={[0, stance.yaw, 0]}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <mesh key={i} position={[Math.cos((i * Math.PI) / 4) * 0.3, Math.sin((i * Math.PI) / 4) * 0.3, 0.1]} rotation={[0, 0, (i * Math.PI) / 4 - Math.PI / 2]} material={shining(i % 2 ? "#ffd23a" : "#fff6d0")}>
+            <coneGeometry args={[0.05, i % 2 ? 0.22 : 0.36, 4]} />
+          </mesh>
+        ))}
       </group>
     </group>
   );
@@ -471,6 +492,54 @@ function BootScraper() {
   );
 }
 
+/** What's blown into the churchyard, and who's come to look: leaves (flat enough to putt over), candles on the tomb, and a crow. */
+function Yard() {
+  const hole = useGame((g) => g.hole);
+  const leaves = useMemo(() => {
+    const leaf = new THREE.Shape();
+    leaf.moveTo(0, -0.09);
+    leaf.quadraticCurveTo(0.075, -0.01, 0, 0.1);
+    leaf.quadraticCurveTo(-0.075, -0.01, 0, -0.09);
+    const flat = new THREE.ShapeGeometry(leaf, 4).rotateX(-Math.PI / 2);
+    let s = 41;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const open = hole.pieces.filter((p) => p.kind === "grave").map((p) => [p.at[0], p.at[2]]);
+    const spots: [number, number, number, number, number][] = [];
+    // Blown up against the kerbs, mostly.
+    for (let n = 0; n < 900 && spots.length < 90; n++) {
+      const x = 15.9 + r() * 16.2;
+      const z = -16.6 + r() * 16.7;
+      // (The south-west side runs slantwise, from [27.5, 0.5] to [15.5, -10.5].)
+      const slant = ((x - 15.5) * 11 - (z + 10.5) * 12) / 16.3;
+      const edge = Math.min(32.5 - x, x - 15.5, z + 17, 0.5 - z, slant) - 0.35;
+      if (edge < 0 || r() > Math.exp(-edge * 0.8) + 0.12) continue;
+      if (open.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < 2)) continue;
+      spots.push([x, z, r() * 6.3, 0.8 + r() * 0.7, Math.floor(r() * 4)]);
+    }
+    return { flat, spots };
+  }, [hole]);
+  return (
+    <>
+      <Static>
+        {leaves.spots.map(([x, z, a, k, c], i) => (
+          <mesh key={i} geometry={leaves.flat} position={[x, 0.008 + (i % 5) * 0.0012, z]} rotation={[0, a, 0]} scale={k} material={toon(["#c8662c", "#a8482a", "#d79a3a", "#7d3f2c"][c])} receiveShadow />
+        ))}
+        {CANDLES.map(([x, z, h]) => (
+          <mesh key={x} position={[x, 1.04 + h / 2, z]} material={toon("#f3ead2")} castShadow>
+            <cylinderGeometry args={[0.05, 0.06, h, 8]} />
+          </mesh>
+        ))}
+      </Static>
+      <Flames at={CANDLES.map(([x, z, h]) => [x, 1.12 + h, z])} size={0.15} />
+      <Halo at={[20.6, 1.5, -11.9]} size={3} strength={0.5} />
+      <Crow at={[THROWN[0], 1.3, THROWN[1]]} />
+    </>
+  );
+}
+const CANDLES = [[20.45, -12.05, 0.2], [20.72, -12.15, 0.3], [20.6, -11.8, 0.14]] as const;
+/** On top of Old Mr Crisp's stone. */
+const THROWN = [21.5 - Math.sin(0.47) * 1.95, -7.75 - Math.cos(0.47) * 1.95] as const;
+
 function HauntProp({ piece }: { piece: HauntPropPiece }) {
   let what: React.ReactNode = null;
   if (piece.item === "angel") what = <Angel scale={piece.scale} />;
@@ -479,6 +548,7 @@ function HauntProp({ piece }: { piece: HauntPropPiece }) {
   else if (piece.item === "graverail") what = <GraveRail />;
   else if (piece.item === "scraper") what = <BootScraper />;
   else if (piece.item === "globe" || piece.item === "bust" || piece.item === "dollshouse" || piece.item === "nook") what = <NightProp item={piece.item} size={piece.size} />;
+  else if (piece.item === "yard") what = <Yard />;
   else if (piece.item === "corner") what = <Corner size={piece.size ?? 3} look={piece.look ?? "urn"} />;
   else what = <RoomProp item={piece.item} />;
   return (

@@ -41,6 +41,9 @@ jobs:
           - { name: shots haunted front, audit: shots, holes: "haunted:1,haunted:2,haunted:3,haunted:4,haunted:5,haunted:6,haunted:7,haunted:8,haunted:9" }
           - { name: shots haunted back, audit: shots, holes: "haunted:10,haunted:11,haunted:12,haunted:13,haunted:14" }
           - { name: shots haunted top, audit: shots, holes: "haunted:15,haunted:16,haunted:17,haunted:18" }
+          # (Add each new island hole here as it's built.)
+          - { name: stress island, audit: stress, holes: "island:1,island:2,island:3,island:4,island:5,island:6,island:7,island:8,island:9" }
+          - { name: shots island, audit: shots, holes: "island:1,island:2,island:3,island:4,island:5,island:6,island:7,island:8,island:9" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
