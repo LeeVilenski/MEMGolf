@@ -69,6 +69,17 @@ function strokesLeft(d: number) {
   return 1.45 + d / 9;
 }
 
+/** Angles further than this off both the way round and the cup look like a putt the wrong way (radians). */
+const WRONG_WAY = Math.PI / 3;
+/** Practice mis-hits for each putt on the shortlist. */
+const SAMPLES = 12;
+/** How much worse (in strokes) a putt the weaker CPUs will settle for. */
+const LESSER = 0.4;
+/** The longest shortlist (three daring, three safe). */
+const SHORTLIST = 6;
+/** About how many practice putts a whole plan takes (what a CPU would like time for). */
+export const PLAN_SIMS = 215;
+
 const MAX_SIM_TIME = 8;
 /** (A long putt on a rolling deck, or down a river.) */
 const MAX_AFLOAT_TIME = 12;
@@ -114,8 +125,6 @@ export interface SimExtras {
   dog?: ChaserState;
   /** The same, coming back west past this x (having been east of it). */
   jumpX?: number;
-  /** Testing aid: how many times it bounced off a wall or anything else (what spoils a "no walls" challenge). */
-  walls?: number;
 }
 
 /** The ball went into one side of something solid and came out of the other: it should have bounced off. */
@@ -180,6 +189,22 @@ export function simulate(
   kin: KinSnap[],
   lead: number,
   extras: SimExtras,
+): { outcome: Result["outcome"]; end: [number, number, number]; crate: boolean; walls: number } {
+  const count = { walls: 0 };
+  return { ...play(rapier, snapshot, handle, hole, c, cupPull, kin, lead, extras, count), walls: count.walls };
+}
+
+function play(
+  rapier: RapierNS,
+  snapshot: Uint8Array,
+  handle: number,
+  hole: HoleDef,
+  c: Candidate,
+  cupPull: number,
+  kin: KinSnap[],
+  lead: number,
+  extras: SimExtras,
+  count: { walls: number },
 ): { outcome: Result["outcome"]; end: [number, number, number]; crate: boolean } {
   const w = rapier.World.restoreSnapshot(snapshot);
   try {
@@ -246,7 +271,7 @@ export function simulate(
     const st = newRuleState();
     const watch = extras.crossed ? crossingWatch(w, b, extras.crossed) : null;
     const onWall = (speed: number) => {
-      if (speed >= WALL_TOUCH) extras.walls = (extras.walls ?? 0) + 1;
+      if (speed >= WALL_TOUCH) count.walls++;
     };
     const nearObstacle = (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(w as never, p, r, b);
     const ahead: RuleCtx["obstacleAhead"] = extras.ghost ? undefined : (p, dir, reach) => obstacleAhead(w as never, p, dir, reach, b);
@@ -283,7 +308,7 @@ export function simulate(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, blind: extras.blind, onWall: extras.crossed ? onWall : undefined },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, gravesShut: extras.gravesShut, blind: extras.blind, onWall },
         PHYSICS_STEP,
       );
       if (extras.crossed) {
@@ -421,6 +446,10 @@ export class ShotPlanner {
   private robust: { result: Result; samples: number[] }[] = [];
   private robustQueue: { of: { samples: number[] }; shot: Candidate }[] = [];
   private startCost: number;
+  /** Which way (radians) a person might look at putting from here: along the way round, and at the cup. */
+  private lines: number[] = [];
+  /** Practice putts played so far. */
+  played = 0;
   private snapshot: Uint8Array;
 
   constructor(
@@ -445,20 +474,42 @@ export class ShotPlanner {
       const l = Math.hypot(dx, dz) || 1;
       this.queue.push({ dx: dx / l, dz: dz / l, power: Math.min(this.maxPower, power) });
     };
+    // (In order of promise: there may not be time for them all.)
     // Along the walkable route...
     const ahead = nav.lookAhead(from[0], from[2], 14);
+    if (ahead) this.lines.push(Math.atan2(ahead[0] - from[0], ahead[2] - from[2]));
+    this.lines.push(Math.atan2(hole.cup[0] - from[0], hole.cup[2] - from[2]));
     if (ahead) for (let p = 0.14; p <= 1.001; p += 0.06) add(ahead[0] - from[0], ahead[2] - from[2], p);
     // ...straight at the cup (shortcuts!)...
     for (let p = 0.15; p <= 1.001; p += 0.12) add(hole.cup[0] - from[0], hole.cup[2] - from[2], p);
-    // ...and a coarse sweep of everything else (bank shots).
-    for (let a = 0; a < 24; a++) {
-      const ang = (a / 24) * Math.PI * 2;
-      for (const p of [0.3, 0.5, 0.7, 0.9]) add(Math.sin(ang), Math.cos(ang), p);
-    }
+    // ...either side of the way round...
+    for (const da of [-0.13, 0.13, -0.28, 0.28, -0.5, 0.5])
+      for (const p of [0.9, 0.7, 0.5, 0.35]) add(Math.sin(this.lines[0] + da), Math.cos(this.lines[0] + da), p);
+    // ...and a coarse sweep of everything else (bank shots), all the way round at each power in turn.
+    for (const p of [0.9, 0.7, 0.5, 0.3]) for (let a = 0; a < 24; a++) add(Math.sin((a / 24) * Math.PI * 2), Math.cos((a / 24) * Math.PI * 2), p);
   }
 
-  /** Expected strokes still to play after this putt (lower is better). */
-  private cost(outcome: Result["outcome"], end: [number, number, number], crate = false) {
+  /** Expected strokes still to play after this putt (lower is better), and a little for how it looks. */
+  private cost(c: Candidate, r: { outcome: Result["outcome"]; end: [number, number, number]; crate: boolean; walls: number }) {
+    return this.finish(r.outcome, r.end, r.crate) + this.oddness(c, r.walls);
+  }
+
+  /**
+   * How odd a putt looks, in strokes. Judged only on where the ball ends up, a
+   * full-blooded one off the wall behind that rattles round to the green is as
+   * good as a straight one: nobody would play it, unless it's much the best.
+   */
+  private oddness(c: Candidate, walls: number) {
+    // One bank is a nice shot; more than that is a fluke.
+    const bounces = walls <= 1 ? walls * 0.03 : Math.min(0.6, 0.03 + (walls - 1) * 0.12);
+    const ang = Math.atan2(c.dx, c.dz);
+    const off = Math.min(...this.lines.map((l) => Math.abs(Math.atan2(Math.sin(ang - l), Math.cos(ang - l)))));
+    const wrongWay = off > WRONG_WAY ? 0.15 + (0.45 * (off - WRONG_WAY)) / (Math.PI - WRONG_WAY) : 0;
+    // And no harder than it needs to be.
+    return bounces + wrongWay + c.power * 0.05;
+  }
+
+  private finish(outcome: Result["outcome"], end: [number, number, number], crate = false) {
     if (outcome === "holed") return 0;
     // Grabbing a power-up on the way is worth a little.
     const bonus = crate && outcome !== "oob" ? -0.25 : 0;
@@ -476,15 +527,29 @@ export class ShotPlanner {
     return strokesLeft(d) + (moved < 0.4 ? 0.6 : 0);
   }
 
-  /** Work for up to `budgetMs`. Returns true when finished. */
-  step(budgetMs: number): boolean {
+  /**
+   * Work for up to `budgetMs`. Returns true when finished. Given `simsLeft`
+   * (about how many more practice putts there's time for before the ball has to
+   * be struck), it cuts corners to be done by then: the planned putt is only
+   * any good at the moment it was planned for, on a hole where things move.
+   */
+  step(budgetMs: number, simsLeft = Infinity): boolean {
     const t0 = performance.now();
+    const before = this.played;
     while (performance.now() - t0 < budgetMs) {
+      const left = simsLeft - (this.played - before);
+      // Out of time (having looked at something, at least).
+      if (left <= 0 && this.results.length >= 8) return true;
+      // Time to stop looking for new ideas, and check the ones we've got?
+      if (left < SAMPLES * SHORTLIST && !this.robustStarted && this.results.length >= 12) {
+        this.queue = [];
+        this.refined = true;
+        this.startRobust();
+      }
       // Stage 3: replay the best few with this CPU's own mis-hits, to judge the risk.
       if (this.robustQueue.length) {
         const job = this.robustQueue.shift()!;
-        const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, job.shot, this.cupPull, this.kin, this.lead, this.extras);
-        job.of.samples.push(this.cost(r.outcome, r.end, r.crate));
+        job.of.samples.push(this.cost(job.shot, this.practise(job.shot)));
         continue;
       }
       const c = this.queue.shift();
@@ -499,10 +564,15 @@ export class ShotPlanner {
         }
         return true;
       }
-      const r = simulate(this.rapier, this.snapshot, this.handle, this.hole, c, this.cupPull, this.kin, this.lead, this.extras);
-      this.results.push({ ...c, outcome: r.outcome, end: r.end, cost: this.cost(r.outcome, r.end, r.crate) });
+      const r = this.practise(c);
+      this.results.push({ ...c, outcome: r.outcome, end: r.end, cost: this.cost(c, r) });
     }
     return false;
+  }
+
+  private practise(c: Candidate) {
+    this.played++;
+    return simulate(this.rapier, this.snapshot, this.handle, this.hole, c, this.cupPull, this.kin, this.lead, this.extras);
   }
 
   private refine() {
@@ -553,8 +623,9 @@ export class ShotPlanner {
     for (const r of picks) {
       const entry = { result: r, samples: [r.cost] };
       this.robust.push(entry);
-      for (let i = 0; i < 12; i++) this.robustQueue.push({ of: entry, shot: this.jitter(r) });
     }
+    // (Each in turn, so that if time runs out they've all been tried as often.)
+    for (let i = 0; i < SAMPLES; i++) for (const of of this.robust) this.robustQueue.push({ of, shot: this.jitter(of.result) });
   }
 
   /**
@@ -600,7 +671,8 @@ export class ShotPlanner {
       : this.results.map((r) => ({ r, exp: r.cost }));
     if (!scored.length) return null;
     scored.sort((a, b) => a.exp - b.exp);
-    const pool = scored.slice(0, level === "hard" ? 1 : 2);
+    // (A lesser option, not a daft one.)
+    const pool = scored.slice(0, level === "hard" ? 1 : 2).filter((o) => o.exp < scored[0].exp + LESSER);
     const pick = pool[Math.floor(Math.random() * pool.length)].r;
     return { ...pick, ...this.jitter(pick) };
   }

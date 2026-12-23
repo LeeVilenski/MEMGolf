@@ -6,7 +6,7 @@ import { useRapier } from "@react-three/rapier";
 import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
-import { ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
+import { PLAN_SIMS, ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
 import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
@@ -14,9 +14,13 @@ import { BALL_RADIUS, FREEZE_CAP } from "../constants";
 import { SPIKED_CAP } from "../west/rules";
 import type { CpuLevel } from "../players";
 
-/** Seconds from starting to plan to striking the putt (planning + lining up). */
-const LEAD = 3.2;
+/** Seconds from starting to plan to striking the putt (planning + lining up): as long as this device needs, within reason. */
+const LEAD: [number, number] = [3.2, 7.5];
 const AIM_TIME = 1.0;
+/** Milliseconds of each frame to spend thinking. */
+const THINK = 8;
+/** Practice putts this device gets through per second of game time (measured as it goes). */
+let pace = 45;
 /** Roughly how long the golfer's downswing takes before contact. */
 const SWING_TIME = 0.12;
 /** How many times to look again, waiting for a cart to come round, before playing the best there is. */
@@ -80,7 +84,7 @@ export default function CpuController() {
         dog: gameRefs.chaser,
       };
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
-      return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
+      return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, others: extras.placed };
     };
     // How far it is to the cup by the walkable route.
     w.__memgolf.dist = (x: number, z: number) => nav.distAt(x, z);
@@ -98,6 +102,50 @@ export default function CpuController() {
         if (wait >= MAX_WAITS || !p.worthWaiting) return p.best();
       }
     };
+    // Plays the hole out as a CPU of this level would (its own choices, mis-hits
+    // and all), in practice putts only: what it chose each time, and how it went.
+    // (`late`: seconds after the moment it planned for that each putt is struck.
+    // `sims`: how many practice putts there's time for.)
+    w.__memgolf.cpuRound = async (level: CpuLevel, opts: { from?: [number, number, number]; max?: number; late?: number; sims?: number } = {}) => {
+      const g = useGame.getState();
+      const rb = gameRefs.balls.get(g.current)?.body;
+      if (!rb) return null;
+      let at: [number, number, number] = opts.from ?? [hole.tee[0], hole.tee[1] + BALL_RADIUS, hole.tee[2]];
+      let strokes = 0;
+      const shots: Record<string, unknown>[] = [];
+      while (strokes < (opts.max ?? 12)) {
+        const clock = Math.random() * 60;
+        const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() + clock }));
+        const extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime + clock, crates: [], from: at, blind: true, gravesShut: strokes > 0 };
+        const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [at[0], at[1] - BALL_RADIUS, at[2]], 1, 1, level, kin, LEAD[0], extras);
+        const t0 = performance.now();
+        while (!p.step(20, (opts.sims ?? Infinity) - p.played)) await new Promise((r) => setTimeout(r, 0));
+        const ms = performance.now() - t0;
+        const shot = p.choose(level);
+        if (!shot) break;
+        const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, shot, 1, kin, LEAD[0] + (opts.late ?? 0), extras);
+        strokes += r.outcome === "oob" ? 2 : 1;
+        const ahead = nav.lookAhead(at[0], at[2], 14);
+        const off = (x: number, z: number) => Math.abs(Math.atan2(shot.dx * z - shot.dz * x, shot.dx * x + shot.dz * z)) * (180 / Math.PI);
+        shots.push({
+          from: at.map((v) => +v.toFixed(2)),
+          a: +((Math.atan2(shot.dx, shot.dz) * 180) / Math.PI).toFixed(0),
+          power: +shot.power.toFixed(2),
+          /** Degrees off the way round, and off the straight line to the cup. */
+          offRoute: ahead ? +off(ahead[0] - at[0], ahead[2] - at[2]).toFixed(0) : null,
+          offCup: +off(hole.cup[0] - at[0], hole.cup[2] - at[2]).toFixed(0),
+          dist: +nav.distAt(at[0], at[2]).toFixed(1),
+          walls: r.walls,
+          sims: p.played,
+          outcome: r.outcome,
+          ms: Math.round(ms),
+          ...p.debugSummary(),
+        });
+        if (r.outcome === "holed") return { par: hole.par, strokes, holed: true, shots };
+        if (r.outcome !== "oob") at = [r.end[0], r.end[1], r.end[2]];
+      }
+      return { par: hole.par, strokes, holed: false, shots };
+    };
   }, [world, rapier, hole, nav]);
   const st = useRef({
     stage: "idle" as Stage,
@@ -106,6 +154,8 @@ export default function CpuController() {
     planner: null as ShotPlanner | null,
     shot: null as Result | null,
     launchAt: 0,
+    /** When this plan was begun. */
+    planAt: 0,
     /** Route distance to the cup when the putt was struck (for Rewind). */
     startDist: Infinity,
     /** Times we've held off this putt for a cart. */
@@ -188,9 +238,11 @@ export default function CpuController() {
         if (!from || !rb) break;
         if (!s.planner) {
           const maxPower = Math.min(g.effects[me]?.frozen ? FREEZE_CAP : 1, g.effects[me]?.spiked ? SPIKED_CAP : 1);
-          // Plan for a launch LEAD seconds from now, with spinners/carts where they'll be then.
+          // Plan for a launch so many seconds from now, with spinners/carts where they'll be then.
           const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
-          s.launchAt = gameRefs.physTime + LEAD;
+          const lead = Math.min(LEAD[1], Math.max(LEAD[0], PLAN_SIMS / pace + AIM_TIME + SWING_TIME));
+          s.planAt = gameRefs.physTime;
+          s.launchAt = gameRefs.physTime + lead;
           const others: number[] = [];
           for (const [p, rt] of gameRefs.balls) if (p !== me && rt.body && rt.body.isEnabled()) others.push(rt.body.handle);
           const crates =
@@ -206,11 +258,14 @@ export default function CpuController() {
             g.cupPull[me] ?? 1,
             level,
             kin,
-            LEAD,
+            lead,
             { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
           );
         }
-        const done = s.planner.step(7);
+        // Be done in time to line it up: struck late, it meets everything that moves in the wrong place.
+        const done = s.planner.step(THINK, (s.launchAt - AIM_TIME - SWING_TIME - gameRefs.physTime) * pace);
+        const spent = gameRefs.physTime - s.planAt;
+        if (!done && spent > 0.5 && s.planner.played > 3) pace = s.planner.played / spent;
         if (done && s.waits < MAX_WAITS && s.planner.worthWaiting) {
           s.waits++;
           s.planner = null;
@@ -227,6 +282,9 @@ export default function CpuController() {
               p: me,
               from: from.map((v) => +v.toFixed(2)),
               tried: s.planner.tried,
+              /** Seconds after it should have begun lining up. */
+              late: +(gameRefs.physTime - (s.launchAt - AIM_TIME - SWING_TIME)).toFixed(2),
+              thought: +(gameRefs.physTime - s.planAt).toFixed(1),
               ...s.planner.debugSummary(),
               shot: s.shot && { a: +((Math.atan2(s.shot.dx, s.shot.dz) * 180) / Math.PI).toFixed(1), p: +s.shot.power.toFixed(2) },
             });
