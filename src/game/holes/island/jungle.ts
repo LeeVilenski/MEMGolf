@@ -74,8 +74,8 @@ const PATH8: Vec2[] = [
   [23.3, 24.5], [23.3, 16.3], [15.9, 16.3], [15.9, 23.3], [1.7, 23.3], [1.7, 3.7], [15.5, 3.7], [15.5, 8.3], [6.3, 8.3], [6.3, 18.7], [11.3, 18.7], [11.3, 11.7],
   [23.45, 11.7], [23.45, 10.9], [24.95, 10.9], [24.95, 11.7], [27.9, 11.7], [27.9, 24.5],
 ];
-/** Stalks that lean out over the path on the way to him. */
-const BAMBOO: Vec2[] = [[25.05, 16.4], [24.3, 18.3], [22.2, 13.9], [13.2, 17], [8.6, 21.6], [3.4, 13.4]];
+/** Stalks on the path on the way to him: the row of four stands right across the straight line from the tee to his mouth, too close together for a ball. */
+const BAMBOO: Vec2[] = [[24.35, 16.45], [24.7, 16.35], [25.05, 16.45], [25.4, 16.35], [24.1, 18.3], [22.2, 13.9], [13.2, 17], [8.6, 21.6], [3.4, 13.4]];
 
 const sleepingSnakes: HoleDef = {
   id: "island-8",
@@ -140,7 +140,9 @@ const goWithTheFlow: HoleDef = {
     ...bank(flat(9, 24.7, 16.3), -1, 1, mitre(LANE9), "driftwood"),
     ...bank(flat(9, 1.7, 20.9), 1, -1, mitre(LANE9), "ferns"),
     ...bank(flat(9, 1.7, 3.7), 1, 1, mitre(LANE9), "ferns"),
-    { kind: "path", points: [[4, 0, 18.6], [4, 0, 17.2], [4, 0, 16.2], [4, 0.24, 14.4], [4, 0.24, 12.3], [4, 0.24, 10.2], [4, 0, 8.4], [4, 0, 7.4], [4, 0, 6]].map(([x, y, z]) => spot(9, x, z, y)), width: 2, lip: 0.12, style: "plank" },
+    // (Its edges are only raised out over the water: on the banks a ball can roll on to it from any side.)
+    { kind: "path", points: [[4, 0, 17.2], [4, 0, 16.7], [4, 0, 16.2], [4, 0.24, 14.4], [4, 0.24, 12.3], [4, 0.24, 10.2], [4, 0, 8.4], [4, 0, 7.9], [4, 0, 7.4]].map(([x, y, z]) => spot(9, x, z, y)), width: 2, style: "plank" },
+    ...[2.92, 5.08].map((x) => hidden(flat(9, x, 16.2), flat(9, x, 8.4), 0, 0.42, 0.12)),
     { kind: "isleprop", item: "fallenlog", at: spot(9, 4, 12.3) },
     { kind: "river", water: [...flat(9, -3, 8.3), ...flat(9, 33, 16.3)] as [number, number, number, number], pool: { at: flat(9, 22.4, 9.7), radius: 2.2 }, croc: flat(9, 30, 0)[0], across: flat(9, 14.5, 0)[0], bucket: spot(9, 10.4, 20.3) },
     { kind: "post", at: spot(9, 10.4, 20.3), radius: 0.34, height: 0.7, style: "bumper", hidden: true },
