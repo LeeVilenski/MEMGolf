@@ -2,9 +2,11 @@
 
 import { CHARACTERS } from "./avatar/golfer";
 import GolferPreview from "./GolferPreview";
+import OnlineMenu from "./online/OnlineMenu";
+import { leave, tidyCode, useOnline } from "./online/session";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRound, type SavedRound } from "./savedRound";
-import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
+import { COURSES, COURSE_ORDER, isCourseId, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, loadRecords, type HoleRecords } from "./records";
 import { ALL_HOLES } from "./holes/courses";
@@ -30,7 +32,7 @@ const TRAINERS = ["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81
 /** How long each hole shows behind the menu before the next one. */
 const PREVIEW_SECONDS = 12;
 
-type Screen = "home" | "single" | "pass" | "practice" | "challenges" | "golfer" | "howto";
+type Screen = "home" | "single" | "pass" | "practice" | "challenges" | "golfer" | "howto" | "online";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -64,6 +66,12 @@ const ICONS = {
     </>,
   ),
   star: icon(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
+  globe: icon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z" />
+    </>,
+  ),
   lock: icon(
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
@@ -366,7 +374,7 @@ function ReplacesNote({ hole }: { hole: number }) {
 
 /* ---------- Menu ---------- */
 
-/** Main menu: single player, practice, pass and play (online coming soon), over a flyby of the course. */
+/** Main menu: single player, practice, pass and play, online, over a flyby of the course. */
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
   const resumeRound = useGame((s) => s.resumeRound);
@@ -374,7 +382,9 @@ export default function Menu() {
   const courseId = useGame((s) => s.courseId);
   const setCourse = useGame((s) => s.setCourse);
   const courseName = COURSES[courseId].name;
-  const [screen, setScreen] = useState<Screen>("home");
+  // Somebody's sent a link to their game, or one's just come to an end: straight to Online.
+  const [invited] = useState(() => tidyCode(new URLSearchParams(window.location.search).get("join") ?? ""));
+  const [screen, setScreen] = useState<Screen>(() => (invited || useOnline.getState().notice ? "online" : "home"));
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
   const [editing, setEditing] = useState<number | null>(null);
@@ -421,6 +431,15 @@ export default function Menu() {
   const go = (to: Screen) => {
     setEditing(null);
     setScreen(to);
+  };
+
+  const pickCourse = (id: CourseId) => {
+    setCourse(id);
+    try {
+      localStorage.setItem("memgolf.course.v1", id);
+    } catch {
+      /* ignore */
+    }
   };
 
   const startSingle = () => {
@@ -503,14 +522,7 @@ export default function Menu() {
                   role="radio"
                   aria-checked={id === courseId}
                   className={`mcourse-btn ${id === courseId ? "on" : ""}`}
-                  onClick={() => {
-                    setCourse(id);
-                    try {
-                      localStorage.setItem("memgolf.course.v1", id);
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
+                  onClick={() => pickCourse(id)}
                 >
                   {COURSES[id].name}
                 </button>
@@ -523,7 +535,7 @@ export default function Menu() {
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
               <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars`} onClick={() => go("challenges")} />
-              <Tile colour="purple" locked ic={ICONS.lock} title="Online" sub="Coming soon" />
+              <Tile colour="blue" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => go("online")} />
             </div>
 
             <div className="mfoot">
@@ -615,6 +627,26 @@ export default function Menu() {
               {ICONS.play} Tee off
             </button>
             <div className="mhint center">Take turns shot by shot — pass the phone when it says so.</div>
+          </Sheet>
+        )}
+
+        {screen === "online" && (
+          <Sheet
+            title="Online"
+            colour="blue"
+            onBack={() => {
+              leave();
+              go("home");
+            }}
+          >
+            <OnlineMenu
+              me={named([me])[0]}
+              invited={invited}
+              onRename={(name) => update(0, (pl) => ({ ...pl, name }))}
+              onReady={() => remember(count)}
+              courseId={courseId}
+              onCourse={pickCourse}
+            />
           </Sheet>
         )}
 
@@ -718,6 +750,9 @@ export default function Menu() {
               </li>
               <li>
                 <b>Pass &amp; Play</b> — everyone takes a shot in turn; pass the phone when your name comes up.
+              </li>
+              <li>
+                <b>Online</b> — one of you hosts and sends the others the code. Watch each other&apos;s shots as they happen, wherever you are.
               </li>
               <li>
                 <b>Challenges</b> — three stars on every hole. Stars unlock outfits and ball designs: put them on under <b>Golfer</b>.

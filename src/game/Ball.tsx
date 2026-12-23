@@ -25,7 +25,9 @@ import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
 import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
-import { addShake, buzz, play } from "./sfx";
+import { addShake, buzz } from "./sfx";
+import { play, watching } from "./online/role";
+import { drive, follow, mirrorBall } from "./online/sync";
 import { impactSound, landingSound } from "./impact";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
@@ -209,9 +211,11 @@ function strokesKey(player: number) {
 }
 
 function placeAt(body: RapierRigidBody, p: Vec3, radius = BALL_RADIUS) {
-  body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, true);
-  body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  // (Never wake a ball that's off the course: it spoils how the others roll.)
+  const wake = body.isEnabled();
+  body.setTranslation({ x: p[0], y: p[1] + radius + 0.02, z: p[2] }, wake);
+  body.setLinvel({ x: 0, y: 0, z: 0 }, wake);
+  body.setAngvel({ x: 0, y: 0, z: 0 }, wake);
 }
 
 /**
@@ -335,8 +339,9 @@ export default function Ball({ player }: { player: number }) {
     holedAt.current = null;
     // (Carrying on with a saved round: back where it lay.)
     const back = useGame.getState().putBack?.[player];
+    if (back) b.setEnabled(true);
     placeAt(b, back ?? PARKED);
-    b.setEnabled(!!back);
+    if (!back) b.setEnabled(false);
   }, [resetId, hole, player]);
 
   // Tee up at the start of the player's turn: their first turn of the hole,
@@ -344,6 +349,8 @@ export default function Ball({ player }: { player: number }) {
   useEffect(() => {
     const b = body.current;
     if (!b || !teed || holed || pickedUp || current !== player) return;
+    // (Online, whoever's turn it is puts their own ball down.)
+    if (watching(useGame.getState())) return;
     if (b.isEnabled() && !lifted) return;
     teeUp(player, b);
   }, [teed, holed, pickedUp, lifted, current, turnId, hole, player, resetId]);
@@ -368,9 +375,12 @@ export default function Ball({ player }: { player: number }) {
   useBeforePhysicsStep(() => {
     const delta = PHYSICS_STEP;
     const b = body.current;
-    if (!b || !b.isEnabled()) return;
+    if (!b) return;
     const g = useGame.getState();
     const rt = runtime(player);
+    // Watching somebody else's turn online: the ball goes where their device says.
+    if (watching(g)) return mirrorBall(player, b, rt);
+    if (!b.isEnabled()) return;
     const state = g.balls[player];
     if (!state) return;
 
@@ -1028,7 +1038,16 @@ export function TurnReferee() {
   }, []);
 
   useBeforePhysicsStep(() => {
+    if (watching(useGame.getState())) {
+      follow();
+      const s = useGame.getState();
+      gameRefs.ball = gameRefs.balls.get(s.current)?.body ?? null;
+      if (s.phase !== "menu") stepTrails(PHYSICS_STEP);
+      quiet.current = 0;
+      return;
+    }
     gameRefs.physTime += PHYSICS_STEP;
+    drive();
     // Livelier ball-on-ball knocks.
     const all: { body: RapierRigidBody; radius: number }[] = [];
     for (const rt of gameRefs.balls.values()) if (rt.body && rt.body.isEnabled()) all.push({ body: rt.body, radius: rt.radius });

@@ -16,6 +16,8 @@ import { LOOSE_GROUPS, OBSTACLE_GROUPS } from "../groups";
 import { PHYSICS_STEP } from "../constants";
 import { CUE_ZONE, CUE_ZONE_AHEAD, cueAt } from "./rules";
 import { gameRefs } from "../refs";
+import { role } from "../online/role";
+import { useMirror } from "../online/useMirror";
 import { useKinematicTrack } from "../kinematics";
 import { useGame } from "../store";
 
@@ -97,6 +99,28 @@ export function PoolBall({ piece }: { piece: PoolBallPiece }) {
       mesh.current.visible = false;
     }
   });
+  // (Online: a loose one ends up in the same place for everybody.)
+  useMirror<number[] | null>(
+    `poolball ${piece.at}`,
+    () => {
+      const b = body.current;
+      if (!piece.loose || !b) return null;
+      if (!b.isEnabled()) return [];
+      const t = b.translation();
+      return [t.x, t.y, t.z].map((v) => Math.round(v * 1000) / 1000);
+    },
+    (at) => {
+      const b = body.current;
+      if (!at || !b) return;
+      const on = at.length > 0;
+      if (mesh.current) mesh.current.visible = on;
+      if (b.isEnabled() !== on) b.setEnabled(on);
+      if (!on) return;
+      b.setTranslation({ x: at[0], y: at[1], z: at[2] }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    },
+  );
   const shiny = useMemo(
     () => new THREE.MeshToonMaterial({ color: piece.stripe ? "#f6f1e4" : piece.colour, gradientMap: toon("#fff").gradientMap }),
     [piece.colour, piece.stripe],
@@ -446,7 +470,7 @@ export function Dog({ piece }: { piece: DogPiece }) {
   };
   useBeforePhysicsStep(() => {
     if (!tail.current) return;
-    time.current += PHYSICS_STEP;
+    time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     e.set(0, angleAt(time.current), 0);
     q.setFromEuler(e);
     tail.current.setNextKinematicRotation(q);

@@ -8,6 +8,7 @@ import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { layoutOf, type SavedRound } from "./savedRound";
 import { gameRefs, replayState } from "./refs";
+import { watching } from "./online/role";
 import { FREEZE_CAP, MAGNET_PULL } from "./constants";
 import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
@@ -187,6 +188,10 @@ interface GameState {
   restartHole: () => void;
   restartCourse: () => void;
   collectCrate: (index: number, player: number) => void;
+  /** Online: carry on without somebody who's gone (their ball's picked up, on this hole and the ones after). */
+  playWithout: (player: number) => void;
+  /** Online: they're back, and join in again from the next hole. */
+  welcomeBack: (player: number) => void;
   /** Use a carried power-up (current player only). Returns false if it can't be used now. */
   usePowerUp: (slot: number, target?: number) => boolean;
   setEffect: (player: number, patch: Partial<Effects>) => void;
@@ -259,12 +264,16 @@ export const useGame = create<GameState>((set, get) => {
     const balls = freshBalls(hole, s.players.length);
     clearTrails();
     gameRefs.websBurnt.clear();
-    const first = order[0];
+    // (Anybody who's left an online game sits it out.)
+    const first = order.find((p) => !s.players[p].gone) ?? order[0];
+    const scores = s.scores.map((r, p) => (s.players[p].gone ? r.map((x, i) => (i === index ? maxStrokes(hole) : x)) : r));
+    s.players.forEach((p, i) => (balls[i].pickedUp = !!p.gone));
     balls[first].teed = true;
     return {
       holeIndex: index,
       hole,
       balls,
+      scores,
       order,
       current: first,
       phase: turnPhase(s.players, first),
@@ -398,12 +407,15 @@ export const useGame = create<GameState>((set, get) => {
 
     setPhase: (phase) => set({ phase }),
     setPower: (power) => set({ power }),
-    showToast: (text, style) => set({ toast: { id: ++toastCounter, text, style } }),
+    // (Watching somebody else's turn online: what's said comes from their device.)
+    showToast: (text, style) => {
+      if (!watching(get())) set({ toast: { id: ++toastCounter, text, style } });
+    },
     toggleOverview: () => set((s) => ({ overview: !s.overview })),
     playFlyover: () => set({ flyover: true, overview: false }),
     endFlyover: () => set({ flyover: false }),
     setSlowMo: (on) => {
-      if (get().slowMo !== on) set({ slowMo: on });
+      if (get().slowMo !== on && !watching(get())) set({ slowMo: on });
     },
     setScorecard: (showScorecard) => set({ showScorecard }),
 
@@ -542,6 +554,24 @@ export const useGame = create<GameState>((set, get) => {
       });
     },
 
+    playWithout: (player) => {
+      const s = get();
+      if (s.phase === "menu" || !s.players[player] || s.players[player].gone) return;
+      const players = s.players.map((p, i) => (i === player ? { ...p, gone: true } : p));
+      if (s.phase === "holeDone" || s.balls[player].holed) {
+        set({ players });
+        if (s.phase !== "holeDone" && s.current === player) get().endTurn();
+        return;
+      }
+      const balls = s.balls.map((b, i) => (i === player ? { ...b, pickedUp: true } : b));
+      const scores = s.scores.map((r, p) => (p === player ? r.map((x, i) => (i === s.holeIndex ? maxStrokes(s.hole) : x)) : r));
+      // (A bomb they'd armed doesn't go off.)
+      const effects = s.effects.map((e, i) => (i === player ? { ...e, bomb: false } : e));
+      set({ players, balls, scores, effects, power: 0 });
+      if (s.current === player) get().endTurn();
+    },
+    welcomeBack: (player) => set((s) => ({ players: s.players.map((p, i) => (i === player ? { ...p, gone: undefined } : p)) })),
+
     beginTurn: () => set({ phase: "ready" }),
 
     nextHole: () => {
@@ -620,7 +650,7 @@ export const useGame = create<GameState>((set, get) => {
     zapNearby: () => {
       const s = get();
       const me = s.current;
-      if (!s.effects[me]?.charged) return;
+      if (!s.effects[me]?.charged || watching(s)) return;
       const hit = zapInRange(me, s.effects);
       if (!hit.length) return;
       set({

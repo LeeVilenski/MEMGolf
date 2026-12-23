@@ -17,6 +17,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 - **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners, carts, doors and the other balls included), judge risk at their own skill level, go out of their way to grab crates, and use every kind of power-up — bombs and lightning when you're close, freeze and fog on the leader, ghost through walls, magnet near the cup, springs and rewinds mid-roll. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
 - **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). Everyone tees off from the same spot; if a ball is sitting on the tee when the next player's turn starts, it's lifted and they get a clean tee. A hole stops at par + 10 strokes. Between turns a short banner shows whose go it is — no tapping needed.
+- **Online** – 2–4 players, each on their own phone or computer. One hosts and sends the others the four-letter code (or a link, `?join=CODE`); they pick a course and tee off. Turn by turn, as in Pass & Play, and you watch each other line up and putt as it happens. The host starts each hole. If somebody loses touch they get their place back when they return (or by joining with the code again), and the host can play on without them. The host has to keep the page open: the game runs through their device, and isn't saved.
 - **Carry on:** a full round is saved on the device at the start of every turn and the end of every hole, so if the page is closed the menu offers to pick it up, balls where they lay (shut it mid-roll and that shot is taken again). Practice, one-off challenges and test links aren't saved, and a new round only replaces the saved one after its first putt.
 - Test shortcuts: `?hole=7` jumps to a hole, `?players=3` starts a 3-player game.
 
@@ -63,7 +64,8 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 2b | Pass-and-play for 2–4 players: setup menu, turn-by-turn play with every ball on the course, handover screen, multi-player scorecard | ✅ |
 | 3 | Power-ups: Bomb, Lightning, Shield, Spring, Ballgrow + Magnet, Ghost, Freeze, Swap, Fog, Rewind | ✅ |
 | 4 | Solo mode: CPU opponents (Easy/Medium/Hard) that use power-ups, medals, best round | ✅ |
-| 5 | Online: live rooms (join code) and play-at-your-own-pace games | |
+| 5a | Online: live games between devices, by join code | ✅ |
+| 5b | Online: play-at-your-own-pace games | |
 | 6a | The Pub: 18 holes, inside and out, with working pool tables, darts and skittles | ✅ |
 | 6b | Space Station (18 holes): planned, not started | |
 | 7 | Sound (synth effects ✅), music, menus, polish | |
@@ -84,7 +86,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Challenges:** three stars on every hole: par or better, under par, and no walls or penalties (`src/game/challenges.ts`; three holes that need a bounce allow one). They're worked out from the hole records, so the same rounds count. Stars unlock outfits (`src/game/avatar/outfits.ts`) and ball designs (`src/game/ballDesigns.ts`), put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; designs keep some of the player's colour. Only a whole round counts for a medal or as your best.
 - **Hole-in-one:** confetti out of the cup, a fanfare, big gold letters and a longer celebration.
 - **Players:** up to 4 for now.
-- **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. Online play will send the shot and resting positions.
+- **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. (Online doesn't lean on that: see *Online*.)
 
 ## Wild West (par 61)
 
@@ -149,12 +151,22 @@ The fourth course, being built three holes at a time (1 to 3 so far). Like the m
 - **Clockwork:** the waves and the shells run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
+## Online
+
+In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](https://peerjs.com), the host in the middle.
+
+- **Who runs the game** (`role.ts`): one device at a time, the one whose turn it is (between holes, the host's). It plays the shot in its own physics as it would offline. Everybody else's balls go where they're told, so nobody's game can come out different.
+- **What's sent** (`sync.ts`): a patch whenever the store changes, and where the balls are up to 30 times a second. It's played back 0.12 s behind to smooth over the network. Everybody's physics clock follows the sender's, so whatever moves on the course is in the same place for all. **A new moving piece** should take its time from `gameRefs.physTime`; one that remembers where it's got to instead (like the minecart) needs `useMirror`.
+- **Getting together** (`session.ts`): PeerJS's free public server is used to find a game by its code, and its relay when two networks won't connect directly. Nothing's stored on either. To use your own ([`peer`](https://github.com/peers/peerjs-server)), set `NEXT_PUBLIC_PEER_SERVER` (e.g. `https://peer.example.com/`) when building.
+- Raise `PROTOCOL` in `session.ts` if what's sent changes, so an old page and a new one don't play each other. (A change to any hole is noticed by itself.)
+
 ## Checks
 
 - `npm run typecheck`
 - `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
+- `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
 GitHub runs all of these except the performance audit on every push (`.github/workflows/checks.yml`).

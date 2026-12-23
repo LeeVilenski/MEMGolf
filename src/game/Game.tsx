@@ -25,6 +25,7 @@ import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
+import { watching } from "./online/role";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
@@ -107,7 +108,7 @@ function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: stri
     if (!fog) return;
     const g = useGame.getState();
     const clear = g.hole.setting === "mine" ? mine : open;
-    const want = g.effects[g.current]?.fogged && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
+    const want = g.effects[g.current]?.fogged && !watching(g) && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
     k.current += (want - k.current) * (1 - Math.exp(-dt * 3));
     const e = k.current;
     // Interpolate in log space so the wall of fog closes in smoothly.

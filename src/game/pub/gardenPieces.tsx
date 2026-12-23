@@ -12,6 +12,7 @@ import { toon } from "../materials";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
 import { useKinematicTrack } from "../kinematics";
+import { useMirror } from "../online/useMirror";
 import { useGame } from "../store";
 import { play } from "../sfx";
 
@@ -86,6 +87,15 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
     b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw.current, 0)));
   });
+  useMirror<number[]>(
+    `chaser ${piece.home}`,
+    () => [pos.x, pos.z, vel.x, vel.z, yaw.current].map((v) => Math.round(v * 1000) / 1000),
+    ([x, z, vx, vz, a]) => {
+      pos.set(x, pos.y, z);
+      vel.set(vx, 0, vz);
+      yaw.current = a;
+    },
+  );
   // The CPU can't guess where a dog will run: to its practice putts it just stands where it is.
   useKinematicTrack(body, time, () => ({ p: { x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z } }));
   useFrame(({ clock }) => {
