@@ -1,7 +1,7 @@
 // What the island's set pieces are up to, for drawing: written by real balls
 // only (never the CPU's practice putts). Times are physics time.
 import type { Vec3 } from "../holes/types";
-import type { IslandEvent } from "./rules";
+import type { IslandEvent, IslandKnock } from "./rules";
 
 export const islandFx: {
   /** The last thing to take hold of a ball, when, and where the ball was. */
@@ -12,7 +12,29 @@ export const islandFx: {
   buoy: number;
   /** The last few splashes. */
   splashes: { x: number; z: number; t: number; big: boolean }[];
-} = { event: null, at: -100, from: [0, 0, 0], buoy: -100, splashes: [] };
+  /** When each thing that can be knocked last was, and where. */
+  knocks: Partial<Record<IslandKnock, { t: number; at: Vec3 }>>;
+} = { event: null, at: -100, from: [0, 0, 0], buoy: -100, splashes: [], knocks: {} };
+
+/** Seconds since something was last knocked. */
+export const sinceKnock = (k: IslandKnock, now: number) => now - (islandFx.knocks[k]?.t ?? -1e6);
+
+/**
+ * How things stand on the hole, which the ball rules go by too: where the
+ * treasure is this round, holes people have dug, and who's awake.
+ */
+export const islandLive: {
+  turn: number;
+  /** Which of the map's pairs of lines it is. */
+  spot: number;
+  /** Fresh holes: where, and when they were dug. */
+  digs: { x: number; z: number; t: number }[];
+  /** The turn the python's awake for, and the one the crocodile's upstream for. */
+  python: number;
+  croc: number;
+} = { turn: 0, spot: 0, digs: [], python: -1, croc: -1 };
+/** How big a hole a ball leaves. */
+export const DIG = 0.5;
 
 export const splashAt = (x: number, z: number, t: number, big = false) => {
   islandFx.splashes = [...islandFx.splashes.slice(-5), { x, z, t, big }];

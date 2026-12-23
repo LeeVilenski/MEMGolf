@@ -140,13 +140,20 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 
 ## Mulligan's Island
 
-The fourth course, being built three holes at a time (1 to 3 so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+The fourth course, half built (the front nine so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
 2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
 3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
+4. **Pelican Pier:** down a jetty and back. Out through a gap in the rail there's a plank to a fish crate, and a pelican who dives into it every few seconds: be in it when she does and she'll carry the ball to the cup. A second or so early and the crate's tipped into the sea.
+5. **X Marks the Spot:** across the diggings and round to the cup. The map joins up landmarks in pairs, a different set each round: stop where the two lines would cross and the ball drops into the treasure cave.
+6. **All Hands:** along the deck of a galleon that rolls, and balls roll with it. Past the cargo and the open hold; a long putt at the right moment bends round the lot. (The deck stays flat: it's the rest of the world that tilts, `island/Heel.tsx`.)
+7. **Monkey Business:** up to the treehouse by the ramps, or knock the leaning palm and be on the low end of the see-saw when its coconut lands on the other. First putt only.
+8. **Let Sleeping Snakes Lie:** through the bamboo, or off the mossy log and into the python's mouth while he's yawning. Touch any bamboo on the way and he won't open it.
+9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
 
-- **Clockwork:** the waves and the shells run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is.
+- **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), and a python and a crocodile who can be set on whoever's next (8 and 9). See `island/mess.ts`.
+- **Clockwork:** the waves, the shells, the pelican, the ship and the python run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, or where the treasure is.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
 ## Checks

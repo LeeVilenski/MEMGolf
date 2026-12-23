@@ -2061,6 +2061,14 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "lagoon":
           case "surfboard":
           case "isleprop":
+          case "pelican":
+          case "looseboard":
+          case "treasure":
+          case "shipdeck":
+          case "seesaw":
+          case "bananas":
+          case "python":
+          case "river":
             return <IslandPieceView key={i} piece={p as IslandPiece} />;
           case "slab":
           case "grave":

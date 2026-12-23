@@ -8,6 +8,8 @@ const LOST: Record<string, string> = {
   "pub-05": "Off the bar!",
   "pub-06": "Off the bar!",
   "island-3": "Off the sandbar!",
+  "island-4": "Off the jetty!",
+  "island-6": "Man overboard!",
   "haunted-10": "Over the banisters!",
   "haunted-16": "Down the tower!",
   "haunted-17": "Into the works!",

@@ -32,7 +32,8 @@ import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
 import { islandFx, splashAt } from "./island/fx";
-import { islandScript, isIslandCarried } from "./island/rules";
+import { islandKnock, islandPutt } from "./island/mess";
+import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -259,6 +260,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.restTimer = 0;
   rt.rollTime = 0;
   rt.air = 0;
+  rt.isle = undefined;
+  if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);
   buzz(8 + Math.round(p * 22));
@@ -618,6 +621,10 @@ export default function Ball({ player }: { player: number }) {
         ort.moving = true;
         ort.restTimer = ort.rollTime = 0;
       }
+    }
+    if (isIslandMess(event)) {
+      const t = b.translation();
+      islandKnock(event, hole, player, [t.x, t.y, t.z]);
     }
     if (isIslandCarried(event)) {
       const t = b.translation();

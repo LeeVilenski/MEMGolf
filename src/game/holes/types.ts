@@ -31,8 +31,8 @@ export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" 
 /** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) "hall" (a red patterned carpet), "flags" (the great hall's stone), "cloth" (a tablecloth), "study" (the library's green carpet), "playroom" (the nursery's) and "parquet" (the ballroom floor). They all roll like felt. */
 export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom" | "tombs" | "lab" | "attic" | "aisle" | "slates";
 
-/** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" grabs a ball like a shallow bunker. */
-export type IslandSurface = "beach" | "wetsand";
+/** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" is what the sea's been over, "trail" the jungle path, "mud" the river bank, "riverbed" smooth stone under ankle-deep water, "deck" a ship's planking. */
+export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {

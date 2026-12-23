@@ -78,6 +78,8 @@ export interface RuleState {
   skips?: number;
   /** ...and the last wave to catch it. */
   wave?: number;
+  /** ...and this putt, on the later holes: seconds in the fish crate, when the coconut lands, how much bamboo it's rattled, and when it last set something off. */
+  isle?: { held?: number; nut?: number; rattles?: number; tapped?: number };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -109,6 +111,8 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   steel: 0.8,
   lawn: 1.25,
   wetsand: 1,
+  mud: 1.15,
+  deck: 0.9,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -1063,7 +1067,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   if (hole.course === "island" && !ctx.riding) {
     const e = stepIslandRules(b, st, ctx, onCourse(hole, pos.x, pos.z), onGround, dt);
     if (e) {
-      if (e === "skimmed") clearImpact(st);
+      if (e === "skimmed" || e === "snaked") clearImpact(st);
       return e;
     }
   }

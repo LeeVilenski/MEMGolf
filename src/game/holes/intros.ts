@@ -27,6 +27,12 @@ const INTROS: Partial<Record<HoleDef["course"], string[]>> = {
     "Every shipwreck gets a second shot. Round the boat.",
     "Three crabs, three shells, and they'd like a word.",
     "Round the lagoon. Ignore the fin.",
+    "Down the jetty and back. Mind the gaps.",
+    "Everybody's been digging. Nobody's read the map.",
+    "She's stuck fast. She still rolls.",
+    "Up to the treehouse. Leave the bananas alone.",
+    "Tiptoe through the bamboo. He's a light sleeper.",
+    "There's a bridge upstream. There's a crocodile down.",
   ],
   pub: [
     "In off the street, through the lobby to the bar.",

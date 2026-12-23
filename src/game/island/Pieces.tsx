@@ -13,11 +13,14 @@ import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
-import { logEndTexture, plankTexture, repeated } from "../textures";
+import { plankTexture, repeated } from "../textures";
 import { islandFx, sinceIsland } from "./fx";
 import { SEA, runUp, shellsAt, waterAt, waterline, waveAt } from "./clock";
+import { Bit, Blob, Crab, Fern, Grass, Log, Palm, Rock, Tube, driftwood } from "./parts";
 import { BOARD, CLAW, PIPE, crabWay } from "./rules";
-import { boardTexture, driftwoodTexture, duneTexture } from "./textures";
+import { CoveProp, LooseBoard, Pelican, ShipDeck, Treasure } from "./CovePieces";
+import { Bananas, JungleProp, Python, River, Seesaw } from "./JunglePieces";
+import { boardTexture, duneTexture } from "./textures";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => {
@@ -25,107 +28,6 @@ const ease = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 const scenery = { noCam: true, noFade: true };
-
-type Mat = string | THREE.Material | THREE.Material[];
-const mat = (c: Mat) => (typeof c === "string" ? toon(c) : c);
-export function Bit({ at, size, c, rot = [0, 0, 0] }: { at: Vec3; size: Vec3; c: Mat; rot?: Vec3 }) {
-  return (
-    <mesh position={at} rotation={rot} material={mat(c)} castShadow receiveShadow>
-      <boxGeometry args={size} />
-    </mesh>
-  );
-}
-export function Tube({ at, r, r2 = r, h, c, rot = [0, 0, 0], n = 10 }: { at: Vec3; r: number; r2?: number; h: number; c: Mat; rot?: Vec3; n?: number }) {
-  return (
-    <mesh position={at} rotation={rot} material={mat(c)} castShadow receiveShadow>
-      <cylinderGeometry args={[r, r2, h, n]} />
-    </mesh>
-  );
-}
-export function Blob({ at, r, c, scale = [1, 1, 1], rot = [0, 0, 0] }: { at: Vec3; r: number; c: Mat; scale?: Vec3; rot?: Vec3 }) {
-  return (
-    <mesh position={at} scale={scale} rotation={rot} material={mat(c)} castShadow receiveShadow>
-      <sphereGeometry args={[r, 14, 10]} />
-    </mesh>
-  );
-}
-export function Rock({ at, r, c = "#8b7d78", scale = [1, 0.7, 1], turn = 0 }: { at: Vec3; r: number; c?: string; scale?: Vec3; turn?: number }) {
-  return (
-    <mesh position={at} scale={scale} rotation={[0.2, turn, 0.1]} material={toon(c)} castShadow receiveShadow>
-      <dodecahedronGeometry args={[r, 0]} />
-    </mesh>
-  );
-}
-const driftwood = () => [toonMap(driftwoodTexture()), toonMap(logEndTexture(), "#fff2e2"), toonMap(logEndTexture(), "#fff2e2")];
-/** A log lying along x. */
-export function Log({ at, r, l, turn = 0 }: { at: Vec3; r: number; l: number; turn?: number }) {
-  return (
-    <group position={at} rotation={[0, turn, 0]}>
-      <Tube at={[0, 0, 0]} r={r} r2={r * 1.08} h={l} rot={[0, 0, Math.PI / 2]} c={driftwood()} n={12} />
-    </group>
-  );
-}
-
-// ------------------------------------------------------------------ palms
-
-const frond = (() => {
-  // A curved leaf, along +z, drooping.
-  const g = new THREE.BufferGeometry();
-  const v: number[] = [];
-  const ix: number[] = [];
-  const n = 7;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const w = 0.3 * Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.08)) + 0.01;
-    const y = 0.32 * Math.sin(u * 2) - u * u * 1.05;
-    const z = u * 2.3;
-    v.push(-w, y - w * 0.5, z, 0, y, z, w, y - w * 0.5, z);
-    if (i < n) {
-      const a = i * 3;
-      ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
-    }
-  }
-  // (Both sides show.)
-  ix.push(...ix.slice().reverse());
-  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-  g.setIndex(ix);
-  g.computeVertexNormals();
-  // (The two faces' normals cancel out: light it from above.)
-  const nn = g.attributes.normal as THREE.BufferAttribute;
-  for (let i = 0; i < nn.count; i++) nn.setXYZ(i, (i % 3) - 1, 1.4, 0.4);
-  g.normalizeNormals();
-  return g;
-})();
-
-export function Palm({ at, h = 5, lean = 0.5, turn = 0, nuts = true }: { at: Vec3; h?: number; lean?: number; turn?: number; nuts?: boolean }) {
-  const n = 7;
-  const bend = (u: number): Vec3 => [lean * h * 0.35 * u * u, h * u, 0];
-  const top = bend(1);
-  return (
-    <group position={at} rotation={[0, turn, 0]}>
-      {Array.from({ length: n }, (_, i) => {
-        const a = bend(i / n);
-        const b = bend((i + 1) / n);
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        return <Tube key={i} at={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0]} r={0.15 - i * 0.008} r2={0.21 - i * 0.011} h={len + 0.04} rot={[0, 0, -Math.atan2(b[0] - a[0], b[1] - a[1])]} c={i % 2 ? "#a97b52" : "#94683f"} n={8} />;
-      })}
-      {Array.from({ length: 11 }, (_, i) => (
-        <mesh key={i} geometry={frond} position={[top[0], top[1] + 0.05, 0]} rotation={[i % 2 ? -0.28 : 0.14, (i / 11) * Math.PI * 2, 0, "YXZ"]} scale={[1, 1, 0.85 + (i % 3) * 0.14]} material={toon(["#3f9a4c", "#58b356", "#2f8646"][i % 3])} castShadow />
-      ))}
-      {nuts && [0, 2.1, 4.2].map((a) => <Blob key={a} at={[top[0] + Math.cos(a) * 0.2, top[1] - 0.14, Math.sin(a) * 0.2]} r={0.15} c="#7a4f2c" />)}
-    </group>
-  );
-}
-
-const Grass = ({ at, s = 1 }: { at: Vec3; s?: number }) => (
-  <group position={at} scale={s}>
-    {Array.from({ length: 7 }, (_, i) => (
-      <mesh key={i} position={[Math.sin(i * 2.4) * 0.1, 0.22, Math.cos(i * 2.4) * 0.1]} rotation={[Math.cos(i * 2.4) * 0.4, 0, -Math.sin(i * 2.4) * 0.4]} material={toon(i % 2 ? "#7fae4e" : "#94bf5c")}>
-        <coneGeometry args={[0.035, 0.55, 4]} />
-      </mesh>
-    ))}
-  </group>
-);
 
 // ------------------------------------------------------------------ the banks
 
@@ -180,6 +82,38 @@ function BankDressing({ look, s }: { look: IslandBankLook; s: number }) {
           </group>
         ))}
         <Starfish at={[-s * 0.13, 0.5, 0.18]} rot={[0.9, 0, 0]} />
+      </>
+    );
+  if (look === "nets")
+    return (
+      <>
+        {/* Lobster pots, a net and floats. */}
+        {[-0.24, 0.02].map((k, i) => (
+          <group key={k} position={[k * s, 0.2, -0.1]} rotation={[0, i * 0.5, 0]}>
+            <Bit at={[0, 0, 0]} size={[0.6, 0.38, 0.42]} c="#c98f5c" />
+            {[-0.2, 0, 0.2].map((x) => (
+              <Bit key={x} at={[x, 0, 0]} size={[0.05, 0.42, 0.46]} c="#7d5a3a" />
+            ))}
+          </group>
+        ))}
+        <Blob at={[s * 0.24, 0.05, -0.05]} r={0.36} c="#7fb8a4" scale={[1.2, 0.5, 0.9]} />
+        {[[0.18, 0.16], [0.28, 0.05], [0.31, 0.2]].map(([x, z], i) => (
+          <Blob key={i} at={[x * s, 0.24, z - 0.1]} r={0.1} c={i % 2 ? "#ffd34d" : "#ff6a5a"} />
+        ))}
+      </>
+    );
+  if (look === "ferns")
+    return (
+      <>
+        <Fern at={[-s * 0.2, -0.05, -0.15]} s={0.9} />
+        <Fern at={[s * 0.18, -0.05, -0.1]} s={0.75} turn={1} />
+        <Rock at={[0, 0.05, 0]} r={0.34} c="#8b9a86" />
+        {[[-0.05, 0.2], [0.1, 0.26], [0.03, 0.12]].map(([x, z], i) => (
+          <group key={i} position={[x * s, 0.18, z]}>
+            <Tube at={[0, 0.08, 0]} r={0.03} h={0.2} c="#fff4e4" n={6} />
+            <Blob at={[0, 0.2, 0]} r={0.1} c="#ff7a5a" scale={[1, 0.6, 1]} />
+          </group>
+        ))}
       </>
     );
   return (
@@ -252,33 +186,7 @@ function Bank({ size, look }: { size: number; look: IslandBankLook }) {
   );
 }
 
-// ------------------------------------------------------------------ crabs
-
-/** A crab, facing +z. Its legs are still: whoever moves it can wiggle the group. */
-export function Crab({ scale = 1, c = "#f0563f", holding }: { scale?: number; c?: string; holding?: boolean }) {
-  return (
-    <group scale={scale}>
-      <Blob at={[0, 0.2, 0]} r={0.28} c={c} scale={[1.25, 0.6, 0.9]} />
-      <Blob at={[0, 0.15, 0.06]} r={0.24} c="#ffb694" scale={[1.1, 0.45, 0.9]} />
-      {[-1, 1].map((k) => (
-        <group key={k}>
-          <Tube at={[k * 0.1, 0.4, 0.17]} r={0.02} h={0.18} c={c} n={5} />
-          <Blob at={[k * 0.1, 0.52, 0.18]} r={0.065} c="#ffffff" />
-          <Blob at={[k * 0.1, 0.525, 0.235]} r={0.03} c="#1d1a24" />
-          {[-0.12, 0.02, 0.16].map((z, i) => (
-            <Tube key={z} at={[k * 0.38, 0.12, -z]} r={0.022} r2={0.035} h={0.34} rot={[(i - 1) * 0.3, 0, k * 1.05]} c={c} n={5} />
-          ))}
-          <Tube at={[k * 0.34, 0.2, 0.25]} r={0.045} h={0.26} rot={[0.9, 0, k * -0.5]} c={c} n={6} />
-          <group position={holding ? [k * 0.2, 0.4, 0.5] : [k * 0.38, 0.28, 0.4]} rotation={[0, holding ? k * -0.7 : 0, 0]}>
-            <Blob at={[0, 0, 0]} r={0.12} c={c} scale={[0.8, 0.7, 1.2]} />
-            <Blob at={[k * -0.06, 0.03, 0.14]} r={0.06} c={c} scale={[0.6, 0.6, 1.5]} />
-            <Blob at={[k * 0.06, 0.03, 0.13]} r={0.05} c={c} scale={[0.6, 0.6, 1.5]} />
-          </group>
-        </group>
-      ))}
-    </group>
-  );
-}
+// ------------------------------------------------------------------ the shell game
 
 const shellGeometry = (() => {
   // A fat spiral, wound up to a point.
@@ -745,6 +653,12 @@ function Prop({ piece }: { piece: IslandPropPiece }) {
             <Starfish at={[0, 0, 0]} />
           </Static>
         );
+      case "jetty":
+      case "landmark":
+      case "chest":
+        return <CoveProp piece={piece} />;
+      default:
+        return <JungleProp piece={piece} />;
     }
   };
   return (
@@ -766,6 +680,22 @@ export function IslandPieceView({ piece }: { piece: IslandPiece }) {
       return <Surfboard piece={piece} />;
     case "isleprop":
       return <Prop piece={piece} />;
+    case "pelican":
+      return <Pelican piece={piece} />;
+    case "looseboard":
+      return <LooseBoard piece={piece} />;
+    case "treasure":
+      return <Treasure piece={piece} />;
+    case "shipdeck":
+      return <ShipDeck piece={piece} />;
+    case "seesaw":
+      return <Seesaw piece={piece} />;
+    case "bananas":
+      return <Bananas piece={piece} />;
+    case "python":
+      return <Python piece={piece} />;
+    case "river":
+      return <River piece={piece} />;
     case "lagoon":
       // (Its water's the same as the sea's: see Island.tsx.)
       return null;

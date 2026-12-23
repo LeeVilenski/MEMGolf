@@ -1,6 +1,7 @@
 // What the sea and the crabs are doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { ShellsPiece, WavePiece } from "../holes/islandTypes";
+import type { PythonPiece, RiverPiece, ShellsPiece, TreasurePiece, WavePiece } from "../holes/islandTypes";
+import type { Vec2 } from "../holes/types";
 
 const ease = (x: number) => {
   const c = Math.max(0, Math.min(1, x));
@@ -135,4 +136,70 @@ export function shellsAt(p: ShellsPiece, t: number) {
     }
   });
   return { phase, at, lift: phase === "show" ? ease(s / 0.25) * (1 - ease((s - p.show + 0.3) / 0.28)) : 0 };
+}
+
+// ------------------------------------------------------------------ the pelican
+
+/** Seconds between dives, how long she's in the crate for, and how long a ball can sit there before it's tipped out. */
+export const PELICAN = { period: 5, snatch: 0.45, wait: 1.15, down: 0.95, up: 1.3 };
+/** How far through her dive she is: 1 when her beak's in the crate, 0 up at the top. */
+export function dive(t: number) {
+  const s = ((t % PELICAN.period) + PELICAN.period) % PELICAN.period;
+  if (s < PELICAN.snatch) return 1;
+  const up = (s - PELICAN.snatch) / PELICAN.up;
+  const down = (s - (PELICAN.period - PELICAN.down)) / PELICAN.down;
+  return Math.max(1 - ease(up), down > 0 ? down * down : 0);
+}
+export const snatching = (t: number) => ((t % PELICAN.period) + PELICAN.period) % PELICAN.period < PELICAN.snatch;
+
+// ------------------------------------------------------------------ the treasure
+
+/** Where a pair of the map's lines cross. */
+export function crossing(p: TreasurePiece, spot: number): Vec2 {
+  const [[a, b], [c, d]] = p.lines[spot % p.lines.length].map((l) => l.map((i) => p.marks[i].at));
+  const k = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / ((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]));
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+// ------------------------------------------------------------------ the ship
+
+/** Seconds she takes to roll there and back; how hard that pulls on a ball (ft/s²); how far she's seen to lean; and the pace below which a ball sticks. */
+export const ROLL = { period: 6, pull: 4.6, lean: 0.085, stick: 0.8 };
+/** Which way the deck's leaning: 1 is right down to the south side, -1 to the north. */
+export const lean = (t: number) => Math.sin((t / ROLL.period) * Math.PI * 2);
+
+// ------------------------------------------------------------------ the python
+
+/** He yawns every few seconds. */
+export const YAWN = { period: 5, open: 1.5 };
+/** How wide his mouth is (0 to 1). */
+export function yawn(t: number) {
+  const s = ((t % YAWN.period) + YAWN.period) % YAWN.period;
+  return Math.max(0, Math.min(1, s / 0.3, (YAWN.open + 0.3 - s) / 0.3));
+}
+/** A ball fits. */
+export const gaping = (t: number) => yawn(t) > 0.5;
+/** Points along him from his mouth to his tail (x, z), smoothed. */
+export function alongPython(p: PythonPiece) {
+  return [[p.mouth[0], p.mouth[2]] as Vec2, ...p.body];
+}
+
+// ------------------------------------------------------------------ the river
+
+/** How fast it runs in the middle, how much of that it does along the far bank, and how hard it takes hold. */
+export const RIVER_FLOW = { fast: 5.8, far: 0.5, grip: 0.8, pool: 4.2, hold: 4.5 };
+/** Which way the river's going at (x, z), in ft/s, or null off it. */
+export function flowAt(p: RiverPiece, x: number, z: number, cup: Vec2): { x: number; z: number; pool: number } | null {
+  const [x1, z1, x2, z2] = p.water;
+  if (x < x1 || x > x2 || z < z1 || z > z2) return null;
+  const across = (z - z1) / (z2 - z1);
+  // Slack at the edges, quick in the middle, easier along the far bank.
+  const edge = Math.min(1, Math.min(z - z1, z2 - z) / 0.7);
+  const speed = RIVER_FLOW.fast * (0.35 + 0.65 * edge) * (RIVER_FLOW.far + (1 - RIVER_FLOW.far) * ease((across - 0.18) / 0.3));
+  const d = Math.hypot(x - p.pool.at[0], z - p.pool.at[1]);
+  const pool = 1 - ease((d - p.pool.radius * 0.6) / (p.pool.radius * 0.4));
+  const cx = cup[0] - x;
+  const cz = cup[1] - z;
+  const l = Math.hypot(cx, cz) || 1;
+  return { x: speed * (1 - pool) + (cx / l) * RIVER_FLOW.pool * pool, z: (cz / l) * RIVER_FLOW.pool * pool, pool };
 }

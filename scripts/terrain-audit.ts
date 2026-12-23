@@ -93,6 +93,8 @@ const INTENDED: Record<string, string[]> = {
   // The plank goes up over the vat at a slant, so one corner of it leaves the floor before the other.
   "haunted 13": ["floor/strip"],
   "pub 12": ["floor/floor", "floor/strip"],
+  // The side of the see-saw, seen from the path beside it.
+  "island 7": ["floor/strip"],
 };
 
 let problems = 0;
