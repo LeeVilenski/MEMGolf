@@ -120,7 +120,8 @@ export default function CpuController() {
       for (let wait = 0; ; wait++) {
         const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, "hard", kin, wait * 2, extras);
         const end = performance.now() + ms;
-        while (performance.now() < end && p.best()?.outcome !== "holed" && !p.step(1));
+        // (A whole plan's worth of practice putts, however slow the machine.)
+        while ((performance.now() < end || p.played < PLAN_SIMS) && p.best()?.outcome !== "holed" && !p.step(1));
         if (wait >= MAX_WAITS || !p.worthWaiting) return p.best();
       }
     };
