@@ -1087,6 +1087,14 @@ function onKnock(speed: number) {
  * provides `shoot`, and ends the turn once every ball has settled.
  */
 export function TurnReferee() {
+  const { world, rapier } = useRapier();
+  /** Is the ball rolling on solid ground (not in the air, nor on a ferry or a turning gear)? */
+  const onGround = (b: RapierRigidBody, radius: number) => {
+    const ray = new rapier.Ray(b.translation(), { x: 0, y: -1, z: 0 });
+    // (Straight down to a slope is a little further than the radius.)
+    const hit = world.castRay(ray, radius * 1.2 + 0.03, true, rapier.QueryFilterFlags.EXCLUDE_SENSORS, SHADOW_RAY_GROUPS);
+    return !!hit && !hit.collider.parent()?.isKinematic();
+  };
   const quiet = useRef(0);
   useEffect(() => {
     gameRefs.shoot = shootCurrent;
@@ -1100,7 +1108,7 @@ export function TurnReferee() {
       follow();
       const s = useGame.getState();
       gameRefs.ball = gameRefs.balls.get(s.current)?.body ?? null;
-      if (s.phase !== "menu") stepTrails(PHYSICS_STEP);
+      if (s.phase !== "menu") stepTrails(PHYSICS_STEP, onGround);
       quiet.current = 0;
       return;
     }
@@ -1113,7 +1121,7 @@ export function TurnReferee() {
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
     // Fire and glue trails: lay new patches, scorch / stick anyone who rolls into one.
-    if (g.phase !== "menu") stepTrails(PHYSICS_STEP);
+    if (g.phase !== "menu") stepTrails(PHYSICS_STEP, onGround);
     if (g.phase !== "rolling" && g.phase !== "effect") {
       quiet.current = 0;
       return;

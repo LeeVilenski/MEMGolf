@@ -167,6 +167,29 @@ try {
   await agree("and so is using it", all);
   check(await state(all[(who + 2) % 3], `(s) => s.effects[${(who + 1) % 3}].frozen`), "the next player's frozen");
 
+  // ---- glue: there for everybody, and gone when its owner's turn comes round
+  const patches = (page) =>
+    page.evaluate(() => {
+      let n = 0;
+      window.__memgolfGl.scene.traverse((o) => o.isInstancedMesh && o.material.emissive?.getHexString() === "d8dde2" && (n = Math.max(n, o.count)));
+      return n;
+    });
+  const gluer = await state(host, "(s) => s.current");
+  await until(all[gluer], `(s) => s.phase === "ready"`);
+  await all[gluer].evaluate((me) => {
+    const { store } = window.__memgolf;
+    store.setState((s) => ({ usedThisTurn: 0, inventory: s.inventory.map((r, p) => (p === me ? ["glue"] : r)) }));
+    store.getState().usePowerUp(0);
+  }, gluer);
+  {
+    const { turn } = await putt(all, 0, -1, 0.3);
+    await Promise.all(all.map((p) => nextTurn(p, turn)));
+  }
+  await host.waitForTimeout(3000);
+  const laid = await Promise.all(all.map(patches));
+  check(laid.every((n) => n > 3), "glue stays on the ground for everybody", laid.join());
+  who = await state(host, "(s) => s.current");
+
   // ---- losing touch, and coming back
   const lost = all[(who + 1) % 3] === host ? all[(who + 2) % 3] : all[(who + 1) % 3];
   const seat = lost.seat;
@@ -181,6 +204,15 @@ try {
   await until(lost, `(s, r) => s.phase !== "menu" && r.balls.size === 3`);
   await host.locator(".online-status").waitFor({ state: "detached", timeout: 15000 });
   await agree("they get their place back, and everything's where it was", all);
+  const back = await Promise.all(all.map(patches));
+  check(back.every((n) => n > 3), "the glue too", back.join());
+  while ((await state(host, "(s) => s.current")) !== gluer) {
+    const { turn } = await putt(all, 0, -1, 0.05);
+    await Promise.all(all.map((p) => nextTurn(p, turn)));
+  }
+  await host.waitForTimeout(1500);
+  const dry = await Promise.all(all.map(patches));
+  check(dry.every((n) => !n), "and it's gone for everybody when its owner's up again", dry.join());
 
   // ---- finishing the hole
   let missed = 0;

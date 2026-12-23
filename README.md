@@ -15,7 +15,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Modes
 
-- **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners, carts, doors and the other balls included), judge risk at their own skill level, go out of their way to grab crates, and use every kind of power-up — bombs and lightning when you're close, freeze and fog on the leader, ghost through walls, magnet near the cup, springs and rewinds mid-roll. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
+- **Solo** – just you, or you against up to 3 CPU golfers (Dusty, Tumble Tess, Old Pete) at Easy, Medium or Hard. CPUs test-putt in a copy of the physics world before every shot (spinners, carts, doors and the other balls included), judge risk at their own skill level (and, like people, often miss a hole-out from a long way off: Hard sees about a third of them), go out of their way to grab crates, and use every kind of power-up — bombs and lightning when you're close, freeze and fog on the leader, ghost through walls, magnet near the cup, springs and rewinds mid-roll. Finish a round for a 🥇/🥈/🥉 medal (Gold = 6 under or better, Silver = par or better); your best round is saved on the device.
 - **Pass & Play** – 2–4 players on one phone. Every ball is on the course at once and you take turns shot by shot (balls can knock each other — knock someone off the course and it's +1 to them; knock them in and it counts for them!). Tee order follows honours (best score on the last hole goes first). Everyone tees off from the same spot; if a ball is sitting on the tee when the next player's turn starts, it's lifted and they get a clean tee. A hole stops at par + 10 strokes. Between turns a short banner shows whose go it is — no tapping needed.
 - **Online** – 2–4 players, each on their own phone or computer. One hosts and sends the others the four-letter code (or a link, `?join=CODE`); they pick a course and tee off. Turn by turn, as in Pass & Play, and you watch each other line up and putt as it happens. The host starts each hole. If somebody loses touch they get their place back when they return (or by joining with the code again), and the host can play on without them. The host has to keep the page open: the game runs through their device, and isn't saved.
 - **Carry on:** a full round is saved on the device at the start of every turn and the end of every hole, so if the page is closed the menu offers to pick it up, balls where they lay (shut it mid-roll and that shot is taken again). Practice, one-off challenges and test links aren't saved, and a new round only replaces the saved one after its first putt.
@@ -31,15 +31,15 @@ Roll over a crate to collect what's painted on it (carry up to 2, kept between h
 | ⚡ | Lightning | Charges your ball for the rest of the shot: any ball it gets near is zapped and hurled away |
 | 🧊 | Freeze | Opponent's ball is frozen in a block of ice: their next putt is capped at 35% power |
 | 🌫️ | Fog | Thick fog rolls over the opponent's next turn: no aim arrow and they can barely see the course |
-| 🔄 | Swap | Swap places with an opponent's ball |
+| 🔄 | Swap | Swap places with an opponent's ball, if it's within 5 units of yours |
+| 🔥 | Fire | Your ball leaves a trail of flames that burns until your next turn: any other ball that rolls into it is blasted into the air (once a turn; a putt is safe for its first few hand-widths) |
+| 🧴 | Glue | Your ball leaves a sticky trail that stays until your next turn: any other ball that rolls into it is stopped dead (a putt is safe for its first few hand-widths, as with Fire) |
 | 🛡️ | Shield | Put it up in advance: blocks attacks until your next turn |
 | 🦘 | Spring | Use mid-roll for a big hop over trouble (or arm it before the shot for a JUMP button) |
 | 🎈 | Ballgrow | Giant ball for this shot — bowls others over (too big for the cup!) |
 | 🧲 | Magnet | The cup pulls your ball in hard this shot |
 | 👻 | Ghost | Your ball goes straight through walls this shot |
 | ⏪ | Rewind | Undo your shot — even mid-roll as it heads for the edge — stroke refunded, go again (a rewound tee shot still counts, so it can't buy a hole-in-one) |
-| 🔥 | Fire | Your ball leaves a trail of flames: anyone who rolls into it is blasted into the air |
-| 🧴 | Glue | Your ball leaves a sticky trail: anyone who rolls into it is stopped dead |
 
 In solo games, attack crates hold something useful instead (a bomb crate gives a Spring, lightning a Magnet, freeze Ghost, fog Ballgrow, swap Rewind).
 
@@ -200,10 +200,11 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 - `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
+- `npm run audit:cpu` (add `-- haunted 10` for one course and ten rounds), against the same server: what each level of CPU scores without power-ups, for tuning them (`NOISE` and `SPOTS` in `src/game/ai/planner.ts`).
 - `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
-GitHub runs all of these except the performance audit on every push (`.github/workflows/checks.yml`).
+GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`).
 
 ## Adding a hole
 
