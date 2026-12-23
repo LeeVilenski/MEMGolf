@@ -576,7 +576,12 @@ export function HideInOverview({ children }: { children: React.ReactNode }) {
   useFrame(() => {
     if (g.current) g.current.visible = !useGame.getState().overview;
   });
-  return <group ref={g}>{children}</group>;
+  // (Hidden from the very first frame, when a hole opens on its overview.)
+  return (
+    <group ref={g} visible={!useGame.getState().overview}>
+      {children}
+    </group>
+  );
 }
 
 /**

@@ -583,6 +583,8 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       pubSound(kit, "putDown", [18, 40], 0.1);
       break;
     case "lastOrders":
+      // Rain on the windows.
+      bed(white(ctx), 0.009, "bandpass", 3200, { q: 0.4, sway: 0.3, period: 9 });
       room(0.5);
       fire(0.24);
       talk(0.04);

@@ -1,14 +1,15 @@
 // Ball rules for the Pub's own pieces. stepBallRules calls stepPubRules once a
 // physics step for a ball on a Pub hole; anything that changes the ball's
 // velocity must call clearImpact so the wall-knock check doesn't undo it.
-import type { CatFlapPiece, ChutePiece, CobwebPiece, CuePiece, FlapPiece, PocketPiece, PopperPiece, SlickPiece } from "../holes/pubTypes";
+import type { CatFlapPiece, ChutePiece, CobwebPiece, CuePiece, FlapPiece, PocketPiece, PopperPiece, ShutterPiece, SlickPiece } from "../holes/pubTypes";
 import type { HoleDef } from "../holes/types";
 import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
 import { GRAVITY_SCALE } from "../constants";
 import { cornerRule, type CornerEvent } from "./corner/rules";
+import { shutterDown } from "./clock";
 import { tubeEntry } from "./yard";
 
-export type PubRuleEvent = "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
+export type PubRuleEvent = "shut" | "splashed" | "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -68,8 +69,9 @@ function popper(p: PopperPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): PubRu
   // Must strike its face, not graze its side.
   if ((dx * fx + dz * fz) / (d || 1) < 0.6) return null;
   const v = b.linvel();
-  const into = -(v.x * fx + v.z * fz);
-  if (into < (p.minSpeed ?? 2)) return null;
+  const hit = -(v.x * fx + v.z * fz);
+  if (hit < (p.minSpeed ?? 2)) return null;
+  const into = p.steady ? hit + (p.steady[0] - hit) * p.steady[1] : hit;
   const ol = Math.hypot(p.out[0], p.out[1]) || 1;
   // Off-centre hits glance off at an angle: only a strike dead in the middle goes along `out`.
   const side = (dx * -fz + dz * fx) / (d || 1);
@@ -100,6 +102,12 @@ function softLanding(b: RuleBody, st: RuleState, ctx: RuleCtx) {
   if (v.y < pv.y * 0.5) return; // still falling: hasn't landed yet
   const pos = b.translation();
   for (const p of ctx.hole.pieces) {
+    if (p.kind === "dartboard" && p.soft && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.soft && Math.abs(pos.y - ctx.radius - p.at[1]) < 0.08) {
+      b.setLinvel({ x: v.x * 0.3, y: Math.min(v.y, 0.2), z: v.z * 0.3 }, true);
+      b.setAngvel({ x: (v.z * 0.3) / ctx.radius, y: 0, z: (-v.x * 0.3) / ctx.radius }, true);
+      clearImpact(st);
+      return;
+    }
     if (p.kind !== "floor" || (p.surface !== "cushion" && p.surface !== "rug")) continue;
     const y = surfaceOf(p, pos.x, pos.z);
     if (y === null || Math.abs(pos.y - ctx.radius - y) > 0.08) continue;
@@ -121,12 +129,12 @@ export const POCKET_PULL = 6;
 /** How long a cue's jab lasts (seconds): a ball on the chalk mark in that time is struck. */
 export const CUE_STRIKE = 0.2;
 /** How far either side of the cue's line still counts as square on the tip. */
-export const CUE_SWEET = 0.14;
+export const CUE_SWEET = 0.05;
 /** The chalk mark: a circle this big, centred this far ahead of where the tip stops. */
-export const CUE_ZONE = 0.42;
+export const CUE_ZONE = 0.3;
 export const CUE_ZONE_AHEAD = 0.1;
 /** The cloth is worn into a dip round the mark (he always plays from there): a slow ball this near is drawn in and settles. */
-export const CUE_DIP = 0.8;
+export const CUE_DIP = 0.5;
 const CUE_DIP_PULL = 2.4;
 
 /**
@@ -146,6 +154,21 @@ export function cueAt(p: CuePiece, t: number) {
   return { draw, striking, untilStrike: p.period - s };
 }
 
+/** How far off line (radians) the shot he's playing at time t is: he's good, but he's had a few. */
+export function cueWaver(p: CuePiece, t: number) {
+  return (p.waver ?? 0) * Math.sin(Math.floor(t / p.period + (p.phase ?? 0)) * 2.4);
+}
+
+/** Into a shutter that's down and locked? (It's a stroke, and back where you played from.) */
+function shutOut(p: ShutterPiece, b: RuleBody, ctx: RuleCtx): PubRuleEvent | null {
+  if (!p.costs || ctx.ghost || shutterDown(p, ctx.time) < 0.6) return null;
+  const pos = b.translation();
+  const x1 = Math.min(p.from[0], p.to[0]);
+  const x2 = Math.max(p.from[0], p.to[0]);
+  if (pos.x < x1 || pos.x > x2 || pos.y < p.y - 0.1 || pos.y > p.y + p.open + 0.3) return null;
+  return Math.abs(pos.z - p.from[1]) < ctx.radius + 0.09 ? "shut" : null;
+}
+
 /** A pocket: its jaws funnel a nearby ball in; drop in and you're out (unless it's open). */
 function pocket(p: PocketPiece, b: RuleBody, ctx: RuleCtx, dt: number): PubRuleEvent | null {
   const pos = b.translation();
@@ -153,12 +176,12 @@ function pocket(p: PocketPiece, b: RuleBody, ctx: RuleCtx, dt: number): PubRuleE
   const pdx = p.at[0] - pos.x;
   const pdz = p.at[2] - pos.z;
   const pd = Math.hypot(pdx, pdz);
-  const reach = p.radius * POCKET_PULL_REACH;
+  const reach = p.reach ?? p.radius * POCKET_PULL_REACH;
   const v = b.linvel();
-  // (Only a rolling ball: one that has come to rest by the jaws stays put.)
-  if (pd < reach && pd > 1e-4 && Math.abs(pos.y - r - p.at[1]) < 0.05 && Math.hypot(v.x, v.z) > 0.3) {
+  // (Only a rolling ball: one that has come to rest by the jaws stays put. A worn, dished pocket takes a slower one still.)
+  if (pd < reach && pd > 1e-4 && Math.abs(pos.y - r - p.at[1]) < 0.05 && Math.hypot(v.x, v.z) > (p.reach ? 0.12 : 0.3)) {
     const w = 1 - pd / reach;
-    const a = (POCKET_PULL * w * dt) / pd;
+    const a = ((p.pull ?? POCKET_PULL) * w * dt) / pd;
     b.setLinvel({ x: v.x + pdx * a, y: v.y, z: v.z + pdz * a }, true);
   }
   if (p.open) return null;
@@ -205,7 +228,7 @@ function cue(p: CuePiece, b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number):
   }
   // Square on the tip, it goes dead straight; catch the edge of it and it's sent off line.
   const off = Math.sign(side) * Math.max(0, Math.abs(side) - CUE_SWEET);
-  const a = Math.atan2(uz, ux) - (off / 0.1) * (p.spin ?? 0.25);
+  const a = Math.atan2(uz, ux) - (off / 0.1) * (p.spin ?? 0.25) + cueWaver(p, ctx.time);
   const nx = Math.cos(a) * p.speed;
   const nz = Math.sin(a) * p.speed;
   b.setTranslation({ x: pos.x - along * ux, y: pos.y, z: pos.z - along * uz }, true);
@@ -383,6 +406,19 @@ function flapFlick(b: RuleBody, st: RuleState, ctx: RuleCtx) {
     const oz = p.out[1] / l;
     const u = (pos.x - p.hinge[0]) * ox + (pos.z - p.hinge[2]) * oz;
     const w = (pos.x - p.hinge[0]) * -oz + (pos.z - p.hinge[2]) * ox;
+    const go = p.under;
+    if (go && hingeAngle(p, ctx.time) > 1.1 && Math.abs(pos.x - go.at) < go.half && u > 0 && u < 0.45 && Math.abs(pos.y - ctx.radius - p.hinge[1]) < 0.25) {
+      const v = b.linvel();
+      const fast = -(v.x * ox + v.z * oz);
+      if (fast > 2.2) {
+        const vz = fast * go.keep;
+        b.setTranslation({ x: pos.x - ox * (u + 0.35), y: p.hinge[1] - go.drop + ctx.radius, z: pos.z - oz * (u + 0.35) }, true);
+        b.setLinvel({ x: v.x * 0.8 - ox * vz, y: -vz * 0.32, z: -oz * vz }, true);
+        b.setAngvel({ x: (-oz * vz) / ctx.radius, y: 0, z: 0 }, true);
+        clearImpact(st);
+        return;
+      }
+    }
     if (u > -0.3 && u < 0.35 && Math.abs(w) < p.width / 2 && pos.y > p.hinge[1] - 0.05 && pos.y < p.hinge[1] + 0.6) {
       const v = b.linvel();
       b.setLinvel({ x: v.x * 0.5 + ox * 1.2, y: Math.min(v.y, 0) - 0.5, z: v.z * 0.5 + oz * 1.2 }, true);
@@ -438,7 +474,23 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
       if (e) clearImpact(st);
     } else if (p.kind === "tube") {
       // The yard of ale: into the funnel and away along the glass (Ball.tsx does the ride).
-      if (!ctx.riding && tubeEntry(p, b.translation(), b.linvel(), ctx.radius)) return "tube";
+      if (ctx.riding || st.padCooldown > 0 || !tubeEntry(p, b.translation(), b.linvel(), ctx.radius)) continue;
+      const v = b.linvel();
+      const sp = Math.hypot(v.x, v.z);
+      if (p.maxSpeed === undefined || sp <= p.maxSpeed) return "tube";
+      // Too fast: the ale slops up the funnel and washes it back out over the bar.
+      const l = Math.hypot(p.inDir[0], p.inDir[1]) || 1;
+      const vx = (-p.inDir[0] / l) * 3.4;
+      const vz = (-p.inDir[1] / l) * 3.4;
+      b.setLinvel({ x: vx, y: 2.6, z: vz }, true);
+      b.setAngvel({ x: vz / ctx.radius, y: 0, z: -vx / ctx.radius }, true);
+      st.air = 1;
+      st.padCooldown = 0.8;
+      clearImpact(st);
+      return "splashed";
+    } else if (p.kind === "shutter") {
+      const e = shutOut(p, b, ctx);
+      if (e) return e;
     }
   }
   return null;

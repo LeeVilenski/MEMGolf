@@ -1,6 +1,8 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
+import { chaserAt, dogHasBall, noseBall, stepChaser, type ChaserState } from "../pub/chaser";
 import { hauntScript, isCarried } from "../haunted/rules";
+import { letOut } from "../west/rules";
 import { islandScript, isIslandCarried } from "../island/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
@@ -108,6 +110,8 @@ export interface SimExtras {
   topSpeed?: number;
   /** Testing aid: use a Spring as the ball passes this z, going north. */
   jumpZ?: number;
+  /** Where the dog on the loose is now (Pub 16). */
+  dog?: ChaserState;
   /** The same, coming back west past this x (having been east of it). */
   jumpX?: number;
   /** Testing aid: how many times it bounced off a wall or anything else (what spoils a "no walls" challenge). */
@@ -211,6 +215,15 @@ export function simulate(
       });
       if (hit) carts.push({ piece: p, body: hit.body! });
     }
+    // The dog on the loose: this putt runs its own copy of him.
+    const chaser = hole.pieces.find((p) => p.kind === "chaser");
+    const dog = chaser?.kind === "chaser" ? structuredClone(extras.dog ?? chaserAt(chaser)) : undefined;
+    const dogBody = dog && kb.find(({ k }) => {
+      const q = k.track.pose(k.t0 + lead).p;
+      return !!q && !!extras.dog && Math.hypot(q.x - extras.dog.pos.x, q.z - extras.dog.pos.z) < 0.01;
+    })?.body;
+    // (Waiting for the moment to putt, he trots back to his spot.)
+    if (dog && chaser?.kind === "chaser") for (let t = 0; t < lead; t += 1 / 30) stepChaser(chaser, dog, [], 1 / 30);
     let simT = 0;
     const b = w.getRigidBody(handle);
     if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
@@ -276,7 +289,7 @@ export function simulate(
         extras.topSpeed = Math.max(extras.topSpeed ?? 0, Math.hypot(q.x, q.y, q.z));
       }
       if (ev) extras.events?.push(ev);
-      if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+      if (ev === "washed" || ev === "desert" || ev === "pocket" || ev === "binned" || ev === "shut") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
       // The giant gun always drops it in the cup.
       // Down a table's ball return: out of the far end.
       if (ev === "chute") {
@@ -289,6 +302,17 @@ export function simulate(
           rollTime = 0.1;
           rest = 0;
         }
+      }
+      // Fired wide, or kicked too far: it comes down over there instead.
+      const thrown = ev === "cannonWide" ? hole.pieces.find((p) => p.kind === "cannon") : ev === "kickOver" ? hole.pieces.find((p) => p.kind === "kickhorse") : undefined;
+      const down = thrown?.kind === "cannon" ? thrown.wide : thrown?.kind === "kickhorse" ? thrown.over : undefined;
+      if (down) {
+        b.setTranslation({ x: down[0], y: down[1] + extras.radius + 0.02, z: down[2] }, true);
+        b.setLinvel({ x: 0, y: -1, z: -0.8 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        clearImpact(st);
+        rollTime = 0.1;
+        rest = 0;
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // Carried off by something in the mansion, or on the island.
@@ -355,12 +379,21 @@ export function simulate(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
+        const out = rest > REST_TIME ? letOut(hole, pos.x, pos.y, pos.z) : null;
+        if (out) return { outcome: "rest", end: [out[0], out[1] + extras.radius, out[2]], crate };
         if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) || onFlap(hole, pos, extras.radius, extras.time0 + lead + simT) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 
       simT += PHYSICS_STEP;
       if (extras.trace && s % 2 === 0) extras.trace.push([pos.x, pos.y, pos.z]);
       if (kb.length) placeKin(simT, false);
+      if (dog && chaser?.kind === "chaser") {
+        const ball = { p: b.translation(), v: b.linvel() };
+        stepChaser(chaser, dog, [ball], PHYSICS_STEP);
+        dogBody?.setNextKinematicTranslation({ x: dog.pos.x, y: dogBody.translation().y, z: dog.pos.z });
+        dogBody?.setNextKinematicRotation({ x: 0, y: Math.sin(dog.yaw / 2), z: 0, w: Math.cos(dog.yaw / 2) });
+        if (dogHasBall(dog, ball.p, extras.radius)) b.setLinvel(noseBall(dog, ball.p, ball.v), true);
+      }
       const was = watch && b.translation();
       w.step();
       // (Not the first step: in a fresh copy, looking for the moved obstacles only works after one.)

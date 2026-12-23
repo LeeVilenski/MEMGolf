@@ -44,7 +44,7 @@ export const GAMES_PROPS = {
 };
 
 /** A triangle of English pool balls (reds, yellows and the black), apex pointing towards `towards`. */
-function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] {
+function rack(apex: Vec2, towards: Vec2, y: number, r: number, loose = false): PoolBallPiece[] {
   const dx = towards[0] - apex[0];
   const dz = towards[1] - apex[1];
   const l = Math.hypot(dx, dz) || 1;
@@ -67,6 +67,7 @@ function rack(apex: Vec2, towards: Vec2, y: number, r: number): PoolBallPiece[] 
         at: [apex[0] + fx * along + sx * across, y + r, apex[1] + fz * along + sz * across],
         radius: r,
         colour: order[n],
+        ...(loose ? { loose } : {}),
       });
       n++;
     }
@@ -90,12 +91,20 @@ function pocketRocket(): HoleDef {
     wallStyle: "oak",
     shortcutHint: "Bank off the right cushion just short of the middle pocket: it comes back across the top of the rack into the lit corner pocket.",
     pieces: [
-      ...realTable({ ...POOL_TABLE, floorY: GAMES_FLOOR_Y, closed: "nw", cup: [cup[0], cup[2]], lamp: 9 }),
+      // (The cloth's worn into a dip by the right-hand middle pocket: bank too near it and it drinks the ball.)
+      ...realTable({ ...POOL_TABLE, floorY: GAMES_FLOOR_Y, closed: "nw", cup: [cup[0], cup[2]], lamp: 9 }).map((p) =>
+        p.kind === "pocket" && p.at[0] > 1 && Math.abs(p.at[2]) < 1 ? { ...p, reach: 1.15, pull: 9 } : p,
+      ),
       { kind: "pocket", at: [cup[0], y, cup[2]], radius: 0.26, open: true, lit: true },
       // The rack blocks the straight line from the tee.
-      ...rack([-2.2, -0.2], [-1.5, 5.3], y, R),
+      ...rack([-2.2, -0.2], [-1.5, 5.3], y, R, true),
       // The cue ball, left where the last player's shot finished.
-      { kind: "poolball", at: [-1.05, y + R, 1.7], radius: R, colour: "#f8f4ea" },
+      { kind: "poolball", at: [-1.05, y + R, 1.7], radius: R, colour: "#f8f4ea", loose: true },
+      // A yellow beside the way back across the table: the bank has to be clean.
+      { kind: "poolball", at: [-1.22, y + R, -4.65], radius: R, colour: "#f2c21b" },
+      { kind: "poolball", at: [-1.1, y + R, -3.33], radius: R, colour: "#c8261c" },
+      // A stray red by the baulk cushion, across the two-cushion way round.
+      { kind: "poolball", at: [-0.72, y + R, 5.98], radius: R, colour: "#c8261c" },
     ],
   };
 }
@@ -103,7 +112,8 @@ function pocketRocket(): HoleDef {
 /** Hole 8: a full-size snooker table, reds in two clumps and a regular lining up a long pot. */
 function chalkAndCue(): HoleDef {
   const y = SNOOKER_TABLE.at[1];
-  const cup: Vec3 = [2.5, y, -6.5];
+  // Tucked up by the corner pocket: strike it a shade off line and it's gone.
+  const cup: Vec3 = [3.25, y, -6.85];
   const spot: Vec3 = [-2.7, y, 3.8];
   const dx = cup[0] - spot[0];
   const dz = cup[2] - spot[2];
@@ -133,7 +143,7 @@ function chalkAndCue(): HoleDef {
     wallStyle: "oak",
     shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
     pieces: [
-      ...realTable({ ...SNOOKER_TABLE, floorY: GAMES_FLOOR_Y, cup: [cup[0], cup[2]], lamp: 9.5 }),
+      ...realTable({ ...SNOOKER_TABLE, floorY: GAMES_FLOOR_Y, cup: [cup[0], cup[2]], lamp: 9.5 }).map((p) => (p.kind === "pocket" && p.at[0] > 1 && p.at[2] < -5 ? { ...p, reach: 1.1 } : p)),
       // Left clump (west of the line), right clump (east), and more reds spread to block the direct line.
       ...clump(at(0.42, 0.75), 7, 0.3),
       ...clump(at(0.42, -0.85), 7, 1.1),
@@ -147,9 +157,10 @@ function chalkAndCue(): HoleDef {
         kind: "cue",
         spot,
         dir: [ux, uz],
-        speed: 8.3,
+        speed: 8.45,
         period: 3.6,
-        spin: 0.18,
+        spin: 0.3,
+        waver: 0.028,
         stand: [spot[0] - ux * 6.6, spot[2] - uz * 6.6],
         floorY: GAMES_FLOOR_Y,
       },
@@ -210,7 +221,10 @@ function underTheTable(): HoleDef {
       ...room([X2, Z1], [X2, Z2]),
       ...room([X2, Z2], [X1, Z2]),
       ...room([X1, Z2], [X1, Z1]),
-      ...realTable({ ...HOLE9_TABLE, open: ["ne"], under: true, window: ret.window, lamp: 7.5, roll: 0.35 }),
+      // (The cloth's worn into a dip round each middle pocket: a poor line up the table drifts in.)
+      ...realTable({ ...HOLE9_TABLE, open: ["ne"], under: true, window: ret.window, lamp: 7.5, roll: 0.35 }).map((p) =>
+        p.kind === "pocket" && Math.abs(p.at[2] - HOLE9_TABLE.at[2]) < 1 ? { ...p, reach: 1.7, pull: 5 } : p,
+      ),
       ret.chute,
       // The plank up the crate, and the springy lid on top that throws you onto the table.
       {

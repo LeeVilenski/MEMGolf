@@ -23,13 +23,14 @@ import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
-import { ReplayBalls, ReplayRecorder } from "./Replay";
+import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
+import PubExtras from "./pub/Extras";
 import { BeerGarden } from "./pub/areas/garden";
 import Estate from "./haunted/Estate";
 import Rooms from "./haunted/Rooms";
@@ -245,6 +246,7 @@ export default function Game() {
           </Heel>
         )}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
           key={mine ? "mine" : haunted || island ? `sun-${hole.id}` : sky.time}
@@ -275,6 +277,7 @@ export default function Game() {
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />
+        <LastLine />
         <OrbitControls
           makeDefault
           enablePan={false}

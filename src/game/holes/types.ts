@@ -6,6 +6,8 @@
 
 import type { PubPiece } from "./pubTypes";
 import type { HauntedPiece } from "./hauntedTypes";
+import type { WestPiece } from "./westTypes";
+export type { WestPiece, WestDecorPiece } from "./westTypes";
 import type { IslandPiece } from "./islandTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
@@ -117,6 +119,10 @@ export interface StripPiece {
   launch?: boolean;
   /** Collision only (something else, like a giant dart, is drawn there). */
   hidden?: boolean;
+  /** Its sides are solid down to the floor (a kicker's always are). */
+  sided?: boolean;
+  /** What a "felt" slope is really covered in (looks only): a padded cushion, a bar towel, or bare wood. */
+  cover?: "cushion" | "towel" | "wood";
   /**
    * Length (along the strip) kept level at each end before a sloped strip
    * starts to climb, so its ends can tuck flush onto the floors it joins.
@@ -144,6 +150,8 @@ export interface PathPiece {
   style?: "felt" | "plank" | "rock" | "brass" | "steel" | "banister";
   /** Low lips along both edges (height above the surface). 0 / omitted = none. */
   lip?: number;
+  /** The lip on one side is broken off for a stretch (`from`..`to`, 0..1 of the length): run into it there and you're off. */
+  lipGap?: { side: "left" | "right"; from: number; to: number };
   /** A polished chute: hardly any rolling resistance, so a gentle fall keeps the ball running. */
   slick?: boolean;
   /** The ball hugs it, however sharply it falls away: no flying off over the bends. (It can still go over the side.) */
@@ -257,8 +265,10 @@ export interface MoverPiece {
   to: Vec3;
   period: number; // seconds for a full there-and-back
   phase?: number; // 0..1 offset
+  /** Waits this long at each end before setting off again (seconds, out of `period`). */
+  dwell?: number;
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "pintarm";
+  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "pintarm";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -289,6 +299,8 @@ export interface RideCartPiece {
    * speed (rather than with the speed it came in with).
    */
   style?: "minecart" | "tray";
+  /** Scales its length and width (a smaller tray is harder to stop on). */
+  small?: number;
   /** Fixed release speed along `dumpDir` (default: keep the entry speed). */
   pour?: number;
   /** Trays: how far out from the tray the barmaid stands (default 4.2); negative puts her on the other side. */
@@ -317,7 +329,7 @@ export interface CurrentPiece {
   on?: number;
   phase?: number;
   /** How it's drawn: water (default) or beer. */
-  look?: "water" | "beer";
+  look?: "water" | "beer" | "puddle";
   /**
    * Beer surges: a big glass standing here (on a ledge above the channel's
    * upstream end) that wobbles, tips over to start each surge and is stood
@@ -340,6 +352,10 @@ export interface TunnelPiece {
   speedFactor?: number; // default 0.8
   /** Roll into the exit by mistake and it takes you back out of the entrance. */
   twoWay?: boolean;
+  /** How close to the middle of the entrance a ball has to pass to go in (default 0.32). */
+  mouth?: number;
+  /** The way in wanders from side to side (across `entranceDir`), this far each way, once every `period` seconds. */
+  drift?: { by: number; period: number };
   /** The entrance is a shaft sunk straight down into the ground (flush with the ground, hidden behind whatever is in front of it), not a portal in a rock face. */
   shaft?: boolean;
 }
@@ -350,7 +366,9 @@ export interface PostPiece {
   at: Vec3;
   radius: number;
   height: number;
-  style?: "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone" | "beermat" | "pint" | "peanuts" | "pump" | "till";
+  /** Its spines hold a ball that runs into it hard enough, and the next putt off them is a feeble one. */
+  spines?: boolean;
+  style?: "table" | "pricklypear" | "barrelcactus" | "hay" | "tyre" | "cactus" | "barrel" | "post" | "bumper" | "rock" | "tombstone" | "beermat" | "pint" | "peanuts" | "pump" | "till";
   /** Collision only (something else is drawn there, like a chair leg or a pint glass). */
   hidden?: boolean;
   /** Which way a tombstone faces (radians about y). */
@@ -383,6 +401,8 @@ export interface RevolverPiece {
   phase?: number;
   /** How long each volley lasts (seconds). */
   volley?: number;
+  /** A ball slower than the first of these is shot clean off; one faster than the second rides it out (default 4 and 9). */
+  tough?: [number, number];
 }
 
 /**
@@ -398,6 +418,11 @@ export interface CannonPiece {
   inDir: Vec2;
   /** End of the barrel. */
   muzzle: Vec3;
+  /** Going slower than this into the breech, or shot at on the way, it's fired wide: to `wide`, instead of the cup. */
+  clean?: number;
+  wide?: Vec3;
+  /** Its fuse: it goes off once every so many seconds, whenever the ball got there. */
+  fuse?: number;
 }
 
 /**
@@ -427,6 +452,8 @@ export interface WindPiece {
   phase?: number;
   /** Push on the ball (units/s²) at the height of a gust. */
   strength: number;
+  /** How much of each half of the cycle is dead calm (0 = it only dies for a moment). */
+  calm?: number;
   /** Where the fans stand (one beyond each end), on the ground. A `pulse` lane has just the one, at `from`'s end. */
   fans: [Vec3] | [Vec3, Vec3];
   /**
@@ -456,6 +483,9 @@ export interface KickHorsePiece {
   facing: Vec2;
   /** Size (1 = a full-size prop horse). */
   scale?: number;
+  /** Speeds at its hooves: below the first it can't be bothered; above the second it kicks the ball clean over the cup, to `over`. */
+  temper?: [number, number];
+  over?: Vec3;
 }
 
 /** Purely decorative (no collision). */
@@ -468,6 +498,10 @@ export interface DecorPiece {
     | "sign"
     | "arch"
     | "water"
+    /** Running out to the horizon like the river: a stage road (ruts and all), a railway line, a dry wash. size = width, length. */
+    | "road"
+    | "railway"
+    | "wash"
     | "dune"
     | "cliff"
     | "pitfloor"
@@ -546,6 +580,7 @@ export type Piece =
   | KickHorsePiece
   | DecorPiece
   | PubPiece
+  | WestPiece
   | HauntedPiece
   | IslandPiece;
 

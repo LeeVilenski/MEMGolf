@@ -7,3 +7,4 @@
 - New mechanics: add the type to holes/pubTypes.ts (PubPiece union), drawing to pub/Pieces.tsx (PubPieceView switch; Course.tsx default case already routes there), ball rules to pub/rules.ts stepPubRules (already hooked into stepBallRules; call clearImpact after changing velocity). Return a PubRuleEvent for toasts/sfx in Ball.tsx.
 - Surfaces done here: FloorPiece.surface carpet (felt pace), rug (slow), cushion, mat, stone, oak, slick (spilt beer); tune in ballRules SURFACE_RESISTANCE. Holes 4-6: use slick and add yours there. Mover styles "dog" and "cat" exist (simple meshes; holes 7-9 can swap in the better dog). PostPiece.hidden gives collision-only posts.
 - Scale: roughly 1 unit = 12 cm of pub; the ball and golfer stay their usual size. Ceiling 30, room 108 x 148.
+- Small living details for one hole (speech cards, steam, a cheer for an ace) go in pub/Extras.tsx, in HoleN: nothing there touches the ball.

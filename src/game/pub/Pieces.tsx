@@ -12,7 +12,7 @@ import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
 import { toon, toonMap } from "../materials";
 import { brassTexture, oakTexture } from "./textures";
-import { flapAngle } from "./rules";
+import { flapAngle, flapOpen } from "./rules";
 import { BallReturn, Cue, Dog, Pocket, PoolBall } from "./GamesRoom";
 import { RealTable } from "./RealTable";
 import { CORNER_KINDS, CornerPieceView } from "./corner/CornerPieces";
@@ -33,7 +33,10 @@ function CatFlap({ piece }: { piece: CatFlapPiece }) {
   const h = piece.height ?? 0.6;
   const yaw = Math.atan2(piece.along[0], piece.along[1]) - Math.PI / 2;
   useFrame(() => {
-    if (flap.current) flap.current.rotation.x = flapAngle(piece, gameRefs.physTime);
+    const t = gameRefs.physTime;
+    // It trembles in the draught for half a second before the gust that blows it open.
+    const soon = !flapOpen(piece, t) && flapOpen(piece, t + 0.55) ? Math.sin(t * 55) * 0.07 : 0;
+    if (flap.current) flap.current.rotation.x = flapAngle(piece, t) + soon;
   });
   const frame = toon("#2a1a10");
   const panel = useMemo(() => new THREE.MeshToonMaterial({ color: "#9c8a6a", transparent: true, opacity: 0.85 }), []);
@@ -79,7 +82,9 @@ function CatPopper({ piece }: { piece: PopperPiece }) {
   const ox = piece.out[0] * c + piece.out[1] * sn;
   const oz = -piece.out[0] * sn + piece.out[1] * c;
   const swipe = Math.atan2(ox, oz);
-  useFrame(({ clock }) => {
+  const head = useRef<THREE.Group>(null);
+  const ready = useRef(0);
+  useFrame(({ clock }, dt) => {
     const b = gameRefs.ball;
     if (b && b.isEnabled()) {
       const p = b.translation();
@@ -87,19 +92,28 @@ function CatPopper({ piece }: { piece: PopperPiece }) {
     }
     const k = gameRefs.physTime - last.current;
     // Paw: raised and ready, then a quick swipe across towards the seat and back.
+    // Her head follows the ball; as it comes near, the paw goes up.
+    const at = b && b.isEnabled() ? b.translation() : null;
+    const far = at ? Math.hypot(at.x - piece.at[0], at.z - piece.at[2]) : 99;
+    ready.current += ((far < 4.5 && far > piece.radius ? 1 : 0) - ready.current) * Math.min(1, dt * 7);
+    if (head.current) {
+      const want = at && far < 12 ? Math.atan2(at.x - piece.at[0], at.z - piece.at[2]) - yaw : swipe * 0.7;
+      const turn = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(want), Math.cos(want))));
+      head.current.rotation.y += (turn - head.current.rotation.y) * Math.min(1, dt * 6);
+    }
     const s = k < 0.12 ? k / 0.12 : k < 0.6 ? 1 - (k - 0.12) / 0.48 : 0;
     if (paw.current) {
       paw.current.rotation.y = swipe * s;
-      paw.current.rotation.x = -0.5 + s * 0.4;
+      paw.current.rotation.x = -0.2 - ready.current * 0.75 + s * 0.6;
     }
     if (tail.current) tail.current.rotation.z = Math.sin(clock.elapsedTime * 2.6) * 0.4 + (k < 1 ? 0.6 : 0);
     if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.02;
   });
   const r = piece.radius;
-  const black = toon("#1e1c1e");
-  const white = toon("#f2efe8");
+  const black = toon("#343038");
+  const white = toon("#fffaf0");
   const pink = toon("#e88a9a");
-  const eye = toon("#e8c23a");
+  const eye = toon("#ffd83a");
   const S = 1.15;
   return (
     <group position={piece.at}>
@@ -135,7 +149,7 @@ function CatPopper({ piece }: { piece: PopperPiece }) {
           </mesh>
         </group>
         {/* Head, turned to look at the window seat: where she'll send it. */}
-        <group position={[0, 1.38, -0.12]} rotation={[0, swipe * 0.7, 0]}>
+        <group position={[0, 1.38, -0.12]} ref={head} rotation={[0, swipe * 0.7, 0]}>
           <mesh scale={[0.32, 0.28, 0.3]} material={black} castShadow>
             <sphereGeometry args={[1, 14, 10]} />
           </mesh>

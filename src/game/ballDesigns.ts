@@ -70,6 +70,52 @@ const PAINT: Record<BallDesign, (c: Ctx, colour: string) => void> = {
       c.stroke();
     }
   },
+  // Every ace in the Wild West: a woven blanket, zigzags and all.
+  poncho: (c, colour) => {
+    c.fillStyle = "#b8402a";
+    c.fillRect(0, 0, W, H);
+    const bands: [number, number, string][] = [
+      [0.14, 0.05, "#f0dcae"],
+      [0.22, 0.03, "#2c6e6a"],
+      [0.75, 0.03, "#2c6e6a"],
+      [0.81, 0.05, "#f0dcae"],
+    ];
+    for (const [y, h, col] of bands) {
+      c.fillStyle = col;
+      c.fillRect(0, y * H, W, h * H);
+    }
+    c.fillStyle = colour;
+    c.fillRect(0, H * 0.34, W, H * 0.32);
+    // Stepped diamonds, sixteen times round.
+    for (let i = 0; i < 16; i++) {
+      const x = ((i + 0.5) * W) / 16;
+      c.fillStyle = i % 2 ? "#f0dcae" : "#e9a23b";
+      for (let s = 0; s < 4; s++) c.fillRect(x - 14 + s * 4, H * (0.47 - s * 0.03), 28 - s * 8, H * (0.06 + s * 0.06));
+    }
+  },
+  // Every ace in the Pub: amber, with a good head on it.
+  pint: (c, colour) => {
+    const g = c.createLinearGradient(0, H * 0.3, 0, H);
+    g.addColorStop(0, "#f0a72c");
+    g.addColorStop(1, "#a85a0e");
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = "rgba(255,236,180,0.75)";
+    for (let i = 0; i < 60; i++) {
+      c.beginPath();
+      c.arc((i * 97) % W, H * (0.42 + ((i * 37) % 55) / 100), 2 + (i % 3), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = "#fff6df";
+    c.fillRect(0, 0, W, H * 0.3);
+    for (let i = 0; i <= 16; i++) {
+      c.beginPath();
+      c.arc((i * W) / 16, H * 0.3, 18 + ((i % 16) * 7) % 10, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = colour;
+    c.fillRect(0, H * 0.62, W, H * 0.07);
+  },
   gold: (c, colour) => {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, "#ffdf6b");

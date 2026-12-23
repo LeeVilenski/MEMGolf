@@ -150,7 +150,7 @@ function pullAPint(): HoleDef {
   const surge = {
     ...current(-2.9, -6.25, 5.35, -5.05, BAR_Y, [-1, 0], 2.8),
     drag: 5,
-    period: 9,
+    period: 7,
     on: 3.2,
     phase: 0.35,
     look: "beer" as const,
@@ -188,6 +188,9 @@ function pullAPint(): HoleDef {
       // Drip tray under the pumps: a steel grille, as quick as the bar (the beer runs through it).
       top(3.35, -6.05, 5.25, -4.75, BAR_Y, "driptray"),
       surge,
+      // The gutter's brass lip: from the tray's end it keeps the beer in, and a putt up the middle out.
+      { kind: "wall", from: [4.4, -4.97], to: [0.9, -4.97], y: BAR_Y, height: 0.13, thickness: 0.09, style: "brass" },
+      { kind: "wall", from: [0.9, -4.97], to: [-2.2, -4.97], y: BAR_Y, y2: h5y(-2.2), height: 0.13, thickness: 0.09, style: "brass" },
       // The ledge the big glass stands on, past the end of the rail.
       { kind: "wall", from: [5.95, -6.6], to: [5.95, -4.95], y: BAR_Y, height: 1.0, thickness: 0.9, style: "planks" },
       // Pumps along the back edge (the rail's line runs clear past their end, off the back).
@@ -198,7 +201,7 @@ function pullAPint(): HoleDef {
       { kind: "post", at: [1.6, BAR_Y, 0.2], radius: 0.55, height: 1.1, style: "till" },
       peanuts(1.45, 3.6),
       // A regular's big pint, set down on the rail and lifted again (twice for every glass).
-      { kind: "mover", from: [6.6, BAR_Y, 0.6], to: [4.95, BAR_Y, 0.6], period: 4.5, phase: 0.1, style: "pintarm", size: [0.75, 1.3, 0.75] },
+      { kind: "mover", from: [6.6, BAR_Y, 0.6], to: [4.95, BAR_Y, 0.6], period: 3.5, phase: 0.1, style: "pintarm", size: [0.75, 1.3, 0.75] },
       // The barman wiping the bar along the back.
       barCloth([-2.4, h5y(-2.4), -4.3], [2.0, h5y(2.0), -4.3], 6.5, 0.2),
       pint(-1.0, -6.05, h5y(-1.0)),
@@ -225,6 +228,8 @@ function roundOfDrinks(): HoleDef {
     tee,
     cup,
     teeAim: [-3, 0, 4.6],
+    // The long way deserves something too.
+    fixedPowerups: [{ at: [-3.85, BENCH_Y, -2.6], kind: "shield" }],
     shortcutHint: "Putt softly onto the barmaid's tray while she waits at the bar: she tips you out by the cup",
     pieces: [
       // The bar.
@@ -249,7 +254,7 @@ function roundOfDrinks(): HoleDef {
       pint(1.4, -3.3, TABLE_Y),
       beerMat(3.9, -4.4, TABLE_Y),
       // The barmaid's tray: picks up beside the bar's front edge, sets down by the cup.
-      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.8), style: "tray", stand: -3.2, stride: 0.5 },
+      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 0.95), style: "tray", stand: -3.2, stride: 0.5, small: 0.7 },
       // Things on the bar.
       beerMat(0.9, 6.25),
       peanuts(-1.0, 6.2),

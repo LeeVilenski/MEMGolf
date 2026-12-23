@@ -12,6 +12,7 @@ import { medalFor, saveBest } from "./players";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
+import { SPIKED_CAP } from "./west/rules";
 import { keysBusy, tabbedTo } from "./KeyAim";
 import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
@@ -279,6 +280,7 @@ function StatusBadges({ player, carried = false }: { player: number; carried?: b
     <span className="badges">
       {fx.shield && <span>Shield</span>}
       {fx.frozen && <span>Frozen</span>}
+      {fx.spiked && <span>Spiked</span>}
       {fx.fogged && <span>Fogged</span>}
       {fx.fire && <span>On fire</span>}
       {fx.glue && <span>Glue</span>}
@@ -506,6 +508,15 @@ function RecordLine() {
   const news = useGame((s) => s.lastHoled?.news);
   if (!news) return null;
   const { best, beat, aces } = news;
+  if (news.firstAce)
+    return (
+      <div className="record-line">
+        <b>
+          ⭐ Ace collected: {news.firstAce.have} of {news.firstAce.of}
+        </b>
+      </div>
+    );
+  if (news.assisted) return <div className="record-line">In one, with a Magnet&apos;s help: not one for the ace collection</div>;
   return (
     <div className="record-line">
       {beat !== undefined && <b>New hole best! (was {beat})</b>}
@@ -545,7 +556,7 @@ function HoleSummary() {
   const mine = scores[0][holeIndex] ?? 0;
   useEnter(nextHole);
   return (
-    <div className="banner">
+    <div className={`banner board-${hole.course}`}>
       {solo ? (
         <>
           <div className={`title score ${scoreTone(mine, hole.par)} lettering-${hole.course}`}>
@@ -896,13 +907,14 @@ function OptionsMenu() {
 }
 
 /** What's just happened, in the lettering it deserves. */
-function Callout({ toast, course }: { toast: Toast; course: string }) {
+function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: string }) {
   const words = toast.text;
   if (toast.style === "score")
     return (
-      <div className={`toast callout score ${toast.tone} lettering-${course}`} role="status">
+      <div className={`toast callout score ${toast.tone} ${ace ? "ace-board" : ""} lettering-${course}`} role="status">
         {toast.whose && <span className="whose">{toast.whose}</span>}
         <span className="words">{words}</span>
+        <span className="tally">{toast.strokes === 1 ? "in one stroke" : `in ${toast.strokes} strokes`}</span>
       </div>
     );
   // (Anything long enough to need reading is set plain.)
@@ -934,6 +946,7 @@ export default function Hud() {
   const solo = useGame((s) => s.players.length === 1);
   const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
   const frozen = useGame((s) => !!s.effects[s.current]?.frozen);
+  const spiked = useGame((s) => !!s.effects[s.current]?.spiked);
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
@@ -976,7 +989,7 @@ export default function Hud() {
           <span>FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
-      {!flyover && <PowerDial cap={frozen ? FREEZE_CAP : 1} />}
+      {!flyover && <PowerDial cap={Math.min(frozen ? FREEZE_CAP : 1, spiked ? SPIKED_CAP : 1)} />}
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
@@ -987,7 +1000,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <Callout key={toast.id} toast={toast} course={hole.course} />
+        <Callout key={toast.id} toast={toast} ace={toast.style === "score" && toast.strokes === 1} course={hole.course} />
       )}
 
       {phase === "handover" && !showScorecard && !flyover && <Handover />}

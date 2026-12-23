@@ -9,7 +9,7 @@ import { courseBelow } from "./ballRules";
 import { BALL_RADIUS, CUP_RADIUS } from "./constants";
 import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
-import { shake } from "./sfx";
+import { play, shake } from "./sfx";
 import { chuteExit } from "./pub/rules";
 import { MeshList } from "./sightlines";
 import { flyoverRoute, type FlyRoute } from "./flyover";
@@ -196,7 +196,10 @@ type Shot =
  * the ball): pull back along the same bearing
  * (so they still face it) to this far, this high, looking at their middle.
  */
-const CELEBRATE = { dist: 6.3, up: 2.2, look: 1, minDist: 4.2 };
+const CELEBRATE = { dist: 6.3, up: 2.2, look: 1 };
+/** If something solid's in the way: how far back and how high to try, and how far round the cup (radians), in this order. */
+const CELEBRATE_POSES = [[6.3, 2.2], [5.4, 3.1], [4.4, 3.4], [3.4, 3.2], [2.8, 4.2]];
+const CELEBRATE_TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI];
 
 /** The angle from a to b, the short way round (rad). */
 const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -372,7 +375,7 @@ export default function CameraRig() {
       const toward = (vx * cx + vz * cz) / (cupD || 1);
       const miss = Math.abs(vx * cz - vz * cx);
       const from = Math.min(SHOTS.cupFrom[1], Math.max(SHOTS.cupFrom[0], speed * SHOTS.cupLead));
-      if (cupD < from && cupD > CUP_RADIUS && toward > 0.6 && miss < CUP_RADIUS + BALL_RADIUS) {
+      if (cupD < from && cupD > CUP_RADIUS && toward > 0.6 && miss < CUP_RADIUS + BALL_RADIUS * 2) {
         sh = shot.current = { kind: "cup", dx: vx, dz: vz, side: sideNow(vx, vz), t: 0, slow: true, closest: cupD, after: 0, holed: 0 };
         const cup = new THREE.Vector3(hole.cup[0], hole.cup[1] + 0.1, hole.cup[2]);
         goalCam.set(cup.x - vz * sh.side * 1, cup.y + 0.25, cup.z + vx * sh.side * 1);
@@ -399,7 +402,10 @@ export default function CameraRig() {
         sh.slow = false;
         g.setSlowMo(false);
         // Over the hole and well out again: a lip-out. (One still hanging on the edge is on its way in.)
-        if (sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 && !holed && cupD > CUP_RADIUS + BALL_RADIUS * 1.2) g.showToast("Lipped out!");
+        if (!holed && cupD > CUP_RADIUS + BALL_RADIUS * 1.2) {
+          g.showToast(sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 ? "Lipped out!" : "So close!", "event");
+          play("gasp");
+        }
       }
       if (!sh.slow) {
         sh.after += dt;
@@ -670,14 +676,24 @@ export default function CameraRig() {
           }
           const n = Math.hypot(bx, bz) || 1;
           celebrate.current = { id: lh.id, bx: bx / n, bz: bz / n, up: CELEBRATE.up, dist: CELEBRATE.dist };
-          // Something solid in the way: look from higher up and a little closer instead.
+          // Something solid in the way: look from another side, or from higher up and closer.
           const chest = cup.clone().setY(cup.y + CELEBRATE.look);
-          for (let i = 0; i < 4; i++) {
-            const c = celebrate.current;
-            goalCam.set(cup.x + c.bx * c.dist, cup.y + c.up, cup.z + c.bz * c.dist);
-            if (!blocked(chest, goalCam)) break;
-            c.up += 0.9;
-            c.dist = Math.max(CELEBRATE.minDist, c.dist - 0.25);
+          const c = celebrate.current;
+          search: for (const [dist, up] of CELEBRATE_POSES) {
+            for (const turn of CELEBRATE_TURNS) {
+              const [s, k] = [Math.sin(turn), Math.cos(turn)];
+              c.bx = (bx * k + bz * s) / n;
+              c.bz = (bz * k - bx * s) / n;
+              c.dist = dist;
+              c.up = up;
+              goalCam.set(cup.x + c.bx * dist, cup.y + up, cup.z + c.bz * dist);
+              if (!blocked(chest, goalCam)) break search;
+            }
+          }
+          // A wall between here and there? Cut to it, rather than flying through.
+          if (blocked(goalCam, camera.position)) {
+            camera.position.copy(goalCam);
+            controls.target.set(cup.x, cup.y + CELEBRATE.look, cup.z);
           }
         }
         const c = celebrate.current;
@@ -806,7 +822,8 @@ export default function CameraRig() {
       }
     }
     // Slow motion is only ever for the ball going into the cup.
-    if (g.slowMo && !(g.phase === "rolling" && shot.current?.kind === "cup" && shot.current.slow)) g.setSlowMo(false);
+    // (Or for a moment after picking up the crate a shortcut turns on.)
+    if (g.slowMo && performance.now() > gameRefs.breatherUntil && !(g.phase === "rolling" && shot.current?.kind === "cup" && shot.current.slow)) g.setSlowMo(false);
     if (g.phase !== "rolling") shot.current = null;
     // Testing aid: which special shot is playing (jump, ride, cup or cup-slow).
     const sh = shot.current;
@@ -834,14 +851,17 @@ export default function CameraRig() {
 
 /** See-through copies of materials (one per original), for things standing between the camera and the ball. */
 const fadedCache = new WeakMap<THREE.Material, THREE.Material>();
-function faded(m: THREE.Material) {
-  let f = fadedCache.get(m);
+/** Whole pieces of furniture are many layers deep: they need to go fainter, or they're a coloured fog. */
+const faintCache = new WeakMap<THREE.Material, THREE.Material>();
+function faded(m: THREE.Material, faint = false) {
+  const cache = faint ? faintCache : fadedCache;
+  let f = cache.get(m);
   if (!f) {
     f = m.clone();
     f.transparent = true;
-    f.opacity = 0.22;
+    f.opacity = faint ? 0.05 : 0.22;
     f.depthWrite = false;
-    fadedCache.set(m, f);
+    cache.set(m, f);
   }
   return f;
 }
@@ -986,7 +1006,7 @@ export function SeeThrough() {
       if (was.has(m)) continue;
       was.set(m, m.material);
       const f = (x: THREE.Material) => {
-        const c = faded(x);
+        const c = faded(x, !!fadesAhead(m));
         c.userData.fadedFrom = true;
         return c;
       };
