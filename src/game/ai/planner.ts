@@ -647,11 +647,12 @@ export class ShotPlanner {
   }
 
   /**
-   * On a hole with a ride-on cart: nothing gets us much closer from here, so
-   * it's better to wait for the cart to come round than to nudge the ball along.
+   * On a hole with a ride-on cart, or a gate that swings open and shut: nothing
+   * gets us much closer from here, so it's better to wait for the cart to come
+   * round (or the gate to open) than to nudge the ball along.
    */
   get worthWaiting() {
-    if (!this.hole.pieces.some((p) => p.kind === "ridecart")) return false;
+    if (!this.hole.pieces.some((p) => p.kind === "ridecart" || p.kind === "door")) return false;
     const best = this.best();
     return !best || best.cost > strokesLeft(this.startCost) - 0.5;
   }
