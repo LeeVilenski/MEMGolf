@@ -615,6 +615,17 @@ export default function Ball({ player }: { player: number }) {
       sendBack("Pocketed!");
       return;
     }
+    if (event === "shut") {
+      play("bang", 0.4);
+      buzz(30);
+      sendBack("Shutter's down! We're closed");
+      return;
+    }
+    if (event === "splashed") {
+      g.showToast("🍺 Too fast! The ale splashes it back out", "event");
+      play("splash", 0.8);
+      buzz(25);
+    }
     if (event === "chute") {
       const ch = chuteAtPocket(hole, pos.x, pos.z);
       if (ch) {

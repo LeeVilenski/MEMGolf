@@ -20,7 +20,7 @@ export type CornerEvent = "jackpot" | "binned" | "lemons" | "bell" | "thump" | "
  * The middle reel's strip. It steps round at a steady rate, so a sharp player
  * can time their putt. A bell turns up once a lap.
  */
-export const REEL: ReelSymbol[] = ["cherries", "lemons", "bars", "lemons", "cherries", "bars", "lemons", "bars", "cherries", "lemons", "bars", "bell"];
+export const REEL: ReelSymbol[] = ["bars", "cherries", "bars", "lemons", "bars", "cherries", "lemons", "lemons", "bars", "cherries", "bars", "bell"];
 
 /** The symbol on the middle reel's payline at time t (and how far through showing it, 0..1). */
 export function reelAt(p: FruitMachinePiece, t: number): { symbol: ReelSymbol; index: number; frac: number } {

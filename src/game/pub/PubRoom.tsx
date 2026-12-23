@@ -15,7 +15,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type { HoleDef, PubArea } from "../holes/types";
 import { holeBox } from "../Course";
 import { toon, toonMap } from "../materials";
-import { repeated } from "../textures";
+import { canvasTexture, repeated } from "../textures";
 import { leadedGlassTexture, oakTexture, plasterTexture, wainscotTexture } from "./textures";
 import { pubAreaOf, type PubLook } from "./time";
 import { HorseBrass, Pint, Regular, Stool } from "./Props";
@@ -532,6 +532,52 @@ function Crowd({ frame, look }: { frame: RoomFrame; look: PubLook }) {
 const OWN_ROOM = new Set<PubArea>(["cellar"]);
 
 /** The whole room round a Pub hole. */
+/** Rain running down the outside of a window (the last two holes: nobody's in a hurry to leave). */
+function RainOnGlass({ w, h }: { w: number; h: number }) {
+  const maps = useMemo(
+    () =>
+      [0, 1].map((n) => {
+        const m = canvasTexture(`pub:rain${n}`, 128, 128, (ctx) => {
+          ctx.clearRect(0, 0, 128, 128);
+          ctx.lineCap = "round";
+          for (let i = 0; i < 16; i++) {
+            const x = (i * 37 + n * 19) % 128;
+            const y = (i * 53 + n * 31) % 100;
+            const l = 10 + ((i * 7) % 18);
+            ctx.strokeStyle = "rgba(200,220,240,0.35)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + l);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(235,245,255,0.9)";
+            ctx.beginPath();
+            ctx.arc(x, y + l, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }).clone();
+        m.wrapS = m.wrapT = THREE.RepeatWrapping;
+        m.repeat.set(w / 6, h / 6);
+        m.needsUpdate = true;
+        return m;
+      }),
+    [w, h],
+  );
+  useFrame(({ clock }) => {
+    maps.forEach((m, i) => (m.offset.y = (clock.elapsedTime * (0.16 + i * 0.13)) % 1));
+  });
+  return (
+    <>
+      {maps.map((m, i) => (
+        <mesh key={i} position={[0, 0, -1.36 + i * 0.03]}>
+          <planeGeometry args={[w, h]} />
+          <meshBasicMaterial map={m} transparent opacity={0.8} depthWrite={false} fog={false} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
 export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }) {
   const frame = useMemo(() => roomFrame(hole), [hole]);
   const area = hole.pubArea ?? pubAreaOf(hole.number);
@@ -570,6 +616,7 @@ export default function PubRoom({ hole, look }: { hole: HoleDef; look: PubLook }
         {windows.map((z) => (
           <group key={z} position={[frame.cz - z, 13 + winH / 2, 0]}>
             <LeadedWindow w={winW} h={winH} look={look} />
+            {hole.number >= 17 && <RainOnGlass w={winW} h={winH} />}
           </group>
         ))}
       </group>

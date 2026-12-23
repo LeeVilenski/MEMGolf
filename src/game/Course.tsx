@@ -107,7 +107,7 @@ import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
 import { ShowcaseContext, ThemeContext } from "./showcase";
-import { brassTexture, oakTexture } from "./pub/textures";
+import { brassTexture, oakTexture, towelTexture, leatherTexture } from "./pub/textures";
 import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
 import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
@@ -207,7 +207,7 @@ function Strip({ piece }: { piece: StripPiece }) {
     // that runs into the side bounces off like any other wall rather than
     // slipping under the ramp or climbing up its side onto it.
     let kickerSides: { vertices: Float32Array; indices: Uint32Array } | null = null;
-    if (piece.launch) {
+    if (piece.launch || piece.sided) {
       const base = Math.min(fy, piece.to[1]) - 0.05;
       const kv: number[] = [];
       const ki: number[] = [];
@@ -244,6 +244,12 @@ function Strip({ piece }: { piece: StripPiece }) {
           : piece.style === "stick"
             ? toon("#5a2e14")
             : surfaceMaterial("plank", plankTexture)
+    : piece.cover
+      ? piece.cover === "cushion"
+        ? surfaceMaterial("pub:strip-leather", () => repeated(leatherTexture(), 1.6, 1.6))
+        : piece.cover === "towel"
+          ? surfaceMaterial("pub:strip-towel", () => repeated(towelTexture(), 1.1, 1.1))
+          : surfaceMaterial("plank", plankTexture)
     : piece.style === "runner"
       ? surfaceMaterial("haunt:runner", () => repeated(hallTexture(), 0.4, 0.4))
       : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
@@ -1328,8 +1334,14 @@ function Current({ piece }: { piece: CurrentPiece }) {
   const d = Math.abs(z2 - z1);
   const mat = useMemo(() => {
     const map = repeated(waterTexture(), w / 2, d / 2);
-    return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false });
-  }, [w, d, piece.dir]);
+    return new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      // ("puddle": thin, dull water over a stone floor, rather than a clear stream.)
+      ...(piece.look === "puddle" ? { color: "#7f8f86", opacity: 0.42 } : { opacity: 0.85 }),
+      depthWrite: false,
+    });
+  }, [w, d, piece.dir, piece.look]);
   useFrame((_, dt) => {
     const m = mat.map;
     if (m) {
@@ -1743,6 +1755,30 @@ function Cup({ at }: { at: [number, number, number] }) {
         </group>
       </group>
     </group>
+  );
+}
+
+/**
+ * What you tee off from in the Pub: the doormat on the first, chalk on the pool table (see pub/Extras),
+ * a beer mat's worth of board in the cellar, and otherwise a bar towel laid out by the last people to play.
+ */
+function PubTee({ hole }: { hole: HoleDef }) {
+  const n = hole.number;
+  const [x, y, z] = hole.tee;
+  if (n === 1 || n === 7) return null;
+  // The snooker table's no place for a wet towel either: a chalked ring.
+  if (n === 8)
+    return (
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, y + 0.012, z]}>
+        <ringGeometry args={[0.2, 0.235, 28]} />
+        <meshBasicMaterial color="#eef4ea" transparent opacity={0.6} depthWrite={false} />
+      </mesh>
+    );
+  const mat = n === 13 || n === 14 ? toonMap(oakTexture()) : toonMap(towelTexture(true));
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, y + 0.012, z]} material={mat} receiveShadow>
+      <planeGeometry args={[1.15, 0.8]} />
+    </mesh>
   );
 }
 
@@ -2160,7 +2196,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
         <Decor key={`s${i}`} piece={grounded(hole, p)} />
       ))}
       {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
-      <TeeMat at={hole.tee} />
+      {hole.course === "pub" ? <PubTee hole={hole} /> : <TeeMat at={hole.tee} />}
       <Cup at={hole.cup} />
     </group>
     </ThemeContext.Provider>

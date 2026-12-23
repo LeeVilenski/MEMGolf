@@ -75,6 +75,7 @@ export default function CpuController() {
         from: opts.from,
         jumpZ: opts.jumpZ,
         jumpX: opts.jumpX,
+        dog: gameRefs.chaser,
       };
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
       return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
@@ -198,7 +199,7 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
-            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0 },
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
           );
         }
         const done = s.planner.step(7);

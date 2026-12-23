@@ -84,6 +84,8 @@ export const gameRefs: {
   /** Physics time the giant gun last went off (for its flash and recoil). */
   cannonFired: number;
   /** When it goes off next (physics time), once a ball's in the breech. */
+  /** The dog on the loose (Pub 16), for the CPU's practice putts to copy. */
+  chaser?: import("./pub/chaser").ChaserState;
   gunLoaded: number;
   /** When the kicking horse last flicked its tail at a ball too gentle to kick. */
   horseSwished: number;

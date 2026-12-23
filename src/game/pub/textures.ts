@@ -344,3 +344,45 @@ export function carpetTexture() {
     ctx.fill();
   });
 }
+
+/** A bar towel: striped terry with the pub's name across it. (Square; `name` off for a plain one.) */
+export function towelTexture(name = false) {
+  return canvasTexture(`pub:towel:${name}`, 256, 256, (ctx) => {
+    ctx.fillStyle = "#8e2323";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#f0e2bd";
+    for (const y of [18, 34, 214, 230]) ctx.fillRect(0, y, 256, 8);
+    if (name) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 37px Georgia, serif";
+      ctx.fillText("The Crooked", 128, 106);
+      ctx.fillText("Pheasant", 128, 150);
+    }
+    // Terry loops.
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.09)";
+      ctx.fillRect((i * 73) % 256, (i * 151 + ((i * i) % 7)) % 256, 2, 2);
+    }
+  });
+}
+
+/** A footstool's top: buttoned oxblood leather. */
+export function leatherTexture() {
+  return canvasTexture("pub:leather", 128, 128, (ctx) => {
+    ctx.fillStyle = "#7c2c22";
+    ctx.fillRect(0, 0, 128, 128);
+    for (const [cx, cy] of [[64, 64], [0, 0], [128, 0], [0, 128], [128, 128]]) {
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 62);
+      g.addColorStop(0, "rgba(30, 6, 4, 0.75)");
+      g.addColorStop(0.3, "rgba(60, 14, 10, 0.25)");
+      g.addColorStop(1, "rgba(214, 110, 86, 0.18)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = "#4a1610";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}

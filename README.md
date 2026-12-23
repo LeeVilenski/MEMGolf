@@ -113,6 +113,31 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where three big dust devils fling balls about, and an open mine vent waits just past the flag |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it. The long way round waits for a corral gate. Two gunmen draw if you ace it |
 
+## The Pub (par 64)
+
+The Crooked Pheasant, from the front door at lunchtime to last orders: the front bar, the bar top, the games room, the corner with the machines, the cellar and kitchen, the garden, then the lock-in.
+
+| # | Hole | Par | What's there |
+|---|---|---|---|
+| 1 | Wipe Your Feet | 2 | Round the end of the open inner door. Or through its cat flap, dead in line with the cup, when the draught blows it open (it trembles first) |
+| 2 | The Inglenook | 3 | Past the armchair and round, or along the curved brass fender across the front of the fire: too slow and you're in the ash, too quick and you're in the embers |
+| 3 | The Settle | 3 | Up the footstool on to the seat, or firmly into the black cat's paws and she bats the ball up on to the seat. Too hard and it clears the cushions |
+| 4 | Beer Mat Alley | 2 | Down the crowned bar top between the pints. Or stop dead in the spilt beer, and a regular's fan slides you along the trail to the cup |
+| 5 | Pull a Pint | 4 | Round the corner of the bar, whose far end leans to the cup. Or up the brass foot rail, past a pint that keeps being put down on it, into the drip tray as the beer surges down the gutter |
+| 6 | Round of Drinks | 4 | A breadboard, a bench and a walking stick laid as a bridge. Or a soft putt on to the barmaid's tray while she waits: she carries you over and tips you out by the cup |
+| 7 | Pocket Rocket | 3 | A pool table with loose balls and pockets that pull. The ace banks off the right cushion, just short of the middle pocket, and back across the top of the rack |
+| 8 | Chalk and Cue | 3 | A snooker table. Stop on the chalk mark and the regular plays you up the table: watch which way his cue is swaying |
+| 9 | Under the Table | 3 | Past the pub dog and its tail. Or off the beer crate on to the table and into the far pocket, down the ball return and out into the cup |
+| 10 | Double Top | 3 | Gap to gap through the wires of a fallen dartboard, or up a leaning dart and over the treble wire. The board is cork: a ball landing on it digs in |
+| 11 | One-Armed Bandit | 4 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
+| 12 | Skittle Alley | 4 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
+| 13 | Down the Hatch | 4 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
+| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through |
+| 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
+| 16 | The Beer Garden | 4 | Past the pond and the dog (she loses interest after two goes). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
+| 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
+| 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
+
 ## The Haunted Mansion
 
 One real place, Hollowmere, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.

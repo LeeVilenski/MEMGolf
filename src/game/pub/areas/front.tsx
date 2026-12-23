@@ -11,7 +11,7 @@ import { canvasTexture, repeated } from "../../textures";
 import { Armchair, Cat, Chalkboard, CoatStand, HideInOverview, HorseBrass, LogBasket, Pint, SnoozingRegular, UmbrellaStand } from "../Props";
 import { Fire, LeadedWindow } from "../PubRoom";
 import { brassTexture, flagstoneTexture, oakTexture, wainscotTexture } from "../textures";
-import { FRONT_PROPS, FRONT_WALL_Z } from "../../holes/pub/front";
+import { DOOR_END, FRONT_PROPS, FRONT_WALL_Z } from "../../holes/pub/front";
 import { DESERT_Y } from "../../constants";
 import { asStatic } from "../../Static";
 
@@ -197,12 +197,14 @@ function HoleOne() {
         <boxGeometry args={[3.8, 1, 0.4]} />
       </mesh>
       {/* The inner door, standing open: its leaf is the short wall along x = 2.1. */}
-      <mesh position={[2.1, 3.6, -1.65]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
-        <boxGeometry args={[3.3, 7, 0.18]} />
-      </mesh>
-      <mesh position={[2.3, 3.4, -3]} material={toon("#d6a83e")}>
-        <sphereGeometry args={[0.16, 8, 6]} />
-      </mesh>
+      <group position={[2.1, 0, 0]} rotation={[0, Math.atan2(DOOR_END[0] - 2.1, DOOR_END[1]) , 0]}>
+        <mesh position={[0, 3.6, 1.65]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
+          <boxGeometry args={[3.3, 7, 0.18]} />
+        </mesh>
+        <mesh position={[-0.2, 3.4, 3]} material={toon("#d6a83e")}>
+          <sphereGeometry args={[0.16, 8, 6]} />
+        </mesh>
+      </group>
       </HideInOverview>
       <UmbrellaStand at={umbrella} scale={0.8} />
       <CoatStand at={coatStand} scale={0.75} />

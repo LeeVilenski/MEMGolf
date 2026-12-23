@@ -115,6 +115,10 @@ export interface StripPiece {
   launch?: boolean;
   /** Collision only (something else, like a giant dart, is drawn there). */
   hidden?: boolean;
+  /** Its sides are solid down to the floor (a kicker's always are). */
+  sided?: boolean;
+  /** What a "felt" slope is really covered in (looks only): a padded cushion, a bar towel, or bare wood. */
+  cover?: "cushion" | "towel" | "wood";
   /**
    * Length (along the strip) kept level at each end before a sloped strip
    * starts to climb, so its ends can tuck flush onto the floors it joins.
@@ -291,6 +295,8 @@ export interface RideCartPiece {
    * speed (rather than with the speed it came in with).
    */
   style?: "minecart" | "tray";
+  /** Scales its length and width (a smaller tray is harder to stop on). */
+  small?: number;
   /** Fixed release speed along `dumpDir` (default: keep the entry speed). */
   pour?: number;
   /** Trays: how far out from the tray the barmaid stands (default 4.2); negative puts her on the other side. */
@@ -319,7 +325,7 @@ export interface CurrentPiece {
   on?: number;
   phase?: number;
   /** How it's drawn: water (default) or beer. */
-  look?: "water" | "beer";
+  look?: "water" | "beer" | "puddle";
   /**
    * Beer surges: a big glass standing here (on a ledge above the channel's
    * upstream end) that wobbles, tips over to start each surge and is stood

@@ -598,6 +598,8 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       glasses([10, 24]);
       break;
     case "lastOrders":
+      // Rain on the windows.
+      bed(white(ctx), 0.009, "bandpass", 3200, { q: 0.4, sway: 0.3, period: 9 });
       talk(0.09);
       fire(0.16);
       creak([14, 30]);

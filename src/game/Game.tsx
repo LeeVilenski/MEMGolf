@@ -30,6 +30,7 @@ import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
+import PubExtras from "./pub/Extras";
 import { BeerGarden } from "./pub/areas/garden";
 import Estate from "./haunted/Estate";
 import Rooms from "./haunted/Rooms";
@@ -229,6 +230,7 @@ export default function Game() {
         {haunted && hole.throughRoom && hole.number > 12 && hole.number < 16 && <Hidden key={`hidden-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 15 && <High key={`high-${hole.id}`} hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
           key={mine ? "mine" : haunted ? `sun-${hole.id}` : sky.time}

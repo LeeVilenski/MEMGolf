@@ -63,12 +63,14 @@ function Skittle({ body, at, r, h }: { body: (b: RapierRigidBody | null) => void
 export function Skittles({ piece }: { piece: SkittlesPiece }) {
   const bodies = useRef<(RapierRigidBody | null)[]>([]);
   const hits = useRef(0);
+  const down = useRef<boolean[]>([]);
   // Testing aid: the skittles' bodies.
   useEffect(() => {
     (window as unknown as { __skittles?: unknown }).__skittles = bodies.current;
   }, []);
   useEffect(() => {
-    // The sticker-up lad stands them up again once everything has stopped rolling.
+    // The sticker-up lad clears away the fallen once everything has stopped rolling (they stay down for
+    // whoever's next), straightens the rest, and sets all nine up again for a fresh start.
     let wasRolling = useGame.getState().phase === "rolling";
     let reset = useGame.getState().resetId;
     return useGame.subscribe((s) => {
@@ -83,6 +85,15 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
           const p = b.translation();
           const q = b.rotation();
           const standing = Math.hypot(p.x - sp[0], p.z - sp[2]) < 0.03 && Math.abs(q.x) + Math.abs(q.z) < 0.03;
+          if (!restarted && Math.abs(q.x) + Math.abs(q.z) > 0.35) {
+            b.setTranslation({ x: sp[0], y: -60, z: sp[2] }, false);
+            b.setEnabled(false);
+            down.current[i] = true;
+            return;
+          }
+          if (down.current[i] && !restarted) return;
+          down.current[i] = false;
+          b.setEnabled(true);
           if (standing) return;
           // Never stand one up on top of a ball: that one's left lying where it is.
           if (!restarted && balls.some((bp) => Math.hypot(bp.x - sp[0], bp.z - sp[2]) < piece.radius + 0.2)) return;
@@ -91,23 +102,27 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
           b.setLinvel({ x: 0, y: 0, z: 0 }, true);
           b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         });
-        hits.current = 0;
+        hits.current = down.current.filter(Boolean).length;
       }
       wasRolling = rolling;
     });
   }, [piece.spots, piece.radius]);
   // A clatter when they start going over.
   useFrame(() => {
-    let down = 0;
-    for (const b of bodies.current) {
+    let fallen = 0;
+    for (const [i, b] of bodies.current.entries()) {
       if (!b) continue;
+      if (down.current[i]) {
+        fallen++;
+        continue;
+      }
       const q = b.rotation();
-      if (Math.abs(q.x) + Math.abs(q.z) > 0.35) down++;
+      if (Math.abs(q.x) + Math.abs(q.z) > 0.35) fallen++;
     }
-    if (down > hits.current) {
-      play("wood", 0.5 + 0.1 * (down - hits.current));
-      if (down >= piece.spots.length && hits.current < piece.spots.length) useGame.getState().showToast("🎳 A floorer! All nine down");
-      hits.current = down;
+    if (fallen > hits.current) {
+      play("wood", 0.5 + 0.1 * (fallen - hits.current));
+      if (fallen >= piece.spots.length && hits.current < piece.spots.length) useGame.getState().showToast("🎳 A floorer! All nine down");
+      hits.current = fallen;
     }
   });
   return (

@@ -635,7 +635,8 @@ function SwingBody({ look }: { look: Look }) {
 /** A tin serving tray (rim at the course height), with a couple of empties on it. */
 export function TrayMesh({ L, W, H, T }: { L: number; W: number; H: number; T: number }) {
   const tin = toon("#b9bec4");
-  const rim = toon("#d6dade");
+  // A polished brass rim, so you can pick it out across a dark bar.
+  const rim = toon("#ffd257");
   return (
     <group>
       <mesh position={[0, -H + 0.02, 0]} material={tin} receiveShadow castShadow>
@@ -651,6 +652,11 @@ export function TrayMesh({ L, W, H, T }: { L: number; W: number; H: number; T: n
           <boxGeometry args={[T, H, W]} />
         </mesh>
       ))}
+      {/* The one clear space on it, wiped dry. */}
+      <mesh position={[-0.12, -H + 0.046, 0.06]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[Math.min(L, W) * 0.24, Math.min(L, W) * 0.3, 28]} />
+        <meshBasicMaterial color="#fff6d8" transparent opacity={0.75} depthWrite={false} />
+      </mesh>
       {/* A pint glass, nearly drunk, in one corner (just for show). */}
       <group position={[L / 2 - 0.26, -H + 0.04, -W / 2 + 0.26]} scale={0.55}>
         <PintGlass r={0.27} h={0.95} />

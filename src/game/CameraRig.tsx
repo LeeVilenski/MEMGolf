@@ -851,14 +851,17 @@ export default function CameraRig() {
 
 /** See-through copies of materials (one per original), for things standing between the camera and the ball. */
 const fadedCache = new WeakMap<THREE.Material, THREE.Material>();
-function faded(m: THREE.Material) {
-  let f = fadedCache.get(m);
+/** Whole pieces of furniture are many layers deep: they need to go fainter, or they're a coloured fog. */
+const faintCache = new WeakMap<THREE.Material, THREE.Material>();
+function faded(m: THREE.Material, faint = false) {
+  const cache = faint ? faintCache : fadedCache;
+  let f = cache.get(m);
   if (!f) {
     f = m.clone();
     f.transparent = true;
-    f.opacity = 0.22;
+    f.opacity = faint ? 0.05 : 0.22;
     f.depthWrite = false;
-    fadedCache.set(m, f);
+    cache.set(m, f);
   }
   return f;
 }
@@ -1003,7 +1006,7 @@ export function SeeThrough() {
       if (was.has(m)) continue;
       was.set(m, m.material);
       const f = (x: THREE.Material) => {
-        const c = faded(x);
+        const c = faded(x, !!fadesAhead(m));
         c.userData.fadedFrom = true;
         return c;
       };

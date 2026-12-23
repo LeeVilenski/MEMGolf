@@ -1499,7 +1499,10 @@ export const CART = { L: 1.3, W: 1.0, H: 0.45, T: 0.12 };
 /** A barmaid's serving tray: wider and much shallower than a minecart. */
 export const TRAY = { L: 1.5, W: 1.1, H: 0.14, T: 0.06 };
 /** Size of a ride-on cart or tray. */
-export const cartSize = (piece: RideCartPiece) => (piece.style === "tray" ? TRAY : CART);
+export const cartSize = (piece: RideCartPiece) => {
+  const k = piece.style === "tray" ? TRAY : CART;
+  return piece.small ? { ...k, L: k.L * piece.small, W: k.W * piece.small } : k;
+};
 
 /** Where a cart at `cartPos` (track yaw from the piece) sees a ball: local coordinates. */
 export function cartLocal(piece: RideCartPiece, cartPos: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }) {

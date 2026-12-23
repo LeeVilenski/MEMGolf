@@ -2,7 +2,7 @@
 // Moving parts built for the Pub course's last three holes, kept general so
 // other holes can use them: a dog that chases balls, a roller shutter, the
 // lights dimming on the last-orders bell, and the yard of ale.
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
@@ -14,79 +14,50 @@ import { gameRefs } from "../refs";
 import { useKinematicTrack } from "../kinematics";
 import { useGame } from "../store";
 import { play } from "../sfx";
+import { dimAt, shutterDown, shutterWarning } from "./clock";
+import { chaserAt, noseBall, stepChaser, type ChaserState, type Chased } from "./chaser";
 
 const BUMPER = { friction: 0.1, restitution: 0.6 };
 
 // ---------------------------------------------------------------- the dog
-
-/** Where the dog wants to be: just ahead of the nearest moving ball in its yard. */
-function chaseTarget(piece: ChaserPiece, from: THREE.Vector3) {
-  const [x1, z1, x2, z2] = piece.yard;
-  let best: { x: number; z: number } | null = null;
-  let bestD = Infinity;
-  for (const [, rt] of gameRefs.balls) {
-    const b = rt.body;
-    if (!b || !b.isEnabled() || !rt.moving) continue;
-    const p = b.translation();
-    const v = b.linvel();
-    if (Math.hypot(v.x, v.z) < 0.25) continue;
-    if (p.x < x1 - 1 || p.x > x2 + 1 || p.z < z1 - 1 || p.z > z2 + 1 || p.y > piece.home[1] + 0.5) continue;
-    const d = Math.hypot(p.x - from.x, p.z - from.z);
-    if (d < bestD) {
-      bestD = d;
-      best = { x: p.x + v.x * 0.35, z: p.z + v.z * 0.35 };
-    }
-  }
-  return best;
-}
 
 /** The pub dog is a big lad next to a golf ball. */
 const DOG_SCALE = 2.6;
 const DOG_LIFT = 0.5;
 
 export function Chaser({ piece }: { piece: ChaserPiece }) {
+  const showcase = useContext(ShowcaseContext);
   const body = useRef<RapierRigidBody>(null);
   const look = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const legs = useRef<(THREE.Group | null)[]>([]);
-  const pos = useMemo(() => new THREE.Vector3(...piece.home), [piece.home]);
-  const vel = useMemo(() => new THREE.Vector3(), []);
-  const yaw = useRef(Math.PI);
+  const dog = useMemo<ChaserState>(() => chaserAt(piece), [piece]);
   const stride = useRef(0);
   const time = useRef(0);
-  const cooldown = useRef(0);
-  const [x1, z1, x2, z2] = piece.yard;
-  const top = piece.speed ?? 2.2;
+  const { pos, vel } = dog;
   useBeforePhysicsStep((w) => {
     const b = body.current;
     if (!b) return;
     const dt = w.timestep;
     time.current += dt;
-    cooldown.current = Math.max(0, cooldown.current - dt);
-    const t = chaseTarget(piece, pos);
-    const goal = t ?? { x: piece.home[0], z: piece.home[2] };
-    const want = new THREE.Vector3(goal.x - pos.x, 0, goal.z - pos.z);
-    const d = want.length();
-    const speed = t ? top : Math.min(0.9, d * 1.5);
-    if (d > 0.05) want.multiplyScalar(speed / d);
-    else want.set(0, 0, 0);
-    // Turn and speed up like an animal, not a robot.
-    vel.lerp(want, 1 - Math.exp(-dt * (t ? 3.2 : 2)));
-    pos.addScaledVector(vel, dt);
-    pos.x = Math.min(x2, Math.max(x1, pos.x));
-    pos.z = Math.min(z2, Math.max(z1, pos.z));
-    const sp = Math.hypot(vel.x, vel.z);
-    if (sp > 0.15) {
-      const target = Math.atan2(vel.x, vel.z);
-      let dy = target - yaw.current;
-      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      yaw.current += dy * Math.min(1, dt * 8);
+    const balls: Chased[] = [];
+    for (const [, rt] of gameRefs.balls) {
+      const o = rt.body;
+      if (o && o.isEnabled() && rt.moving) balls.push({ p: o.translation(), v: o.linvel() });
     }
-    stride.current += (sp * dt * 9) / DOG_SCALE;
+    stepChaser(piece, dog, balls, dt);
+    stride.current += (Math.hypot(vel.x, vel.z) * dt * 9) / DOG_SCALE;
     b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
-    b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw.current, 0)));
+    b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dog.yaw, 0)));
   });
-  // The CPU can't guess where a dog will run: to its practice putts it just stands where it is.
+  // The CPU's practice putts run their own copy of him, from where he is now (see ai/planner.ts).
+  useEffect(() => {
+    if (showcase) return;
+    gameRefs.chaser = dog;
+    return () => {
+      if (gameRefs.chaser === dog) gameRefs.chaser = undefined;
+    };
+  }, [dog, showcase]);
   useKinematicTrack(body, time, () => ({ p: { x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z } }));
   useFrame(({ clock }) => {
     const sp = Math.hypot(vel.x, vel.z);
@@ -99,17 +70,8 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
   /** Nose the ball off its line (a nudge sideways, not a wallop). */
   const nose = (other: { rigidBody?: RapierRigidBody }) => {
     const b = other.rigidBody;
-    if (!b || !b.isDynamic() || cooldown.current > 0) return;
-    cooldown.current = 0.6;
-    const v = b.linvel();
-    const p = b.translation();
-    const away = new THREE.Vector3(p.x - pos.x, 0, p.z - pos.z).normalize();
-    const turn = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.35);
-    const c = Math.cos(turn);
-    const s = Math.sin(turn);
-    const nx = (v.x * c - v.z * s) * 0.75 + away.x * 0.9;
-    const nz = (v.x * s + v.z * c) * 0.75 + away.z * 0.9;
-    b.setLinvel({ x: nx, y: Math.max(0, v.y), z: nz }, true);
+    if (!b || !b.isDynamic() || dog.cooldown > 0 || dog.bored > 0) return;
+    b.setLinvel(noseBall(dog, b.translation(), b.linvel()), true);
     useGame.getState().showToast("🐕 Woof! The dog's got it");
     play("knock", 0.5);
   };
@@ -178,28 +140,6 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
 }
 
 // ---------------------------------------------------------------- roller shutter
-
-/** How far down the shutter is at time t: 0 = up (open), 1 = all the way down. */
-export function shutterDown(p: ShutterPiece, t: number) {
-  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
-  const shut = p.shut ?? 0.4;
-  // The cycle starts open; it slides down over the first fifth of the shut
-  // spell, stays down, then rolls back up over the last fifth.
-  const start = 1 - shut;
-  if (u < start) return 0;
-  const k = (u - start) / shut;
-  const e = (x: number) => x * x * (3 - 2 * x);
-  if (k < 0.2) return e(k / 0.2);
-  if (k > 0.8) return e((1 - k) / 0.2);
-  return 1;
-}
-
-/** Seconds until the shutter next starts to come down. */
-export function shutterWarning(p: ShutterPiece, t: number) {
-  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
-  const start = 1 - (p.shut ?? 0.4);
-  return u < start ? (start - u) * p.period : Infinity;
-}
 
 export function Shutter({ piece }: { piece: ShutterPiece }) {
   const body = useRef<RapierRigidBody>(null);
@@ -283,17 +223,6 @@ export function Shutter({ piece }: { piece: ShutterPiece }) {
 
 // ---------------------------------------------------------------- lights dimming
 
-/** How dark it is at time t (0 = lights up, 1 = lights down). */
-export function dimAt(p: DimPiece, t: number) {
-  const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
-  const s = u * p.period;
-  if (s > p.length) return 0;
-  // Snap off, flicker, and fade back.
-  const fadeIn = Math.min(1, s / 0.25);
-  const fadeOut = Math.min(1, (p.length - s) / 0.6);
-  return Math.min(fadeIn, fadeOut);
-}
-
 /**
  * The bell rings and the lights go down for a few seconds: a dark veil over
  * the camera, like a short fog for everyone.
@@ -345,15 +274,15 @@ export function Tube({ piece }: { piece: TubePiece }) {
       "centripetal",
     );
     const glass = new THREE.MeshPhysicalMaterial({
-      color: "#d8f0ff",
+      color: "#ffe6b8",
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.38,
       roughness: 0.05,
       metalness: 0,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const ale = new THREE.MeshBasicMaterial({ color: "#e0a23a", transparent: true, opacity: 0.55, depthWrite: false });
+    const ale = new THREE.MeshBasicMaterial({ color: "#f0a020", transparent: true, opacity: 0.85, depthWrite: false });
     return { curve, glass, ale };
   }, [piece.points]);
   const start = piece.points[0];
@@ -374,8 +303,8 @@ export function Tube({ piece }: { piece: TubePiece }) {
         <tubeGeometry args={[curve, 160, 0.13, 14, false]} />
       </mesh>
       {/* the dregs of ale along the bottom of the glass */}
-      <mesh material={ale} position={[0, -0.075, 0]}>
-        <tubeGeometry args={[curve, 120, 0.05, 8, false]} />
+      <mesh material={ale} position={[0, -0.045, 0]}>
+        <tubeGeometry args={[curve, 120, 0.08, 8, false]} />
       </mesh>
       {/* the funnel mouth, resting on the bar */}
       <group position={[start[0], start[1], start[2]]} rotation={[0, inYaw, 0]}>
