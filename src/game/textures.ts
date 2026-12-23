@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { faceOf } from "./faces";
+import type { HoleDef } from "./holes/types";
 
 // Small procedural textures drawn on a canvas, so there's nothing to download.
 
@@ -56,8 +58,9 @@ export function bandTexture(colours: string[]) {
 }
 
 /** Wooden board with painted text. */
-export function signTexture(text: string) {
-  return canvasTexture(`sign:${text}`, 512, 256, (ctx) => {
+export function signTexture(text: string, course: HoleDef["course"] = "wild-west") {
+  const face = faceOf(course);
+  return canvasTexture(`sign:${course}:${text}`, 512, 256, (ctx) => {
     ctx.fillStyle = "#6b3f1f";
     ctx.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 4; i++) {
@@ -68,15 +71,16 @@ export function signTexture(text: string) {
     ctx.lineWidth = 14;
     ctx.strokeRect(7, 7, 498, 242);
     ctx.fillStyle = "#fff8ec";
-    ctx.font = "bold 120px system-ui, sans-serif";
+    ctx.font = `120px ${face}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     let size = 120;
     while (ctx.measureText(text).width > 450 && size > 40) {
       size -= 6;
-      ctx.font = `bold ${size}px system-ui, sans-serif`;
+      ctx.font = `${size}px ${face}`;
     }
     ctx.lineWidth = 10;
+    ctx.lineJoin = "round";
     ctx.strokeStyle = "#2b1a0e";
     ctx.strokeText(text, 256, 136);
     ctx.fillText(text, 256, 136);

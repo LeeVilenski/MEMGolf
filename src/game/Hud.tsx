@@ -78,7 +78,7 @@ function DialFace({ strokes, power, cap = 1, dim = false }: { strokes: number; p
         <circle key={i} cx={x} cy={y} r="2.4" fill="#e6e2d6" />
       ))}
       <line x1="60" y1="60" x2={nx} y2={ny} stroke="#3a6fd8" strokeWidth="4" strokeLinecap="round" />
-      <text x="60" y="70" textAnchor="middle" fontSize="28" fontWeight="900" fill="#2e8b3a">
+      <text x="60" y="70" textAnchor="middle" className="dial-strokes">
         {strokes}
       </text>
     </svg>
@@ -329,7 +329,6 @@ function PowerTray() {
   const fx = useGame((s) => s.effects[s.current]);
   const usePowerUp = useGame((s) => s.usePowerUp);
   const showToast = useGame((s) => s.showToast);
-  const course = useGame((s) => s.hole.course);
   const [picking, setPicking] = useState<number | null>(null);
 
   const holed = useGame((s) => s.balls[s.current]?.holed);
@@ -345,7 +344,7 @@ function PowerTray() {
           useGame.getState().setEffect(current, { spring: false });
         }}
       >
-        JUMP!
+        Jump!
       </button>
     ) : null;
   const replaying = useGame((s) => s.replaying);
@@ -384,7 +383,7 @@ function PowerTray() {
             }}
             onClick={() => !rolling && tap(i)}
           >
-            <span className={`power-name ${POWER_UPS[k].attack ? "attack" : ""} lettering-${course}`}>{POWER_UPS[k].name}</span>
+            <span className={`power-name ${POWER_UPS[k].attack ? "attack" : ""}`}>{POWER_UPS[k].name}</span>
             <kbd className="for-keys">{i + 1}</kbd>
           </button>
         ))}
@@ -583,7 +582,7 @@ function HoleSummary() {
   const on = guest ? () => lastHole && setScorecard(true) : nextHole;
   useEnter(on);
   return (
-    <div className={`banner board-${hole.course}`}>
+    <div className="banner board">
       {solo ? (
         <>
           <div className={`title score ${scoreTone(mine, hole.par)} lettering-${hole.course}`}>
@@ -802,7 +801,7 @@ function ReplayBar() {
   const who = replayState.shooter >= 0 && players.length > 1 ? `${players[replayState.shooter]?.name}'s shot` : "Last shot";
   return (
     <div className="replay-bar">
-      <span className="replay-rec">● REPLAY</span>
+      <span className="replay-rec">● Replay</span>
       <span className="replay-who">{who} · drag to look around</span>
       <button className="btn" onClick={() => (replayState.t = 0)}>
         Restart
@@ -953,8 +952,8 @@ function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: s
         <span className="tally">{toast.strokes === 1 ? "in one stroke" : `in ${toast.strokes} strokes`}</span>
       </div>
     );
-  // (Anything long enough to need reading is set plain.)
-  if (!toast.style && words.length > 34) return <div className="toast">{words}</div>;
+  // (Anything long enough to need reading goes on a board, in the plainer hand.)
+  if (!toast.style && words.length > 34) return <div className="toast notice">{words}</div>;
   if (toast.style !== "miss")
     return (
       <div className={`toast callout event lettering-${course}`}>
@@ -994,7 +993,7 @@ export default function Hud() {
   if (phase === "menu") return <Menu />;
 
   return (
-    <div className="hud">
+    <div className={`hud lettering-${hole.course}`}>
       <div className={`hole-title ${flyover ? "hidden" : ""}`}>
         <div className="hole-name">
           Hole {hole.number}: {hole.name}
@@ -1023,7 +1022,7 @@ export default function Hud() {
       )}
       {frozen && !theirs && (phase === "ready" || phase === "aiming") && (
         <div className="frost-overlay">
-          <span>FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
+          <span>Frozen — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
       {!flyover && <PowerDial cap={Math.min(frozen ? FREEZE_CAP : 1, spiked ? SPIKED_CAP : 1)} />}

@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { loadFaces } from "@/game/faces";
 
-const Game = dynamic(() => import("@/game/Game"), {
+const Game = dynamic(() => Promise.all([import("@/game/Game"), loadFaces()]).then(([game]) => game), {
   ssr: false,
-  loading: () => <div className="loading">Loading MEM Mini-Golf…</div>,
+  loading: () => <div className="loading lettering-wild-west">Loading MEM Mini-Golf…</div>,
 });
 
 export default function Page() {

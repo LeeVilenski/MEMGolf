@@ -86,7 +86,7 @@ export function Regular({
       glass: new THREE.MeshStandardMaterial({ color: "#fff7e0", transparent: true, opacity: 0.35, roughness: 0.05 }),
       beer: toon("#c47a1c"),
       head: toon("#fbf3dc"),
-      name: name ? new THREE.MeshBasicMaterial({ map: signTexture(name), transparent: true }) : null,
+      name: name ? new THREE.MeshBasicMaterial({ map: signTexture(name, "pub"), transparent: true }) : null,
     }),
     [shirt, trousers, skin, hair, name],
   );
@@ -307,7 +307,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
     case "pintglass":
       return <Pint at={at} scale={scale} full={text ? Number(text) : 0.7} />;
     case "quizmachine": {
-      const glow = new THREE.MeshBasicMaterial({ map: signTexture("QUIZ NIGHT") });
+      const glow = new THREE.MeshBasicMaterial({ map: signTexture("QUIZ NIGHT", "pub") });
       return (
         <group position={at} rotation={[0, rotation, 0]} scale={scale}>
           <mesh position={[0, 7, 0]} material={toon("#1f4f8a")} castShadow receiveShadow>
