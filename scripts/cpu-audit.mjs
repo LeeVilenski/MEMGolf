@@ -12,6 +12,7 @@
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
+import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
 let chromium;
 try {
@@ -32,11 +33,9 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 const rows = [];
 
 async function audit([course, n]) {
-  const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
+  let page;
   try {
-    await page.goto(`${base}/?course=${course}&hole=${n}&flyover=0`);
-    await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.cpuPutt, null, { timeout: 60000 });
-    await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
+    page = await openHole(browser, `${base}/?course=${course}&hole=${n}&flyover=0`, "cpuPutt");
     await page.waitForTimeout(500);
     const row = await page.evaluate(
       async ({ levels, rounds }) => {
@@ -77,7 +76,7 @@ async function audit([course, n]) {
     console.log(`${course}:${n} could not be played: ${String(e.message).split("\n")[0]}`);
     process.exitCode = 1;
   }
-  await page.close();
+  await page?.close();
 }
 await Promise.all(
   Array.from({ length: Math.max(1, Math.min(4, cpus().length)) }, async () => {

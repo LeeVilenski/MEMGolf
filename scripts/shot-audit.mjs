@@ -13,6 +13,7 @@
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
+import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
 let chromium;
 try {
@@ -31,17 +32,14 @@ let failed = false;
 
 async function audit(id) {
   const [course, n] = id.split(":");
-  const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
+  let page;
   const out = [];
   const say = (ok, text) => {
     if (!ok) failed = true;
     out.push(`${ok ? "  ok  " : " FAIL "} ${text}`);
   };
   try {
-    await page.goto(`${base}/?course=${course}&hole=${n}&flyover=0`);
-    await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.plan, null, { timeout: 40000 });
-    // Nobody's watching: don't draw.
-    await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
+    page = await openHole(browser, `${base}/?course=${course}&hole=${n}&flyover=0`, "plan");
     await page.waitForTimeout(500);
     const played = await page.evaluate(async (think) => {
       const { store, plan, refs } = window.__memgolf;
@@ -135,7 +133,7 @@ async function audit(id) {
   } catch (e) {
     say(false, `could not be tested: ${String(e.message).split("\n")[0]}`);
   }
-  await page.close();
+  await page?.close();
   lines.set(id, out);
   console.log(`${id}\n${out.join("\n")}`);
 }

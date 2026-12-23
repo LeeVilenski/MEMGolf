@@ -19,6 +19,7 @@
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
+import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
 let chromium;
 try {
@@ -33,11 +34,7 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 let failed = false;
 
 async function open(query) {
-  const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
-  await page.goto(`${base}/?${query}&flyover=0`);
-  await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.sim, null, { timeout: 40000 });
-  // Nobody's watching: don't draw.
-  await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
+  const page = await openHole(browser, `${base}/?${query}&flyover=0`, "sim");
   await page.waitForTimeout(500);
   return page;
 }
