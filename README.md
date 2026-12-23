@@ -32,7 +32,7 @@ Roll over a crate to collect what's painted on it (carry up to 2, kept between h
 | 🌫️ | Fog | Thick fog rolls over the opponent's next turn: no aim arrow and they can barely see the course |
 | 🔄 | Swap | Swap places with an opponent's ball, if it's within 5 units of yours |
 | 🔥 | Fire | Your ball leaves a trail of flames that burns until your next turn: any other ball that rolls into it is blasted into the air (once a turn; a putt is safe for its first few hand-widths) |
-| 🧴 | Glue | Your ball leaves a sticky trail for a couple of seconds: any other ball that touches it is stopped dead |
+| 🧴 | Glue | Your ball leaves a sticky trail that stays until your next turn: any other ball that rolls into it is stopped dead (a putt is safe for its first few hand-widths, as with Fire) |
 | 🛡️ | Shield | Put it up in advance: blocks attacks until your next turn |
 | 🦘 | Spring | Use mid-roll for a big hop over trouble (or arm it before the shot for a JUMP button) |
 | 🎈 | Ballgrow | Giant ball for this shot — bowls others over (too big for the cup!) |

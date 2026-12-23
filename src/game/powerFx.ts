@@ -4,7 +4,7 @@ import { ballInCart, gameRefs, runtime } from "./refs";
 import { buzz, play } from "./sfx";
 import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
 import { clearImpact } from "./ballRules";
-import { BOMB_RANGE, GLUE_LIFE, LIGHTNING_RANGE, SWAP_RANGE, type PowerUpId } from "./powerups";
+import { BOMB_RANGE, LIGHTNING_RANGE, SWAP_RANGE, type PowerUpId } from "./powerups";
 import type { RapierRigidBody } from "@react-three/rapier";
 import type { Vec3 } from "./holes/types";
 import type { Effects } from "./store";
@@ -167,7 +167,7 @@ export interface TrailPatch {
   z: number;
   /** Physics time it was laid. */
   born: number;
-  /** Physics time it's gone (fire: not known until its owner's next turn comes round). */
+  /** Physics time it's gone (not known until its owner's next turn comes round). */
   dies: number;
   /** The turn it was laid in. */
   turn: number;
@@ -182,8 +182,8 @@ export const MAX_PATCHES = 1600;
 export const TRAIL_FADE = 0.5;
 /** Further than a ball rolls in one step: it was moved (a tunnel, sent back), so no trail in between. */
 const TRAIL_JUMP = 1;
-/** A putt can't be scorched until it's this far from where it was struck (everyone shares a tee). */
-const FIRE_GRACE = 1;
+/** A putt can't be scorched or stuck until it's this far from where it was struck (everyone shares a tee). */
+const TRAIL_GRACE = 1;
 /** Slower than this, a ball isn't rolling into the flames, it's just sitting by them. */
 const FIRE_MIN_SPEED = 0.3;
 /** Glue drag (per second): a fast ball stops in a few hand-widths. */
@@ -204,19 +204,20 @@ export function clearTrails() {
   stuckToast.clear();
 }
 
-/** This player's turn has come round again: their fire goes out. */
-export function putOutFire(owner: number) {
+/** This player's turn has come round again: their fire goes out and their glue dries up. */
+export function clearTrailsOf(owner: number) {
   const dies = gameRefs.physTime + TRAIL_FADE;
-  for (const q of trails) if (q.kind === "fire" && q.owner === owner) q.dies = Math.min(q.dies, dies);
+  for (const q of trails) if (q.owner === owner) q.dies = Math.min(q.dies, dies);
 }
 
 /**
  * Every physics step: balls on fire / glue lay patches along the ground behind
  * them, old patches vanish, and any other ball touching a patch is blasted
- * into the air (fire) or brought to a quick halt (glue). `onMover` says if a
- * ball is on something that moves, which can't hold a trail.
+ * into the air (fire) or brought to a quick halt (glue). `onGround` says if a
+ * ball is rolling on something that can hold a trail (not in the air, nor on
+ * anything that moves).
  */
-export function stepTrails(dt: number, onMover: (b: RapierRigidBody, radius: number) => boolean) {
+export function stepTrails(dt: number, onGround: (b: RapierRigidBody, radius: number) => boolean) {
   const g = useGame.getState();
   const now = gameRefs.physTime;
   let kept = 0;
@@ -241,16 +242,15 @@ export function stepTrails(dt: number, onMover: (b: RapierRigidBody, radius: num
         continue;
       }
       const t = b.translation();
-      const v = b.linvel();
       // Only on the ground (not while flying through the air).
-      const grounded = Math.abs(v.y) < 1.2 && rt.air <= 0 && !onMover(b, rt.radius);
+      const grounded = rt.air <= 0 && onGround(b, rt.radius);
       const ground = { x: t.x, y: t.y - rt.radius, z: t.z };
       const last = lastDrop.get(key);
       if (!grounded || !rt.moving) {
         if (!grounded) lastDrop.delete(key);
         continue;
       }
-      const laid = { kind, owner: p, born: now, dies: kind === "fire" ? Infinity : now + GLUE_LIFE, turn: g.turnId };
+      const laid = { kind, owner: p, born: now, dies: Infinity, turn: g.turnId };
       if (!last || Math.abs(last.y - ground.y) > 0.3 || Math.hypot(ground.x - last.x, ground.z - last.z) > TRAIL_JUMP) {
         trails.push({ ...laid, ...ground });
         lastDrop.set(key, ground);
@@ -285,13 +285,17 @@ export function stepTrails(dt: number, onMover: (b: RapierRigidBody, radius: num
     const roll = b.linvel();
     const still = Math.hypot(roll.x, roll.z) < FIRE_MIN_SPEED;
     const struck = p === g.current ? g.prevShot[p]?.pos : undefined;
-    const fireproof = scorched.has(p) || (!!struck && Math.hypot(t.x - struck[0], t.z - struck[2]) < FIRE_GRACE);
+    const justStruck = !!struck && Math.hypot(t.x - struck[0], t.z - struck[2]) < TRAIL_GRACE;
+    if (justStruck) continue;
     let onFire = false;
     let onGlue = false;
     for (const q of trails) {
-      if (q.owner === p) continue;
-      // Going out, or only sitting next to old flames (rather than having some rolled over it)?
-      if (q.kind === "fire" && (fireproof || q.dies !== Infinity || (still && q.turn !== g.turnId))) continue;
+      // Their own, or on its way out?
+      if (q.owner === p || q.dies !== Infinity) continue;
+      // Fire: once a turn, and not for only sitting next to old flames (rather than having some rolled over it).
+      if (q.kind === "fire" && (scorched.has(p) || (still && q.turn !== g.turnId))) continue;
+      // Glue: nothing to stop if it's already at rest.
+      if (q.kind === "glue" && !rt.moving) continue;
       const reach = TRAIL_RADIUS[q.kind] + rt.radius;
       if (Math.abs(t.x - q.x) > reach || Math.abs(t.z - q.z) > reach) continue;
       const above = t.y - rt.radius - q.y;
