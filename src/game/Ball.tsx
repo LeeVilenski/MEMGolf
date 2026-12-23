@@ -23,7 +23,7 @@ import {
 } from "./constants";
 import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
-import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
+import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, onSpringWall, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
@@ -301,8 +301,9 @@ export default function Ball({ player }: { player: number }) {
   const onWall = (speed: number) => {
     if (speed < WALL_TOUCH) return;
     // Knocked into a wall on somebody else's turn doesn't count against you.
-    if (useGame.getState().current === player) useGame.getState().touchedWall(player);
     const at = body.current?.translation();
+    // (Nor does a cushion: they're what a pool table's for.)
+    if (useGame.getState().current === player && !(at && onSpringWall(hole, at.x, at.z, radius, "cushion"))) useGame.getState().touchedWall(player);
     if (at) play(impactSound(hole, at, radius), speed / 12);
     if (speed > 9) buzz(12);
   };

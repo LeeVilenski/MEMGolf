@@ -90,8 +90,8 @@ export interface BallState {
 export interface Toast {
   id: number;
   text: string;
-  /** "event": a set piece, in the course's own lettering. "miss": the same, writ large, with what it cost. */
-  style?: "event" | "miss";
+  /** "event": a set piece, in the course's own lettering. "miss": the same, writ large, with what it cost. "score": holed, chalked up on a board. */
+  style?: "event" | "miss" | "score";
   strokes?: number;
   whose?: string;
 }
@@ -197,6 +197,9 @@ interface GameState {
   /** A shot has finished recording. */
   shotRecorded: () => void;
 }
+
+/** How long time slows for after picking up a crate a shortcut turns on (ms). */
+const BREATHER_MS = 2600;
 
 let toastCounter = 0;
 let holedCounter = 0;
@@ -448,7 +451,7 @@ export const useGame = create<GameState>((set, get) => {
       if (was.balls[player].holed) return;
       // The one person playing: does it go down in the records?
       const mine = !was.players[player].cpu && was.players.filter((p) => !p.cpu).length === 1;
-      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, was.balls[player])) : undefined;
+      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, { ...was.balls[player], holed: true }), was.effects[player]?.magnet) : undefined;
       set((s) => {
         const balls = s.balls.slice();
         const strokes = balls[player].strokes;
@@ -460,7 +463,7 @@ export const useGame = create<GameState>((set, get) => {
           balls,
           scores,
           lastHoled: { player, strokes, id: ++holedCounter, news },
-          toast: { id: ++toastCounter, text: name + scoreName(strokes, s.hole.par) },
+          toast: { id: ++toastCounter, text: scoreName(strokes, s.hole.par), style: "score", strokes, whose: name ? s.players[player].name : undefined },
           // If the current player's ball topples in while they're lining up, end their turn.
           phase: player === s.current && s.phase !== "rolling" ? "rolling" : s.phase,
         };
@@ -579,10 +582,18 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       const c = s.crates[index];
       if (!c || !c.available) return;
-      if (s.inventory[player].length >= MAX_CARRIED) return; // pockets full: leave it for someone else
+      const full = s.inventory[player].length >= MAX_CARRIED;
+      // Pockets full: leave it for someone else. (Unless it's the one this hole's shortcut turns on: that
+      // swaps with the oldest thing you're carrying.)
+      if (full && !c.keep) return;
+      if (full && s.inventory[player].includes(c.kind)) return;
       const kind = crateKind(c.kind, s.players.length === 1, c.keep);
       const inventory = s.inventory.map((r) => r.slice());
+      if (full) inventory[player].shift();
       inventory[player].push(kind);
+      // A beat to use it in, if you've picked it up on the run.
+      const breather = !!c.keep && player === s.current && s.phase === "rolling" && !s.players[player].cpu;
+      if (breather) gameRefs.breatherUntil = performance.now() + BREATHER_MS;
       const crates = s.crates.slice();
       crates[index] = { ...c, available: false, respawnTurn: s.turnId + 1 };
       const who = s.players.length > 1 ? `${s.players[player].name} got ` : "";
@@ -591,6 +602,7 @@ export const useGame = create<GameState>((set, get) => {
         crates,
         toast: { id: ++toastCounter, text: `${who}${POWER_UPS[kind].icon} ${POWER_UPS[kind].name}!` },
         fx: { id: ++fxCounter, kind: "pickup", from: player, targets: [], at: c.at },
+        ...(breather ? { slowMo: true } : {}),
       });
     },
 
@@ -642,6 +654,7 @@ export const useGame = create<GameState>((set, get) => {
       const inventory = s.inventory.map((r) => r.slice());
       inventory[me].splice(slot, 1);
       const base = { inventory, usedThisTurn: s.usedThisTurn + 1 };
+      gameRefs.breatherUntil = 0;
       const name = (p: number) => s.players[p].name;
       const toast = (text: string) => ({ id: ++toastCounter, text });
 
@@ -700,7 +713,8 @@ export const useGame = create<GameState>((set, get) => {
           const prev = s.prevShot[me]!;
           applyRewind(me, prev.pos);
           const balls = s.balls.slice();
-          balls[me] = { ...balls[me], strokes: prev.strokes, lastRest: prev.pos };
+          // A putt off the tee still counts, or you could keep rewinding till you got your ace.
+          balls[me] = { ...balls[me], strokes: Math.max(1, prev.strokes), lastRest: prev.pos };
           const prevShot = s.prevShot.slice();
           prevShot[me] = null;
           // Then it's your shot again.

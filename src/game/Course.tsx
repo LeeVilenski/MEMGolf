@@ -67,6 +67,11 @@ const THEME_BY_HOLE: Theme[] = [
   "mine", "ranch", "graveyard", "trail", "ranch", "town", "graveyard", "ranch", "town",
 ];
 type Item = DecorPiece["item"];
+/** What runs past each hole, so they don't all have the same river. */
+const BACKDROP: (Item | null)[] = [
+  "railway", "road", "water", "wash", null, "road", "wash", "railway", "road",
+  null, "wash", null, "water", "road", "railway", null, "wash", "road",
+];
 /** What stands around a hole, by theme (big things first: they need the most room). */
 const THEME_PROPS: Record<Theme, { buildings: number; signs: string[]; props: Item[] }> = {
   town: {
@@ -1381,6 +1386,37 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
  * sheet (width = size[0], drop = height) with foam at the foot. Faces +z
  * before rotation (the water falls away from the course towards +z).
  */
+/** A single line of railway on its ballast, sleepers near enough to see drawn one by one. */
+function Railway({ piece }: { piece: DecorPiece }) {
+  const [w, d] = piece.size ?? [3, 60];
+  const sleepers = useRef<THREE.InstancedMesh>(null);
+  const n = 110;
+  useEffect(() => {
+    const m = new THREE.Object3D();
+    for (let i = 0; i < n; i++) {
+      m.position.set(0, 0.1, (i - n / 2) * 0.95);
+      m.updateMatrix();
+      sleepers.current?.setMatrixAt(i, m.matrix);
+    }
+    if (sleepers.current) sleepers.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={toon("#a98d6e")} receiveShadow>
+        <planeGeometry args={[w, d]} />
+      </mesh>
+      <instancedMesh ref={sleepers} args={[undefined, undefined, n]} material={toon("#5d3f25")} frustumCulled={false}>
+        <boxGeometry args={[2.3, 0.14, 0.34]} />
+      </instancedMesh>
+      {[-0.75, 0.75].map((x) => (
+        <mesh key={x} position={[x, 0.23, 0]} material={toon("#8d8a88")}>
+          <boxGeometry args={[0.1, 0.13, d]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function LiveDecor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
@@ -1425,6 +1461,42 @@ function LiveDecor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
+  if (piece.item === "road" || piece.item === "wash") {
+    const [w, d] = piece.size ?? [4, 60];
+    const road = piece.item === "road";
+    const bands: [number, number, string][] = road
+      ? [
+          [0, w, "#d3a267"],
+          [-w * 0.22, 0.42, "#b98650"],
+          [w * 0.22, 0.42, "#b98650"],
+        ]
+      : [
+          [0, w + 1.4, "#d8aa6c"],
+          [0.3, w - 0.6, "#e9c78e"],
+          [-0.5, w * 0.45, "#f1d6a4"],
+        ];
+    return (
+      <group position={piece.at} rotation={[0, rot, 0]}>
+        {bands.map(([x, bw, c], i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01 + i * 0.012, 0]} material={toon(c)} receiveShadow>
+            <planeGeometry args={[bw, d]} />
+          </mesh>
+        ))}
+        {!road &&
+          Array.from({ length: 26 }, (_, i) => {
+            const z = ((i * 37.7) % 90) - 45;
+            const x = Math.sin(i * 5.1) * w * 0.42;
+            const r = 0.16 + ((i * 7) % 5) * 0.07;
+            return (
+              <mesh key={`r${i}`} position={[x, r * 0.3, z]} rotation={[i, i * 2.1, 0]} scale={[1, 0.6, 1]} material={toon(i % 2 ? "#b89a78" : "#cdb08a")} castShadow>
+                <dodecahedronGeometry args={[r, 0]} />
+              </mesh>
+            );
+          })}
+      </group>
+    );
+  }
+  if (piece.item === "railway") return <Railway piece={piece} />;
   if (piece.item === "waterfall") return <Waterfall piece={piece} />;
   if (piece.item === "wallglow") return <WallGlow piece={piece} />;
   if (piece.item === "trough") {
@@ -1885,12 +1957,14 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     out.push({ kind: "decor", item, at: [x, DESERT_Y, z], rotation, scale: item === "rocks" ? 0.8 + rnd() : 1 });
     propped++;
   }
-  // A river off to one side, running right out to the horizon (the fog swallows
-  // its ends, so it never just stops in the middle of the desert).
+  // Something off to one side, running right out to the horizon (the fog swallows
+  // its ends, so it never just stops in the middle of the desert): a river, a
+  // stage road, a railway line or a dry wash. Or nothing at all.
+  const passing = BACKDROP[(hole.number - 1) % BACKDROP.length];
   const side = rnd() > 0.5 ? 1 : -1;
   const riverX = cx + side * (radius + 9 + rnd() * 6);
   const riverRot = (rnd() - 0.5) * 0.5;
-  const RIVER_W = 7;
+  const RIVER_W = passing === "railway" ? 3 : passing === "road" ? 4 : 7;
   // Nothing stands in it: clear away anything placed across its line.
   const across = (x: number, z: number) => Math.abs((x - riverX) * Math.cos(riverRot) - (z - cz) * Math.sin(riverRot));
   const reach = (d: DecorPiece) =>
@@ -1915,11 +1989,11 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
       return x > b.x1 - 5 && x < b.x2 + 5;
     }),
   );
-  if (crosses) return out.filter((d) => !inPit(d));
+  if (crosses || !passing) return out.filter((d) => !inPit(d));
   const kept = out.filter((d) => across(d.at[0], d.at[2]) > RIVER_W / 2 + 0.8 + reach(d) && !inPit(d));
   kept.push({
     kind: "decor",
-    item: "water",
+    item: passing,
     at: [riverX, DESERT_Y + 0.01, cz],
     size: [RIVER_W, DESERT_SIZE],
     rotation: riverRot,

@@ -87,7 +87,10 @@ export const gameRefs: {
   horseKicked: number;
   /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. */
   websBurnt: Set<number>;
+  /** Time runs slow till then (performance.now()): a moment to use the crate you've just rolled over. */
+  breatherUntil: number;
 } = {
+  breatherUntil: 0,
   websBurnt: new Set(),
   horseKicked: -100,
   cannonFired: -100,
@@ -131,6 +134,8 @@ export interface ReplayFrame {
  * React state (it's written every frame).
  */
 export const replayState: {
+  /** Which hole it was played on. */
+  hole?: string;
   /** Frames of the shot being recorded right now. */
   recording: ReplayFrame[];
   /** Frames of the last finished shot. */

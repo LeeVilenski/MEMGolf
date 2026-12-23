@@ -42,6 +42,7 @@ export function ReplayRecorder() {
       replayState.frames = replayState.recording;
       replayState.recording = [];
       replayState.shooter = r.shooter;
+      replayState.hole = g.hole.id;
       g.shotRecorded();
       return;
     }
@@ -126,6 +127,64 @@ export function ReplayBalls() {
         <sphereGeometry args={[BALL_RADIUS * 0.35, 6, 4]} />
       </instancedMesh>
     </group>
+  );
+}
+
+/** Putting from the same spot again counts as within this far of where the last shot began. */
+const SAME_SPOT = 0.75;
+const MAX_LINE = 260;
+
+/**
+ * The line your last putt took, faintly on the course while you line up from
+ * the same spot again (sent back to the tee, or the hole restarted): something
+ * to correct, instead of starting from scratch.
+ */
+export function LastLine() {
+  const dots = useRef<THREE.InstancedMesh>(null);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#fff6d8", transparent: true, opacity: 0.42, depthWrite: false }), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const drawn = useRef<unknown>(null);
+  useFrame(() => {
+    const m = dots.current;
+    if (!m) return;
+    const g = useGame.getState();
+    const f = replayState.frames;
+    const b = gameRefs.ball;
+    let show = (g.phase === "ready" || g.phase === "aiming") && !g.replaying && !g.flyover && replayState.hole === g.hole.id && replayState.shooter === g.current && f.length > 2;
+    if (show && (g.effects[g.current]?.fogged || g.players[g.current]?.cpu || !b?.isEnabled())) show = false;
+    const start = show ? f[0].balls.find((q) => q[0] === g.current) : undefined;
+    if (!start || !b) show = false;
+    else {
+      const t = b.translation();
+      show = Math.hypot(t.x - start[1], t.z - start[3]) < SAME_SPOT;
+    }
+    m.visible = show;
+    if (!show || drawn.current === f) return;
+    drawn.current = f;
+    let n = 0;
+    let last: [number, number, number, number] | null = null;
+    for (const frame of f) {
+      const e = frame.balls.find((q) => q[0] === g.current);
+      if (!e || n >= MAX_LINE) continue;
+      if (last) {
+        const d = Math.hypot(e[1] - last[1], e[2] - last[2], e[3] - last[3]);
+        // (Put back on the tee: that's the end of it.)
+        if (d > 3) break;
+        if (d < 0.32) continue;
+      }
+      last = e;
+      dummy.position.set(e[1], e[2] - BALL_RADIUS * 0.7, e[3]);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      m.setMatrixAt(n++, dummy.matrix);
+    }
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={dots} args={[undefined, undefined, MAX_LINE]} material={mat} frustumCulled={false} visible={false} userData={{ noCam: true }}>
+      <sphereGeometry args={[BALL_RADIUS * 0.42, 6, 4]} />
+    </instancedMesh>
   );
 }
 

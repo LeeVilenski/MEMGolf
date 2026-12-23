@@ -464,6 +464,10 @@ export interface DecorPiece {
     | "sign"
     | "arch"
     | "water"
+    /** Running out to the horizon like the river: a stage road (ruts and all), a railway line, a dry wash. size = width, length. */
+    | "road"
+    | "railway"
+    | "wash"
     | "dune"
     | "cliff"
     | "pitfloor"

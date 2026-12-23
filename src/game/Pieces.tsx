@@ -3,7 +3,7 @@
 // Course pieces added for the Wild West rework: grounded floors (any outline),
 // curved/banked paths, sand bunkers, jump pads, dust devils, swinging doors,
 // western buildings, and extra decor.
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -729,6 +729,40 @@ export function Path({ piece }: { piece: PathPiece }) {
 }
 
 /** Sand bunker: a raked sand ellipse with a darker lip. */
+let spillMat: THREE.MeshBasicMaterial | null = null;
+const spillMaterial = () =>
+  (spillMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+
+/** A ragged ring of sand round a bunker, from solid at its rim to nothing on the felt. */
+function sandSpill(b: SandPiece) {
+  const n = 72;
+  const v: number[] = [];
+  const c: number[] = [];
+  const idx: number[] = [];
+  const col = new THREE.Color("#dcbb7c");
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const [cs, sn] = [Math.cos(a), Math.sin(a)];
+    const ragged = 0.1 + 0.05 * Math.sin(a * 7 + b.at[0]) + 0.04 * Math.sin(a * 13 + b.at[2] * 2);
+    [-0.05, ragged * 0.45, ragged].forEach((out, k) => {
+      v.push(cs * (b.radii[0] + out), 0, sn * (b.radii[1] + out));
+      c.push(col.r, col.g, col.b, [0.95, 0.6, 0][k]);
+    });
+    for (let k = 0; k < 2; k++) {
+      const [p, q] = [i * 3 + k, ((i + 1) % n) * 3 + k];
+      idx.push(p, q, p + 1, q, q + 1, p + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4));
+  g.setIndex(idx);
+  // Whichever way round that wound it, face it up.
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) g.setIndex(idx.flatMap((_, i) => (i % 3 ? [] : [idx[i], idx[i + 2], idx[i + 1]])));
+  return g;
+}
+
 export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   const mat = useMemo(
     () =>
@@ -739,13 +773,19 @@ export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
       }),
     [piece.radii],
   );
-  const rim = useMemo(() => new THREE.MeshBasicMaterial({ color: "#b98b4e", polygonOffset: true, polygonOffsetFactor: -1 }), []);
-  if (dug) return null;
+  const spill = useMemo(() => (piece.look === "glasswasher" ? null : sandSpill(piece)), [piece]);
+  useEffect(() => () => void spill?.dispose(), [spill]);
+  // Sand kicked out over the edge, thinning into the felt, so it isn't a sticker with a hard outline.
+  const edge = spill && <mesh geometry={spill} material={spillMaterial()} renderOrder={1} />;
+  if (dug)
+    return (
+      <group position={[piece.at[0], piece.at[1] + 0.005, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+        {edge}
+      </group>
+    );
   return (
     <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[piece.radii[0] + 0.06, piece.radii[1] + 0.06, 1]} material={rim}>
-        <circleGeometry args={[1, 40]} />
-      </mesh>
+      {edge}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[piece.radii[0], piece.radii[1], 1]} material={mat} receiveShadow>
         <circleGeometry args={[1, 40]} />
       </mesh>

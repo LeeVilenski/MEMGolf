@@ -23,7 +23,7 @@ import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
-import { ReplayBalls, ReplayRecorder } from "./Replay";
+import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
@@ -257,6 +257,7 @@ export default function Game() {
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />
+        <LastLine />
         <OrbitControls
           makeDefault
           enablePan={false}

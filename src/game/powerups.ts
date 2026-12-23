@@ -51,7 +51,7 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls", attack: false, needsTarget: false, weight: 8 },
   fire: { id: "fire", name: "Fire", icon: "🔥", blurb: "Your ball leaves a trail of flames: anyone who rolls into it is blasted into the air", attack: true, needsTarget: false, weight: 9 },
   glue: { id: "glue", name: "Glue", icon: "🧴", blurb: "Your ball leaves a sticky trail: anyone who rolls into it is stopped dead", attack: true, needsTarget: false, weight: 9 },
-  rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo the shot (even mid-roll)", attack: false, needsTarget: false, weight: 8 },
+  rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo the shot, even mid-roll (a tee shot still counts)", attack: false, needsTarget: false, weight: 8 },
 };
 
 export const MAX_CARRIED = 2;

@@ -503,6 +503,15 @@ function RecordLine() {
   const news = useGame((s) => s.lastHoled?.news);
   if (!news) return null;
   const { best, beat, aces } = news;
+  if (news.firstAce)
+    return (
+      <div className="record-line">
+        <b>
+          ⭐ Ace collected: {news.firstAce.have} of {news.firstAce.of}
+        </b>
+      </div>
+    );
+  if (news.assisted) return <div className="record-line">🧲 In one, with a Magnet&apos;s help: not one for the ace collection</div>;
   return (
     <div className="record-line">
       {beat !== undefined && <b>New hole best! (was {beat})</b>}
@@ -894,6 +903,15 @@ function OptionsMenu() {
 function Callout({ toast, ace, course }: { toast: Toast; ace: boolean; course: string }) {
   if (!toast.style) return <div className={`toast ${ace ? "ace" : ""}`}>{toast.text}</div>;
   const [, icon, words] = /^(\p{Extended_Pictographic}\uFE0F?)?\s*(.*)$/u.exec(toast.text) ?? ["", "", "", toast.text];
+  // Holed: chalked up (or painted) on a board, so it reads over the golfer and the confetti.
+  if (toast.style === "score")
+    return (
+      <div className={`toast callout score ${ace ? "ace-board" : ""} lettering-${course}`} role="status">
+        {toast.whose && <span className="whose">{toast.whose}</span>}
+        <span className="words">{toast.text}</span>
+        <span className="tally">{toast.strokes === 1 ? "in one stroke" : `in ${toast.strokes} strokes`}</span>
+      </div>
+    );
   if (toast.style === "event")
     return (
       <div className={`toast callout event lettering-${course}`}>
@@ -977,7 +995,7 @@ export default function Hud() {
       <ReplayBar />
 
       {toast && phase !== "holeDone" && (
-        <Callout key={toast.id} toast={toast} ace={lastHoled?.strokes === 1 && toast.text.endsWith(scoreName(1, hole.par))} course={hole.course} />
+        <Callout key={toast.id} toast={toast} ace={toast.style === "score" && lastHoled?.strokes === 1} course={hole.course} />
       )}
 
       {phase === "handover" && !showScorecard && !flyover && <Handover />}

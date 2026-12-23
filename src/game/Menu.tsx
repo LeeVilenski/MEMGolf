@@ -4,11 +4,11 @@ import { CHARACTERS } from "./avatar/golfer";
 import GolferPreview from "./GolferPreview";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRound, type SavedRound } from "./savedRound";
-import { COURSES, COURSE_ORDER, isCourseId } from "./holes/courses";
+import { COURSES, COURSE_ORDER, isCourseId, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, loadRecords, type HoleRecords } from "./records";
 import { ALL_HOLES } from "./holes/courses";
-import { CHALLENGES, REWARDS, countStars, holeStars, rewardKind, type Reward } from "./challenges";
+import { ACE_REWARDS, CHALLENGES, REWARDS, countStars, earned, holeStars, rewardKind, type Reward } from "./challenges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -169,6 +169,9 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
 }
 
 /** Outfits or ball designs: plain, then each one; tapping a locked one only tries it on in the preview. */
+/** Every hole of a course aced? */
+const acedAll = (course: CourseId) => holesAced(loadRecords(), COURSES[course].holes) === COURSES[course].holes.length;
+
 function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying: Reward | null; onTry: (r: Reward) => void; rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
   return (
     <div className="mchoice small look-who">
@@ -176,7 +179,7 @@ function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying:
         {plain}
       </button>
       {rewards.map((r) =>
-        stars >= r.stars ? (
+        earned(r, stars, acedAll) ? (
           <button key={r.name} className={`mchoice-opt ${on(r) ? "on" : ""}`} onClick={() => onPick(r)}>
             {r.icon} {r.name}
           </button>
@@ -184,10 +187,10 @@ function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying:
           <button
             key={r.name}
             className={`mchoice-opt locked ${trying === r ? "trying" : ""}`}
-            aria-label={`Try ${r.name}: unlocks at ${r.stars} stars`}
+            aria-label={`Try ${r.name}: ${r.aces ? `unlocks when every ${COURSES[r.aces].name} hole has been aced` : `unlocks at ${r.stars} stars`}`}
             onClick={() => onTry(r)}
           >
-            🔒 {r.name} · {r.stars}★
+            🔒 {r.name} · {r.aces ? "all aces" : `${r.stars}★`}
           </button>
         ),
       )}
@@ -209,14 +212,18 @@ function LookEditor({ player, stars, onChange: change }: { stars: number; player
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
   const own = !player.look.character;
   const outfits = REWARDS.filter((r) => "outfit" in r);
-  const balls = REWARDS.filter((r) => "ball" in r);
+  const balls = [...REWARDS, ...ACE_REWARDS].filter((r) => "ball" in r);
   return (
     <div className="look-editor">
       <GolferPreview
         look={shown}
         colour={player.colour}
         ball={trying && "ball" in trying ? trying.ball : player.ball}
-        caption={trying ? `🔒 ${trying.name} ${rewardKind(trying)}: ${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}` : undefined}
+        caption={
+          trying
+            ? `🔒 ${trying.name} ${rewardKind(trying)}: ${trying.aces ? `ace every ${COURSES[trying.aces].name} hole` : `${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}`}`
+            : undefined
+        }
       />
       <div className="look-row">
         <span>Golfer</span>
@@ -651,11 +658,17 @@ export default function Menu() {
               </span>
               <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
             </div>
-            <div className="mhint">Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go.</div>
+            <div className="mhint">
+              Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go. A gold ring means you&apos;ve aced it
+              {" "}({aced}/{course.length}
+              {ACE_REWARDS.some((r) => r.aces === courseId) && `; ace them all for the ${ACE_REWARDS.find((r) => r.aces === courseId)!.name} ball`}).
+            </div>
             <div className="mholes">
               {course.map((h, i) => (
                 <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
-                  <span className="mhole-n">{h.number}</span>
+                  <span className={`mhole-n ${records[h.id]?.aces ? "aced" : ""}`} title={records[h.id]?.aces ? "Aced" : undefined}>
+                    {h.number}
+                  </span>
                   <span className="mhole-name">{h.name}</span>
                   <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
                     {holeStars(records[h.id], h).map((s, k) => (
