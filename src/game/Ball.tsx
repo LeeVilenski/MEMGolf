@@ -460,7 +460,9 @@ export default function Ball({ player }: { player: number }) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         return;
       }
-      if (speed > WAKE_SPEED || ballInCart(player)) {
+      // (Bobbing up and down where it lies isn't being set moving: it'd never be let rest, and the turn would never end.)
+      const bobbing = Math.hypot(v.x, v.z) < WAKE_SPEED && Math.abs(pos.y - radius - state.lastRest[1]) < 0.06 && Math.hypot(pos.x - state.lastRest[0], pos.z - state.lastRest[2]) < 0.06;
+      if ((speed > WAKE_SPEED && !bobbing) || ballInCart(player)) {
         rt.moving = true;
         rt.restTimer = 0;
         rt.rollTime = 0;
