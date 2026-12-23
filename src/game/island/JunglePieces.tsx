@@ -422,6 +422,8 @@ function Croc({ jaw, scale = 1 }: { jaw: (g: THREE.Group | null) => void; scale?
 }
 
 const LEAVES = 11;
+/** How far the middle of a crocodile's mouth is in front of him. */
+const REACH = 1.2;
 export function River({ piece }: { piece: RiverPiece }) {
   const showcase = useContext(ShowcaseContext);
   const hole = useGame((s) => s.hole);
@@ -490,14 +492,29 @@ export function River({ piece }: { piece: RiverPiece }) {
     });
     if (rings.current) rings.current.rotation.y = -t * 0.9;
     const called = !showcase && islandLive.croc === islandLive.turn;
-    if (croc.current) {
-      const to: Vec3 = called ? [piece.across - 1, 0.08, z1 + 1.8] : [piece.croc + 1.9, 0.08, z1 + D * 0.5];
-      const k = Math.min(1, dt * 2.5);
-      croc.current.position.x += (to[0] - croc.current.position.x) * k;
-      croc.current.position.z += (to[2] - croc.current.position.z) * k;
-      croc.current.position.y = 0.06 + Math.sin(t * 1.4) * 0.03;
-    }
     const bit = showcase ? 1e6 : sinceIsland("crocked", t);
+    // A ball adrift: he swims across to meet it, wherever it's coming down, and if it's got past him he goes after it.
+    let prey: { x: number; y: number; z: number } | null = null;
+    if (!showcase)
+      for (const b of gameRefs.balls.values()) {
+        const p = b.body?.isEnabled() ? b.body.translation() : null;
+        const caught = b.haunt?.script.lost === "Croc lunch!";
+        if (p && (caught || (b.moving && !b.haunt && p.y < 0.2 && flowAt(piece, p.x, p.z, cup))) && (caught || !prey)) prey = p;
+      }
+    if (croc.current) {
+      const g = croc.current.position;
+      const post = called ? piece.across + 1.1 : piece.croc + 1.7;
+      const want = prey && (bit < 1.5 || !called || prey.x > piece.across + 0.8 || prey.z < z1 + 3.2) ? prey.z : called ? z1 + 1.8 : z1 + D * 0.5;
+      const eating = bit < 1.5 && prey;
+      const passed = !!prey && called && prey.x > piece.across + 0.8;
+      const x = eating ? prey!.x + REACH : passed ? Math.min(piece.croc + 1.7, prey!.x + 2.2) : post;
+      const k = Math.min(1, dt * (eating ? 14 : prey ? 5 : 2.5));
+      g.x += (x - g.x) * k;
+      g.z += (Math.max(z1 + 0.6, Math.min(z2 - 0.6, want)) - g.z) * k;
+      // Down he goes with it.
+      g.y = 0.06 + Math.sin(t * 1.4) * 0.03 - (bit > 0.6 && bit < 2.4 ? Math.sin(((bit - 0.6) / 1.8) * Math.PI) * 0.45 : 0);
+      croc.current.rotation.z = eating && bit < 0.35 ? 0.12 : 0;
+    }
     if (jaw.current) jaw.current.rotation.z = -(bit > 0.35 && bit < 1.6 ? 0.02 : 0.52 + Math.sin(t * 1.4) * 0.06);
   });
   const pool = piece.pool;

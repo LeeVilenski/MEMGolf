@@ -6,8 +6,8 @@ import { useFrame } from "@react-three/fiber";
 import { useGame, type FxEvent } from "./store";
 import { gameRefs } from "./refs";
 import { toon } from "./materials";
-import { BOMB_RANGE, LIGHTNING_RANGE, POWER_UPS, TRAIL_LIFE, crateKind, type PowerUpId } from "./powerups";
-import { TRAIL_RADIUS, trails } from "./powerFx";
+import { BOMB_RANGE, LIGHTNING_RANGE, POWER_UPS, crateKind, type PowerUpId } from "./powerups";
+import { MAX_PATCHES, TRAIL_FADE, TRAIL_RADIUS, trails } from "./powerFx";
 
 // ---------------------------------------------------------------- crates
 
@@ -300,7 +300,7 @@ function Auras() {
   );
 }
 
-const MAX_DRAWN = 1200;
+const MAX_DRAWN = MAX_PATCHES;
 
 /**
  * Fire and glue trails left on the ground: flickering flames over a scorched
@@ -355,9 +355,9 @@ function Trails() {
     for (let i = 0; i < trails.length; i++) {
       const p = trails[i];
       const age = now - p.born;
-      if (age < 0 || age > TRAIL_LIFE) continue;
-      // Pop in, hold, then shrink away over the last half second.
-      const life = Math.min(1, age / 0.12, (TRAIL_LIFE - age) / 0.5);
+      if (age < 0 || now > p.dies) continue;
+      // Pop in, hold, then shrink away at the end.
+      const life = Math.min(1, age / 0.12, (p.dies - now) / TRAIL_FADE);
       const seed = (p.x * 13.7 + p.z * 7.3) % 6.283;
       if (p.kind === "fire" && nf < MAX_DRAWN) {
         const flick = 0.75 + 0.35 * Math.sin(t * 22 + seed * 5) + 0.15 * Math.sin(t * 37 + seed * 11);

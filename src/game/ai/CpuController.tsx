@@ -6,7 +6,7 @@ import { useRapier } from "@react-three/rapier";
 import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
-import { PLAN_SIMS, ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
+import { NOISE, PLAN_SIMS, SPOTS, ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
 import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
@@ -86,6 +86,26 @@ export default function CpuController() {
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
       return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, others: extras.placed };
     };
+    // One putt from `from` exactly as a CPU at this level would play it, mis-hit
+    // and all (scripts/cpu-audit.mjs plays rounds with it).
+    w.__memgolf.levels = { noise: NOISE, spots: SPOTS };
+    w.__memgolf.cpuPutt = (from: [number, number, number], level: CpuLevel, strokes: number) => {
+      const rb = gameRefs.balls.get(useGame.getState().current)?.body;
+      if (!rb) return null;
+      const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
+      const extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], from, blind: true, gravesShut: strokes > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) };
+      const spots = Math.random() < SPOTS[level];
+      for (let wait = 0; ; wait++) {
+        const lead = LEAD[0] * (wait + 1);
+        const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, level, kin, lead, extras);
+        p.spots = spots;
+        while (!p.step(50));
+        if (wait < MAX_WAITS && p.worthWaiting) continue;
+        const shot = p.choose(level);
+        // (The real thing, so the shells aren't a mystery any more.)
+        return shot && simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, shot, 1, kin, lead, { ...extras, blind: false });
+      }
+    };
     // How far it is to the cup by the walkable route.
     w.__memgolf.dist = (x: number, z: number) => nav.distAt(x, z);
     w.__memgolf.plan = (from: [number, number, number], ms: number) => {
@@ -102,50 +122,6 @@ export default function CpuController() {
         if (wait >= MAX_WAITS || !p.worthWaiting) return p.best();
       }
     };
-    // Plays the hole out as a CPU of this level would (its own choices, mis-hits
-    // and all), in practice putts only: what it chose each time, and how it went.
-    // (`late`: seconds after the moment it planned for that each putt is struck.
-    // `sims`: how many practice putts there's time for.)
-    w.__memgolf.cpuRound = async (level: CpuLevel, opts: { from?: [number, number, number]; max?: number; late?: number; sims?: number } = {}) => {
-      const g = useGame.getState();
-      const rb = gameRefs.balls.get(g.current)?.body;
-      if (!rb) return null;
-      let at: [number, number, number] = opts.from ?? [hole.tee[0], hole.tee[1] + BALL_RADIUS, hole.tee[2]];
-      let strokes = 0;
-      const shots: Record<string, unknown>[] = [];
-      while (strokes < (opts.max ?? 12)) {
-        const clock = Math.random() * 60;
-        const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() + clock }));
-        const extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime + clock, crates: [], from: at, blind: true, gravesShut: strokes > 0 };
-        const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [at[0], at[1] - BALL_RADIUS, at[2]], 1, 1, level, kin, LEAD[0], extras);
-        const t0 = performance.now();
-        while (!p.step(20, (opts.sims ?? Infinity) - p.played)) await new Promise((r) => setTimeout(r, 0));
-        const ms = performance.now() - t0;
-        const shot = p.choose(level);
-        if (!shot) break;
-        const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, shot, 1, kin, LEAD[0] + (opts.late ?? 0), extras);
-        strokes += r.outcome === "oob" ? 2 : 1;
-        const ahead = nav.lookAhead(at[0], at[2], 14);
-        const off = (x: number, z: number) => Math.abs(Math.atan2(shot.dx * z - shot.dz * x, shot.dx * x + shot.dz * z)) * (180 / Math.PI);
-        shots.push({
-          from: at.map((v) => +v.toFixed(2)),
-          a: +((Math.atan2(shot.dx, shot.dz) * 180) / Math.PI).toFixed(0),
-          power: +shot.power.toFixed(2),
-          /** Degrees off the way round, and off the straight line to the cup. */
-          offRoute: ahead ? +off(ahead[0] - at[0], ahead[2] - at[2]).toFixed(0) : null,
-          offCup: +off(hole.cup[0] - at[0], hole.cup[2] - at[2]).toFixed(0),
-          dist: +nav.distAt(at[0], at[2]).toFixed(1),
-          walls: r.walls,
-          sims: p.played,
-          outcome: r.outcome,
-          ms: Math.round(ms),
-          ...p.debugSummary(),
-        });
-        if (r.outcome === "holed") return { par: hole.par, strokes, holed: true, shots };
-        if (r.outcome !== "oob") at = [r.end[0], r.end[1], r.end[2]];
-      }
-      return { par: hole.par, strokes, holed: false, shots };
-    };
   }, [world, rapier, hole, nav]);
   const st = useRef({
     stage: "idle" as Stage,
@@ -160,6 +136,8 @@ export default function CpuController() {
     startDist: Infinity,
     /** Times we've held off this putt for a cart. */
     waits: 0,
+    /** Do we see the ways to hole out from a long way off, this putt? */
+    spots: true,
     /** Our putt has started rolling this turn. */
     rolled: false,
   });
@@ -229,6 +207,7 @@ export default function CpuController() {
           s.stage = "planning";
           s.t = 0;
           s.waits = 0;
+          s.spots = Math.random() < SPOTS[level];
         }
         break;
       case "planning": {
@@ -262,6 +241,7 @@ export default function CpuController() {
             { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
           );
         }
+        s.planner.spots = s.spots;
         // Be done in time to line it up: struck late, it meets everything that moves in the wrong place.
         const done = s.planner.step(THINK, (s.launchAt - AIM_TIME - SWING_TIME - gameRefs.physTime) * pace);
         const spent = gameRefs.physTime - s.planAt;
@@ -390,10 +370,10 @@ function preShotTactics(me: number, level: CpuLevel, keen: number, nav: NavField
     }
   }
 
-  // Swap with someone much closer to the cup.
+  // Swap with someone in reach who has less far to go.
   if (inv.includes("swap") && Math.random() < keen) {
     let best = -1;
-    let bestD = myDist - 4;
+    let bestD = myDist - 2;
     for (const p of others) {
       const q = ballPos(p);
       if (!q || !canTarget("swap", me, p) || g.effects[p].shield) continue;

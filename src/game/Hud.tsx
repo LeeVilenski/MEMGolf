@@ -358,7 +358,7 @@ function PowerTray() {
     const def = POWER_UPS[kind];
     if (def.needsTarget) {
       const targets = players.map((_, p) => p).filter((p) => canTarget(kind, current, p));
-      if (targets.length === 0) return showToast(`No one to use it on yet`);
+      if (targets.length === 0) return showToast(kind === "swap" ? "No one close enough to swap with" : "No one to use it on yet");
       if (targets.length === 1) return void usePowerUp(slot, targets[0]);
       return setPicking(slot);
     }

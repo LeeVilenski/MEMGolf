@@ -18,7 +18,7 @@ import { BALL_RADIUS, PHYSICS_STEP } from "../constants";
 import { COURSES, type CourseId } from "../holes/courses";
 import { play as playHere } from "../sfx";
 import { clearImpact } from "../ballRules";
-import { clearTrails } from "../powerFx";
+import { clearTrails, packTrails, unpackTrails } from "../powerFx";
 import { hauntScript } from "../haunted/rules";
 import { hauntFx } from "../haunted/fx";
 import { islandScript } from "../island/rules";
@@ -70,6 +70,8 @@ export interface Snap {
   s: Shared;
   pos: Pos[];
   m: Record<string, unknown>;
+  /** Fire and glue on the ground. */
+  trails: ReturnType<typeof packTrails>;
   /** The start of the game. */
   fresh?: boolean;
 }
@@ -432,6 +434,7 @@ export function snapshot(opts: { fresh?: boolean; moved?: boolean } = {}): Snap 
     s: shared(s)!,
     pos: opts.fresh || opts.moved ? [] : positions(),
     m: mirrored(false) ?? {},
+    trails: packTrails(),
     fresh: opts.fresh,
   };
 }
@@ -452,7 +455,7 @@ export function applySnapshot(m: Snap) {
   });
   letGo();
   epoch = m.e;
-  clearTrails();
+  unpackTrails(m.trails);
   gameRefs.physTime = m.t;
   gameRefs.aim = gameRefs.aimLock = null;
   // Back in the middle of lining up a shot: start it again.

@@ -788,7 +788,7 @@ export const useGame = create<GameState>((set, get) => {
           set({
             ...base,
             effects,
-            toast: toast(kind === "fire" ? "On fire! Your ball leaves a trail of flames" : "Sticky! Your ball leaves a trail of glue"),
+            toast: toast(kind === "fire" ? "On fire! Your ball leaves flames that burn until your next turn" : "Sticky! Your ball leaves glue that stays until your next turn"),
           });
           return true;
         }
