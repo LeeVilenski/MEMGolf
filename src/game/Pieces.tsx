@@ -58,6 +58,7 @@ import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { camberDrop, inLipGap, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
+import { role } from "./online/role";
 import { washerTexture } from "./pub/gardenPieces";
 import { lawnTexture } from "./pub/gardenTextures";
 import { useKinematicTrack } from "./kinematics";
@@ -984,7 +985,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
   const leaf = useRef<RapierCollider>(null);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
-    time.current += PHYSICS_STEP;
+    time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     if (iron && leaf.current && leaf.current.isEnabled() !== solidAt(time.current)) leaf.current.setEnabled(solidAt(time.current));
     e.set(0, yaw0 + angleAt(time.current), 0);
     q.setFromEuler(e);

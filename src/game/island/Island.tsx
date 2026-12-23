@@ -17,6 +17,7 @@ import { ISLAND } from "../holes/island";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { plankTexture, repeated, waterTexture } from "../textures";
 import { drawnBack } from "./clock";
+import { watching } from "../online/role";
 import { islandFx, islandLive } from "./fx";
 import type { IslandLook } from "./look";
 import { Bit, Blob, Log, Palm, Rock, Tube, sprig } from "./parts";
@@ -571,6 +572,8 @@ function useFreshHole(hole: HoleDef) {
   const turn = useGame((s) => s.turnId);
   const reset = useGame((s) => s.resetId);
   useLayoutEffect(() => {
+    // (Online, whoever's turn it is picks for everybody.)
+    if (watching(useGame.getState())) return;
     islandLive.digs = [];
     islandLive.python = islandLive.croc = -1;
     islandLive.spot = Math.floor(Math.random() * 3);

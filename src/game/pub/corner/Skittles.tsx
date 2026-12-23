@@ -12,6 +12,9 @@ import { LOOSE_GROUPS } from "../../groups";
 import { gameRefs } from "../../refs";
 import { useGame } from "../../store";
 import { play } from "../../sfx";
+import { watching } from "../../online/role";
+import { benchable } from "../../benched";
+import { useMirror } from "../../online/useMirror";
 import { bowlAt } from "./rules";
 import type { SkittleBowlPiece, SkittlesPiece } from "../../holes/pubCornerTypes";
 
@@ -64,6 +67,9 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
   const bodies = useRef<(RapierRigidBody | null)[]>([]);
   const hits = useRef(0);
   const down = useRef<boolean[]>([]);
+  useEffect(() => {
+    bodies.current.forEach((b, i) => b && benchable(b, [piece.spots[i][0], -60, piece.spots[i][2]]));
+  }, [piece.spots]);
   // Testing aid: the skittles' bodies.
   useEffect(() => {
     (window as unknown as { __skittles?: unknown }).__skittles = bodies.current;
@@ -77,6 +83,11 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
       const rolling = s.phase === "rolling";
       const restarted = s.resetId !== reset;
       reset = s.resetId;
+      // (Online, whoever's turn it is does the tidying, and everybody else copies: see below.)
+      if (watching(s)) {
+        wasRolling = rolling;
+        return;
+      }
       if ((wasRolling && !rolling) || restarted) {
         const balls = [...gameRefs.balls.values()].map((b) => b.body?.translation()).filter((p): p is NonNullable<typeof p> => !!p);
         piece.spots.forEach((sp, i) => {
@@ -86,7 +97,6 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
           const q = b.rotation();
           const standing = Math.hypot(p.x - sp[0], p.z - sp[2]) < 0.03 && Math.abs(q.x) + Math.abs(q.z) < 0.03;
           if (!restarted && Math.abs(q.x) + Math.abs(q.z) > 0.35) {
-            b.setTranslation({ x: sp[0], y: -60, z: sp[2] }, false);
             b.setEnabled(false);
             down.current[i] = true;
             return;
@@ -107,6 +117,34 @@ export function Skittles({ piece }: { piece: SkittlesPiece }) {
       wasRolling = rolling;
     });
   }, [piece.spots, piece.radius]);
+  useMirror<(number[] | null)[]>(
+    `skittles ${piece.spots[0]}`,
+    () =>
+      piece.spots.map((_, i) => {
+        const b = bodies.current[i];
+        if (!b || down.current[i]) return null;
+        const p = b.translation();
+        const q = b.rotation();
+        return [p.x, p.y, p.z, q.x, q.y, q.z, q.w].map((v) => Math.round(v * 1000) / 1000);
+      }),
+    (all) =>
+      all.forEach((at, i) => {
+        const b = bodies.current[i];
+        if (!b) return;
+        if (!at) {
+          if (down.current[i]) return;
+          b.setEnabled(false);
+          down.current[i] = true;
+          return;
+        }
+        if (down.current[i]) b.setEnabled(true);
+        down.current[i] = false;
+        b.setTranslation({ x: at[0], y: at[1], z: at[2] }, true);
+        b.setRotation({ x: at[3], y: at[4], z: at[5], w: at[6] }, true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }),
+  );
   // A clatter when they start going over.
   useFrame(() => {
     let fallen = 0;

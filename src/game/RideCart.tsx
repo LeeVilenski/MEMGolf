@@ -9,6 +9,7 @@ import type { RideCartPiece } from "./holes/types";
 import { PALETTE, toon } from "./materials";
 import { gameRefs, runtime } from "./refs";
 import { useKinematicTrack } from "./kinematics";
+import { useMirror } from "./online/useMirror";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { cartRelease, cartSize, keepEntry } from "./ballRules";
 import { Barmaid, TrayMesh } from "./pub/BarPieces";
@@ -52,6 +53,14 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
   const entry = useRef(new Map<number, { x: number; z: number }>());
   // Shuttle clock (paused while tipping) so CPU practice runs can predict where the cart will be.
   const cycle = useRef(0);
+  useMirror<[Stage, number, boolean, boolean, number]>(
+    `cart ${piece.from}`,
+    () => [state.current.stage, state.current.t, state.current.carrying, state.current.released, cycle.current],
+    ([stage, t, carrying, released, at]) => {
+      state.current = { stage, t, carrying, released };
+      cycle.current = at;
+    },
+  );
   useKinematicTrack(body, cycle, (t) => {
     const P = 2 * (wait + piece.travel);
     const m = ((t % P) + P) % P;

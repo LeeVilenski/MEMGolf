@@ -12,8 +12,9 @@ import { toon } from "../materials";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
 import { useKinematicTrack } from "../kinematics";
+import { play, watching } from "../online/role";
+import { useMirror } from "../online/useMirror";
 import { useGame } from "../store";
-import { play } from "../sfx";
 import { dimAt, shutterDown, shutterWarning } from "./clock";
 import { chaserAt, noseBall, stepChaser, type ChaserState, type Chased } from "./chaser";
 
@@ -50,6 +51,16 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
     b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dog.yaw, 0)));
   });
+  useMirror<ChaserState>(
+    `chaser ${piece.home}`,
+    () => dog,
+    (d) => {
+      const { pos: p, vel: v, ...rest } = d;
+      Object.assign(pos, p);
+      Object.assign(vel, v);
+      Object.assign(dog, rest);
+    },
+  );
   // The CPU's practice putts run their own copy of him, from where he is now (see ai/planner.ts).
   useEffect(() => {
     if (showcase) return;
@@ -70,7 +81,7 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
   /** Nose the ball off its line (a nudge sideways, not a wallop). */
   const nose = (other: { rigidBody?: RapierRigidBody }) => {
     const b = other.rigidBody;
-    if (!b || !b.isDynamic() || dog.cooldown > 0 || dog.bored > 0) return;
+    if (!b || !b.isDynamic() || dog.cooldown > 0 || dog.bored > 0 || watching(useGame.getState())) return;
     b.setLinvel(noseBall(dog, b.translation(), b.linvel()), true);
     useGame.getState().showToast("Woof! The dog's got it");
     play("knock", 0.5);

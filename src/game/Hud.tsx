@@ -14,6 +14,9 @@ import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
 import { SPIKED_CAP } from "./west/rules";
 import { keysBusy, tabbedTo } from "./KeyAim";
+import { handsOff, role, watching } from "./online/role";
+import { hostSteps, useOnline } from "./online/session";
+import { OnlineStatus } from "./online/Status";
 import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
@@ -115,6 +118,8 @@ function Scorecard() {
   const backToMenu = useGame((s) => s.backToMenu);
   const totals = useTotals();
   const done = scores.every((row) => row.every((x) => x !== null));
+  const online = role.on;
+  const guest = online && role.me !== 0;
   const half = (from: number) => course.slice(from, from + 9);
   const cell = (p: number, i: number) => {
     const sc = scores[p][i];
@@ -147,7 +152,7 @@ function Scorecard() {
                 <th>Hole</th>
                 {half(from).map((h, i) => (
                   <th key={i}>
-                    <button className="sc-hole" onClick={() => goToHole(from + i)}>
+                    <button className="sc-hole" disabled={online} onClick={() => goToHole(from + i)}>
                       {h.number}
                     </button>
                   </th>
@@ -195,14 +200,16 @@ function Scorecard() {
               <button className="btn" onClick={backToMenu}>
                 Menu
               </button>
-              <button className="btn primary" onClick={restartCourse}>
-                Play again
-              </button>
+              {!guest && (
+                <button className="btn primary" onClick={restartCourse}>
+                  Play again
+                </button>
+              )}
             </>
           ) : (
             <>
               <button className="btn" onClick={backToMenu}>
-                Quit to menu
+                {online ? "Leave game" : "Quit to menu"}
               </button>
               <button className="btn" onClick={() => setScorecard(false)}>
                 Close
@@ -210,7 +217,7 @@ function Scorecard() {
             </>
           )}
         </div>
-        {!done && <div className="sc-tip">Tap a hole number to jump to it</div>}
+        {!done && !online && <div className="sc-tip">Tap a hole number to jump to it</div>}
       </div>
     </div>
   );
@@ -251,6 +258,7 @@ function PlayerStrip() {
   const current = useGame((s) => s.current);
   const order = useGame((s) => s.order);
   const totals = useTotals();
+  const seats = useOnline((s) => s.seats);
   if (players.length < 2) return null;
   return (
     <div className="player-strip">
@@ -261,6 +269,7 @@ function PlayerStrip() {
           <div key={p} className={`chip ${p === current ? "active" : ""} ${b.holed || b.pickedUp ? "done" : ""}`}>
             <span className="dot" style={{ background: players[p].colour }} />
             <span className="chip-name">{players[p].name}</span>
+            {seats[p] && !seats[p].here && <span className="chip-away">{players[p].gone ? "Left" : "Offline"}</span>}
             <StatusBadges player={p} carried />
             <span className="chip-strokes">{status}</span>
             <span className="chip-total">{vsPar(totals[p].diff)}</span>
@@ -340,7 +349,8 @@ function PowerTray() {
       </button>
     ) : null;
   const replaying = useGame((s) => s.replaying);
-  if (players[current]?.cpu || replaying) return null;
+  const away = useGame(handsOff);
+  if (away || replaying) return null;
   if (!(phase === "ready" || rolling) || holed || (inv.length === 0 && !jump)) return jump;
 
   const tap = (slot: number) => {
@@ -454,12 +464,18 @@ function Handover() {
   const turnId = useGame((s) => s.turnId);
   const beginTurn = useGame((s) => s.beginTurn);
   const firstOfHole = useGame((s) => s.balls.every((b) => b.strokes === 0));
+  const theirs = useGame(watching);
+  /** Watching: the banner's been up long enough (they may still be loading). */
+  const [seen, setSeen] = useState(-1);
   useEffect(() => {
     const t = setTimeout(() => {
-      if (useGame.getState().phase === "handover") beginTurn();
+      const g = useGame.getState();
+      if (g.phase === "handover" && !watching(g)) beginTurn();
+      else setSeen(turnId);
     }, TURN_BANNER_MS);
     return () => clearTimeout(t);
-  }, [turnId, beginTurn]);
+  }, [turnId, beginTurn, theirs]);
+  if (theirs && seen === turnId) return null;
   return (
     <div className="handover turn-flash">
       <div className="handover-card" style={{ borderColor: player.colour }}>
@@ -469,10 +485,16 @@ function Handover() {
           </div>
         )}
         <div className="handover-name" style={{ color: player.colour }}>
-          {player.name}
+          {role.on && !theirs ? "Your turn" : player.name}
         </div>
         <div className="handover-sub">
-          {ball.strokes === 0 ? "You're up — tee off" : `Your turn · ${ball.strokes} stroke${ball.strokes === 1 ? "" : "s"} so far`}
+          {theirs
+            ? ball.strokes === 0
+              ? "is teeing off"
+              : `is up next · ${ball.strokes} stroke${ball.strokes === 1 ? "" : "s"} so far`
+            : ball.strokes === 0
+              ? "You're up — tee off"
+              : `${role.on ? "" : "Your turn · "}${ball.strokes} stroke${ball.strokes === 1 ? "" : "s"} so far`}
         </div>
         <div className="turn-flash-bar" style={{ background: player.colour, animationDuration: `${TURN_BANNER_MS}ms` }} />
       </div>
@@ -554,7 +576,12 @@ function HoleSummary() {
   const totals = useTotals();
   const solo = players.length === 1;
   const mine = scores[0][holeIndex] ?? 0;
-  useEnter(nextHole);
+  const setScorecard = useGame((s) => s.setScorecard);
+  // Online, it's the host who moves everybody on.
+  const guest = role.on && role.me !== 0;
+  const lastHole = holeIndex + 1 >= courseLength;
+  const on = guest ? () => lastHole && setScorecard(true) : nextHole;
+  useEnter(on);
   return (
     <div className={`banner board-${hole.course}`}>
       {solo ? (
@@ -587,12 +614,18 @@ function HoleSummary() {
       <RecordLine />
       <ChallengeLine />
       <div className="banner-buttons">
-        <button className="btn" onClick={restartHole}>
-          Replay
-        </button>
-        <button className="btn primary" onClick={nextHole}>
-          {holeIndex + 1 < courseLength ? `Hole ${holeIndex + 2} ▶` : "Final card"}
-        </button>
+        {!guest && (
+          <button className="btn" onClick={restartHole}>
+            Replay
+          </button>
+        )}
+        {guest && !lastHole ? (
+          <div className="summary-wait">Waiting for {players[0].name} to start hole {holeIndex + 2}…</div>
+        ) : (
+          <button className="btn primary" onClick={on}>
+            {lastHole ? "Final card" : `Hole ${holeIndex + 2} ▶`}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -611,7 +644,7 @@ const POWER_RISE = 1.3;
  */
 function PowerDial({ cap }: { cap: number }) {
   const phase = useGame((s) => s.phase);
-  const cpu = useGame((s) => !!s.players[s.current]?.cpu);
+  const away = useGame(handsOff);
   const overview = useGame((s) => s.overview);
   const flyover = useGame((s) => s.flyover);
   const replaying = useGame((s) => s.replaying);
@@ -638,7 +671,7 @@ function PowerDial({ cap }: { cap: number }) {
     else if (g.phase === "aiming") g.setPhase("ready");
   };
 
-  const canHold = !cpu && !overview && !flyover && !replaying && (phase === "ready" || phase === "aiming");
+  const canHold = !away && !overview && !flyover && !replaying && (phase === "ready" || phase === "aiming");
   const canHoldNow = useRef(canHold);
   canHoldNow.current = canHold;
   const aiming = phase === "aiming";
@@ -682,7 +715,7 @@ function PowerDial({ cap }: { cap: number }) {
       if (e.repeat) return;
       const g = useGame.getState();
       // Mid-roll with a Spring armed: jump.
-      if (g.phase === "rolling" && !g.players[g.current]?.cpu && g.effects[g.current]?.spring) {
+      if (g.phase === "rolling" && !handsOff(g) && g.effects[g.current]?.spring) {
         springJump(g.current);
         g.setEffect(g.current, { spring: false });
         return;
@@ -748,7 +781,7 @@ function PowerDial({ cap }: { cap: number }) {
         {label}
         {canHold && !aiming && <kbd className="for-keys">Space</kbd>}
       </span>
-      {aiming && <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>}
+      {aiming && !away && <span className={`cancel-tip ${cancel ? "live" : ""}`}>{cancel ? "Let go to cancel" : "Slide off to cancel"}</span>}
     </button>
   );
 }
@@ -797,7 +830,8 @@ function OptionsMenu() {
   const toggleOverview = useGame((s) => s.toggleOverview);
   const playFlyover = useGame((s) => s.playFlyover);
   const flyover = useGame((s) => s.flyover);
-  const restartHole = useGame((s) => s.restartHole);
+  const restart = useGame((s) => s.restartHole);
+  const restartHole = () => (role.on ? hostSteps(restart) : restart());
   const setScorecard = useGame((s) => s.setScorecard);
   const setReplaying = useGame((s) => s.setReplaying);
   const backToMenu = useGame((s) => s.backToMenu);
@@ -873,9 +907,11 @@ function OptionsMenu() {
             <button role="menuitem" onClick={pick(() => setScorecard(true))}>
               Scorecard
             </button>
-            <button role="menuitem" onClick={pick(restartHole)}>
-              Restart hole
-            </button>
+            {!(role.on && role.me !== 0) && (
+              <button role="menuitem" onClick={pick(restartHole)}>
+                Restart hole{role.on ? " for everyone" : ""}
+              </button>
+            )}
             <button
               role="menuitem"
               onClick={() => {
@@ -897,7 +933,7 @@ function OptionsMenu() {
               </button>
             )}
             <button role="menuitem" onClick={pick(backToMenu)}>
-              Main menu
+              {role.on ? (role.me === 0 ? "End game" : "Leave game") : "Main menu"}
             </button>
           </div>
         </>
@@ -953,6 +989,7 @@ export default function Hud() {
   // Still on for the "no walls" star (once there's been a putt to spoil it).
   const clean = useGame((s) => s.players.length === 1 && !s.practice && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
   const flyover = useGame((s) => s.flyover);
+  const theirs = useGame(watching);
 
   if (phase === "menu") return <Menu />;
 
@@ -970,21 +1007,21 @@ export default function Hud() {
         </div>
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>
-            {player.cpu && phase === "ready" ? `${player.name} is thinking…` : `${player.name}'s turn`}
+            {player.cpu && phase === "ready" ? `${player.name} is thinking…` : role.on && !theirs ? "Your turn" : `${player.name}'s turn`}
           </div>
         )}
       </div>
 
       <OptionsMenu />
 
-      {fogged && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (
+      {fogged && !theirs && (phase === "ready" || phase === "aiming" || phase === "swinging" || phase === "rolling") && (
         <div className="fog-overlay">
           <div className="fog-layer a" />
           <div className="fog-layer b" />
           <span>Fogged in!</span>
         </div>
       )}
-      {frozen && (phase === "ready" || phase === "aiming") && (
+      {frozen && !theirs && (phase === "ready" || phase === "aiming") && (
         <div className="frost-overlay">
           <span>FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
@@ -1007,6 +1044,7 @@ export default function Hud() {
       {flyover && !showScorecard && <Flyover />}
       {phase === "holeDone" && !showScorecard && !replaying && <HoleSummary />}
       {showScorecard && <Scorecard />}
+      <OnlineStatus />
     </div>
   );
 }

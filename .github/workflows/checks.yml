@@ -56,3 +56,24 @@ jobs:
           npx next start -p 3100 &
           curl --retry 30 --retry-delay 1 --retry-all-errors -fsSo /dev/null http://localhost:3100
       - run: npm run audit:${{ matrix.part.audit }} -- ${{ matrix.part.holes }}
+
+  online:
+    name: Play it online
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_PEER_SERVER: http://localhost:9100
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start the game, and the server that gets players together
+        run: |
+          npx --yes peer@1.0.2 --port 9100 --host 127.0.0.1 &
+          npx next start -p 3100 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsSo /dev/null http://localhost:9100
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsSo /dev/null http://localhost:3100
+      - run: npm run audit:online

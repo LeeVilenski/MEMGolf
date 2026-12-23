@@ -7,6 +7,7 @@ import { useGame } from "./store";
 import { gameRefs } from "./refs";
 import { BALL_RADIUS, GRAB_RADIUS_PX } from "./constants";
 import { groundAt } from "./ballRules";
+import { handsOff, watching } from "./online/role";
 
 type Controls = { enabled: boolean } | null;
 
@@ -40,6 +41,8 @@ export function AimControls() {
   }, [controls]);
 
   useFrame(() => {
+    // (Somebody else's turn online: the aim is theirs.)
+    if (watching(useGame.getState())) return;
     if (gameRefs.aimLock) {
       gameRefs.aimDir = gameRefs.aimLock;
       return;
@@ -93,7 +96,7 @@ export function AimControls() {
 
     const onDown = (e: PointerEvent) => {
       const g = useGame.getState();
-      if (g.phase !== "ready" || g.overview || g.replaying || g.players[g.current]?.cpu) return;
+      if (g.phase !== "ready" || g.overview || g.replaying || handsOff(g)) return;
       const ball = ballWorld();
       if (!ball) return;
       const bs = toScreen(ball);

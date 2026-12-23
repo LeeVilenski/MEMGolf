@@ -2,7 +2,8 @@
 // messages, and what happens to everybody else's ball.
 import type { HoleDef, Vec3 } from "../holes/types";
 import { gameRefs } from "../refs";
-import { addShake, play } from "../sfx";
+import { play } from "../online/role";
+import { addShake } from "../sfx";
 import { useGame } from "../store";
 import { crossing } from "./clock";
 import { islandFx, islandLive } from "./fx";

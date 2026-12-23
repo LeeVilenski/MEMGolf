@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
+import { watching } from "./online/role";
+import { remote } from "./online/sync";
 import { gameRefs } from "./refs";
 import { BALL_RADIUS } from "./constants";
 import { buildGolfer } from "./avatar/golfer";
@@ -242,6 +244,12 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     golfer.fade(a.fade);
 
     // --- Swing ---
+    // Somebody else's putt online: the same swing, but the ball's theirs to hit.
+    if (a.mode === "address" && g.phase === "swinging" && watching(g)) {
+      a.shot = { ...gameRefs.aimDir, power: remote.shot };
+      a.fired = true;
+      a.mode = "downswing";
+    }
     let target = a.angle;
     let rate = 12;
     if (a.mode === "address") {

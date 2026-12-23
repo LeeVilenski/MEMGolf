@@ -1,7 +1,8 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
 import { gameRefs, runtime } from "./refs";
-import { buzz, play } from "./sfx";
+import { buzz } from "./sfx";
+import { play, watching } from "./online/role";
 import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
 import { clearImpact } from "./ballRules";
 import { BOMB_RANGE, LIGHTNING_RANGE, TRAIL_LIFE, type PowerUpId } from "./powerups";
@@ -243,7 +244,8 @@ export function stepTrails(dt: number) {
     }
   }
   if (trails.length > MAX_PATCHES) trails.splice(0, trails.length - MAX_PATCHES);
-  if (!trails.length) return;
+  // (Somebody else's turn online: their device sees to who gets burnt or stuck.)
+  if (!trails.length || watching(g)) return;
 
   // Anyone touching someone else's trail?
   for (const [p, rt] of gameRefs.balls) {

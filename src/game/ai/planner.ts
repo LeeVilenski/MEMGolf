@@ -227,11 +227,13 @@ export function simulate(
     let simT = 0;
     const b = w.getRigidBody(handle);
     if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
+    b.setGravityScale(1, true);
     if (extras.from) b.setTranslation({ x: extras.from[0], y: extras.from[1], z: extras.from[2] }, true);
     extras.placed?.forEach((q, i) => {
       const o = w.getRigidBody(extras.others[i]);
       if (!o) return;
       o.setEnabled(true);
+      o.setGravityScale(1, true);
       o.setTranslation({ x: q[0], y: q[1], z: q[2] }, true);
       o.setLinvel({ x: 0, y: 0, z: 0 }, true);
       o.setAngvel({ x: 0, y: 0, z: 0 }, true);

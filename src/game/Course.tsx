@@ -122,6 +122,7 @@ import { CRITTER_SIZE, GasFlare, MouseMesh } from "./pub/CellarPieces";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
+import { role } from "./online/role";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 
@@ -559,7 +560,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     // Tumbleweeds run on the game's physics clock, so the wind blowing them
     // (which the ball rules time off the same clock) always matches.
     if (isWeed || piece.sting) time.current = gameRefs.physTime;
-    else time.current += PHYSICS_STEP;
+    else time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     const { k, forward } = ease(time.current);
     tmp.copy(from).lerp(to, k);
     tmp.y += lift;
@@ -1372,7 +1373,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   const time = useRef(0);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
-    time.current += PHYSICS_STEP;
+    time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     e.set(0, time.current * piece.speed, 0);
     q.setFromEuler(e);
     body.current.setNextKinematicRotation(q);
