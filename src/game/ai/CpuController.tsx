@@ -10,7 +10,7 @@ import { NOISE, PLAN_SIMS, SPOTS, ShotPlanner, simulate, type Result, type SimEx
 import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
-import { BALL_RADIUS, FREEZE_CAP } from "../constants";
+import { BALL_RADIUS, FREEZE_RUSH } from "../constants";
 import { SPIKED_CAP } from "../west/rules";
 import type { CpuLevel } from "../players";
 
@@ -216,7 +216,7 @@ export default function CpuController() {
         const rb = gameRefs.balls.get(me)?.body;
         if (!from || !rb) break;
         if (!s.planner) {
-          const maxPower = Math.min(g.effects[me]?.frozen ? FREEZE_CAP : 1, g.effects[me]?.spiked ? SPIKED_CAP : 1);
+          const maxPower = g.effects[me]?.spiked ? SPIKED_CAP : 1;
           // Plan for a launch so many seconds from now, with spinners/carts where they'll be then.
           const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
           const lead = Math.min(LEAD[1], Math.max(LEAD[0], PLAN_SIMS / pace + AIM_TIME + SWING_TIME));
@@ -239,6 +239,8 @@ export default function CpuController() {
             kin,
             lead,
             { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
+            // Frozen: a racing meter is that much harder to stop in the right place.
+            g.effects[me]?.frozen ? FREEZE_RUSH : 1,
           );
         }
         s.planner.spots = s.spots;

@@ -254,7 +254,7 @@ function roundOfDrinks(): HoleDef {
       pint(1.4, -3.3, TABLE_Y),
       beerMat(3.9, -4.4, TABLE_Y),
       // The barmaid's tray: picks up beside the bar's front edge, sets down by the cup.
-      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 0.95), style: "tray", stand: -3.2, stride: 0.5, small: 0.7 },
+      { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.4), style: "tray", stand: -3.2, stride: 0.5, small: 0.85 },
       // Things on the bar.
       beerMat(0.9, 6.25),
       peanuts(-1.0, 6.2),
