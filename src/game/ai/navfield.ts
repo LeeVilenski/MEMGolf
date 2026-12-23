@@ -2,6 +2,7 @@
 // over the hole, used by CPU players to judge where a putt leaves them.
 import type { HoleDef, Vec3 } from "../holes/types";
 import { BALL_RADIUS } from "../constants";
+import { tileAt } from "../island/temple";
 import { surfaceOf } from "../ballRules";
 
 const CELL = 0.25;
@@ -100,6 +101,11 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           // Shut, bar a few seconds now and then. Count on it, and a CPU sits in front of it for ever.
           const way = p.flip ? -1 : 1;
           if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + BALL_RADIUS) ok = false;
+        }
+        if (p.kind === "tiles") {
+          // The temple's floor: most of it drops from under a ball. The way round is the way to count on.
+          const i = tileAt(p, x, z);
+          if (i >= 0 && p.marks[i] !== 3) ok = false;
         }
         if (!ok) break;
       }
