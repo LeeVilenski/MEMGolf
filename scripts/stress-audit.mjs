@@ -34,10 +34,21 @@ let failed = false;
 
 async function open(query) {
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
+  // Nobody's watching: don't draw, from the very first frame (drawing in software
+  // while the big rooms load can take longer than the wait for them).
+  await page.addInitScript(() => {
+    let made;
+    Object.defineProperty(window, "__memgolfGl", {
+      configurable: true,
+      get: () => made,
+      set: (m) => {
+        m.gl.render = () => {};
+        made = m;
+      },
+    });
+  });
   await page.goto(`${base}/?${query}&flyover=0`);
   await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.sim, null, { timeout: 40000 });
-  // Nobody's watching: don't draw.
-  await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
   await page.waitForTimeout(500);
   return page;
 }
