@@ -1,6 +1,7 @@
 // The pub dog that chases balls: how he runs, and what he does when he gets
 // one. Kept apart from the drawing so the CPU's practice putts can run a copy
 // of him from wherever he happens to be.
+import { clearImpact, type RuleBody, type RuleState } from "../ballRules";
 import type { ChaserPiece } from "../holes/pubTypes";
 
 type V = { x: number; y: number; z: number };
@@ -12,18 +13,20 @@ export interface ChaserState {
   pos: { x: number; z: number };
   vel: { x: number; z: number };
   yaw: number;
-  /** Seconds before he can nose a ball again. */
-  cooldown: number;
   /** Which way he noses the next ball (he alternates). */
   side: 1 | -1;
-  /** Times he has had the ball this chase; twice is enough for him, and he loses interest for a while (seconds). */
-  noses: number;
+  /** He's had his go: seconds before he's interested again (it doesn't run down while a ball's still rolling). */
   bored: number;
+  /** After a ball. */
+  keen: boolean;
 }
 
 export function chaserAt(p: ChaserPiece): ChaserState {
-  return { pos: { x: p.home[0], z: p.home[2] }, vel: { x: 0, z: 0 }, yaw: Math.PI, cooldown: 0, side: 1, noses: 0, bored: 0 };
+  return { pos: { x: p.home[0], z: p.home[2] }, vel: { x: 0, z: 0 }, yaw: Math.PI, side: 1, bored: 0, keen: false };
 }
+
+/** How long he stays content after the ball he nosed has stopped (seconds). */
+const CONTENT = 0.6;
 
 /** Where he wants to be: just ahead of the nearest moving ball in his yard. */
 function target(piece: ChaserPiece, s: ChaserState, balls: Chased[]) {
@@ -44,11 +47,12 @@ function target(piece: ChaserPiece, s: ChaserState, balls: Chased[]) {
 
 export function stepChaser(piece: ChaserPiece, s: ChaserState, balls: Chased[], dt: number) {
   const [x1, z1, x2, z2] = piece.yard;
-  s.cooldown = Math.max(0, s.cooldown - dt);
-  s.bored = Math.max(0, s.bored - dt);
-  const t = s.bored > 0 ? null : target(piece, s, balls);
-  if (!t && s.bored <= 0) s.noses = 0;
-  const goal = t ?? { x: piece.home[0], z: piece.home[2] };
+  const near = target(piece, s, balls);
+  if (!near) s.bored = Math.max(0, s.bored - dt);
+  const t = s.bored > 0 ? null : near;
+  s.keen = !!t;
+  // (Once he's had his go he stands and watches it, then trots home.)
+  const goal = t ?? (s.bored > 0 ? s.pos : { x: piece.home[0], z: piece.home[2] });
   const dx = goal.x - s.pos.x;
   const dz = goal.z - s.pos.z;
   const d = Math.hypot(dx, dz);
@@ -66,31 +70,55 @@ export function stepChaser(piece: ChaserPiece, s: ChaserState, balls: Chased[], 
   }
 }
 
-/** Half his width and length, and the gap at which he's got the ball. */
+/** Half his width and length. */
 const HALF = [0.42, 1.04];
-export function dogHasBall(s: ChaserState, p: V, r: number) {
+function hasBall(s: ChaserState, p: V, r: number) {
   const dx = p.x - s.pos.x;
   const dz = p.z - s.pos.z;
   const c = Math.cos(s.yaw);
   const n = Math.sin(s.yaw);
-  return s.cooldown <= 0 && s.bored <= 0 && p.y < 1.1 && Math.abs(dx * c - dz * n) < HALF[0] + r + 0.02 && Math.abs(dx * n + dz * c) < HALF[1] + r + 0.02;
+  return s.keen && p.y < 1.1 && Math.abs(dx * c - dz * n) < HALF[0] + r + 0.02 && Math.abs(dx * n + dz * c) < HALF[1] + r + 0.02;
 }
 
-/** He noses the ball off its line (a nudge sideways, not a wallop): its new velocity. */
-export function noseBall(s: ChaserState, p: V, v: V): V {
-  s.cooldown = 0.6;
-  if (++s.noses >= 2) {
-    s.noses = 0;
-    s.bored = 5;
-  }
-  const l = Math.hypot(p.x - s.pos.x, p.z - s.pos.z) || 1;
+/** The most pace a ball leaves him with: enough for three units or so of lawn. */
+const NOSE_SPEED = 2.4;
+/** How far it might roll from there (units), to see where it would end up. */
+const NOSE_ROLL = 3;
+
+/**
+ * If he's got the ball, he noses it off its line and takes most of its pace (a
+ * nudge, not a wallop). One go a putt, always away from him, and never out of
+ * his yard, so he can't put it in the pond. True if he did.
+ *
+ * (He isn't solid: a fast ball would bounce off his flank before he got a nose
+ * to it, and he'd shove a slow one along in front of him.)
+ */
+export function noseBall(piece: ChaserPiece, s: ChaserState, b: RuleBody, st: RuleState, r: number): boolean {
+  const p = b.translation();
+  if (!hasBall(s, p, r)) return false;
+  s.bored = CONTENT;
+  s.keen = false;
+  const v = b.linvel();
+  const [x1, z1, x2, z2] = piece.yard;
+  const before = Math.hypot(v.x, v.z);
+  const speed = Math.min(NOSE_SPEED, Math.max(0.9, before * 0.5));
+  const roll = NOSE_ROLL * (speed / NOSE_SPEED) ** 2;
+  const away = Math.atan2(p.x - s.pos.x, p.z - s.pos.z);
+  const line = before > 0.1 ? Math.atan2(v.x, v.z) : away;
   const turn = s.side * 0.52;
   s.side = s.side === 1 ? -1 : 1;
-  const c = Math.cos(turn);
-  const n = Math.sin(turn);
-  return {
-    x: (v.x * c - v.z * n) * 0.75 + ((p.x - s.pos.x) / l) * 0.9,
-    y: Math.max(0, v.y),
-    z: (v.x * n + v.z * c) * 0.75 + ((p.z - s.pos.z) / l) * 0.9,
+  const fits = (a: number) => {
+    const x = p.x + Math.sin(a) * roll;
+    const z = p.z + Math.cos(a) * roll;
+    return Math.cos(a - away) > 0.2 && x > x1 && x < x2 && z > z1 && z < z2;
   };
+  // To one side of its line, or the other; or back off him; or towards the middle of the yard.
+  const way = [line + turn, line - turn, away + turn, away - turn, away].find(fits) ?? Math.atan2((x1 + x2) / 2 - p.x, (z1 + z2) / 2 - p.z);
+  const vx = Math.sin(way) * speed;
+  const vz = Math.cos(way) * speed;
+  b.setLinvel({ x: vx, y: Math.min(0, v.y), z: vz }, true);
+  // (Rolling the new way, or its old spin would speed it up again.)
+  b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+  clearImpact(st);
+  return true;
 }

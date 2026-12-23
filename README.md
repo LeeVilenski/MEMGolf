@@ -136,7 +136,7 @@ The Crooked Pheasant, from the front door at lunchtime to last orders: the front
 | 13 | Down the Hatch | 4 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
 | 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through |
 | 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
-| 16 | The Beer Garden | 4 | Past the pond and the dog (she loses interest after two goes). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
+| 16 | The Beer Garden | 4 | Past the pond and the dog (she gets one go at each putt, and never noses it into the pond). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
 | 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
 | 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
 
