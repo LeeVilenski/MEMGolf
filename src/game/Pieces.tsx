@@ -54,7 +54,7 @@ import { mapleTexture } from "./pub/corner/textures";
 import { cellarWallTexture, cupboardTexture, steelTexture } from "./pub/cellarTextures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
+import { camberDrop, inLipGap, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
 import { washerTexture } from "./pub/gardenPieces";
 import { lawnTexture } from "./pub/gardenTextures";
@@ -567,6 +567,8 @@ export function Path({ piece }: { piece: PathPiece }) {
         const base = lv.length / 3;
         for (let i = 0; i < n; i++) lv.push(edge[i].x, edge[i].y - 0.02, edge[i].z, edge[i].x, edge[i].y + lip, edge[i].z);
         for (let i = 0; i + 1 < n; i++) {
+          // (R is the right-hand edge.)
+          if (inLipGap(piece, (i + 0.5) / (n - 1), edge === R)) continue;
           const a = base + i * 2;
           li.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
         }
@@ -1117,6 +1119,19 @@ function SmashedPanel({ x0, x1, h, z, win, wall }: { x0: number; x1: number; h: 
   );
 }
 
+/** The front of a building you play through: out of the way once the ball's in there and you're looking in from outside (or from above). */
+function Facade({ d, h, x, z, children }: { d: number; h: number; x: number; z: number; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    if (!g.current) return;
+    const b = gameRefs.ball?.isValid() ? gameRefs.ball.translation() : null;
+    const front = z + d / 2;
+    const inside = !!b && Math.abs(b.x - x) < 20 && b.z < front && b.z > z - d / 2;
+    g.current.visible = !(inside && camera.position.z > front - 0.4) && camera.position.y < h + 2.5;
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 export function Building({ piece }: { piece: BuildingPiece }) {
   const [w, h, d] = piece.size;
   const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
@@ -1144,6 +1159,7 @@ export function Building({ piece }: { piece: BuildingPiece }) {
     const side = (w - doorW) / 2;
     return (
       <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+        <Facade d={d} h={facadeH} x={piece.at[0]} z={piece.at[2]}>
         {/* facade with doorway, at the +z end */}
         {[-1, 1].map((s) => {
           const cx = s * (doorW / 2 + side / 2);
@@ -1168,6 +1184,7 @@ export function Building({ piece }: { piece: BuildingPiece }) {
             <boxGeometry args={[Math.min(w * 0.8, 3.2), 0.6, 0.06]} />
           </mesh>
         )}
+        </Facade>
         {/* back wall with doorway */}
         {[-1, 1].map((s) => (
           <mesh key={`b${s}`} position={[s * (doorW / 2 + side / 2), h / 2, -d / 2]} material={wall} castShadow>

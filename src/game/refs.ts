@@ -28,6 +28,8 @@ export interface BallRuntime extends RuleState {
     keg?: boolean;
     /** Kicked by a horse. */
     kick?: boolean;
+    /** Comes down here instead of in the cup, and carries on from there. */
+    land?: { x: number; y: number; z: number };
     /** Something else doing the lobbing (a fruit machine paying out): its toast and sound. */
     toast?: string;
     sound?: import("./sfx").Sfx;
@@ -81,6 +83,10 @@ export const gameRefs: {
   physTime: number;
   /** Physics time the giant gun last went off (for its flash and recoil). */
   cannonFired: number;
+  /** When it goes off next (physics time), once a ball's in the breech. */
+  gunLoaded: number;
+  /** When the kicking horse last flicked its tail at a ball too gentle to kick. */
+  horseSwished: number;
   /** Physics time the powder keg last blew (it's gone for KEG_GONE seconds). */
   kegBlown: number;
   /** Physics time a kicking horse last let fly (for its buck). */
@@ -93,6 +99,8 @@ export const gameRefs: {
   breatherUntil: 0,
   websBurnt: new Set(),
   horseKicked: -100,
+  horseSwished: -100,
+  gunLoaded: -100,
   cannonFired: -100,
   kegBlown: -100,
   kinematics: new Map(),

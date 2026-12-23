@@ -31,6 +31,7 @@ import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
+import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -71,7 +72,7 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     addShake(c.toast ? 0.08 : c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
-  const end = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
+  const end = c.land ?? { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
   const u = Math.min(1, c.t / flight);
   const at = (k: number) => ({
     x: c.from.x + (end.x - c.from.x) * k,
@@ -83,6 +84,18 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   const k = 1 / (0.01 * flight);
   b.setTranslation(p, true);
   b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
+  if (u >= 1 && c.land) {
+    // Wide: down with a bump, and it rolls on a little.
+    rt.cannon = undefined;
+    b.setTranslation({ x: c.land.x, y: c.land.y + radius + 0.02, z: c.land.z }, true);
+    b.setLinvel({ x: 0, y: -1, z: -0.8 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    rt.restTimer = 0;
+    rt.rollTime = 0.1;
+    clearImpact(rt);
+    play("thud", 0.6);
+    return;
+  }
   if (u >= 1) {
     // Straight down the hole.
     rt.cannon = undefined;
@@ -247,7 +260,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   const t = b.translation();
   g.setPrevShot(g.current, [t.x, t.y - BALL_RADIUS, t.z]);
   // Frozen: the ball is stuck in a block of ice, so it can barely be moved.
-  const p = g.effects[g.current]?.frozen ? Math.min(power, FREEZE_CAP) : power;
+  const fx = g.effects[g.current];
+  const p = Math.min(power, fx?.frozen ? FREEZE_CAP : 1, fx?.spiked ? SPIKED_CAP : 1);
   const speed = Math.pow(p, POWER_CURVE) * MAX_SHOT_SPEED;
   b.wakeUp();
   b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
@@ -682,11 +696,26 @@ export default function Ball({ player }: { player: number }) {
       play("bang", 0.4);
       buzz(20);
     }
-    if (event === "cannon") {
+    if (event === "spiked") {
+      g.spike(player, true);
+      g.showToast("🌵 Ouch! Stuck on the spines: a gentle putt to get off", "event");
+      play("soft", 0.9);
+      buzz(35);
+    }
+    if (event === "caught" && isShooter) play("wood", 0.5);
+    if (event === "swish") {
+      gameRefs.horseSwished = gameRefs.physTime;
+      g.showToast("🐴 Not bothered. Hit it harder!", "event");
+      play("soft", 0.5);
+    }
+    if (event === "cannon" || event === "cannonWide") {
       const gun = hole.pieces.find((p) => p.kind === "cannon");
       if (gun && gun.kind === "cannon") {
         const t = b.translation();
-        rt.cannon = { t: -CANNON_LOAD, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
+        const wait = fuseLeft(gun, gameRefs.physTime, CANNON_LOAD);
+        gameRefs.gunLoaded = gameRefs.physTime + wait;
+        const land = event === "cannonWide" && gun.wide ? { x: gun.wide[0], y: gun.wide[1], z: gun.wide[2] } : undefined;
+        rt.cannon = { t: -wait, land, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
         g.showToast("🔫 Loaded...", "event");
         return;
       }
@@ -704,12 +733,14 @@ export default function Ball({ player }: { player: number }) {
       rt.cannon = { t: -0.06, from: { x: t.x, y: t.y + 0.1, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.5, arc: 3.4, keg: true };
       return;
     }
-    if (event === "kick") {
+    if (event === "kick" || event === "kickOver") {
+      const horse = hole.pieces.find((p) => p.kind === "kickhorse");
+      const over = event === "kickOver" && horse?.kind === "kickhorse" ? horse.over : undefined;
       // The horse bucks: a beat to wind up, then the ball is booted in a high arc into the cup.
       const t = b.translation();
       gameRefs.horseKicked = gameRefs.physTime;
       g.showToast("🐴 Whoa there...", "event");
-      rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
+      rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: over ? 4 : 3.2, kick: true, land: over && { x: over[0], y: over[1], z: over[2] } };
       return;
     }
     if (event === "web" && isShooter) {
@@ -758,6 +789,15 @@ export default function Ball({ player }: { player: number }) {
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
+        // Locked up: let out of the cell's back way.
+        const out = letOut(hole, pos.x, pos.y, pos.z);
+        if (out) {
+          b.setTranslation({ x: out[0], y: out[1] + radius, z: out[2] }, true);
+          play("creak", 0.8);
+          g.showToast("🔒 Locked in! The clerk lets you out of the back of the vault", "event");
+          g.setRest(player, out);
+          return;
+        }
         g.setRest(player, [pos.x, pos.y - radius, pos.z]);
       }
     } else {

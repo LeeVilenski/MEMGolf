@@ -1,6 +1,7 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
 import { hauntScript, isCarried } from "../haunted/rules";
+import { letOut } from "../west/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -284,6 +285,17 @@ export function simulate(
           rest = 0;
         }
       }
+      // Fired wide, or kicked too far: it comes down over there instead.
+      const thrown = ev === "cannonWide" ? hole.pieces.find((p) => p.kind === "cannon") : ev === "kickOver" ? hole.pieces.find((p) => p.kind === "kickhorse") : undefined;
+      const down = thrown?.kind === "cannon" ? thrown.wide : thrown?.kind === "kickhorse" ? thrown.over : undefined;
+      if (down) {
+        b.setTranslation({ x: down[0], y: down[1] + extras.radius + 0.02, z: down[2] }, true);
+        b.setLinvel({ x: 0, y: -1, z: -0.8 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        clearImpact(st);
+        rollTime = 0.1;
+        rest = 0;
+      }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // Carried off by something in the mansion.
       if (isCarried(ev)) {
@@ -349,6 +361,8 @@ export function simulate(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
+        const out = rest > REST_TIME ? letOut(hole, pos.x, pos.y, pos.z) : null;
+        if (out) return { outcome: "rest", end: [out[0], out[1] + extras.radius, out[2]], crate };
         if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) || onFlap(hole, pos, extras.radius, extras.time0 + lead + simT) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;
 

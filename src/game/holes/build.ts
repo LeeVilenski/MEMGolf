@@ -72,10 +72,10 @@ export function arcPoints(cx: number, cz: number, r: number, a0: number, a1: num
 export function path(
   points: Vec3[],
   width: number,
-  opts: { bank?: number; lip?: number; style?: PathPiece["style"]; slick?: boolean; grip?: boolean; unbanked?: [number, number]; widths?: number[] } = {},
+  opts: { lipGap?: PathPiece["lipGap"]; bank?: number; lip?: number; style?: PathPiece["style"]; slick?: boolean; grip?: boolean; unbanked?: [number, number]; widths?: number[] } = {},
 ): PathPiece {
   const w = opts.widths ? Math.max(width, ...opts.widths) : width;
-  return { kind: "path", points, width: w, widths: opts.widths, bank: opts.bank, lip: opts.lip, style: opts.style ?? "plank", slick: opts.slick, grip: opts.grip, unbanked: opts.unbanked };
+  return { kind: "path", points, width: w, widths: opts.widths, bank: opts.bank, lip: opts.lip, lipGap: opts.lipGap, style: opts.style ?? "plank", slick: opts.slick, grip: opts.grip, unbanked: opts.unbanked };
 }
 
 export function sand(x: number, z: number, rx: number, rz: number, y = 0, rotation = 0): SandPiece {
@@ -114,7 +114,7 @@ export function decor(item: DecorPiece["item"], x: number, z: number, y = -1.2, 
   return { kind: "decor", item, at: [x, y, z], rotation, scale };
 }
 
-type WallOpts = { y?: number; height?: number; thickness?: number; style?: WallPiece["style"]; cut?: (StripPiece | PathPiece)[] };
+type WallOpts = { hidden?: boolean; y?: number; height?: number; thickness?: number; style?: WallPiece["style"]; cut?: (StripPiece | PathPiece)[] };
 
 /** Where a strip's centre line crosses the segment a→b: distance along a→b and gap half-width. */
 function crossing(a: Vec2, b: Vec2, piece: StripPiece | PathPiece): { t: number; half: number } | null {
@@ -156,7 +156,7 @@ export function wall(a: Vec2, b: Vec2, opts: WallOpts = {}): WallPiece[] {
   const out: WallPiece[] = [];
   let cur = 0;
   const at = (d: number): Vec2 => [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
-  const base = { y: opts.y, height: opts.height, thickness: opts.thickness, ...(opts.style ? { style: opts.style } : {}) };
+  const base = { y: opts.y, height: opts.height, thickness: opts.thickness, ...(opts.hidden ? { hidden: true } : {}), ...(opts.style ? { style: opts.style } : {}) };
   for (const [g0, g1] of [...gaps, [len, len] as [number, number]]) {
     const end = Math.max(cur, Math.min(len, g0));
     if (end - cur > 0.05) out.push({ kind: "wall", from: at(cur), to: at(end), ...base });
@@ -239,6 +239,16 @@ export function rampWalls(s: StripPiece, height = 0.45): WallPiece[] {
 
 export function cactus(x: number, z: number, y = 0, radius = 0.32, height = 1.3): PostPiece {
   return { kind: "post", at: [x, y, z], radius, height, style: "cactus" };
+}
+
+/** A post of any other sort. */
+export function post(style: NonNullable<PostPiece["style"]>, x: number, z: number, radius: number, height: number, y = 0, rotation = 0): PostPiece {
+  return { kind: "post", at: [x, y, z], radius, height, style, rotation };
+}
+
+/** A barrel rolling to and fro across the course. */
+export function rollingBarrel(from: Vec3, to: Vec3, period: number, size = 0.5, phase = 0): MoverPiece {
+  return { kind: "mover", from, to, period, phase, style: "barrel", size: [size, size, size] };
 }
 
 export function barrel(x: number, z: number, y = 0, radius = 0.3): PostPiece {
@@ -402,7 +412,7 @@ export function windyTumbleweed(
   to: Vec3,
   period: number,
   phase = 0,
-  opts: { size?: number; width?: number; strength?: number; fanGap?: number; overhang?: number } = {},
+  opts: { size?: number; width?: number; strength?: number; fanGap?: number; overhang?: number; calm?: number } = {},
 ): [MoverPiece, WindPiece] {
   const dx = to[0] - from[0];
   const dz = to[2] - from[2];
@@ -414,7 +424,7 @@ export function windyTumbleweed(
   ];
   return [
     tumbleweed(from, to, period, phase, opts.size ?? 0.85),
-    { kind: "wind", from, to, width: opts.width ?? 1.6, overhang: opts.overhang ?? 1.3, period, phase, strength: opts.strength ?? 5, fans },
+    { kind: "wind", from, to, width: opts.width ?? 1.6, overhang: opts.overhang ?? 1.3, period, phase, strength: opts.strength ?? 5, calm: opts.calm, fans },
   ];
 }
 

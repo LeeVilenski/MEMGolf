@@ -12,6 +12,7 @@ import { medalFor, saveBest } from "./players";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_CAP } from "./constants";
+import { SPIKED_CAP } from "./west/rules";
 import { keysBusy, tabbedTo } from "./KeyAim";
 import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
@@ -277,6 +278,7 @@ function StatusBadges({ player }: { player: number }) {
     <span className="badges">
       {fx.shield && <span title="Shield">🛡️</span>}
       {fx.frozen && <span title="Frozen">🧊</span>}
+      {fx.spiked && <span title="Stuck on a cactus">🌵</span>}
       {fx.fogged && <span title="Fogged">🌫️</span>}
       {fx.fire && <span title="Leaving a fire trail">🔥</span>}
       {fx.glue && <span title="Leaving a glue trail">🧴</span>}
@@ -551,7 +553,7 @@ function HoleSummary() {
   const mine = scores[0][holeIndex] ?? 0;
   useEnter(nextHole);
   return (
-    <div className="banner">
+    <div className={`banner board-${hole.course}`}>
       {solo ? (
         <>
           <div className="title">{scoreName(mine, hole.par)}</div>
@@ -942,6 +944,7 @@ export default function Hud() {
   const solo = useGame((s) => s.players.length === 1);
   const fogged = useGame((s) => !!s.effects[s.current]?.fogged);
   const frozen = useGame((s) => !!s.effects[s.current]?.frozen);
+  const spiked = useGame((s) => !!s.effects[s.current]?.spiked);
   const totals = useTotals();
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
@@ -984,7 +987,7 @@ export default function Hud() {
           <span>🧊 FROZEN — max {Math.round(FREEZE_CAP * 100)}% power</span>
         </div>
       )}
-      {!flyover && <PowerDial cap={frozen ? FREEZE_CAP : 1} />}
+      {!flyover && <PowerDial cap={Math.min(frozen ? FREEZE_CAP : 1, spiked ? SPIKED_CAP : 1)} />}
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">

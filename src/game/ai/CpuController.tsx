@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
 import { BALL_RADIUS, FREEZE_CAP } from "../constants";
+import { SPIKED_CAP } from "../west/rules";
 import type { CpuLevel } from "../players";
 
 /** Seconds from starting to plan to striking the putt (planning + lining up). */
@@ -177,7 +178,7 @@ export default function CpuController() {
         const rb = gameRefs.balls.get(me)?.body;
         if (!from || !rb) break;
         if (!s.planner) {
-          const maxPower = g.effects[me]?.frozen ? FREEZE_CAP : 1;
+          const maxPower = Math.min(g.effects[me]?.frozen ? FREEZE_CAP : 1, g.effects[me]?.spiked ? SPIKED_CAP : 1);
           // Plan for a launch LEAD seconds from now, with spinners/carts where they'll be then.
           const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
           s.launchAt = gameRefs.physTime + LEAD;

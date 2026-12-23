@@ -113,6 +113,8 @@ import { PubPieceView } from "./pub/Pieces";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
+import { Wandering, WestPieceView, WestPostMesh, WhiskeyMesh } from "./west/Pieces";
+import { shuttle } from "./west/rules";
 import { CRITTER_SIZE, GasFlare, MouseMesh } from "./pub/CellarPieces";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
@@ -492,7 +494,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isCloth = style === "barcloth";
   // A regular's big pint, set down on the foot rail and lifted again (it doesn't turn round).
   const isBoot = style === "pintarm";
-  const isCritter = isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
+  const isGlass = style === "whiskey";
+  const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
     (style === "mouse" || isBarrel
@@ -529,10 +532,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   }, [from, to]);
   const lift = h / 2 + (isWeed ? 0.02 : isCritter ? 0.005 : 0.06);
   const time = useRef(0);
-  const ease = (tt: number) => {
-    const t = ((tt / piece.period + (piece.phase ?? 0)) % 1 + 1) % 1;
-    return { k: 0.5 - 0.5 * Math.cos(t * Math.PI * 2), forward: t < 0.5 };
-  };
+  const ease = (tt: number) => shuttle(piece, tt);
   // Critters turn round at each end of their patrol.
   const facing = (forward: boolean) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw + (forward ? 0 : Math.PI), 0));
   useKinematicTrack(body, time, (tt) => {
@@ -581,8 +581,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const knock = (other: { rigidBody?: RapierRigidBody }) => {
     const b = other.rigidBody;
     if (!b || !b.isDynamic() || !body.current) return;
-    // A sting is dealt with by the ball rules (so the CPU's practice putts feel it too).
-    if (piece.sting) return;
+    // A sting is dealt with by the ball rules (so the CPU's practice putts feel it too). A glass is only in the way.
+    if (piece.sting || isGlass) return;
     const c = body.current.translation();
     const p = b.translation();
     const lx = to.x - from.x;
@@ -722,6 +722,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <BarClothMesh w={w} h={h} d={d} />
               ) : isBoot ? (
                 <group />
+              ) : isGlass ? (
+                <WhiskeyMesh w={w} h={h} />
               ) : style === "landlord" ? (
                 <Landlord h={h} />
               ) : style === "clapper" ? (
@@ -1166,7 +1168,15 @@ function ShaftHead({ at, dir }: { at: [number, number, number]; dir: [number, nu
 function Tunnel({ piece }: { piece: TunnelPiece }) {
   return (
     <>
-      {piece.shaft ? <ShaftHead at={piece.entrance} dir={piece.entranceDir} /> : <MineFrame at={piece.entrance} dir={piece.entranceDir} />}
+      {piece.shaft ? (
+        <Wandering piece={piece}>
+          <ShaftHead at={piece.entrance} dir={piece.entranceDir} />
+          {/* Its cold breath shows on this side of the wall in front of it. */}
+          {piece.drift && <WallGlow piece={{ kind: "decor", item: "wallglow", at: [piece.entrance[0] + 0.45, 0.24, piece.entrance[2] + 0.79], size: [1.9, 0.55] }} />}
+        </Wandering>
+      ) : (
+        <MineFrame at={piece.entrance} dir={piece.entranceDir} />
+      )}
       <MineFrame at={piece.exit} dir={piece.exitDir} isExit />
     </>
   );
@@ -1203,7 +1213,8 @@ function Post({ piece }: { piece: PostPiece }) {
   const { radius, height } = piece;
   const flash = useRef(0);
   const cap = useRef<THREE.Mesh>(null);
-  const isBumper = piece.style === "bumper";
+  const isBumper = piece.style === "bumper" || piece.style === "tyre";
+  const west = piece.style === "tyre" || piece.style === "table" || piece.style === "hay" || piece.style === "pricklypear" || piece.style === "barrelcactus";
   const pub = piece.style === "beermat" || piece.style === "pint" || piece.style === "peanuts" || piece.style === "pump" || piece.style === "till";
 
   useFrame((_, dt) => {
@@ -1219,7 +1230,7 @@ function Post({ piece }: { piece: PostPiece }) {
       colliders={false}
       position={[x, y, z]}
       {...BUMPER}
-      restitution={isBumper ? 1 : piece.style === "pint" ? 0.55 : BUMPER.restitution}
+      restitution={isBumper ? 1 : piece.style === "pint" || piece.style === "table" ? 0.55 : piece.style === "hay" ? 0.35 : BUMPER.restitution}
       onCollisionEnter={
         isBumper
           ? ({ other }) => {
@@ -1244,6 +1255,8 @@ function Post({ piece }: { piece: PostPiece }) {
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
       {piece.hidden ? null : pub ? (
         <PubPostMesh piece={piece} />
+      ) : west ? (
+        <WestPostMesh piece={piece} />
       ) : piece.style === "cactus" ? (
         <CactusMesh radius={radius} height={height} />
       ) : isBumper ? (
@@ -1417,6 +1430,13 @@ function Railway({ piece }: { piece: DecorPiece }) {
   );
 }
 
+/** Overhead beams, out of the way of a camera that's up among them or looking down through them. */
+function SeenFromBelow({ under, children }: { under: number; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => void (g.current && (g.current.visible = camera.position.y < under)));
+  return <group ref={g}>{children}</group>;
+}
+
 function LiveDecor({ piece }: { piece: DecorPiece }) {
   const s = piece.scale ?? 1;
   const rot = piece.rotation ?? 0;
@@ -1582,6 +1602,7 @@ function LiveDecor({ piece }: { piece: DecorPiece }) {
     const beam = toon("#4b2c14");
     const lamp = piece.text === "lamp";
     return (
+      <SeenFromBelow under={piece.at[1] + h - 0.2}>
       <group position={piece.at} rotation={[0, rot, 0]} userData={{ noCam: true, fade: true }}>
         {[-span / 2, span / 2].map((x) => (
           <mesh key={x} position={[x, h / 2, 0]} material={beam} castShadow>
@@ -1609,6 +1630,7 @@ function LiveDecor({ piece }: { piece: DecorPiece }) {
           </group>
         )}
       </group>
+      </SeenFromBelow>
     );
   }
   if (piece.item === "timber") {
@@ -2081,6 +2103,11 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <Keg key={i} piece={p} />;
           case "kickhorse":
             return <KickHorse key={i} piece={p} />;
+          case "phantom":
+          case "oneway":
+          case "lockup":
+          case "west":
+            return <WestPieceView key={i} piece={p} />;
           case "wind":
             return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
           case "slab":

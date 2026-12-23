@@ -27,6 +27,8 @@ export interface Effects {
   shield: boolean;
   /** Next putt is capped at half power. */
   frozen: boolean;
+  /** Stuck on a cactus: the next putt is a feeble one. */
+  spiked: boolean;
   /** Can't see the aim arrow next turn. */
   fogged: boolean;
   /** This shot: through walls. */
@@ -50,6 +52,7 @@ export interface Effects {
 const NO_EFFECTS: Effects = {
   shield: false,
   frozen: false,
+  spiked: false,
   fogged: false,
   ghost: false,
   big: false,
@@ -171,6 +174,8 @@ interface GameState {
   /** The current player putts. */
   shotTaken: () => void;
   /** The ball bounced off a wall (or anything else standing on the course). */
+  /** Stuck on a cactus's spines (or off them again). */
+  spike: (player: number, on: boolean) => void;
   touchedWall: (player: number) => void;
   /** `whose`: a line above it, when it isn't the player's own. */
   penalty: (player: number, strokes: number, text: string, whose?: string) => void;
@@ -412,8 +417,15 @@ export const useGame = create<GameState>((set, get) => {
         balls[s.current] = { ...balls[s.current], strokes: balls[s.current].strokes + 1 };
         const effects = s.effects.slice();
         // The ice shatters as you putt; the fog hangs about until your turn ends.
-        effects[s.current] = { ...effects[s.current], frozen: false };
+        effects[s.current] = { ...effects[s.current], frozen: false, spiked: false };
         return { balls, effects, phase: "rolling", power: 0 };
+      }),
+
+    spike: (player, on) =>
+      set((s) => {
+        const effects = s.effects.slice();
+        effects[player] = { ...effects[player], spiked: on };
+        return { effects };
       }),
 
     touchedWall: (player) => {

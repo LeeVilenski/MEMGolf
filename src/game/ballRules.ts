@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
 import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
+import { SPIKE_SPEED, cannonSays, flapStops, horseSays, shaftAt, shuttle, spinesAt } from "./west/rules";
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
@@ -73,6 +74,10 @@ export interface RuleState {
   ducked?: boolean;
   /** When it last knocked the bust that works the door in the gallery. */
   latch?: number;
+  /** Just run onto a cactus's spines (this step). */
+  spiked?: boolean;
+  /** Took a bullet this shot (cleared when it's fired out of the giant gun, or stops). */
+  nicked?: boolean;
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -481,6 +486,9 @@ export function onBridge(pieces: Piece[], x: number, z: number) {
   return false;
 }
 
+/** Is the lip on this side of a path (right = positive offset) broken off, a fraction t of the way along? */
+export const inLipGap = (p: PathPiece, t: number, right: boolean) => !!p.lipGap && (p.lipGap.side === "right") === right && t >= p.lipGap.from && t <= p.lipGap.to;
+
 /**
  * A ball running along the lip of a lipped trail hugs it: whatever speed it
  * had into the lip is turned to run along the trail, with a gentle drift back
@@ -506,6 +514,7 @@ function hugLips(hole: HoleDef, b: RuleBody, r: number) {
     const rt = right[best];
     const off = (pos.x - pts[best].x) * rt.x + (pos.z - pts[best].z) * rt.y;
     if (Math.abs(off) < half[best] - r - 0.06) return;
+    if (inLipGap(p, best / (pts.length - 1), off > 0)) return;
     const v = b.linvel();
     const side = Math.sign(off);
     const lat = (v.x * rt.x + v.z * rt.y) * side;
@@ -652,7 +661,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | null;
+export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -662,13 +671,12 @@ export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
  * easing the course uses to move it), and which way it's heading.
  */
 export function moverAt(p: Extract<Piece, { kind: "mover" }>, t: number) {
-  const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
-  const k = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+  const { k, forward } = shuttle(p, t);
   return {
     x: p.from[0] + (p.to[0] - p.from[0]) * k,
     y: p.from[1] + (p.to[1] - p.from[1]) * k,
     z: p.from[2] + (p.to[2] - p.from[2]) * k,
-    forward: u < 0.5,
+    forward,
   };
 }
 
@@ -687,8 +695,9 @@ export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
     const k = s < on ? Math.min(1, s / 0.2, (on - s) / 0.2) : 0;
     return { sign: 1, gust: k * k * (3 - 2 * k) };
   }
-  const s = Math.sin(u * Math.PI * 2);
-  return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.abs(s) * 1.25) };
+  const s = Math.abs(Math.sin(u * Math.PI * 2));
+  const calm = p.calm ?? 0;
+  return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.max(0, (s - calm) / (1 - calm)) * 1.25) };
 }
 
 /** A ball on spilt beer moving faster than this is past being steered by a fan's draught. */
@@ -778,6 +787,13 @@ function bounceOff(b: RuleBody, st: RuleState, ctx: RuleCtx, pv: { x: number; y:
   const p = b.translation();
   const vn = pv.x * nx + pv.z * nz; // < 0: it was heading into whatever it hit
   if (vn > -0.05) return;
+  // Straight onto a cactus's spines: stuck fast.
+  if (-vn > SPIKE_SPEED && spinesAt(ctx.hole, p.x, p.y, p.z, ctx.radius)) {
+    b.setLinvel({ x: nx * 0.05, y: Math.min(v.y, 0), z: nz * 0.05 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    st.spiked = true;
+    return;
+  }
   // Bounce: keep the along-the-wall speed, send the into-the-wall speed back out.
   const tx = pv.x - vn * nx;
   const tz = pv.z - vn * nz;
@@ -962,6 +978,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   if (!ctx.riding) knockResponse(b, st, ctx, dt);
   else clearImpact(st);
   if (!ctx.riding) hugRail(b, hole, r);
+  if (st.spiked) {
+    st.spiked = false;
+    clearImpact(st);
+    return "spiked";
+  }
   let pos = b.translation();
   let v = b.linvel();
   st.air = Math.max(0, st.air - dt);
@@ -1077,8 +1098,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // Mine shafts: roll into the entrance, pop out of the exit.
     if (p.kind === "tunnel") {
-      const [ex, ey, ez] = p.entrance;
-      if (Math.hypot(pos.x - ex, pos.z - ez) < 0.32 && Math.abs(pos.y - (ey + r)) < 0.3) {
+      const [ex, ey, ez] = shaftAt(p, ctx.time);
+      if (Math.hypot(pos.x - ex, pos.z - ez) < (p.mouth ?? 0.32) && Math.abs(pos.y - (ey + r)) < 0.3) {
         const vv = b.linvel();
         const sp = Math.max(1.2, Math.hypot(vv.x, vv.z) * (p.speedFactor ?? 0.8));
         const [dx, dz] = p.exitDir;
@@ -1121,7 +1142,9 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       const vv = b.linvel();
       // A fast ball takes a bullet in its stride (a glancing knock it rides
       // out in the gully); a slow one is knocked clean out of it.
-      const tough = Math.max(0, Math.min(1, (Math.hypot(vv.x, vv.z) - 4) / 5));
+      const [soft, hard] = p.tough ?? [4, 9];
+      const tough = Math.max(0, Math.min(1, (Math.hypot(vv.x, vv.z) - soft) / (hard - soft)));
+      st.nicked = true;
       const kick = 5 * (1 - 0.8 * tough);
       const keep = 0.35 + 0.6 * tough;
       const nx = vv.x * keep + p.dir[0] * kick;
@@ -1167,7 +1190,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // The giant gun: roll into its breech and it'll do the rest.
     if (p.kind === "cannon") {
-      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) return "cannon";
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) {
+        const vv = b.linvel();
+        const says = cannonSays(p, Math.hypot(vv.x, vv.z), !!st.nicked);
+        st.nicked = false;
+        return says;
+      }
       continue;
     }
     // A powder keg: touch it and up it goes (and so do you).
@@ -1179,7 +1207,32 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     // A kicking horse: roll into its hind hooves and it boots you at the cup.
     if (p.kind === "kickhorse") {
       const h = hoofSpot(p);
-      if (Math.hypot(pos.x - h.x, pos.z - h.z) < h.r + r && pos.y - r < p.at[1] + 0.3 && pos.y > p.at[1] - 0.1) return "kick";
+      if (st.shotCooldown <= 0 && Math.hypot(pos.x - h.x, pos.z - h.z) < h.r + r && pos.y - r < p.at[1] + 0.3 && pos.y > p.at[1] - 0.1) {
+        const vv = b.linvel();
+        const sp = Math.hypot(vv.x, vv.z);
+        // (One already lying there isn't bothering him.)
+        if (p.temper && sp < 0.25) continue;
+        const says = horseSays(p, sp);
+        if (says === "swish") {
+          st.shotCooldown = 1.5;
+          b.setLinvel({ x: vv.x * 0.35, y: vv.y, z: vv.z * 0.35 }, true);
+          rollWith(b, vv.x * 0.35, vv.z * 0.35, r);
+          clearImpact(st);
+          event = "swish";
+          continue;
+        }
+        return says;
+      }
+      continue;
+    }
+    // A flap that only opens the other way.
+    if (p.kind === "oneway") {
+      const vv = b.linvel();
+      if (!flapStops(p, pos, vv)) continue;
+      b.setLinvel({ x: 0, y: Math.min(vv.y, 0), z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      clearImpact(st);
+      event = Math.hypot(vv.x, vv.z) > 0.4 ? "caught" : event;
       continue;
     }
     // Gusts along a windy lane push a rolling ball the way the wind blows.

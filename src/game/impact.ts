@@ -31,6 +31,11 @@ type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> ex
 
 const POSTS: Record<Style<"post">, Sfx> = {
   cactus: "soft",
+  pricklypear: "soft",
+  barrelcactus: "soft",
+  hay: "soft",
+  tyre: "cushion",
+  table: "wood",
   beermat: "soft",
   barrel: "wood",
   post: "wood",
@@ -50,6 +55,7 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   hearse: "wood",
   barrel: "wood",
   pintarm: "glass",
+  whiskey: "glass",
   tumbleweed: "soft",
   scorpion: "soft",
   snake: "soft",
