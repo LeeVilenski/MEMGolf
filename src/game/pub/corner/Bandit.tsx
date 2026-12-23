@@ -155,7 +155,7 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
       knob: toon("#d32f2f"),
       bin: new THREE.MeshStandardMaterial({ color: "#9aa0a6", metalness: 0.8, roughness: 0.35 }),
       slot: toon("#101010"),
-      marquee: new THREE.MeshBasicMaterial({ map: signTexture("JACKPOT") }),
+      marquee: new THREE.MeshBasicMaterial({ map: signTexture("JACKPOT", "pub") }),
       bulbOn: new THREE.MeshBasicMaterial({ color: "#fff1a8" }),
       bulbOff: new THREE.MeshBasicMaterial({ color: "#6b5a2a" }),
       next: new THREE.MeshBasicMaterial({ map: symbolTexture("lemons") }),
@@ -269,7 +269,7 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
         <mesh position={[0, reelY + h * 0.13, d / 2 + 0.02]} material={mats.next}>
           <planeGeometry args={[0.9, 0.9]} />
         </mesh>
-        <mesh position={[-0.95, reelY + h * 0.13, d / 2 + 0.02]} material={new THREE.MeshBasicMaterial({ map: signTexture("NEXT") })}>
+        <mesh position={[-0.95, reelY + h * 0.13, d / 2 + 0.02]} material={new THREE.MeshBasicMaterial({ map: signTexture("NEXT", "pub") })}>
           <planeGeometry args={[1.1, 0.4]} />
         </mesh>
         {/* button deck */}
@@ -308,7 +308,7 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
           <boxGeometry args={[0.9, 0.1, 0.7]} />
         </mesh>
         {/* "WIN" sticker and a pound-coin graphic */}
-        <mesh position={[0, h * 0.2, d / 2 + 0.01]} material={new THREE.MeshBasicMaterial({ map: signTexture("£100 JACKPOT") })}>
+        <mesh position={[0, h * 0.2, d / 2 + 0.01]} material={new THREE.MeshBasicMaterial({ map: signTexture("£100 JACKPOT", "pub") })}>
           <planeGeometry args={[w * 0.7, 0.6]} />
         </mesh>
       </group>

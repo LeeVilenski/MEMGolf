@@ -512,7 +512,7 @@ export default function Menu() {
   const totalPar = course.reduce((a, h) => a + h.par, 0);
 
   return (
-    <div className="mmenu">
+    <div className={`mmenu lettering-${courseId}`}>
       <HolePreview />
       <div className="mcol">
         <div className="mbrand">
@@ -539,7 +539,7 @@ export default function Menu() {
                   key={id}
                   role="radio"
                   aria-checked={id === courseId}
-                  className={`mcourse-btn ${id === courseId ? "on" : ""}`}
+                  className={`mcourse-btn lettering-${id} ${id === courseId ? "on" : ""}`}
                   onClick={() => pickCourse(id)}
                 >
                   {COURSES[id].name}
