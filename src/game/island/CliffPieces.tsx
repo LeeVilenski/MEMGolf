@@ -12,7 +12,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { repeated, waterTexture } from "../textures";
 import { BLOW, gust, jellyAt, sinceBlow } from "./clock";
-import { JELLY } from "./cliffs";
+import { JELLY, WIND } from "./cliffs";
 import { sinceIsland, sinceKnock } from "./fx";
 import { alongLine } from "./lines";
 import { Bit, Blob, Fern, Palm, Rock, Tube, stone } from "./parts";
@@ -136,8 +136,10 @@ export function TradeWind({ piece }: { piece: TradeWindPiece }) {
   const sock = useRef<THREE.Group>(null);
   const vane = useRef<THREE.Group>(null);
   const streaks = useRef<THREE.Group>(null);
+  const hoop = useRef<THREE.Group>(null);
   const breeze = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }), []);
-  useEffect(() => () => breeze.dispose(), [breeze]);
+  const gale = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, depthWrite: false }), []);
+  useEffect(() => () => void (breeze.dispose(), gale.dispose()), [breeze, gale]);
   const line = useMemo(() => alongLine(piece.way), [piece]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -147,6 +149,13 @@ export function TradeWind({ piece }: { piece: TradeWindPiece }) {
       // Hanging down, till the wind gets into it.
       sock.current.rotation.z = -(1 - g) * 1.25 + Math.sin(t * (5 + g * 14)) * (0.09 - g * 0.05);
       sock.current.rotation.y = Math.sin(t * 1.3) * 0.12;
+    }
+    if (hoop.current) {
+      // Only there to jump through while the wind's up.
+      const k = clamp((g - 0.5) / (WIND.carry - 0.5));
+      hoop.current.visible = k > 0.02;
+      hoop.current.rotation.x = t * 5;
+      hoop.current.scale.setScalar(0.4 + k * 0.6);
     }
     if (vane.current) vane.current.rotation.y = vaned < 2.5 ? vaned * 12 * Math.exp(-vaned) : Math.sin(t * 0.8) * 0.25;
     if (streaks.current) {
@@ -163,6 +172,7 @@ export function TradeWind({ piece }: { piece: TradeWindPiece }) {
       });
     }
   });
+  const [rx, ry, rz] = piece.ring;
   const [sx, sy, sz] = piece.sock;
   const [vx, vy, vz] = piece.vane;
   return (
@@ -201,6 +211,13 @@ export function TradeWind({ piece }: { piece: TradeWindPiece }) {
             <Bit at={[0, 0.62, -0.32]} size={[0.04, 0.44, 0.26]} rot={[-0.4, 0, 0]} c="#c9a227" />
           </Static>
         </group>
+      </group>
+      <group ref={hoop} position={[rx, ry, rz]} userData={scenery}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <mesh key={i} position={[(i % 2) * 0.16 - 0.08, 0, 0]} rotation={[(i * Math.PI) / 3, Math.PI / 2, 0]} material={gale}>
+            <torusGeometry args={[piece.ringRadius + (i % 2) * 0.14, 0.055, 6, 14, 0.85]} />
+          </mesh>
+        ))}
       </group>
       <group ref={streaks} userData={scenery}>
         {Array.from({ length: 14 }, (_, i) => (

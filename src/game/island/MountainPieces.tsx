@@ -11,8 +11,7 @@ import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { plankTexture, repeated } from "../textures";
-import { grumble, sinceErupt } from "./clock";
-import { islandLive, sinceKnock } from "./fx";
+import { grumble, islandLive, sinceErupt, sinceKnock } from "./fx";
 import { Monkey } from "./JunglePieces";
 import { Bit, Blob, Crab, Fern, Log, Palm, Rock, Tube, driftwood, stone } from "./parts";
 import { Torch } from "./TemplePieces";
@@ -81,7 +80,7 @@ function Embers({ at, size, n = 16 }: { at: Vec3; size: Vec2; n?: number }) {
 
 export function LogBridge({ piece }: { piece: LogBridgePiece }) {
   const log = useRef<THREE.Group>(null);
-  const rope = useRef<THREE.Group>(null);
+  const ropes = useRef<(THREE.Group | null)[]>([]);
   const fire = useRef<THREE.Group>(null);
   const bridge = useRef<(THREE.Group | null)[]>([]);
   const near = piece.way[0];
@@ -92,9 +91,11 @@ export function LogBridge({ piece }: { piece: LogBridgePiece }) {
   const foot: Vec3 = [far[0], far[1] + 0.42, far[2] + 0.5];
   const UP = 1.32;
   const top: Vec3 = [foot[0] + Math.sin(yaw) * Math.cos(UP) * l, foot[1] + Math.sin(UP) * l, foot[2] + Math.cos(yaw) * Math.cos(UP) * l];
-  const [sx, sy, sz] = piece.stake;
-  const span = Math.hypot(top[0] - sx, top[1] - sy, top[2] - sz);
-  const aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(top[0] - sx, top[1] - sy - 0.7, top[2] - sz).normalize());
+  const lines = piece.stakes.map(([sx, sy, sz]) => ({
+    at: [sx, sy + 0.7, sz] as Vec3,
+    span: Math.hypot(top[0] - sx, top[1] - sy - 0.7, top[2] - sz),
+    aim: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(top[0] - sx, top[1] - sy - 0.7, top[2] - sz).normalize()),
+  }));
   const ends = piece.rope;
   const planksN = 12;
   useFrame(() => {
@@ -107,12 +108,19 @@ export function LogBridge({ piece }: { piece: LogBridgePiece }) {
       const a = t > 11 ? UP : t < cut ? UP : UP * (1 - u * u) + (u >= 1 ? Math.abs(Math.sin((t - TIMBER.fall) * 11)) * 0.06 * Math.exp(-(t - TIMBER.fall) * 5) : 0) + UP * back * back;
       log.current.rotation.x = -Math.min(UP, a);
     }
-    if (rope.current) rope.current.visible = t < cut || t > 11;
+    // The flame runs up the first rope, and then the second; and they're both tied up again by and by.
+    const burn = [sinceKnock("frayed", now), t];
+    burn.forEach((s, i) => {
+      const r = ropes.current[i];
+      if (r) r.visible = s < cut || s > 11;
+    });
     if (fire.current) {
-      fire.current.visible = t < cut;
-      const u = clamp(t / cut);
-      fire.current.position.set(sx + (top[0] - sx) * u, sy + 0.7 + (top[1] - sy - 0.7) * u, sz + (top[2] - sz) * u);
-      fire.current.scale.setScalar(1 + Math.sin(t * 40) * 0.2);
+      const i = t < cut ? 1 : 0;
+      const u = clamp(burn[i] / cut);
+      const [sx, sy, sz] = lines[i].at;
+      fire.current.visible = burn[i] < cut;
+      fire.current.position.set(sx + (top[0] - sx) * u, sy + (top[1] - sy) * u, sz + (top[2] - sz) * u);
+      fire.current.scale.setScalar(1 + Math.sin(now * 40) * 0.2);
     }
     const twang = sinceKnock("twanged", now);
     bridge.current.forEach((g, i) => {
@@ -144,19 +152,33 @@ export function LogBridge({ piece }: { piece: LogBridgePiece }) {
             <mesh position={[0, 0, l]} material={toon("#f0c98a")}>
               <torusGeometry args={[0.7, 0.07, 6, 20]} />
             </mesh>
+            {/* The hollow branch near the top: the way in. */}
+            <group position={[-0.95, 0, l - 0.45]} rotation={[0, 0, Math.PI / 2]}>
+              <mesh material={driftwood()[0]} castShadow>
+                <cylinderGeometry args={[0.66, 0.6, 1, 16, 1, true]} />
+              </mesh>
+              <mesh material={dark} scale={[0.94, 1, 0.94]}>
+                <cylinderGeometry args={[0.66, 0.6, 1, 16, 1, true]} />
+              </mesh>
+              <mesh position={[0, 0.5, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#ffd34d")}>
+                <torusGeometry args={[0.66, 0.08, 6, 20]} />
+              </mesh>
+            </group>
             <Tube at={[0, 0.8, l * 0.5]} r={0.12} r2={0.18} h={0.7} rot={[0.4, 0, 0.3]} c="#8a6442" n={7} />
             <Fern at={[0.1, 0.66, l * 0.3]} s={0.5} />
             <Fern at={[-0.1, 0.66, l * 0.72]} s={0.4} turn={2} />
           </Static>
         </group>
       </group>
-      <group ref={rope} userData={scenery}>
-        <group position={[sx, sy + 0.7, sz]} quaternion={aim}>
-          <Static>
-            <Tube at={[0, span / 2 - 0.3, 0]} r={0.045} h={span - 0.6} c="#e8cf96" n={6} />
-          </Static>
+      {lines.map(({ at, span, aim }, i) => (
+        <group key={i} ref={(g) => void (ropes.current[i] = g)} userData={scenery}>
+          <group position={at} quaternion={aim}>
+            <Static>
+              <Tube at={[0, span / 2 - 0.3, 0]} r={0.045} h={span - 0.6} c="#e8cf96" n={6} />
+            </Static>
+          </group>
         </group>
-      </group>
+      ))}
       <group ref={fire} visible={false} userData={scenery}>
         <mesh>
           <coneGeometry args={[0.3, 0.9, 7]} />
@@ -167,14 +189,16 @@ export function LogBridge({ piece }: { piece: LogBridgePiece }) {
           <meshBasicMaterial color="#ffe27a" />
         </mesh>
       </group>
-      {/* The stake, in front of the bank. */}
-      <group position={[sx - 0.55, sy, sz - 0.55]} userData={scenery}>
-        <Static>
-          <Tube at={[0, 0.55, 0]} r={0.13} r2={0.17} h={1.3} c="#ff5a3c" n={9} />
-          <Tube at={[0, 0.72, 0]} r={0.2} h={0.2} c="#e8cf96" n={10} />
-          <Tube at={[0, 0.5, 0]} r={0.19} h={0.12} c="#e8cf96" n={10} />
-        </Static>
-      </group>
+      {/* The stakes: one in front of the bank, one up against the rail. */}
+      {piece.stakes.map(([x, y, z], i) => (
+        <group key={i} position={i ? [x, y, z - 0.42] : [x - 0.55, y, z - 0.55]} userData={scenery}>
+          <Static>
+            <Tube at={[0, 0.55, 0]} r={0.13} r2={0.17} h={1.3} c="#ff5a3c" n={9} />
+            <Tube at={[0, 0.72, 0]} r={0.2} h={0.2} c="#e8cf96" n={10} />
+            <Tube at={[0, 0.5, 0]} r={0.19} h={0.12} c="#e8cf96" n={10} />
+          </Static>
+        </group>
+      ))}
       {/* The rope bridge. */}
       {Array.from({ length: planksN }, (_, i) => (
         <group key={i} ref={(g) => void (bridge.current[i] = g)} position={[ends.from[0], ends.from[1] - 0.045, ends.from[2] + ((ends.to[2] - ends.from[2]) * (i + 0.5)) / planksN]} userData={scenery}>
@@ -258,10 +282,10 @@ export function Dominoes({ piece }: { piece: DominoesPiece }) {
       if (back > 0) {
         // Up out of the lava again, for whoever's next.
         g.rotation.x = 0;
-        g.position.y = at[i].y - 4 * (1 - back);
+        g.position.y = -4 * (1 - back);
       } else {
         g.rotation.x = u * u * (Math.PI / 2);
-        g.position.y = at[i].y - 0.02 - u * u * 0.3 - (s > 0 ? sunk * 3 : 0);
+        g.position.y = -0.02 - u * u * 0.3 - (s > 0 ? sunk * 3 : 0);
       }
     });
     if (spare.current) {
@@ -274,6 +298,13 @@ export function Dominoes({ piece }: { piece: DominoesPiece }) {
     <>
       {at.map((s, i) => (
         <group key={i} position={[s.x, s.y, s.z]} rotation={[0, s.yaw, 0]} userData={fades}>
+          {/* What it's standing on, up out of the lava. */}
+          <Static>
+            <Bit at={[0, -0.42, -0.16]} size={[2.1, 0.78, 0.7]} c={stone("#6d5a68", 1, 1)} />
+            <Bit at={[0, -0.6, -0.16]} size={[2.5, 0.42, 1.1]} c={stone("#5a4856", 1, 1)} />
+            {/* (And a step out to the first from the path.) */}
+            {i === 0 && <Bit at={[0, -0.43, -0.7]} size={[2.1, 0.8, 1]} c={stone("#6d5a68", 1, 1)} />}
+          </Static>
           <group ref={(g) => void (stones.current[i] = g)}>
             <Static>
               <Bit at={[0, s.l * 0.5 + 0.02, -0.16]} size={[1.96, s.l + 0.08, 0.32]} c={stone(i % 2 ? "#d3c6cf" : "#bfb0bd", 1, 1)} />

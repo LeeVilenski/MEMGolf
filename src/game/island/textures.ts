@@ -362,7 +362,7 @@ export function cragTexture() {
 /** What's carved on the temple's tiles, and on the mural: 0 sun, 1 moon, 2 star, 4 a sun and a star. */
 export function signTexture(sign: number, big = false) {
   return canvasTexture(`isle:sign${sign}${big}`, 256, 256, (ctx) => {
-    ctx.fillStyle = big ? "#c99a5e" : ["#ffe2a0", "#d4def2", "#f6cbb8", "#ecd3a2", "#ffdcaa"][sign];
+    ctx.fillStyle = big ? "#c99a5e" : ["#ffe2a0", "#d4def2", "#f6cbb8", "#ecd3a2", "#ffdcaa", "#dfd2e2", "#ecdfc4"][sign];
     ctx.fillRect(0, 0, 256, 256);
     ctx.strokeStyle = "#8a5f38";
     ctx.lineWidth = 10;
@@ -401,11 +401,15 @@ export function signTexture(sign: number, big = false) {
     };
     if (sign === 0) sun(128, 128, 1);
     if (sign === 2) star(128, 132, 1);
-    if (sign === 4) {
-      sun(88, 88, 0.68);
-      star(172, 174, 0.68);
-    }
-    if (sign === 1) {
+    if (sign === 4 || sign === 6) sun(88, 88, 0.68);
+    if (sign === 4 || sign === 5) star(172, 174, 0.68);
+    if (sign === 1 || sign > 4) {
+      ctx.save();
+      if (sign > 4) {
+        const [x, y] = sign === 5 ? [88, 88] : [172, 174];
+        ctx.translate(x - 128 * 0.68, y - 128 * 0.68);
+        ctx.scale(0.68, 0.68);
+      }
       ctx.fillStyle = "#3c66b8";
       ctx.beginPath();
       ctx.arc(128, 128, 82, 0.75, 5.53);
@@ -415,6 +419,7 @@ export function signTexture(sign: number, big = false) {
       ctx.strokeStyle = "#1f3a78";
       ctx.lineWidth = 6;
       ctx.stroke();
+      ctx.restore();
     }
   });
 }

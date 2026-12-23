@@ -28,7 +28,7 @@ const tharSheBlows: HoleDef = {
   flyover: [spot(13, 29.6, 18.6, LEDGE), spot(13, 17, 18, LEDGE), spot(13, 16.2, 27.4, LEDGE), spot(13, 5, 28, LEDGE), spot(13, 4.4, 9, LEDGE), spot(13, 14, 8, LEDGE)],
   parSign: { at: spot(13, 26.9, 25, LEDGE - 1), rotation: 0.3 },
   powerups: [spot(13, 21.8, 18.4, LEDGE), spot(13, 10, 28, LEDGE), spot(13, 4, 16, LEDGE)],
-  shortcutHint: "The three blowholes go off a second apart. Come off the wet rock and be on the first as it blows: it throws the ball to the second, the second to the third, and the third up to the cup.",
+  shortcutHint: "First putt only. The three blowholes go off a second apart. Come off the wet rock and be on the first as it blows: it throws the ball to the second, the second to the third, and the third up to the cup.",
   pieces: [
     // (No rail along the water, here and there.)
     ...lane(13, [[30, 30], [30, 18], [16.4, 18], [16.4, 28], [4, 28], [4, 8], [20.6, 8]], 4.6, {
@@ -55,6 +55,9 @@ const ledge = (y: number, x1: number, z1: number, x2: number, z2: number, gaps: 
 /** Round the outside of the sea stack. */
 const WAY: Vec3[] = ([[12.4, 6], [9, 6.8], [5.6, 8.8], [3, 12], [2, 16.6], [3, 21.4], [5.8, 25.6], [9.4, 28.6], [13, 30.4]] as Vec2[]).map(([x, z], i) => spot(14, x, z, TOP - i * 0.45));
 
+/** Where the wind picks a ball up: out over the water. */
+const RING14: Vec3 = spot(14, 8.6, 5.6, TOP + 1);
+
 const tradeWinds: HoleDef = {
   id: "island-14",
   course: "island",
@@ -69,9 +72,10 @@ const tradeWinds: HoleDef = {
   lostBelow: LOW - 1.2,
   flyover: [spot(14, 15.4, 6.6, TOP), spot(14, 15.4, 13.6, SECOND), spot(14, 32.6, 14.2, SECOND), spot(14, 32.6, 21.6, THIRD), spot(14, 13.6, 22, THIRD)],
   parSign: { at: spot(14, 31, 2.6, TOP - 1), rotation: 0.4 },
-  fixedPowerups: [{ at: spot(14, 24, 6, TOP), kind: "spring", keep: true }],
+  // (Off to one side, so you only pick it up if you mean to.)
+  fixedPowerups: [{ at: spot(14, 21, 5.35, TOP), kind: "spring", keep: true }],
   powerups: [spot(14, 24, 14, SECOND), spot(14, 23, 22, THIRD)],
-  shortcutHint: "Pick up the Spring, run out of the gap at the end of the cliff and jump, straight out to sea. If the windsock's out straight, the wind takes the ball round the outside of the sea stack and back in to the green. Half a gust drops it in the water.",
+  shortcutHint: "Pick up the Spring, run out of the gap at the end of the cliff and jump through the ring of wind out over the sea. It's only there while the windsock's out straight. Go at it hard, or you drop short.",
   pieces: [
     ...ledge(TOP, 12.8, 3.8, 36.6, 8.2, [[12.5, 4.75, 13, 7.25], [12.95, 8, 17.05, 8.4]]),
     ...ledge(SECOND, 12.8, 11.8, 35.2, 16.2, [[12.95, 11.6, 17.05, 12], [30.95, 16, 35.05, 16.4], [21, 16, 25.4, 16.4]]),
@@ -82,7 +86,7 @@ const tradeWinds: HoleDef = {
     ...bank(flat(14, 35.2, 11.8), -1, 1, mitre(LANE14), "nest", SECOND),
     ...bank(flat(14, 35.2, 24.2), -1, -1, mitre(LANE14), "nest", THIRD),
     ...bank(flat(14, 10.8, 19.8), 1, 1, mitre(LANE14), "nest", THIRD),
-    { kind: "tradewind", way: WAY, ledges: [[...flat(14, 17, 11.8), ...flat(14, 31, 16.2)], [...flat(14, 15, 19.8), ...flat(14, 31, 24.2)]] as [number, number, number, number][], vane: spot(14, 29, 12.4, SECOND), sock: spot(14, 13.6, 3.2, TOP) },
+    { kind: "tradewind", way: WAY, ring: RING14, ringRadius: 1, ledges: [[...flat(14, 17, 11.8), ...flat(14, 31, 16.2)], [...flat(14, 15, 19.8), ...flat(14, 31, 24.2)]] as [number, number, number, number][], vane: spot(14, 29, 12.4, SECOND), sock: spot(14, 13.6, 3.2, TOP) },
     { kind: "post", at: spot(14, 29, 12.4, SECOND), radius: 0.2, height: 2, style: "bumper", hidden: true },
     { kind: "isleset", set: "cliffs", at: spot(14, 0, 0) },
   ],
@@ -108,7 +112,7 @@ const theGlow: HoleDef = {
   wallStyle: "stone",
   flyover: [spot(15, 5.2, 26.6, SHELF), spot(15, 26.4, 27, SHELF), spot(15, 26.8, 6.6, SHELF), spot(15, 17.6, 6.2, SHELF), spot(15, 17, 12, SHELF)],
   parSign: { at: spot(15, 1, 8, -0.6), rotation: 2.4 },
-  fixedPowerups: [{ at: spot(15, 5.6, 7.6, SHELF), kind: "lightning", keep: true }],
+  fixedPowerups: [{ at: spot(15, 5.9, 7.2, SHELF), kind: "lightning", keep: true }],
   powerups: [spot(15, 16, 27, SHELF), spot(15, 27, 16, SHELF)],
   pits: [place(15, [[7.2, 8.2], [24.8, 8.2], [24.8, 24.8], [7.2, 24.8]])],
   shortcutHint: "Pick up the Lightning, set it off, and roll off the ledge on to the first jellyfish as it drifts by. The charge wakes it up, and it bounces the ball to the next, and so on round the pool to the island.",

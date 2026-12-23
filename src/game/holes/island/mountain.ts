@@ -10,7 +10,10 @@ const ROCK = "#86697a";
 // ------------------------------------------------------------------ 16. Burning Bridges
 
 const HIGH = 5;
-const LOG: Vec2[] = [[14.6, 23.7], [16.6, 23.2], [17.8, 21.4], [18.8, 16.4], [20, 10.2], [20.6, 6.4]];
+/** Down the middle of the log once it's down: in at the side branch, and out by the cup. */
+const LOG: Vec2[] = [[21.2, 22.8], [20.7, 6.4]];
+/** Each rope's stake: one at the bend, the other further on, on the far side. */
+const STAKES: Vec2[] = [[5, 23.2], [13, 22]];
 const POSTS16: Vec2[] = [[28.5, 23.2], [31.5, 23.2], [28.5, 14.8], [31.5, 14.8]];
 
 const burningBridges: HoleDef = {
@@ -27,15 +30,15 @@ const burningBridges: HoleDef = {
   lostBelow: HIGH - 0.6,
   flyover: [spot(16, 4.6, 24.4, HIGH), spot(16, 29.4, 23.8, HIGH), spot(16, 29.8, 14.4, HIGH), spot(16, 6.4, 13.6, HIGH), spot(16, 6.4, 4.8, HIGH), spot(16, 17, 4.4, HIGH)],
   parSign: { at: spot(16, 8, 31, HIGH - 1), rotation: -0.3 },
-  fixedPowerups: [{ at: spot(16, 4, 31, HIGH), kind: "fire", keep: true }],
+  fixedPowerups: [{ at: spot(16, 4.6, 31, HIGH), kind: "fire", keep: true }],
   powerups: [spot(16, 22, 24, HIGH), spot(16, 18, 14, HIGH), spot(16, 6, 9.4, HIGH)],
-  shortcutHint: "Pick up the Fire and light it before the corner. Come off the stake there and the rope tied to it burns through: the log comes down across both cracks while the ball's still on its way, and its hollow end scoops it up. Too fast, and there's no bridge there yet.",
+  shortcutHint: "Two ropes hold that log up. Light the Fire before the corner, come off the bank past the first stake and glance off the wall by the second. The log comes down across both cracks, and the ball has to roll in at the hollow branch. Too fast, and it isn't down yet.",
   pieces: [
     ...lane(16, [[4, 36.6], [4, 24], [32.6, 24]], 4.6, { surface: "basalt", look: "lava", y: HIGH, rock: ROCK, gaps: [[28.8, 21.5, 31.2, 21.9], [10, 26.1, 14, 26.5]] }),
     ...lane(16, [[32.6, 14], [6, 14], [6, 4.4], [23, 4.4]], 4.6, { surface: "basalt", look: "lava", y: HIGH, rock: ROCK, gaps: [[28.8, 16.1, 31.2, 16.5], [14, 11.5, 24, 11.9], [19.8, 6.5, 21.6, 6.9]] }),
     { kind: "strip", from: spot(16, 30, 22, HIGH), to: spot(16, 30, 16, HIGH), width: 2.2, style: "hidden", hidden: true },
     ...POSTS16.map(([x, z]) => ({ kind: "post" as const, at: spot(16, x, z, HIGH), radius: 0.2, height: 1.4, style: "bumper" as const, hidden: true })),
-    { kind: "logbridge", stake: spot(16, 3.8, 23.8, HIGH), mouth: [...flat(16, 13.8, 22.9), ...flat(16, 15.4, 24.5)] as [number, number, number, number], way: LOG.map(([x, z]) => spot(16, x, z, HIGH)), rope: { from: spot(16, 30, 21.7, HIGH), to: spot(16, 30, 16.3, HIGH), width: 2.2 } },
+    { kind: "logbridge", stakes: STAKES.map(([x, z]) => spot(16, x, z, HIGH)), mouth: spot(16, 20, 22.8, HIGH), way: LOG.map(([x, z]) => spot(16, x, z, HIGH)), rope: { from: spot(16, 30, 21.7, HIGH), to: spot(16, 30, 16.3, HIGH), width: 2.2 } },
     { kind: "isleset", set: "gorge", at: spot(16, 0, 0) },
   ],
 };
@@ -79,32 +82,35 @@ const MOUTH: Vec2 = [24, 11];
 const [CREST, UPPER, LOWER, BEACH] = [6.5, 4.6, 2.6, 0.5];
 /** How deep the crater is. */
 const DEEP = 1.7;
+/** How far out the funnel starts: flat outside that, and plenty of room to go by. */
+const FUNNEL = 5.6;
 const round = (r: number, a0: number, a1: number, n = 40): Vec2[] => arcPoints(MOUTH[0], MOUTH[1], r, (a0 * Math.PI) / 180, (a1 * Math.PI) / 180, n);
 const OUT18: StripPiece = { kind: "strip", from: spot(18, 24, 21.4, CREST), to: spot(18, 24, 25.2, UPPER), width: 4.4, style: "plank" };
 const DOWN18: StripPiece = { kind: "strip", from: spot(18, 5, 30.4, UPPER), to: spot(18, 5, 36, LOWER), width: 4.4, style: "plank" };
 const LAST18: StripPiece = { kind: "strip", from: spot(18, 10.4, 41, LOWER), to: spot(18, 17.4, 41, BEACH), width: 4.4, style: "plank" };
 export const RAFT: Vec3 = spot(18, 23.4, 41.4, BEACH);
 
+/** The stone slide from the terrace to the raft. */
+const SLIDE: Vec3[] = ([[13.2, 29.8, UPPER], [13.2, 30.5, UPPER], [13.2, 31.2, UPPER], [13.5, 33, 3.8], [14.6, 34.8, 2.5], [16.4, 36.4, 1.3], [18, 37.4, 0.62], [19, 38, BEACH], [19.9, 38.8, BEACH], [20.6, 39.5, BEACH]] as [number, number, number][]).map(([x, z, y]) => spot(18, x, z, y));
+
 const lastBoatOut: HoleDef = {
   id: "island-18",
   course: "island",
   number: 18,
   name: "Last Boat Out",
-  par: 7,
+  par: 6,
   tee: spot(18, 32.5, 12.4, CREST),
   cup: spot(18, 23.8, 41.2, BEACH),
-  teeAim: spot(18, 31, 5, CREST),
+  teeAim: spot(18, 31.5, 17, CREST),
   noScenery: true,
   wallStyle: "stone",
-  flyover: [spot(18, 30, 5, CREST), spot(18, 23, 2.8, CREST), spot(18, 15.6, 11, CREST), spot(18, 23.6, 19.4, CREST), spot(18, 23.4, 27.4, UPPER), spot(18, 5.4, 28, UPPER), spot(18, 5.4, 40.4, LOWER), spot(18, 20, 41, BEACH)],
+  flyover: [spot(18, 30.6, 17.2, CREST), spot(18, 24.2, 19.6, CREST), spot(18, 23.4, 27.4, UPPER), spot(18, 5.4, 28, UPPER), spot(18, 5.4, 40.4, LOWER), spot(18, 20, 41, BEACH)],
   parSign: { at: spot(18, 36.4, 8, CREST - 1), rotation: -0.4 },
   powerups: [spot(18, 15.4, 11, CREST), spot(18, 14, 27.6, UPPER), spot(18, 5, 38.4, LOWER)],
-  shortcutHint: "Go in. The crater's a smooth funnel: send the ball in along the side so it circles, and if it's still going round when the mountain blows, it's thrown right over the island and comes down on the raft.",
+  shortcutHint: "Go in, along the side, and keep it circling. Every lap stirs the mountain up. Enough of them before the ball drops in the middle, and it blows, and throws the ball right over the island to the raft.",
   pieces: [
-    as(polyFloor(place(18, round(10.4, 0, 351, 39)), CREST - DEEP), "basalt", { rock: ROCK, roll: 0.3, camber: { crown: 0, left: 0, right: 0, bowl: { at: flat(18, ...MOUTH), radius: 6.8, rise: DEEP } } }),
+    as(polyFloor(place(18, round(10.4, 0, 351, 39)), CREST - DEEP), "basalt", { rock: ROCK, roll: 0.3, camber: { crown: 0, left: 0, right: 0, bowl: { at: flat(18, ...MOUTH), radius: FUNNEL, rise: DEEP } } }),
     ...walls(place(18, round(10.4, 102.4, 437.6, 34)), { y: CREST }),
-    // (Not the short way round.)
-    ...walls(place(18, [round(6.7, 45, 45, 1)[0], round(10.4, 45, 45, 1)[0]]), { y: CREST, height: 0.9 }),
     extend(OUT18, 0.5),
     ...rampWalls(OUT18),
     as(polyFloor(place(18, [[2.8, 25.2], [26.2, 25.2], [26.2, 30.4], [2.8, 30.4]]), UPPER), "basalt", { rock: ROCK }),
@@ -120,8 +126,10 @@ const lastBoatOut: HoleDef = {
     extend(LAST18),
     ...rampWalls(LAST18),
     as(polyFloor(place(18, [[17.4, 38.8], [27, 38.8], [27, 43.6], [17.4, 43.6]]), BEACH), "deck", { rock: "#8a5a34" }),
-    ...rails(18, [[17.4, 38.8], [27, 38.8], [27, 43.6], [17.4, 43.6]], [[17.2, 38.95, 17.6, 43.05]], BEACH),
-    { kind: "crater", at: spot(18, ...MOUTH, CREST), radius: 6.8, throat: 1.35, vents: [spot(18, 16, 29.2, UPPER), spot(18, 8.6, 40, LOWER)] },
+    ...rails(18, [[17.4, 38.8], [27, 38.8], [27, 43.6], [17.4, 43.6]], [[17.2, 38.95, 17.6, 43.05], [18.2, 38.6, 21, 39]], BEACH),
+    // Straight down over the lava to the raft, if you can thread it.
+    { kind: "path", points: SLIDE, width: 1.7, lip: 0.3, style: "rock" },
+    { kind: "crater", at: spot(18, ...MOUTH, CREST), radius: FUNNEL, throat: 1.35, vents: [spot(18, 16, 29.2, UPPER), spot(18, 8.6, 40, LOWER)] },
     { kind: "isleset", set: "crater", at: spot(18, 0, 0) },
   ],
 };

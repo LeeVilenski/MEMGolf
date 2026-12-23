@@ -26,14 +26,12 @@ export function stepCliffs(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
   for (const p of hole.pieces) {
     if (p.kind === "blowholes") {
       const i = p.at.findIndex((q) => Math.hypot(pos.x - q[0], pos.z - q[2]) < p.radius);
-      if (i >= 0 && onGround && blowing(i, time)) return "blown";
+      // (Only straight off the tee do they throw it on. After that it's just a soaking.)
+      if (i >= 0 && onGround && blowing(i, time)) return ctx.gravesShut ? "puffed" : "blown";
     } else if (p.kind === "tradewind") {
       const g = gust(time);
-      const [x, y, z] = p.way[0];
-      // Out past the end of the cliff, up in the air.
-      if (!onGround && pos.x < x + 0.2 && pos.x > x - 4 && Math.abs(pos.z - z) < 2.4 && pos.y - r > y + 0.45) {
-        if (g > WIND.carry) return "winded";
-      }
+      const [x, y, z] = p.ring;
+      if (!onGround && g > WIND.carry && Math.abs(pos.x - x) < 0.3 && Math.hypot(pos.y - y, pos.z - z) < p.ringRadius) return "winded";
       if (onGround && speed > 0.4 && g > 0.05 && p.ledges.some((l) => inBox(l, pos.x, pos.z))) push(b, v.x, v.z + WIND.push * g * dt, r);
       if (time - (me.tapped ?? -9) > 2 && Math.hypot(pos.x - p.vane[0], pos.z - p.vane[2]) < 0.2 + r + 0.06 && Math.abs(pos.y - p.vane[1]) < 1.5) {
         me.tapped = time;
@@ -44,7 +42,8 @@ export function stepCliffs(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
       if (ctx.charged)
         for (let i = 0; i < p.at.length; i++) {
           const q = jellyAt(p, i, time);
-          if (Math.hypot(pos.x - q[0], pos.z - q[2]) < p.radius && pos.y - r < q[1] + 0.2) return i === 0 ? "jellied" : "sunk";
+          // (Anywhere on the bell of it, which stands well up out of the water.)
+          if (Math.hypot(pos.x - q[0], pos.y - r - q[1] + 0.12, pos.z - q[2]) < p.radius) return i === 0 ? "jellied" : "sunk";
         }
       if (pos.y - r < 0.5) return "sunk";
     }
@@ -64,7 +63,7 @@ export function cliffScript(hole: HoleDef, e: string, here: Vec3, r: number): Ha
     case "puffed":
       return thrownBack(hole, here, r, "Blown off your feet!", "splash");
     case "winded": {
-      const line = alongLine([here, ...find(hole, "tradewind").way.slice(1)]);
+      const line = alongLine([here, ...find(hole, "tradewind").way.slice(2)]);
       const ride = (u: number): Vec3 => {
         const [x, y, z] = line(u);
         // Up on the gust, round and down.

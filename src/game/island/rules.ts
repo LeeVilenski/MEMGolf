@@ -18,7 +18,7 @@ import { SEA, shellsAt, waterAt, waveAt } from "./clock";
 const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED, ...TEMPLE_CARRIED, ...CLIFF_CARRIED, ...MOUNTAIN_CARRIED] as const;
 export type IslandEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: a skip off the water, the buoy, and a wave. */
-const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed", "plated", "sluiced", "clunked", "vaned", "singed", "twanged", "toppled", "spared", "vented"] as const;
+const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed", "plated", "sluiced", "clunked", "vaned", "frayed", "singed", "twanged", "toppled", "spared", "vented", "stirred"] as const;
 export type IslandKnock = "skimmed" | "buoyed" | "waved" | (typeof MESSES)[number];
 export const isIslandMess = (e: string | null): e is (typeof MESSES)[number] => MESSES.includes(e as (typeof MESSES)[number]);
 export const isIslandCarried = (e: string | null): e is IslandEvent => CARRIED.includes(e as IslandEvent);

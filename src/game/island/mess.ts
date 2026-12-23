@@ -6,6 +6,7 @@ import { play } from "../online/role";
 import { addShake } from "../sfx";
 import { useGame } from "../store";
 import { crossing } from "./clock";
+import { ORBIT } from "./mountain";
 import { floodable, tileAt } from "./temple";
 import { islandFx, islandLive } from "./fx";
 import { islandScript, type IslandEvent, type IslandKnock } from "./rules";
@@ -69,7 +70,9 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     play("wood", 0.8);
     play("splash", 0.5);
   } else if (e === "plated") {
-    toast("Click. Uh oh... run!");
+    const first = (g.balls[player]?.strokes ?? 0) <= 1;
+    if (first) islandLive.doorTurn = g.turnId;
+    toast(first ? "The door! Run!" : "Click. Uh oh...");
     play("stone", 1);
     addShake(0.1);
     const p = hole.pieces.find((q) => q.kind === "boulder");
@@ -87,8 +90,11 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     play("whoosh", 1);
     const p = hole.pieces.find((q) => q.kind === "tradewind");
     if (p?.kind === "tradewind") for (const o of others) if (p.ledges.some(([x1, z1, x2, z2]) => o.p.x > x1 && o.p.x < x2 && o.p.z > z1 && o.p.z < z2)) grab(hole, o.i, "gusted");
+  } else if (e === "frayed") {
+    toast("One rope gone! One to go");
+    play("whoosh", 0.7);
   } else if (e === "singed") {
-    toast("The rope's alight!");
+    toast("That's the other! Timber!");
     play("whoosh", 0.9);
   } else if (e === "twanged") {
     toast("Twang!");
@@ -107,6 +113,12 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     toast("CRASH! Mind the path");
     play("stone", 1);
     addShake(0.1);
+  } else if (e === "stirred") {
+    islandLive.stir = islandLive.stirTurn === g.turnId ? islandLive.stir + 1 : 1;
+    islandLive.stirTurn = g.turnId;
+    toast(ORBIT - islandLive.stir / 2 < 0.5 ? "She's about to go! Don't stop!" : "It's stirring! Keep going round");
+    play("stone", 0.3 + islandLive.stir * 0.2);
+    addShake(0.03 + islandLive.stir * 0.03);
   } else if (e === "vented") {
     play("bang", 0.7);
     addShake(0.12);
