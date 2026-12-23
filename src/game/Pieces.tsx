@@ -155,8 +155,16 @@ export function bunkerOnFloor(b: SandPiece, f: FloorPiece, cup: [number, number,
   return true;
 }
 
-/** A bunker's bowl (in floor-local coordinates: origin at the floor centre top). */
-function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number) {
+/**
+ * How far a bowl's collider carries on, level, past its rim and over the floor
+ * round it. Two meshes that only meet edge to edge don't hold up a ball lying
+ * exactly on the seam: it drops through, is put back on top, and drops again,
+ * for ever.
+ */
+const BUNKER_LAP = 0.06;
+
+/** A bunker's bowl (in floor-local coordinates: origin at the floor centre top), with a level rim this wide (for the collider). */
+function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number, lap = 0) {
   const depth = sandDepth(b);
   const c = Math.cos(b.rotation ?? 0);
   const s = Math.sin(b.rotation ?? 0);
@@ -166,21 +174,23 @@ function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number) {
   // Centre vertex, then rings from the middle outwards; the last ring is the rim.
   v.push(b.at[0] - cx, b.at[1] - cy - depth, b.at[2] - cz);
   uv.push(0.5, 0.5);
-  for (let r = 1; r <= BUNKER_RINGS; r++) {
-    const t = r / BUNKER_RINGS;
+  const rings = lap > 0 ? BUNKER_RINGS + 1 : BUNKER_RINGS;
+  for (let r = 1; r <= rings; r++) {
+    const t = Math.min(1, r / BUNKER_RINGS);
+    const out = r > BUNKER_RINGS ? lap : 0;
     const u = 1 - t * t;
     const y = -depth * u * u;
     for (let i = 0; i < BUNKER_SEG; i++) {
       const a = (i / BUNKER_SEG) * Math.PI * 2;
-      const lx = Math.cos(a) * b.radii[0] * t;
-      const lz = Math.sin(a) * b.radii[1] * t;
+      const lx = Math.cos(a) * (b.radii[0] * t + out);
+      const lz = Math.sin(a) * (b.radii[1] * t + out);
       v.push(b.at[0] + lx * c + lz * s - cx, b.at[1] - cy + y, b.at[2] - lx * s + lz * c - cz);
       uv.push(0.5 + (Math.cos(a) * t) / 2, 0.5 + (Math.sin(a) * t) / 2);
     }
   }
   const ring = (r: number, i: number) => 1 + (r - 1) * BUNKER_SEG + (i % BUNKER_SEG);
   for (let i = 0; i < BUNKER_SEG; i++) idx.push(0, ring(1, i + 1), ring(1, i));
-  for (let r = 1; r < BUNKER_RINGS; r++)
+  for (let r = 1; r < rings; r++)
     for (let i = 0; i < BUNKER_SEG; i++) {
       const a = ring(r, i);
       const b2 = ring(r, i + 1);
@@ -423,7 +433,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       cyl.translate(hx, -CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
-    const bowlMeshes = bowls.map((g) => meshArrays(g));
+    const bowlMeshes = bunkers.map((b) => meshArrays(bunkerBowl(b, cx, cy, cz, BUNKER_LAP)));
     return { geom, top, topGeom, wall, bowls, bowlMeshes };
   }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.cuts, piece.thickness, bunkers]);
 

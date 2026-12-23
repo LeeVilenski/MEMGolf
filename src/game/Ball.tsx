@@ -13,7 +13,6 @@ import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obsta
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
-  FREEZE_CAP,
   MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
   POWER_CURVE,
@@ -265,9 +264,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   if (!rt || !b || !b.isEnabled() || g.phase === "rolling" || g.phase === "holeDone") return;
   const t = b.translation();
   g.setPrevShot(g.current, [t.x, t.y - BALL_RADIUS, t.z]);
-  // Frozen: the ball is stuck in a block of ice, so it can barely be moved.
   const fx = g.effects[g.current];
-  const p = Math.min(power, fx?.frozen ? FREEZE_CAP : 1, fx?.spiked ? SPIKED_CAP : 1);
+  const p = Math.min(power, fx?.spiked ? SPIKED_CAP : 1);
   const speed = Math.pow(p, POWER_CURVE) * MAX_SHOT_SPEED;
   b.wakeUp();
   b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);
@@ -460,7 +458,9 @@ export default function Ball({ player }: { player: number }) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         return;
       }
-      if (speed > WAKE_SPEED || ballInCart(player)) {
+      // (Bobbing up and down where it lies isn't being set moving: it'd never be let rest, and the turn would never end.)
+      const bobbing = Math.hypot(v.x, v.z) < WAKE_SPEED && Math.abs(pos.y - radius - state.lastRest[1]) < 0.06 && Math.hypot(pos.x - state.lastRest[0], pos.z - state.lastRest[2]) < 0.06;
+      if ((speed > WAKE_SPEED && !bobbing) || ballInCart(player)) {
         rt.moving = true;
         rt.restTimer = 0;
         rt.rollTime = 0;

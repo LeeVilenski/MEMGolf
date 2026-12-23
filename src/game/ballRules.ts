@@ -1581,7 +1581,11 @@ export function cartRelease(piece: RideCartPiece, entry: { x: number; z: number 
   const ux = dx / dl;
   const uz = dz / dl;
   const K = cartSize(piece);
-  const k = K.W / 2 + 0.2;
+  // (Clear of the rim whichever way it's tipped: off its end if that's along the track, off its side if across it.)
+  const tx = piece.to[0] - piece.from[0];
+  const tz = piece.to[2] - piece.from[2];
+  const tl = Math.hypot(tx, tz) || 1;
+  const k = (Math.abs(ux * tx + uz * tz) * K.L + Math.abs(ux * tz - uz * tx) * K.W) / tl / 2 + 0.2;
   const pos = { x: piece.to[0] + ux * k, y: piece.to[1] + radius + 0.03, z: piece.to[2] + uz * k };
   // A tray just tips the ball out, gently, the way it's tipped.
   if (piece.pour !== undefined) return { pos, vel: { x: ux * piece.pour, y: 0, z: uz * piece.pour } };

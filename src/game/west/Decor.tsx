@@ -353,7 +353,7 @@ function Lamp({ piece }: P) {
   });
   const h = hung ? 0.95 : 1.25;
   return (
-    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} scale={piece.scale ?? 1}>
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} scale={piece.scale ?? 1} userData={{ fadeWhole: true }}>
       {hung ? (
         <Box at={[0, h, 0]} size={[0.9, 0.07, 0.07]} c={PALETTE.woodDark} />
       ) : (

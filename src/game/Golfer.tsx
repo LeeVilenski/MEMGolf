@@ -75,16 +75,17 @@ function makePutter(batHand: 1 | -1) {
   gripMesh.position.y = -PUTTER.top + 0.14;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, PUTTER.low - 0.05, 8), mat("#d4d7de", 0.6));
   shaft.position.y = 0.06 + (PUTTER.low - 0.05) / 2 - 0.03;
-  // The head: a rounded blade along the putter's x, its face toward +z; turned so its sole lies flat at address.
+  // The head: a rounded blade out from the shaft at its heel to its toe, away from the golfer
+  // (the putter's +x, or −x for a left-hander), its face toward +z; turned so its sole lies flat at address.
   const head = new THREE.Group();
   head.position.y = PUTTER.low;
-  head.rotation.z = -0.3;
+  head.rotation.z = batHand * PUTTER.lie;
   const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 6, 12).rotateZ(Math.PI / 2), mat("#b4bac4", 0.6));
   blade.scale.set(1, 1, 0.8);
-  const line = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.003, 0.05), mat("#ffffff"));
-  line.position.set(0, 0, 0);
-  line.rotation.y = Math.PI / 2;
-  line.position.y = 0.025;
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.03), mat("#ffffff"));
+  // On top (the putter's y runs down the shaft), at the middle of the blade, pointing at the target.
+  line.position.y = -0.025;
+  blade.position.x = line.position.x = batHand * PUTTER.heel;
   head.add(blade, line);
   g.add(gripMesh, shaft, head);
   g.traverse((o) => (o.castShadow = true));

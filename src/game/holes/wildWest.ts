@@ -1450,7 +1450,8 @@ function saloonBrawl(): HoleDef {
       door([-0.8, 0, 8], 0.78, [1, 0], q, 3, { style: "batwing" }),
       door([0.8, 0, 8], 0.78, [-1, 0], -q, 3, { style: "batwing" }),
       // The bar along the west wall, its polished top running out through the smashed window.
-      ...wall([-4.95, 7.75], [-4.95, -2.7], { thickness: 0.6, height: 0.47 }),
+      // (Narrower than its top: any wider and a ball that slips off the edge of the track settles on the counter beside it, out of bounds.)
+      ...wall([-4.95, 7.75], [-4.95, -2.7], { thickness: 0.4, height: 0.47 }),
       barTop,
       runOut,
       ...legs,

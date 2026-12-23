@@ -872,6 +872,12 @@ function fadesAhead(o: THREE.Object3D) {
   return null;
 }
 
+/** The group tagged to fade all together (`userData.fadeWhole`) that this mesh is part of: a lamp whose post fades mustn't leave its lantern hanging in mid-air. */
+function fadesWhole(o: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.fadeWhole) return p;
+  return null;
+}
+
 /** Should this mesh fade when it's in the way? (Not the golfer, balls, glass or the ground under the ball.) */
 function fadeable(o: THREE.Object3D) {
   const m = o as THREE.Mesh;
@@ -956,7 +962,12 @@ export function SeeThrough() {
             normal.copy(h.face.normal).transformDirection(m.matrixWorld);
             if (Math.abs(normal.y) > 0.6) continue;
           }
-          now.add(m);
+          const whole = fadesWhole(m);
+          if (whole)
+            whole.traverse((c) => {
+              if (fadeable(c)) now.add(c as THREE.Mesh);
+            });
+          else now.add(m);
         }
       };
       // Rays to the ball, and just above and either side of it.
