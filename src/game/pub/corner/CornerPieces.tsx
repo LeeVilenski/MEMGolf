@@ -4,12 +4,12 @@
 import { useContext } from "react";
 import type { CornerPiece } from "../../holes/pubCornerTypes";
 import { ShowcaseContext } from "../../showcase";
-import { Dartboard, DartThrow } from "./Darts";
+import { Dartboard, DartThrow, WireLip } from "./Darts";
 import { FruitMachine, Jukebox } from "./Bandit";
 import { SkittleBowl, Skittles } from "./Skittles";
 import { PubProp } from "./CornerProps";
 
-export const CORNER_KINDS = new Set<string>(["dartboard", "dartthrow", "fruitmachine", "jukebox", "skittles", "skittlebowl", "pubprop"]);
+export const CORNER_KINDS = new Set<string>(["dartboard", "wirelip", "dartthrow", "fruitmachine", "jukebox", "skittles", "skittlebowl", "pubprop"]);
 
 export function CornerPieceView({ piece }: { piece: CornerPiece }) {
   // A neighbouring hole seen from this one shows its course, not its room dressing.
@@ -18,6 +18,8 @@ export function CornerPieceView({ piece }: { piece: CornerPiece }) {
   switch (piece.kind) {
     case "dartboard":
       return <Dartboard piece={piece} />;
+    case "wirelip":
+      return <WireLip piece={piece} />;
     case "dartthrow":
       return <DartThrow piece={piece} />;
     case "fruitmachine":

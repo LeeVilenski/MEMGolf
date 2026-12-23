@@ -6,13 +6,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { CylinderCollider, RigidBody } from "@react-three/rapier";
+import { CylinderCollider, RigidBody, TrimeshCollider } from "@react-three/rapier";
 import { toon } from "../../materials";
-import { OBSTACLE_GROUPS } from "../../groups";
+import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "../../groups";
 import { gameRefs } from "../../refs";
 import { useGame } from "../../store";
 import { addShake, play } from "../../sfx";
-import { BOARD, type DartboardPiece, type DartThrowPiece } from "../../holes/pubCornerTypes";
+import { BOARD, lipHeight, type DartboardPiece, type DartThrowPiece, type WireLipPiece } from "../../holes/pubCornerTypes";
 import type { Vec3 } from "../../holes/types";
 
 const NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
@@ -176,6 +176,66 @@ export function Dartboard({ piece }: { piece: DartboardPiece }) {
         <cylinderGeometry args={[R + 0.04, R + 0.06, y + 0.1, 96, 1, true]} />
       </mesh>
     </group>
+  );
+}
+
+/** A lip up to one of the wires: the board swelling up to a steel crest over it (the same surface is drawn and played on). */
+export function WireLip({ piece }: { piece: WireLipPiece }) {
+  const { args, geo, mats } = useMemo(() => {
+    const span = piece.a1 - piece.a0;
+    const n = Math.max(6, Math.ceil((span * piece.outer) / 0.2));
+    // (Angles closer together where it fades in, so the ends start just where they should.)
+    const angles = [...new Set([...Array.from({ length: n + 1 }, (_, i) => (span * i) / n), piece.fade, span - piece.fade])].sort((a, b) => a - b);
+    const radii = [0, 0.25, 0.5, 0.75, 1].map((t) => piece.outer + (piece.crest - piece.outer) * t).concat(piece.inner);
+    const across = radii.length - 1;
+    const v: number[] = [];
+    const uv: number[] = [];
+    const slope: number[] = [];
+    const crest: number[] = [];
+    for (const along of angles)
+      for (let j = 0; j <= across; j++) {
+        const r = radii[j];
+        const h = lipHeight(piece, r, along) ?? 0;
+        const x = Math.cos(piece.a0 + along) * r;
+        const z = Math.sin(piece.a0 + along) * r;
+        v.push(piece.at[0] + x, piece.at[1] + h, piece.at[2] + z);
+        uv.push(0.5 + x / piece.board / 2, 0.5 - z / piece.board / 2);
+      }
+    for (let i = 0; i + 1 < angles.length; i++)
+      for (let j = 0; j < across; j++) {
+        const a = i * (across + 1) + j;
+        const b = a + across + 1;
+        (j === across - 1 ? crest : slope).push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    const idx = [...slope, ...crest];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.addGroup(0, slope.length, 0);
+    geo.addGroup(slope.length, crest.length, 1);
+    geo.computeVertexNormals();
+    // (Drawn over the board's face, which it fades down to.)
+    const look = { gradientMap: toon("#fff").gradientMap, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 };
+    const mats = [
+      new THREE.MeshToonMaterial({ ...look, map: dartboardTexture(), emissive: "#ffffff", emissiveMap: dartboardTexture(), emissiveIntensity: 0.12 }),
+      new THREE.MeshToonMaterial({ ...look, color: "#e4e8ee", emissive: "#555a60", emissiveIntensity: 0.4 }),
+    ];
+    // (144: smooth over the edges between triangles, as every other surface is.)
+    return { args: [Float32Array.from(v), Uint32Array.from(idx), 144] as unknown as [Float32Array, Uint32Array], geo, mats };
+  }, [piece]);
+  useEffect(
+    () => () => {
+      geo.dispose();
+      for (const m of mats) m.dispose();
+    },
+    [geo, mats],
+  );
+  return (
+    <RigidBody type="fixed" colliders={false} friction={0.8} restitution={0.05}>
+      <TrimeshCollider args={args} collisionGroups={SURFACE_GROUPS} />
+      <mesh geometry={geo} material={mats} receiveShadow castShadow />
+    </RigidBody>
   );
 }
 

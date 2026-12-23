@@ -4,7 +4,7 @@
 // skittle team is warming up in the long room off the bar.
 import type { HoleDef, Piece, StripPiece, Vec2, Vec3, WallPiece } from "../types";
 import { arcPoints, floor, kicker, polyFloor, ramp, wall } from "../build";
-import { BOARD, type DartWire, type PubPropPiece } from "../pubCornerTypes";
+import { BOARD, type DartWire, type PubPropPiece, type WireLipPiece } from "../pubCornerTypes";
 
 const course = "pub" as const;
 const deg = Math.PI / 180;
@@ -25,11 +25,12 @@ function w1(from: Vec2, to: Vec2, o: Partial<Omit<WallPiece, "kind" | "from" | "
 function wireWalls(cx: number, cz: number, y: number, w: DartWire, height: number): Piece[] {
   const out: Piece[] = [];
   const n = Math.max(24, Math.round((w.radius * Math.PI * 2) / 0.28));
-  const inGap = (a: number) =>
-    w.gaps.some(([c, width]) => {
+  const within = (spans: Vec2[], a: number) =>
+    spans.some(([c, width]) => {
       const d = Math.atan2(Math.sin(a - c), Math.cos(a - c));
       return Math.abs(d) < width / 2;
     });
+  const inGap = (a: number) => within(w.gaps, a);
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * Math.PI * 2;
     const a1 = ((i + 1) / n) * Math.PI * 2;
@@ -39,10 +40,22 @@ function wireWalls(cx: number, cz: number, y: number, w: DartWire, height: numbe
         y,
         height,
         thickness: 0.07,
-      }).map((p) => ({ ...p, hidden: true })),
+      }).map((p) => ({ ...p, hidden: true, hop: !within(w.bare ?? [], (a0 + a1) / 2) })),
     );
   }
   return out;
+}
+
+/** Lips up to a wire ring from outside it, one along each stretch between its gaps (and bare stretches). */
+function wireLips(cx: number, cz: number, y: number, w: DartWire, wire: number, run: number, board: number): WireLipPiece[] {
+  const gaps = [...w.gaps, ...(w.bare ?? [])].sort((a, b) => a[0] - b[0]);
+  return gaps.map(([c, width], i) => {
+    const next = gaps[(i + 1) % gaps.length];
+    const a0 = c + width / 2;
+    let a1 = next[0] - next[1] / 2;
+    if (a1 <= a0) a1 += Math.PI * 2;
+    return { kind: "wirelip", at: [cx, y, cz], board, inner: w.radius - 0.04, crest: w.radius + 0.06, outer: w.radius + run, height: wire + 0.025, wire, a0, a1, fade: Math.min(0.3 / w.radius, (a1 - a0) * 0.3) };
+  });
 }
 
 const polar = (cx: number, cz: number, y: number, r: number, aDeg: number): Vec3 => [cx + Math.cos(aDeg * deg) * r, y, cz + Math.sin(aDeg * deg) * r];
@@ -51,16 +64,18 @@ const polar = (cx: number, cz: number, y: number, r: number, aDeg: number): Vec3
 function doubleTop(): HoleDef {
   // A giant dartboard has come off the wall and lies flat on the carpet, a
   // raised green with the cup in the bull. Its wires are low fences; the gaps
-  // in each ring are staggered, so it's gap to gap in three putts.
+  // in each ring are staggered, so it's gap to gap in three putts. Or hit it
+  // firmly up the lip outside a wire and hop over (inwards only).
   const B = 0.5;
   const cx = 0;
   const cz = -3.8;
   const R = 7.4;
   const wireH = 0.12;
+  // (No lip up to the bull's wire straight behind the dart: a shot off it that comes down short shouldn't hop in.)
   const wires: DartWire[] = [
     { radius: BOARD.double[0] * R, gaps: [[74 * deg, 0.13], [90 * deg, 0.115], [106 * deg, 0.13]] },
     { radius: BOARD.treble[0] * R, gaps: [[45 * deg, 0.22], [135 * deg, 0.22]] },
-    { radius: BOARD.outerBull * R, gaps: [[200 * deg, 0.6], [340 * deg, 0.6]] },
+    { radius: BOARD.outerBull * R, gaps: [[200 * deg, 0.6], [340 * deg, 0.6]], bare: [[90 * deg, 0.5]] },
   ];
   // The shortcut: a dart stuck in at a shallow angle near the front makes a
   // ramp. Firm and dead straight flies you over the treble wire into the bull.
@@ -89,6 +104,7 @@ function doubleTop(): HoleDef {
       board,
       { kind: "dartboard", at: [cx, B, cz], radius: R, wires, wireHeight: wireH, soft: 1.15 },
       ...wires.flatMap((w) => wireWalls(cx, cz, B, w, wireH)),
+      ...wires.flatMap((w) => wireLips(cx, cz, B, w, wireH, 0.55, R)),
       dart,
       // Under the dart's raised end: no sneaking out through the wire beneath it.
       ...w1([-0.2, 0.62], [0.2, 0.62], { y: B, height: 0.3, thickness: 0.06, hidden: true }),

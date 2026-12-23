@@ -27,7 +27,7 @@ import type { HoleDef, Piece } from "../src/game/holes/types";
 const SAMPLE = 0.05;
 const r = BALL_RADIUS;
 
-const surfaces = (h: HoleDef) => h.pieces.filter((p) => p.kind === "floor" || p.kind === "strip" || p.kind === "path");
+const surfaces = (h: HoleDef) => h.pieces.filter((p) => p.kind === "floor" || p.kind === "strip" || p.kind === "path" || p.kind === "wirelip");
 
 function bounds(h: HoleDef) {
   let x1 = Infinity;
