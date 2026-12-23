@@ -6,7 +6,7 @@ import { useRapier } from "@react-three/rapier";
 import { useGame } from "../store";
 import { gameRefs } from "../refs";
 import { buildNavField, type NavField } from "./navfield";
-import { ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
+import { NOISE, SPOTS, ShotPlanner, simulate, type Result, type SimExtras } from "./planner";
 import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
@@ -80,6 +80,26 @@ export default function CpuController() {
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
       return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
     };
+    // One putt from `from` exactly as a CPU at this level would play it, mis-hit
+    // and all (scripts/cpu-audit.mjs plays rounds with it).
+    w.__memgolf.levels = { noise: NOISE, spots: SPOTS };
+    w.__memgolf.cpuPutt = (from: [number, number, number], level: CpuLevel, strokes: number) => {
+      const rb = gameRefs.balls.get(useGame.getState().current)?.body;
+      if (!rb) return null;
+      const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
+      const extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: gameRefs.physTime, crates: [], from, blind: true, gravesShut: strokes > 0 };
+      const spots = Math.random() < SPOTS[level];
+      for (let wait = 0; ; wait++) {
+        const lead = LEAD * (wait + 1);
+        const p = new ShotPlanner(rapier as never, world, rb.handle, hole, nav, [from[0], from[1] - BALL_RADIUS, from[2]], 1, 1, level, kin, lead, extras);
+        p.spots = spots;
+        while (!p.step(50));
+        if (wait < MAX_WAITS && p.worthWaiting) continue;
+        const shot = p.choose(level);
+        // (The real thing, so the shells aren't a mystery any more.)
+        return shot && simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, shot, 1, kin, lead, { ...extras, blind: false });
+      }
+    };
     // How far it is to the cup by the walkable route.
     w.__memgolf.dist = (x: number, z: number) => nav.distAt(x, z);
     w.__memgolf.plan = (from: [number, number, number], ms: number) => {
@@ -108,6 +128,8 @@ export default function CpuController() {
     startDist: Infinity,
     /** Times we've held off this putt for a cart. */
     waits: 0,
+    /** Do we see the ways to hole out from a long way off, this putt? */
+    spots: true,
     /** Our putt has started rolling this turn. */
     rolled: false,
   });
@@ -177,6 +199,7 @@ export default function CpuController() {
           s.stage = "planning";
           s.t = 0;
           s.waits = 0;
+          s.spots = Math.random() < SPOTS[level];
         }
         break;
       case "planning": {
@@ -208,6 +231,7 @@ export default function CpuController() {
             { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0 },
           );
         }
+        s.planner.spots = s.spots;
         const done = s.planner.step(7);
         if (done && s.waits < MAX_WAITS && s.planner.worthWaiting) {
           s.waits++;
@@ -330,10 +354,10 @@ function preShotTactics(me: number, level: CpuLevel, keen: number, nav: NavField
     }
   }
 
-  // Swap with someone much closer to the cup.
+  // Swap with someone in reach who has less far to go.
   if (inv.includes("swap") && Math.random() < keen) {
     let best = -1;
-    let bestD = myDist - 4;
+    let bestD = myDist - 2;
     for (const p of others) {
       const q = ballPos(p);
       if (!q || !canTarget("swap", me, p) || g.effects[p].shield) continue;

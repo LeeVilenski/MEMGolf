@@ -9,7 +9,7 @@ import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate,
 import { layoutOf, type SavedRound } from "./savedRound";
 import { gameRefs, replayState } from "./refs";
 import { FREEZE_CAP, MAGNET_PULL } from "./constants";
-import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
+import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, putOutFire, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
 /**
  * menu      – setup screen
@@ -510,6 +510,8 @@ export const useGame = create<GameState>((set, get) => {
       let next = s.current;
       for (let k = 1; k <= s.order.length; k++) {
         const p = s.order[(at + k) % s.order.length];
+        // Their turn's come round (even if they've finished): any fire they left goes out.
+        putOutFire(p);
         if (playing(p)) {
           next = p;
           break;
@@ -732,7 +734,7 @@ export const useGame = create<GameState>((set, get) => {
           set({
             ...base,
             effects,
-            toast: toast(kind === "fire" ? "On fire! Your ball leaves a trail of flames" : "Sticky! Your ball leaves a trail of glue"),
+            toast: toast(kind === "fire" ? "On fire! Your ball leaves flames that burn until your next turn" : "Sticky! Your ball leaves a trail of glue"),
           });
           return true;
         }

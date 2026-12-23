@@ -1,10 +1,11 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
-import { gameRefs, runtime } from "./refs";
+import { ballInCart, gameRefs, runtime } from "./refs";
 import { buzz, play } from "./sfx";
 import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
 import { clearImpact } from "./ballRules";
-import { BOMB_RANGE, LIGHTNING_RANGE, TRAIL_LIFE, type PowerUpId } from "./powerups";
+import { BOMB_RANGE, GLUE_LIFE, LIGHTNING_RANGE, SWAP_RANGE, type PowerUpId } from "./powerups";
+import type { RapierRigidBody } from "@react-three/rapier";
 import type { Vec3 } from "./holes/types";
 import type { Effects } from "./store";
 import { useGame } from "./store";
@@ -22,7 +23,14 @@ export function canTarget(kind: PowerUpId, me: number, target: number) {
   if (!b || b.holed || b.pickedUp) return false;
   // Freeze / fog affect their next turn, so they work even before they've teed off.
   if (kind === "freeze" || kind === "fog") return true;
-  return !!body(target);
+  const theirs = body(target);
+  if (kind !== "swap" || !theirs) return !!theirs;
+  // Swap only reaches so far: no trading a ball on the tee for one by the cup.
+  const mine = body(me);
+  if (!mine) return false;
+  const a = mine.translation();
+  const c = theirs.translation();
+  return Math.hypot(a.x - c.x, a.z - c.z) <= SWAP_RANGE;
 }
 
 function wake(p: number, air = 0) {
@@ -159,40 +167,65 @@ export interface TrailPatch {
   z: number;
   /** Physics time it was laid. */
   born: number;
+  /** Physics time it's gone (fire: not known until its owner's next turn comes round). */
+  dies: number;
+  /** The turn it was laid in. */
+  turn: number;
 }
 
 /** How far from a patch's centre it reaches (plus the ball's own radius). Glue is a thinner line. */
 export const TRAIL_RADIUS: Record<TrailKind, number> = { fire: 0.13, glue: 0.075 };
 /** A new patch every this many units the ball rolls (close enough that the line never breaks). */
 const TRAIL_SPACING: Record<TrailKind, number> = { fire: 0.13, glue: 0.07 };
-const MAX_PATCHES = 1600;
-/** After a ball is blasted out of the fire, it can't be blasted again for this long. */
-const FIRE_COOLDOWN = 0.8;
+export const MAX_PATCHES = 1600;
+/** Trails shrink away over this long (seconds). */
+export const TRAIL_FADE = 0.5;
+/** Further than a ball rolls in one step: it was moved (a tunnel, sent back), so no trail in between. */
+const TRAIL_JUMP = 1;
+/** A putt can't be scorched until it's this far from where it was struck (everyone shares a tee). */
+const FIRE_GRACE = 1;
+/** Slower than this, a ball isn't rolling into the flames, it's just sitting by them. */
+const FIRE_MIN_SPEED = 0.3;
 /** Glue drag (per second): a fast ball stops in a few hand-widths. */
 const GLUE_DRAG = 14;
 
 export const trails: TrailPatch[] = [];
 /** Where each trail-laying ball last dropped a patch. */
 const lastDrop = new Map<string, { x: number; y: number; z: number }>();
-const fireCooldown = new Map<number, number>();
+/** Balls already blasted this turn (once each, or one could bounce along a trail for ever). */
+const scorched = new Set<number>();
+let scorchedTurn = -1;
 const stuckToast = new Set<number>();
 
 export function clearTrails() {
   trails.length = 0;
   lastDrop.clear();
-  fireCooldown.clear();
+  scorched.clear();
   stuckToast.clear();
+}
+
+/** This player's turn has come round again: their fire goes out. */
+export function putOutFire(owner: number) {
+  const dies = gameRefs.physTime + TRAIL_FADE;
+  for (const q of trails) if (q.kind === "fire" && q.owner === owner) q.dies = Math.min(q.dies, dies);
 }
 
 /**
  * Every physics step: balls on fire / glue lay patches along the ground behind
- * them, old patches burn out, and any other ball touching a patch is blasted
- * into the air (fire) or brought to a quick halt (glue).
+ * them, old patches vanish, and any other ball touching a patch is blasted
+ * into the air (fire) or brought to a quick halt (glue). `onMover` says if a
+ * ball is on something that moves, which can't hold a trail.
  */
-export function stepTrails(dt: number) {
+export function stepTrails(dt: number, onMover: (b: RapierRigidBody, radius: number) => boolean) {
   const g = useGame.getState();
   const now = gameRefs.physTime;
-  while (trails.length && now - trails[0].born > TRAIL_LIFE) trails.shift();
+  let kept = 0;
+  for (const q of trails) if (q.dies > now) trails[kept++] = q;
+  trails.length = kept;
+  if (scorchedTurn !== g.turnId) {
+    scorchedTurn = g.turnId;
+    scorched.clear();
+  }
 
   // Lay new patches.
   for (const [p, rt] of gameRefs.balls) {
@@ -203,22 +236,23 @@ export function stepTrails(dt: number) {
     for (const kind of ["fire", "glue"] as TrailKind[]) {
       const key = `${p}:${kind}`;
       const b = body(p);
-      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour || rt.chute || rt.haunt) {
+      if (!kinds.includes(kind) || !b || g.balls[p]?.holed || rt.cannon || rt.pour || rt.chute || rt.tube || rt.haunt || ballInCart(p)) {
         lastDrop.delete(key);
         continue;
       }
       const t = b.translation();
       const v = b.linvel();
       // Only on the ground (not while flying through the air).
-      const grounded = Math.abs(v.y) < 1.2 && rt.air <= 0;
+      const grounded = Math.abs(v.y) < 1.2 && rt.air <= 0 && !onMover(b, rt.radius);
       const ground = { x: t.x, y: t.y - rt.radius, z: t.z };
       const last = lastDrop.get(key);
       if (!grounded || !rt.moving) {
         if (!grounded) lastDrop.delete(key);
         continue;
       }
-      if (!last || Math.abs(last.y - ground.y) > 0.3) {
-        trails.push({ kind, owner: p, ...ground, born: now });
+      const laid = { kind, owner: p, born: now, dies: kind === "fire" ? Infinity : now + GLUE_LIFE, turn: g.turnId };
+      if (!last || Math.abs(last.y - ground.y) > 0.3 || Math.hypot(ground.x - last.x, ground.z - last.z) > TRAIL_JUMP) {
+        trails.push({ ...laid, ...ground });
         lastDrop.set(key, ground);
         continue;
       }
@@ -230,12 +264,10 @@ export function stepTrails(dt: number) {
       for (let i = 1; i <= n; i++) {
         const k = (i * step) / d;
         trails.push({
-          kind,
-          owner: p,
+          ...laid,
           x: last.x + (ground.x - last.x) * k,
           y: last.y + (ground.y - last.y) * k,
           z: last.z + (ground.z - last.z) * k,
-          born: now,
         });
       }
       const k = (n * step) / d;
@@ -249,13 +281,17 @@ export function stepTrails(dt: number) {
   for (const [p, rt] of gameRefs.balls) {
     const b = body(p);
     if (!b || g.balls[p]?.holed || g.effects[p]?.shield || rt.cannon || rt.pour || rt.chute || rt.haunt) continue;
-    const cool = (fireCooldown.get(p) ?? 0) - dt;
-    fireCooldown.set(p, cool);
     const t = b.translation();
+    const roll = b.linvel();
+    const still = Math.hypot(roll.x, roll.z) < FIRE_MIN_SPEED;
+    const struck = p === g.current ? g.prevShot[p]?.pos : undefined;
+    const fireproof = scorched.has(p) || (!!struck && Math.hypot(t.x - struck[0], t.z - struck[2]) < FIRE_GRACE);
     let onFire = false;
     let onGlue = false;
     for (const q of trails) {
       if (q.owner === p) continue;
+      // Going out, or only sitting next to old flames (rather than having some rolled over it)?
+      if (q.kind === "fire" && (fireproof || q.dies !== Infinity || (still && q.turn !== g.turnId))) continue;
       const reach = TRAIL_RADIUS[q.kind] + rt.radius;
       if (Math.abs(t.x - q.x) > reach || Math.abs(t.z - q.z) > reach) continue;
       const above = t.y - rt.radius - q.y;
@@ -278,14 +314,14 @@ export function stepTrails(dt: number) {
         g.showToast(`${g.players[p]?.name ?? "Ball"} is stuck in the glue!`);
       }
     }
-    if (onFire && cool <= 0) {
+    if (onFire) {
       // Blasted high into the air, still heading the way it was going.
       const v = b.linvel();
       const h = Math.hypot(v.x, v.z);
       const boost = h > 0.05 ? Math.max(h * 1.15, 3) / h : 0;
       b.setLinvel({ x: v.x * boost, y: 12 * Math.sqrt(GRAVITY_SCALE), z: v.z * boost }, true);
       wake(p, 2.5);
-      fireCooldown.set(p, FIRE_COOLDOWN);
+      scorched.add(p);
       g.showToast(`${g.players[p]?.name ?? "Ball"} got scorched!`);
     }
   }

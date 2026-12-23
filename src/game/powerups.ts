@@ -43,13 +43,13 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   },
   freeze: { id: "freeze", name: "Freeze", icon: "🧊", blurb: "Freeze an opponent's ball in ice: next putt max 35% power", attack: true, needsTarget: true, weight: 8 },
   fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent is lost in thick fog (no aim line) next turn", attack: true, needsTarget: true, weight: 8 },
-  swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with an opponent's ball", attack: true, needsTarget: true, weight: 6 },
+  swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with a ball close by", attack: true, needsTarget: true, weight: 6 },
   shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 4 },
   spring: { id: "spring", name: "Spring", icon: "🦘", blurb: "Big hop! Use it while rolling (or arm it before)", attack: false, needsTarget: false, weight: 8 },
   ballgrow: { id: "ballgrow", name: "Ballgrow", icon: "🎈", blurb: "Giant ball for the rest of this shot", attack: false, needsTarget: false, weight: 8 },
   magnet: { id: "magnet", name: "Magnet", icon: "🧲", blurb: "The cup pulls your ball in hard", attack: false, needsTarget: false, weight: 10 },
   ghost: { id: "ghost", name: "Ghost", icon: "👻", blurb: "Roll straight through walls", attack: false, needsTarget: false, weight: 8 },
-  fire: { id: "fire", name: "Fire", icon: "🔥", blurb: "Your ball leaves a trail of flames: anyone who rolls into it is blasted into the air", attack: true, needsTarget: false, weight: 9 },
+  fire: { id: "fire", name: "Fire", icon: "🔥", blurb: "Your ball leaves flames that burn until your next turn: anyone who rolls into them is blasted into the air", attack: true, needsTarget: false, weight: 9 },
   glue: { id: "glue", name: "Glue", icon: "🧴", blurb: "Your ball leaves a sticky trail: anyone who rolls into it is stopped dead", attack: true, needsTarget: false, weight: 9 },
   rewind: { id: "rewind", name: "Rewind", icon: "⏪", blurb: "Undo the shot (even mid-roll)", attack: false, needsTarget: false, weight: 8 },
 };
@@ -61,8 +61,10 @@ export const MAX_PER_TURN = MAX_CARRIED;
 export const LIGHTNING_RANGE = 3.2;
 /** Balls this close to a bomb when it goes off are blown back to the tee. */
 export const BOMB_RANGE = 1.6;
-/** Fire and glue trails stay on the ground this long (seconds). */
-export const TRAIL_LIFE = 2;
+/** A glue trail stays on the ground this long (seconds). Fire burns until its owner's next turn. */
+export const GLUE_LIFE = 2;
+/** Swap only reaches a ball this close (as the crow flies). */
+export const SWAP_RANGE = 5;
 
 /** In a solo game there's nobody to attack, so attack crates hold these instead. */
 const SOLO_SWAP: Partial<Record<PowerUpId, PowerUpId>> = {

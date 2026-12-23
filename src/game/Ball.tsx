@@ -1019,6 +1019,13 @@ function onKnock(speed: number) {
  * provides `shoot`, and ends the turn once every ball has settled.
  */
 export function TurnReferee() {
+  const { world, rapier } = useRapier();
+  /** Is the ball on something that moves (a ferry, a turning gear)? */
+  const onMover = (b: RapierRigidBody, radius: number) => {
+    const ray = new rapier.Ray(b.translation(), { x: 0, y: -1, z: 0 });
+    const hit = world.castRay(ray, radius + 0.1, true, rapier.QueryFilterFlags.EXCLUDE_SENSORS, SHADOW_RAY_GROUPS);
+    return !!hit?.collider.parent()?.isKinematic();
+  };
   const quiet = useRef(0);
   useEffect(() => {
     gameRefs.shoot = shootCurrent;
@@ -1036,7 +1043,7 @@ export function TurnReferee() {
     const g = useGame.getState();
     gameRefs.ball = gameRefs.balls.get(g.current)?.body ?? null;
     // Fire and glue trails: lay new patches, scorch / stick anyone who rolls into one.
-    if (g.phase !== "menu") stepTrails(PHYSICS_STEP);
+    if (g.phase !== "menu") stepTrails(PHYSICS_STEP, onMover);
     if (g.phase !== "rolling" && g.phase !== "effect") {
       quiet.current = 0;
       return;

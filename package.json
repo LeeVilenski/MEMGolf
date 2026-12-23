@@ -9,6 +9,7 @@
     "audit:terrain": "npx --yes tsx scripts/terrain-audit.ts",
     "audit:shots": "node scripts/shot-audit.mjs",
     "audit:stress": "node scripts/stress-audit.mjs",
+    "audit:cpu": "node scripts/cpu-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
     "typecheck": "tsc --noEmit",
     "audit:oob": "npx --yes tsx scripts/oob-audit.ts"

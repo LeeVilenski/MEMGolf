@@ -50,8 +50,17 @@ export type Level = "easy" | "medium" | "hard";
 export const NOISE: Record<Level, [number, number]> = {
   easy: [0.05, 0.1],
   medium: [0.037, 0.075],
-  hard: [0.022, 0.048],
+  hard: [0.035, 0.07],
 };
+
+/**
+ * How often each level spots that it could hole out from a long way off (the
+ * secret ways round, the daring lines). Trying hundreds of putts finds nearly
+ * all of them, which no person does; the rest of the time it plays up to the cup.
+ */
+export const SPOTS: Record<Level, number> = { easy: 0.1, medium: 0.2, hard: 0.3 };
+/** Any nearer the cup than this (by the walkable route) and everyone goes for it. */
+const LONG_WAY_OFF = 4;
 
 const gauss = () => {
   // Box–Muller
@@ -385,6 +394,8 @@ export class ShotPlanner {
   private robustQueue: { of: { samples: number[] }; shot: Candidate }[] = [];
   private startCost: number;
   private snapshot: Uint8Array;
+  /** Does it see the ways to hole out from a long way off? (See SPOTS.) */
+  spots = true;
 
   constructor(
     private rapier: RapierNS,
@@ -422,7 +433,8 @@ export class ShotPlanner {
 
   /** Expected strokes still to play after this putt (lower is better). */
   private cost(outcome: Result["outcome"], end: [number, number, number], crate = false) {
-    if (outcome === "holed") return 0;
+    // (Holing a long one it never saw coming is a bonus it can't plan on: as good as stone dead.)
+    if (outcome === "holed") return this.blindToCup ? 1 : 0;
     // Grabbing a power-up on the way is worth a little.
     const bonus = crate && outcome !== "oob" ? -0.25 : 0;
     return this.baseCost(outcome, end) + bonus;
@@ -437,6 +449,16 @@ export class ShotPlanner {
     // Barely moved? That putt was wasted.
     const moved = Math.hypot(end[0] - this.from[0], end[2] - this.from[2]);
     return strokesLeft(d) + (moved < 0.4 ? 0.6 : 0);
+  }
+
+  private get blindToCup() {
+    return !this.spots && this.startCost > LONG_WAY_OFF;
+  }
+
+  /** The putts it knows about, best first. */
+  private ranked() {
+    const seen = this.blindToCup ? this.results.filter((r) => r.outcome !== "holed") : this.results;
+    return (seen.length ? seen : this.results).slice().sort((a, b) => a.cost - b.cost);
   }
 
   /** Work for up to `budgetMs`. Returns true when finished. */
@@ -470,10 +492,7 @@ export class ShotPlanner {
 
   private refine() {
     this.refined = true;
-    const top = this.results
-      .slice()
-      .sort((a, b) => a.cost - b.cost)
-      .slice(0, 3);
+    const top = this.ranked().slice(0, 3);
     for (const r of top) {
       const ang = Math.atan2(r.dx, r.dz);
       for (const da of [-0.09, -0.045, 0, 0.045, 0.09]) {
@@ -496,7 +515,7 @@ export class ShotPlanner {
   private startRobust() {
     this.robustStarted = true;
     // Best few distinct shots by their perfect-execution result.
-    const sorted = this.results.slice().sort((a, b) => a.cost - b.cost);
+    const sorted = this.ranked();
     const picks: Result[] = [];
     const distinct = (r: Result) =>
       !picks.some((p) => Math.abs(Math.atan2(p.dx, p.dz) - Math.atan2(r.dx, r.dz)) < 0.03 && Math.abs(p.power - r.power) < 0.03);
@@ -532,7 +551,7 @@ export class ShotPlanner {
 
   /** The best putt found so far, struck perfectly (for the shot audit). */
   best(): Result | null {
-    return this.results.reduce<Result | null>((a, b) => (!a || b.cost < a.cost ? b : a), null);
+    return this.ranked()[0] ?? null;
   }
 
   debugSummary() {
