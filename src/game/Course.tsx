@@ -125,6 +125,7 @@ import { gameRefs } from "./refs";
 import { role } from "./online/role";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
+import { faceOf } from "./faces";
 
 const FELT = { friction: 0.8, restitution: 0.05 };
 const BUMPER = { friction: 0.1, restitution: 0.85 };
@@ -1709,11 +1710,12 @@ function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; ro
 }
 
 function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
+  const theme = useGame((s) => s.hole.course);
   const board = useMemo(() => {
-    const face = toonMap(signTexture(text));
+    const face = toonMap(signTexture(text, theme));
     const wood = toon(PALETTE.woodDark);
     return [wood, wood, wood, wood, face, wood];
-  }, [text]);
+  }, [text, theme]);
   return (
     <group position={at} rotation={[0, rotation, 0]}>
       <mesh position={[0, 1.25, -0.06]} material={toon(PALETTE.woodDark)} castShadow>
@@ -1741,7 +1743,7 @@ function flagTexture(course: HoleDef["course"], number: number) {
     ctx.fillRect(0, 0, 256, 176);
     ctx.fillStyle = stripe;
     ctx.fillRect(0, 0, 22, 176);
-    ctx.font = "900 142px 'Arial Black', Arial, system-ui, sans-serif";
+    ctx.font = `${course === "island" ? 118 : 142}px ${faceOf(course)}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";

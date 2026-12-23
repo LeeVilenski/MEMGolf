@@ -12,7 +12,9 @@ body {
   overscroll-behavior: none;
   background: #2b1a0e;
   color: #fff8ec;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-menu), system-ui, sans-serif;
+  /* The display faces come in one weight: never a smeared, made-up bold. */
+  font-synthesis: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -44,19 +46,14 @@ body {
 }
 
 .hole-name {
-  font-size: 20px;
+  font-size: calc(24px * var(--fs, 1));
   font-weight: 900;
-  color: #b8ff5a;
-  letter-spacing: 0.3px;
-  text-shadow: -2px -2px 0 #14361a, 2px -2px 0 #14361a, -2px 2px 0 #14361a, 2px 2px 0 #14361a,
-    0 3px 6px rgba(0, 0, 0, 0.4);
 }
 
 .hole-course {
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  color: #fff8ec;
   margin-top: 2px;
 }
 
@@ -127,13 +124,12 @@ body {
   bottom: -6px;
   transform: translateX(-50%);
   white-space: nowrap;
-  padding: 2px 10px;
+  padding: 2px 8px;
   border-radius: 10px;
-  background: rgba(20, 30, 60, 0.85);
+  background: var(--edge);
   font-weight: 900;
-  font-size: 13px;
-  letter-spacing: 0.3px;
-  color: #b8ff5a;
+  font-size: calc(15px * var(--fs, 1));
+  color: var(--ink);
 }
 .dial.held .dial-label {
   color: #fff8ec;
@@ -200,8 +196,8 @@ body {
   flex-direction: column;
   padding: 6px;
   border-radius: 14px;
-  border: 2px solid #e0a458;
-  background: rgba(58, 28, 8, 0.96);
+  border: 3px solid var(--frame);
+  background: var(--board);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   z-index: 1;
@@ -215,10 +211,10 @@ body {
   border: none;
   border-radius: 9px;
   background: none;
-  color: #fff8ec;
+  color: var(--ink);
   font: inherit;
   font-weight: 700;
-  font-size: 15px;
+  font-size: calc(18px * var(--fs, 1));
   text-align: left;
   cursor: pointer;
 }
@@ -233,7 +229,7 @@ body {
   background: #7a3e17;
   color: #fff8ec;
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(16px * var(--fs, 1));
   padding: 7px 12px;
   border-radius: 12px;
   box-shadow: 0 3px 0 #3a1c08;
@@ -243,6 +239,10 @@ body {
 .btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #3a1c08;
+}
+
+.banner-buttons .btn {
+  white-space: nowrap;
 }
 
 .btn.primary {
@@ -259,31 +259,14 @@ body {
 }
 
 /* The result goes up on the course's own board: planks, a chalkboard, a coffin lid. */
-.banner[class*="board-"] {
+.banner.board {
   padding: 16px 26px 18px;
   border-radius: 12px;
+  width: max-content;
   max-width: 94vw;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-
-.banner.board-wild-west {
-  background: repeating-linear-gradient(0deg, rgba(94, 56, 26, 0.93) 0 34px, rgba(82, 48, 22, 0.93) 34px 36px);
-  border: 5px solid #3b200d;
-}
-
-.banner.board-pub {
-  background: rgba(27, 42, 36, 0.94);
-  border: 6px solid #7a4a22;
-}
-
-.banner.board-haunted {
-  background: rgba(30, 16, 44, 0.93);
-  border: 5px solid #4d3a63;
-}
-
-.banner.board-island {
-  background: rgba(12, 62, 70, 0.94);
-  border: 6px solid #c79a5b;
+  background: var(--board);
+  border: 5px solid var(--frame);
 }
 
 .banner .title {
@@ -370,34 +353,62 @@ body {
   animation: pop 1.6s ease-out forwards;
 }
 
-/* Set pieces and lost balls, in the course's own lettering. */
+/*
+ * Each course's own lettering, set on the whole HUD and menu:
+ *   --face, --fs   its display face, and how much to scale it (Chango's twice as wide as the rest)
+ *   --text         a plainer hand, for anything small or long enough to need reading
+ *   --ink, --edge  the letters and their outline
+ *   --board, --frame, --rule   its boards: planks, a chalkboard, a coffin lid, a painted sign
+ */
 .lettering-haunted {
+  /* (Small for its size, next to the others.) */
+  --adjust: 0.5;
+  --text: var(--font-haunted-text);
+  --fs: 1.12;
+  --board: linear-gradient(rgba(51, 32, 74, 0.96), rgba(27, 16, 41, 0.96));
+  --frame: #4d3a63;
   --face: var(--font-haunted);
   --ink: #c9ff6b;
   --edge: #1c0b2e;
   --glow: rgba(120, 255, 90, 0.45);
   --spacing: 0.05em;
+  --rule: rgba(255, 244, 220, 0.28);
 }
 
 .lettering-island {
+  --text: var(--font-island-text);
+  --fs: 0.74;
+  --board: linear-gradient(rgba(23, 112, 122, 0.96), rgba(12, 70, 80, 0.96));
+  --frame: #c79a5b;
   --face: var(--font-island);
   --ink: #ffe9a8;
   --edge: #0b4a5c;
   --glow: rgba(0, 60, 80, 0.45);
+  --rule: rgba(255, 244, 220, 0.28);
 }
 
 .lettering-wild-west {
+  --text: var(--font-west-text);
+  --fs: 0.92;
+  --board: repeating-linear-gradient(0deg, rgba(94, 56, 26, 0.96) 0 34px, rgba(74, 42, 18, 0.96) 34px 36px);
+  --frame: #3b200d;
   --face: var(--font-west);
   --ink: #ffe2a0;
   --edge: #3d1a0a;
   --glow: rgba(60, 20, 0, 0.5);
+  --rule: rgba(255, 244, 220, 0.28);
 }
 
 .lettering-pub {
+  --text: var(--font-pub-text);
+  --fs: 1.08;
+  --board: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.09), transparent 60%), rgba(29, 44, 38, 0.96);
+  --frame: #8a5a2c;
   --face: var(--font-pub);
   --ink: #fff0b8;
   --edge: #0f3a28;
   --glow: rgba(0, 0, 0, 0.5);
+  --rule: rgba(255, 244, 220, 0.28);
 }
 
 .callout {
@@ -421,6 +432,7 @@ body {
   text-wrap: balance;
   color: var(--ink);
   -webkit-text-stroke: 0.16em var(--edge);
+  font-size-adjust: none;
   paint-order: stroke fill;
   filter: drop-shadow(0 0.06em 0 var(--edge)) drop-shadow(0 0 0.3em var(--glow));
 }
@@ -441,7 +453,7 @@ body {
 }
 
 .callout .whose {
-  font: 800 18px var(--font-menu), system-ui, sans-serif;
+  font: 18px var(--face), var(--font-menu), system-ui, sans-serif;
   color: #fff8ec;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
 }
@@ -452,7 +464,7 @@ body {
   border-radius: 999px;
   background: #d8352a;
   color: #fff;
-  font: 900 17px/1.2 var(--font-menu), system-ui, sans-serif;
+  font: 17px/1.2 var(--face), var(--font-menu), system-ui, sans-serif;
   box-shadow: 0 3px 0 #7d1711, 0 6px 14px rgba(0, 0, 0, 0.4);
 }
 
@@ -548,8 +560,8 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 18px;
-  color: #ffd27a;
+  font-size: calc(24px * var(--fs, 1));
+  color: var(--ink);
 }
 
 .banner-buttons {
@@ -568,9 +580,9 @@ body {
 }
 
 .scorecard {
-  background: #fff8ec;
-  color: #2b1a0e;
-  border: 3px solid #7a3e17;
+  background: var(--board);
+  color: #fff4dc;
+  border: 5px solid var(--frame);
   border-radius: 14px;
   padding: 10px 12px;
   max-width: 96vw;
@@ -581,12 +593,13 @@ body {
 
 .sc-title {
   font-weight: 900;
-  font-size: 17px;
+  font-size: calc(22px * var(--fs, 1));
   margin-bottom: 6px;
-  color: #7a3e17;
+  color: var(--ink);
 }
 
 .scorecard table {
+  line-height: 1.2;
   border-collapse: collapse;
   margin-bottom: 6px;
   font-size: 13px;
@@ -594,28 +607,28 @@ body {
 
 .scorecard th,
 .scorecard td {
-  border: 1px solid #d9c3a0;
+  border: 1px solid var(--rule);
   padding: 3px 6px;
   text-align: center;
   min-width: 26px;
 }
 
 .scorecard th {
-  background: #f1dfbf;
+  background: rgba(0, 0, 0, 0.22);
 }
 
 .scorecard td.current {
-  outline: 2px solid #2f7fd6;
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 
 .scorecard td.under {
-  color: #1f8a3a;
+  color: #ffd23a;
   font-weight: 800;
 }
 
 .scorecard td.over {
-  color: #b3392a;
+  color: #ff9a84;
 }
 
 .scorecard .sc-best th,
@@ -627,6 +640,7 @@ body {
 .scorecard td.ace {
   background: #ffd23a;
   font-weight: 900;
+  color: #3a2408;
 }
 
 .sc-hole {
@@ -635,7 +649,7 @@ body {
   background: none;
   font: inherit;
   font-weight: 800;
-  color: #2f7fd6;
+  color: var(--ink);
   padding: 0;
   cursor: pointer;
 }
@@ -651,8 +665,8 @@ body {
 }
 
 .sc-tip {
-  font-size: 11px;
-  opacity: 0.6;
+  font-size: 12px;
+  opacity: 0.8;
   text-align: center;
   margin-top: 6px;
 }
@@ -679,7 +693,7 @@ body {
   padding: 3px 10px;
   border-radius: 10px;
   font-weight: 800;
-  font-size: 13px;
+  font-size: calc(16px * var(--fs, 1));
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
@@ -698,8 +712,8 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgba(43, 26, 14, 0.75);
-  border: 2px solid transparent;
+  background: var(--board);
+  border: 2px solid var(--frame);
   border-radius: 10px;
   padding: 2px 8px;
   font-size: 12px;
@@ -708,8 +722,7 @@ body {
 }
 
 .chip.active {
-  border-color: #ffd27a;
-  background: rgba(122, 62, 23, 0.9);
+  border-color: var(--ink);
 }
 
 .chip.done {
@@ -745,8 +758,8 @@ body {
 }
 
 .handover-card {
-  background: #fff8ec;
-  color: #2b1a0e;
+  background: var(--board);
+  color: #fff4dc;
   border: 4px solid;
   border-radius: 16px;
   padding: 14px 26px;
@@ -755,15 +768,14 @@ body {
 }
 
 .handover-hole {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  opacity: 0.75;
+  opacity: 0.9;
 }
 
 .handover-name {
-  font-size: 34px;
+  font-size: calc(34px * var(--fs, 1));
   font-weight: 900;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
 }
 
 .handover-sub {
@@ -772,19 +784,16 @@ body {
 }
 
 .summary {
-  background: rgba(255, 248, 236, 0.95);
-  color: #2b1a0e;
-  border: 3px solid #7a3e17;
-  border-radius: 14px;
-  padding: 8px 14px;
+  color: #fff4dc;
   margin-bottom: 10px;
   min-width: 260px;
 }
 
 .summary-title {
   font-weight: 900;
-  color: #7a3e17;
+  color: var(--ink);
   margin-bottom: 4px;
+  font-size: calc(24px * var(--fs, 1));
 }
 
 .summary-row {
@@ -804,7 +813,7 @@ body {
 .summary-total {
   min-width: 28px;
   text-align: right;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .sc-name {
@@ -822,8 +831,9 @@ body {
 
 .sc-winner {
   font-weight: 900;
-  font-size: 16px;
+  font-size: calc(20px * var(--fs, 1));
   margin-bottom: 6px;
+  color: #ffd23a;
 }
 
 .sc-buttons {
@@ -833,7 +843,7 @@ body {
 /* ---------- Menu ---------- */
 .btn.small {
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: calc(14px * var(--fs, 1));
 }
 
 .mmenu {
@@ -843,7 +853,6 @@ body {
   inset: 0;
   pointer-events: auto;
   overflow-y: auto;
-  font-family: var(--font-menu), system-ui, sans-serif;
   color: #fff;
   /* Darken the left so the tiles read; the course shows clear on the right. */
   background: linear-gradient(90deg, rgba(14, 20, 34, 0.62) 0%, rgba(14, 20, 34, 0.38) 45%, rgba(14, 20, 34, 0) 70%);
@@ -921,7 +930,7 @@ body {
   display: grid;
   place-items: center;
   font-weight: 900;
-  font-size: 30px;
+  font-size: calc(30px * var(--fs, 1));
   color: #fff;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
 }
@@ -929,7 +938,7 @@ body {
 .mplayer-av.small {
   width: 38px;
   height: 38px;
-  font-size: 19px;
+  font-size: calc(19px * var(--fs, 1));
   border-radius: 10px;
 }
 
@@ -941,7 +950,7 @@ body {
 }
 
 .mplayer-name {
-  font-size: 26px;
+  font-size: calc(26px * var(--fs, 1));
   font-weight: 800;
   line-height: 1.1;
 }
@@ -958,7 +967,7 @@ body {
 .mplayer-change {
   color: #f5bd1f;
   font-weight: 800;
-  font-size: 19px;
+  font-size: calc(19px * var(--fs, 1));
   white-space: nowrap;
 }
 
@@ -977,7 +986,7 @@ body {
   border: 0;
   font: inherit;
   font-weight: 800;
-  font-size: 18px;
+  font-size: calc(18px * var(--fs, 1));
   color: #fff;
   opacity: 0.75;
   display: flex;
@@ -1005,7 +1014,7 @@ body {
 /* Tiles */
 .mgrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -1111,7 +1120,7 @@ body {
 }
 
 .mtile-title {
-  font-size: 28px;
+  font-size: calc(28px * var(--fs, 1));
   font-weight: 800;
   line-height: 1.1;
 }
@@ -1138,7 +1147,7 @@ body {
   box-shadow: 0 5px 0 var(--navy-d);
   border-radius: 14px;
   padding: 14px 10px;
-  font-size: 21px;
+  font-size: calc(21px * var(--fs, 1));
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1201,7 +1210,7 @@ body {
 }
 
 .msheet-title {
-  font-size: 28px;
+  font-size: calc(28px * var(--fs, 1));
   font-weight: 800;
 }
 
@@ -1219,11 +1228,9 @@ body {
 }
 
 .mlabel {
-  font-size: 15px;
+  font-size: calc(19px * var(--fs, 1));
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
 }
 
 .mvalue {
@@ -1253,7 +1260,7 @@ body {
   min-width: 64px;
   border: 0;
   font: inherit;
-  font-size: 18px;
+  font-size: calc(18px * var(--fs, 1));
   font-weight: 800;
   color: #fff;
   background: #2c3b5c;
@@ -1265,7 +1272,7 @@ body {
 
 .mchoice.small .mchoice-opt {
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: calc(14px * var(--fs, 1));
   padding: 6px 12px;
   min-width: 0;
 }
@@ -1295,7 +1302,7 @@ body {
   box-shadow: 0 6px 0 var(--d);
   border-radius: 16px;
   padding: 14px;
-  font-size: 26px;
+  font-size: calc(26px * var(--fs, 1));
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1351,7 +1358,7 @@ body {
   border: 0;
   font: inherit;
   font-weight: 800;
-  font-size: 15px;
+  font-size: calc(15px * var(--fs, 1));
   color: #fff;
   background: #2c3b5c;
   box-shadow: 0 3px 0 #1a2540;
@@ -1484,7 +1491,7 @@ body {
 
 .mhole-n {
   grid-row: 1 / 3;
-  font-size: 26px;
+  font-size: calc(26px * var(--fs, 1));
   font-weight: 900;
   align-self: center;
   min-width: 30px;
@@ -1542,7 +1549,7 @@ body {
 
 .mstars b {
   white-space: nowrap;
-  font-size: 20px;
+  font-size: calc(20px * var(--fs, 1));
   color: #ffd23f;
 }
 
@@ -1605,7 +1612,7 @@ body {
 
 .mhole-chip b {
   display: block;
-  font-size: 17px;
+  font-size: calc(17px * var(--fs, 1));
   font-weight: 800;
 }
 
@@ -1624,7 +1631,7 @@ body {
   display: grid;
   place-items: center;
   font-weight: 900;
-  font-size: 20px;
+  font-size: calc(20px * var(--fs, 1));
 }
 
 .mfade {
@@ -1666,14 +1673,14 @@ body {
   .mplayer-av {
     width: 44px;
     height: 44px;
-    font-size: 24px;
+    font-size: calc(24px * var(--fs, 1));
   }
   .mplayer-name {
-    font-size: 20px;
+    font-size: calc(20px * var(--fs, 1));
   }
   .mplayer-sub,
   .mplayer-change {
-    font-size: 14px;
+    font-size: calc(14px * var(--fs, 1));
   }
   .mgrid,
   .mfoot {
@@ -1681,8 +1688,8 @@ body {
   }
   .mtile {
     min-height: 70px;
-    padding: 8px 12px;
-    gap: 12px;
+    padding: 8px 10px;
+    gap: 9px;
   }
   .mtile.hero {
     min-height: 78px;
@@ -1697,23 +1704,23 @@ body {
     height: 25px;
   }
   .mtile-title {
-    font-size: 21px;
+    font-size: calc(19px * var(--fs, 1));
   }
   .mtile-sub {
     font-size: 14px;
   }
   .mfoot-btn {
-    font-size: 17px;
+    font-size: calc(17px * var(--fs, 1));
     padding: 10px;
   }
   .mnote {
     font-size: 13px;
   }
   .msheet-title {
-    font-size: 22px;
+    font-size: calc(22px * var(--fs, 1));
   }
   .mgo {
-    font-size: 21px;
+    font-size: calc(21px * var(--fs, 1));
     padding: 10px;
   }
 }
@@ -1785,15 +1792,9 @@ body {
 }
 
 .power-name {
-  font-family: var(--face), var(--font-menu), system-ui, sans-serif;
-  font-size: 19px;
+  font-size: calc(19px * var(--fs, 1));
   line-height: 1;
   color: #1f7a4d;
-}
-
-/* (A wide face: keep two buttons on a phone.) */
-.power-name.lettering-island {
-  font-size: 13px;
 }
 
 .power-name.attack {
@@ -1816,7 +1817,7 @@ body {
   bottom: max(18px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   pointer-events: auto;
-  font-size: 24px;
+  font-size: calc(30px * var(--fs, 1));
   font-weight: 900;
   padding: 14px 34px;
   border-radius: 40px;
@@ -1846,7 +1847,7 @@ body {
 
 .target-btn {
   border-color: #fff;
-  font-size: 16px;
+  font-size: calc(16px * var(--fs, 1));
 }
 
 .fog-overlay {
@@ -1857,7 +1858,7 @@ body {
   justify-content: center;
   padding-top: 60px;
   font-weight: 900;
-  font-size: 18px;
+  font-size: calc(24px * var(--fs, 1));
   color: #556;
   pointer-events: none;
   overflow: hidden;
@@ -1905,7 +1906,7 @@ body {
   background: rgba(220, 245, 255, 0.92);
   color: #1d5a80;
   font-weight: 900;
-  font-size: 17px;
+  font-size: calc(20px * var(--fs, 1));
   padding: 6px 14px;
   border-radius: 12px;
   border: 2px solid #8fd3f5;
@@ -1964,11 +1965,9 @@ body {
   position: absolute;
   bottom: 76px;
   right: 0;
-  font-size: 12px;
+  font-size: calc(16px * var(--fs, 1));
   font-weight: 900;
-  color: #ffd27a;
   white-space: nowrap;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 .menu-best {
@@ -2004,7 +2003,7 @@ body {
 }
 
 .new-best {
-  color: #c0392b;
+  color: #ffd23a;
 }
 
 /* Replay */
@@ -2018,15 +2017,16 @@ body {
   gap: 8px;
   padding: 6px 10px;
   border-radius: 14px;
-  background: rgba(20, 12, 6, 0.78);
+  background: var(--board);
   color: #fff8ec;
   pointer-events: auto;
   white-space: nowrap;
+  border: 2px solid var(--frame);
 }
 .replay-rec {
   color: #ff5a48;
   font-weight: 900;
-  font-size: 13px;
+  font-size: calc(16px * var(--fs, 1));
   animation: rec-blink 1s steps(2, start) infinite;
 }
 .replay-who {
@@ -2043,10 +2043,10 @@ body {
 /* Narrow phones: the buttons stack two to a row on the right so they never cover the hole name. */
 @media (max-width: 640px) {
   .hole-title {
-    max-width: 44vw;
+    max-width: 66vw;
   }
   .hole-name {
-    font-size: 17px;
+    font-size: calc(19px * var(--fs, 1));
     line-height: 1.15;
   }
   .hud-buttons {
@@ -2056,7 +2056,7 @@ body {
     gap: 6px;
   }
   .hud-buttons .btn {
-    font-size: 13px;
+    font-size: calc(15px * var(--fs, 1));
     padding: 6px 10px;
   }
 }
@@ -2085,28 +2085,18 @@ body {
 }
 
 .flyover-hole {
-  font-size: 15px;
+  font-size: calc(22px * var(--fs, 1));
   font-weight: 800;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: #fff8ec;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .flyover-name {
-  font-size: clamp(28px, 6vw, 44px);
+  font-size: calc(clamp(34px, 8vw, 60px) * var(--fs, 1));
   font-weight: 900;
-  color: #b8ff5a;
-  letter-spacing: 0.5px;
-  text-shadow: -3px -3px 0 #14361a, 3px -3px 0 #14361a, -3px 3px 0 #14361a, 3px 3px 0 #14361a,
-    0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
 .flyover-par {
-  font-size: 18px;
+  font-size: calc(22px * var(--fs, 1));
   font-weight: 800;
-  color: #fff8ec;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .flyover-line {
@@ -2115,7 +2105,6 @@ body {
   font-size: 16px;
   font-weight: 700;
   color: #fff8ec;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
   text-wrap: balance;
 }
 
@@ -2152,10 +2141,12 @@ kbd {
   color: inherit;
 }
 .dial-label kbd {
-  margin-left: 6px;
+  margin-left: 4px;
+  font: 700 10px var(--text), var(--font-menu), system-ui, sans-serif;
 }
 .power-btn {
   position: relative;
+  font-family: inherit;
 }
 .power-btn kbd {
   position: absolute;
@@ -2241,10 +2232,11 @@ kbd {
   max-width: min(92vw, 560px);
   padding: 8px 12px;
   border-radius: 12px;
-  background: rgba(43, 26, 14, 0.92);
+  background: var(--board);
   font-size: 14px;
   font-weight: 700;
   pointer-events: auto;
+  border: 2px solid var(--frame);
 }
 
 .online-status .btn {
@@ -2292,7 +2284,7 @@ kbd {
 
 .callout.score.lettering-haunted {
   background: linear-gradient(#33204a, #1b1029);
-  border: 5px solid #0e0718;
+  border: 5px solid #4d3a63;
 }
 
 .callout.score.lettering-island {
@@ -2311,11 +2303,148 @@ kbd {
 
 .callout.score .tally {
   margin-top: 6px;
-  font: 800 16px/1.2 var(--font-menu), system-ui, sans-serif;
+  font: 700 16px/1.2 var(--text), var(--font-menu), system-ui, sans-serif;
   color: #fff4dc;
 }
 
 /* Aced: a gold ring round the hole's number. */
 .mhole-n.aced {
   box-shadow: 0 0 0 3px #ffc62b, 0 0 10px rgba(255, 198, 43, 0.8);
+}
+
+/* ---------- Lettering ---------- */
+
+/* Everything to read: the course's plainer hand. */
+.hud,
+.mmenu {
+  font-family: var(--text), var(--font-menu), system-ui, sans-serif;
+  font-size-adjust: var(--adjust, none);
+  font-variant-numeric: lining-nums;
+}
+
+/* Names, titles, numbers and buttons: its display face. (Last, so it beats the buttons' font: inherit.) */
+.loading,
+.hole-name,
+.dial-label,
+.dial-strokes,
+.btn,
+.options-menu button,
+.sc-title,
+.sc-winner,
+.sc-hole,
+.turn-chip,
+.handover-name,
+.summary-title,
+.chip-strokes,
+.power-name,
+.power-live,
+.jump-btn,
+.fog-overlay span,
+.frost-overlay span,
+.replay-rec,
+.flyover-hole,
+.flyover-name,
+.flyover-par,
+.medal,
+.mplayer-av,
+.mplayer-name,
+.mplayer-change,
+.mcourse-btn,
+.mtile-title,
+.mfoot-btn,
+.msheet-title,
+.mlabel,
+.mchoice-opt,
+.mgo,
+.mmini,
+.mhole-n,
+.mstars b,
+.mhole-chip b,
+.mhole-num {
+  font-family: var(--face), var(--font-menu), system-ui, sans-serif;
+  font-weight: 400;
+  font-size-adjust: none;
+}
+
+/* Straight onto the view, with no board behind: outlined, so it reads over sky, sand or cellar. */
+.hole-name,
+.flyover-hole,
+.flyover-name,
+.flyover-par,
+.power-live,
+.sc-title,
+.summary-title {
+  color: var(--ink);
+  -webkit-text-stroke: 0.2em var(--edge);
+  paint-order: stroke fill;
+}
+
+.hole-name,
+.flyover-name {
+  letter-spacing: var(--spacing, 0.01em);
+  filter: drop-shadow(0 0.07em 0 var(--edge)) drop-shadow(0 0 0.25em var(--glow));
+}
+
+.hole-course,
+.flyover-line,
+.flyover-skip,
+.power-used {
+  -webkit-text-stroke: 0.24em var(--edge);
+  paint-order: stroke fill;
+}
+
+/* In the player's own colour, so the outline's what makes it stand out. */
+.handover-name {
+  -webkit-text-stroke: 0.14em #fff8ec;
+  paint-order: stroke fill;
+}
+
+.dial-strokes {
+  font-size: 28px;
+  fill: var(--edge);
+}
+
+.toast.notice {
+  width: max-content;
+  max-width: min(88vw, 460px);
+  padding: 10px 18px;
+  border: 4px solid var(--frame);
+  border-radius: 10px;
+  background: var(--board);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: none;
+  text-wrap: balance;
+}
+
+/* Phones: the replay's buttons go under its words, and the frost's label under whose turn it is. */
+@media (max-width: 640px) {
+  .replay-bar {
+    width: max-content;
+    max-width: 94vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .frost-overlay,
+  .fog-overlay {
+    padding-top: 100px;
+  }
+}
+
+/* Phones on their side: the whole scorecard, buttons and all. */
+@media (max-height: 420px) {
+  .scorecard {
+    padding: 6px 12px;
+  }
+  .scorecard th,
+  .scorecard td {
+    padding: 1px 6px;
+  }
+  .sc-totals,
+  .sc-total {
+    margin: 2px 0;
+  }
 }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Chango, Creepster, Lobster, Nunito, Rye } from "next/font/google";
+import { Arvo, Chango, Creepster, Grandstander, Grenze, Lobster, Merienda, Nunito, Rye } from "next/font/google";
 import "./globals.css";
 
 /** Rounded, chunky face for the menus (matches the other MEM games). */
@@ -10,6 +10,14 @@ const hauntedFont = Creepster({ subsets: ["latin"], weight: "400", variable: "--
 const islandFont = Chango({ subsets: ["latin"], weight: "400", variable: "--font-island", display: "swap", preload: false });
 const westFont = Rye({ subsets: ["latin"], weight: "400", variable: "--font-west", display: "swap", preload: false });
 const pubFont = Lobster({ subsets: ["latin"], weight: "400", variable: "--font-pub", display: "swap", preload: false });
+
+/** And a plainer hand to go with each, for anything small or long enough to need reading. */
+const hauntedText = Grenze({ subsets: ["latin"], weight: "700", variable: "--font-haunted-text", display: "swap", preload: false });
+const islandText = Grandstander({ subsets: ["latin"], variable: "--font-island-text", display: "swap", preload: false });
+const westText = Arvo({ subsets: ["latin"], weight: "700", variable: "--font-west-text", display: "swap", preload: false });
+const pubText = Merienda({ subsets: ["latin"], variable: "--font-pub-text", display: "swap", preload: false });
+
+const FONTS = [menuFont, hauntedFont, westFont, pubFont, islandFont, hauntedText, westText, pubText, islandText];
 
 export const metadata: Metadata = {
   title: "MEM Mini-Golf",
@@ -28,7 +36,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" className={[menuFont, hauntedFont, westFont, pubFont, islandFont].map((f) => f.variable).join(" ")}>
+    <html lang="en-GB" className={FONTS.map((f) => f.variable).join(" ")}>
       <body>{children}</body>
     </html>
   );

@@ -2,7 +2,7 @@
 // gives away the shortcut (finding that is the game).
 import type { HoleDef } from "./types";
 
-const INTROS: Partial<Record<HoleDef["course"], string[]>> = {
+const INTROS: Record<HoleDef["course"], string[]> = {
   "wild-west": [
     "Round the corner, or something riskier?",
     "One barrel, right where you don't want it.",
@@ -22,6 +22,26 @@ const INTROS: Partial<Record<HoleDef["course"], string[]>> = {
     "Nobody lives here now. The stagecoach still calls.",
     "Six dust devils and nowhere to hide.",
     "Last one, partner. Make it count.",
+  ],
+  haunted: [
+    "Past the angel and through the gates. Nobody's been out to oil them.",
+    "Three open graves. One of them has your name on it.",
+    "Up the steps to the front door. Don't wake the knocker.",
+    "Straight up the red carpet. The armour's empty. Probably.",
+    "The table's laid and the hound's not been fed.",
+    "The band stopped years ago. Nobody told the dancers.",
+    "Quiet, please. The bookcases are listening.",
+    "Eyes front. Theirs will be on you.",
+    "Bedtime was hours ago. The toys are still up.",
+    "Two flights down to the cellar, and the piano's coming too.",
+    "Round the crack and between the coffins. Somebody's in.",
+    "Over the bridge, or wait for the boat. He's never in a hurry.",
+    "Round the benches. Mind the sparks, and don't touch the acid.",
+    "Up in the attic. One of you is the real one.",
+    "Up the aisle and over the keys. The organist is long dead.",
+    "Round the beams at the top of the tower. Don't look down.",
+    "Three great wheels, all turning. Go with them.",
+    "Over the rooftops and into the sunrise. You made it. Nearly.",
   ],
   island: [
     "Every shipwreck gets a second shot. Round the boat.",
@@ -65,4 +85,4 @@ const INTROS: Partial<Record<HoleDef["course"], string[]>> = {
   ],
 };
 
-export const introOf = (hole: HoleDef): string => INTROS[hole.course]?.[hole.number - 1] ?? "";
+export const introOf = (hole: HoleDef): string => INTROS[hole.course][hole.number - 1] ?? "";
