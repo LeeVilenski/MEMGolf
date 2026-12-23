@@ -245,7 +245,7 @@ function play(
         const ax = p.to[0] - p.from[0];
         const az = p.to[2] - p.from[2];
         const t = Math.max(0, Math.min(1, ((q.x - p.from[0]) * ax + (q.z - p.from[2]) * az) / (ax * ax + az * az || 1)));
-        return Math.hypot(q.x - p.from[0] - ax * t, q.z - p.from[2] - az * t) < 0.1 && Math.abs(q.y - p.from[1]) < 0.3;
+        return Math.hypot(q.x - p.from[0] - ax * t, q.z - p.from[2] - az * t) < 0.1 && Math.abs(q.y - p.from[1] - (p.to[1] - p.from[1]) * t) < 0.3;
       });
       if (hit) carts.push({ piece: p, body: hit.body! });
     }
