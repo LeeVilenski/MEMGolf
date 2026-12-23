@@ -883,7 +883,8 @@ function Candlestick() {
 }
 
 /** A grand piano on its round dais, playing to itself. */
-function Piano() {
+/** On its round stage in the ballroom (or, without it, on whatever it's about to land on). */
+export function Piano({ stage = true }: { stage?: boolean }) {
   const keys = useRef<(THREE.Mesh | null)[]>([]);
   useFrame(({ clock }) => {
     const c = clock.elapsedTime;
@@ -906,15 +907,19 @@ function Piano() {
   return (
     <>
       <Static>
-        <mesh position={[0, 0.17, 0]} material={toonMap(tiled(ebonyTexture(), 6, 1))} castShadow receiveShadow>
-          <cylinderGeometry args={[1.44, 1.5, 0.34, 32]} />
-        </mesh>
-        <mesh position={[0, 0.345, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#6b2440")} receiveShadow>
-          <circleGeometry args={[1.38, 32]} />
-        </mesh>
-        <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(BRASS)}>
-          <torusGeometry args={[1.42, 0.035, 6, 40]} />
-        </mesh>
+        {stage && (
+          <>
+            <mesh position={[0, 0.17, 0]} material={toonMap(tiled(ebonyTexture(), 6, 1))} castShadow receiveShadow>
+              <cylinderGeometry args={[1.44, 1.5, 0.34, 32]} />
+            </mesh>
+            <mesh position={[0, 0.345, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#6b2440")} receiveShadow>
+              <circleGeometry args={[1.38, 32]} />
+            </mesh>
+            <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(BRASS)}>
+              <torusGeometry args={[1.42, 0.035, 6, 40]} />
+            </mesh>
+          </>
+        )}
         <mesh geometry={body} position={[0, 1.32, -0.05]} material={black} castShadow receiveShadow />
         <group position={[-0.95, 1.36, -0.05]} rotation={[0, 0, 0.62]}>
           <mesh geometry={lid} position={[0.95, 0, 0]} material={black} castShadow />

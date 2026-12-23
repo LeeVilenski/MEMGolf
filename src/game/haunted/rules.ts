@@ -1,17 +1,17 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { DancePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
-import type { HoleDef, Vec3 } from "../holes/types";
+import type { CatcherPiece, DancePiece, FerryPiece, GargoylePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PendulumPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import { dancerAt, sinceJack, striking } from "./clock";
+import { arcing, bellAt, dancerAt, ferryAt, gearSpeed, lidAt, lidOut, mirrorYaw, pendulumAt, pipeOf, puffing, sinceJack, striking } from "./clock";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 /** What can take the ball away (hauntScript says where to)... */
-const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested"] as const;
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept", "galvanised", "dissolved", "glassed", "piped", "blasted", "cradled", "caught", "gargled", "choked"] as const;
 export type HauntEvent = (typeof CARRIED)[number];
-/** ...and what only knocks it about: the dancers. */
-export type HauntKnock = "kicked";
+/** ...and what only knocks it about: the dancers, lightning and looking glasses. */
+export type HauntKnock = "kicked" | "zapped" | "mirrored" | "belled";
 export const isCarried = (e: string | null): e is HauntEvent => CARRIED.includes(e as HauntEvent);
 
 /** One stage of being carried off by something: to here, over this long, in an arc this high. */
@@ -46,6 +46,15 @@ export const WALTZ = { lift: 0.6, dance: 6.4, set: 0.9 };
 export const SHELF = { spin: 1.2, run: 2.6, roll: 0.9 };
 export const FRAME = { open: 0.95, slide: 1.5, roll: 0.8, grab: 0.55, chute: 1.3, drop: 0.45 };
 export const JACK = { throw: 1.7, rattle: 1.1, roll: 0.6, bounce: 0.6, shut: 0.9, tip: 0.6 };
+export const JAW = { snap: 0.45, gulp: 0.9, drop: 0.7 };
+export const FERRY = { settle: 0.7, cross: 3.4, tip: 0.7 };
+export const BOLT = { charge: 1.3, strike: 0.35, flight: 1.5 };
+export const GLASS = { in: 0.5, lost: 1.1, out: 0.7 };
+export const PIPE = { suck: 0.5, up: 1.1, blow: 1.2 };
+/** The pendulum's swing, and its tip into the cup; the big wheel's ride; the gargoyle's mouthful. */
+export const CRADLE = { land: 0.3, swing: 1.9, tip: 0.6 };
+export const WHEEL = { fall: 0.45, ride: 1.7, lift: 1 };
+export const GARGLE = { gulp: 0.9, spit: 1.3 };
 /** Any touch firmer than this and a portrait has you. */
 const TOUCH = 1.4;
 /** A couple catches a ball this close to them. */
@@ -72,6 +81,12 @@ function struck(b: RuleBody, r: number, at: Vec3, nx: number, nz: number, half: 
   return into;
 }
 
+/** Down through the bottom of the swing and up again. */
+export const swingPath = (a: Vec3, b: Vec3, u: number): Vec3 => {
+  const k = (1 - Math.cos(u * Math.PI)) / 2;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * 0.7, a[2] + (b[2] - a[2]) * k];
+};
+
 /** The mouth of the face on the door. */
 export const mouthOf = (p: KnockerPiece): Vec3 => [p.at[0], p.at[1] + 1.02, p.at[2] + 0.42];
 
@@ -87,7 +102,40 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
   let over = false;
   st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
   for (const p of hole.pieces) {
-    if (p.kind === "slab") {
+    if (p.kind === "gear") {
+      const dx = pos.x - p.at[0];
+      const dz = pos.z - p.at[2];
+      if (!onGround || Math.abs(pos.y - r - p.at[1]) > 0.12 || dx * dx + dz * dz > p.r * p.r) continue;
+      const w = gearSpeed(p, ctx.time);
+      if (!w) continue;
+      // Dragged along with the brass under it, and held to its circle.
+      const k = Math.min(1, 1.7 * dt);
+      const vx = v.x + (-dz * w - v.x) * k - w * w * dx * dt;
+      const vz = v.z + (dx * w - v.z) * k - w * w * dz * dt;
+      b.setLinvel({ x: vx, y: v.y, z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+    } else if (p.kind === "pendulum") {
+      if (!ctx.gravesShut && speed < p.maxSpeed && pendulumAt(p, ctx.time) < 0.02 && pos.y < p.a[1] + 0.9 && pos.y > p.a[1] - 0.5 && Math.hypot(pos.x - p.a[0], pos.z - p.a[2]) < p.reach) return "cradled";
+    } else if (p.kind === "catcher") {
+      if (pos.y < p.below) return "caught";
+    } else if (p.kind === "gargoyle") {
+      if (Math.abs(pos.y - r - p.at[1]) < 0.4 && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.reach) return ctx.gravesShut || speed > p.maxSpeed ? "choked" : "gargled";
+    } else if (p.kind === "puffer") {
+      if (Math.abs(pos.x - p.at[0]) > p.half || pos.z < p.at[2] || pos.z > p.at[2] + p.reach || Math.abs(pos.y - r - p.at[1]) > 0.8 || speed < 0.05 || !puffing(p, ctx.time)) continue;
+      const vz = v.z + p.push * dt;
+      b.setLinvel({ x: v.x, y: v.y, z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -v.x / r }, true);
+    } else if (p.kind === "bell") {
+      if (st.kicked || pos.y - r > p.at[1] + 1.2 || Math.abs(pos.z - p.at[2]) > 0.75) continue;
+      const c = bellAt(p, ctx.time);
+      const d = pos.x - p.at[0] - c.x;
+      if (Math.hypot(d, pos.z - p.at[2]) > 0.62 + r) continue;
+      const vx = Math.sign(Math.abs(c.v) > 0.6 ? c.v : d || 1) * 5;
+      b.setLinvel({ x: vx, y: 0, z: -v.z * 0.25 }, true);
+      b.setAngvel({ x: (-v.z * 0.25) / r, y: 0, z: -vx / r }, true);
+      st.kicked = 0.5;
+      return "belled";
+    } else if (p.kind === "slab") {
       if (onGround && speed < p.maxSpeed && within(p, pos.x, pos.z)) return "dug";
     } else if (p.kind === "grave") {
       if (ctx.gravesShut) continue;
@@ -115,6 +163,66 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
     } else if (p.kind === "jack") {
       if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.size * 0.57 + r + 0.08) return sinceJack(p, ctx.time) < p.rise ? "jacked" : "chested";
+    } else if (p.kind === "machine") {
+      if (onGround && speed < p.maxSpeed && Math.abs(pos.y - r - p.at[1]) < 0.12 && Math.abs(pos.x - p.at[0]) < p.size[0] / 2 && Math.abs(pos.z - p.at[2]) < p.size[1] / 2) return "galvanised";
+    } else if (p.kind === "acid") {
+      if (pos.y - r < p.y + 0.12 && pos.x > p.rect[0] - 0.2 && pos.x < p.rect[2] + 0.2 && pos.z > p.rect[1] - 0.2 && pos.z < p.rect[3] + 0.2) return "dissolved";
+    } else if (p.kind === "arc") {
+      if (st.kicked || pos.y - r > p.a[1] + 1.4 || !arcing(p, ctx.time)) continue;
+      const dx = p.b[0] - p.a[0];
+      const dz = p.b[2] - p.a[2];
+      const l = Math.hypot(dx, dz);
+      const u = ((pos.x - p.a[0]) * dx + (pos.z - p.a[2]) * dz) / (l * l);
+      const off = ((pos.x - p.a[0]) * dz - (pos.z - p.a[2]) * dx) / l;
+      if (u < 0 || u > 1 || Math.abs(off) > 0.3) continue;
+      // Back the way it came, and quicker than it likes.
+      const s = Math.sign(-(v.x * dz - v.z * dx) || off || 1);
+      const kick = Math.min(9, Math.max(4.5, speed * 0.8));
+      const vx = (s * dz * kick) / l + (dx / l) * (u - 0.5) * 1.5;
+      const vz = (-s * dx * kick) / l + (dz / l) * (u - 0.5) * 1.5;
+      b.setLinvel({ x: vx, y: 0, z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      st.kicked = 0.5;
+      return "zapped";
+    } else if (p.kind === "mirror") {
+      if (pos.y - r > p.at[1] + 2) continue;
+      const yaw = mirrorYaw(p, ctx.time);
+      const nx = Math.sin(yaw);
+      const nz = Math.cos(yaw);
+      if (p.empty) {
+        if (struck(b, r, p.at, nx, nz, p.width / 2, dt) > 0.6) return "glassed";
+        continue;
+      }
+      const d = (pos.x - p.at[0]) * nx + (pos.z - p.at[2]) * nz;
+      const into = -(v.x * nx + v.z * nz) * Math.sign(d);
+      if (into <= 0.05 || Math.abs(d) - r > into * dt + 0.01 || Math.abs((pos.x - p.at[0]) * nz - (pos.z - p.at[2]) * nx) > p.width / 2) continue;
+      const keep = 0.97;
+      let vx = (v.x + 2 * into * nx * Math.sign(d)) * keep;
+      let vz = (v.z + 2 * into * nz * Math.sign(d)) * keep;
+      if (p.focus && p.strike && striking(p.strike, ctx.time) && d > 0) {
+        const fx = p.focus[0] - pos.x;
+        const fz = p.focus[1] - pos.z;
+        const f = Math.hypot(fx, fz);
+        vx = (fx / f) * speed * keep;
+        vz = (fz / f) * speed * keep;
+      }
+      b.setLinvel({ x: vx, y: Math.min(v.y, 0), z: vz }, true);
+      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      return "mirrored";
+    } else if (p.kind === "pipes") {
+      for (let i = 0; i < p.xs.length; i++)
+        if (struck(b, r, [p.xs[i], p.y, p.z], 0, 1, p.half, dt) > 0) return striking(p.strike, ctx.time) && pipeOf(p, ctx.time) === i ? "piped" : "blasted";
+    } else if (p.kind === "newel") {
+      const h = pos.y - p.at[1];
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.72 && h > p.mouth - 0.3 && h < p.mouth + 0.6 && v.x > 0) return "jawed";
+    } else if (p.kind === "lids") {
+      // Over the crack, with no lid under it.
+      if (Math.abs(pos.x - p.x) < p.width / 2 && pos.z > p.z1 && pos.z < p.z2 && onGround && lidOut(p, lidAt(p, pos.z), ctx.time) < 0.45) return "swallowed";
+    } else if (p.kind === "ferry") {
+      const deck = p.dock[1] + 0.3;
+      if (!ctx.gravesShut && speed < p.maxSpeed && ferryAt(p, ctx.time).k === 0 && pos.y - r < deck + 0.15 && Math.abs(pos.x - p.dock[0]) < p.size[0] / 2 && Math.abs(pos.z - p.dock[2]) < p.size[1] / 2) return "ferried";
+      const [x1, z1, x2, z2] = p.water;
+      if (pos.y - r < p.dock[1] && pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) return "swept";
     } else if (p.kind === "dance") {
       if (st.kicked || pos.y - r > p.at[1] + 0.9) continue;
       const still = striking(p.strike, ctx.time);
@@ -334,6 +442,175 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
         { dur: JACK.roll, view, to: cup, sound: "chime" },
       ],
       end: "cup",
+    };
+  }
+  if (e === "cradled") {
+    const p = hole.pieces.find((q) => q.kind === "pendulum") as PendulumPiece;
+    const lift = 0.14 + r;
+    const a: Vec3 = [p.a[0], p.a[1] + lift, p.a[2]];
+    const b: Vec3 = [p.b[0], p.b[1] + lift, p.b[2]];
+    const view: Leg["view"] = { from: [p.a[0] + 8.6, p.a[1] + 2.6, (p.a[2] + p.b[2]) / 2 + 1.5], look: [p.a[0] - 1.2, p.a[1] + 0.9, (p.a[2] + p.b[2]) / 2] };
+    return {
+      legs: [
+        { dur: CRADLE.land, view, to: a, toast: "🕰️ Tick...", sound: "tick" },
+        { dur: CRADLE.swing, view, to: b, path: (u) => swingPath(a, b, u), sound: "whoosh" },
+        { dur: CRADLE.tip, to: cup, arc: 0.5, toast: "🕰️ ...tock!", sound: "tick" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "caught") {
+    const p = hole.pieces.find((q) => q.kind === "catcher") as CatcherPiece;
+    const low = p.below - 2.6;
+    const c: Vec2 = [16.5, 18];
+    const a0 = Math.atan2(here[2] - c[1], here[0] - c[0]);
+    const r0 = Math.min(9.4, Math.hypot(here[0] - c[0], here[2] - c[1]));
+    const a1 = Math.atan2(p.to[2] - c[1], p.to[0] - c[0]);
+    const turn = (((a1 - a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const r1 = Math.hypot(p.to[0] - c[0], p.to[2] - c[1]);
+    const ride = (u: number): Vec3 => {
+      const a = a0 + turn * u;
+      const k = r0 + (r1 - r0) * u;
+      return [c[0] + Math.cos(a) * k, low + r, c[1] + Math.sin(a) * k];
+    };
+    const view: Leg["view"] = { from: [17.5, p.to[1] + 6.4, 33.5], look: [16.5, low, 18.5] };
+    return {
+      legs: [
+        { dur: WHEEL.fall, view, to: ride(0), sound: "wood", toast: "⚙️ Caught on the big wheel!" },
+        { dur: WHEEL.ride, view, to: ride(1), path: ride, sound: "creak" },
+        { dur: WHEEL.lift, view, to: [p.to[0], p.to[1] + r + 0.03, p.to[2]], sound: "tick" },
+      ],
+      end: [0.8, 0.2],
+    };
+  }
+  if (e === "gargled" || e === "choked") {
+    const p = hole.pieces.find((q) => q.kind === "gargoyle") as GargoylePiece;
+    const mouth: Vec3 = [p.at[0], p.at[1] + 0.55, p.at[2]];
+    const view: Leg["view"] = { from: [p.at[0] - 0.4, p.at[1] + 2.1, p.at[2] + 4.6], look: [p.at[0] - 0.8, p.at[1] + 0.6, p.at[2]] };
+    if (e === "choked")
+      return {
+        legs: [
+          { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Hrk! Wrong way down!", sound: "wood", shake: 0.1 },
+          { dur: 1.2, view, to: [mouth[0] + 4, mouth[1] - 9, mouth[2] - 3], arc: 3, toast: "🗿 Ptooey!", sound: "boing" },
+        ],
+        end: "lost",
+      };
+    return {
+      legs: [
+        { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Glug glug glug...", sound: "soft" },
+        { dur: GARGLE.spit, to: cup, arc: 3, toast: "🗿 Ptooey!", sound: "boing" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "galvanised") {
+    const p = hole.pieces.find((q) => q.kind === "machine") as MachinePiece;
+    const on: Vec3 = [p.at[0], p.at[1] + r, p.at[2]];
+    const view: Leg["view"] = { from: [p.at[0] + 5.6, p.at[1] + 2.4, p.at[2] + 3], look: [p.at[0], p.at[1] + 0.9, p.at[2] - 1.4] };
+    return {
+      legs: [
+        { dur: BOLT.charge, view, to: on, toast: "⚡ More power, Igor!", sound: "whirr" },
+        { dur: BOLT.strike, view, to: [on[0], on[1] + 0.5, on[2]], sound: "zap", shake: 0.3 },
+        { dur: BOLT.flight, to: cup, arc: 4.2, toast: "🧟 It's aliiive!", sound: "bang" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "dissolved") return { legs: [{ dur: 1, to: [here[0], here[1] - 0.7, here[2]], toast: "🧪 Fzzzz...", sound: "fizz" }], end: "lost" };
+  if (e === "glassed") {
+    const p = (hole.pieces.filter((q) => q.kind === "mirror" && q.empty) as MirrorPiece[]).reduce((a, q) => (Math.hypot(q.at[0] - pos.x, q.at[2] - pos.z) < Math.hypot(a.at[0] - pos.x, a.at[2] - pos.z) ? q : a));
+    const n: Vec2 = [Math.sin(p.yaw), Math.cos(p.yaw)];
+    const inside: Vec3 = [here[0] - n[0] * 1.6, here[1], here[2] - n[1] * 1.6];
+    const back: Vec3 = [tee[0], tee[1], tee[2] + 2];
+    const view: Leg["view"] = { from: [tee[0] + 0.4, tee[1] + 2.2, tee[2] - 4.6], look: [tee[0], tee[1] + 0.5, tee[2] + 1] };
+    return {
+      legs: [
+        { dur: GLASS.in, to: inside, toast: "🪞 Nobody in that one...", sound: "chime" },
+        { dur: GLASS.lost, view, to: back, sound: "whoosh" },
+        { dur: GLASS.out, view, to: tee, sound: "glass" },
+      ],
+      end: "tee",
+    };
+  }
+  if (e === "piped" || e === "blasted") {
+    const p = hole.pieces.find((q) => q.kind === "pipes") as PipesPiece;
+    const x = p.xs.reduce((a, q) => (Math.abs(q - pos.x) < Math.abs(a - pos.x) ? q : a));
+    const inside: Vec3 = [x, p.y + 0.5, p.z - 0.7];
+    if (e === "blasted")
+      return {
+        legs: [
+          { dur: 0.25, to: inside, sound: "soft" },
+          { dur: 1.5, to: tee, arc: 2.6, toast: "🎺 Paaarp!", sound: "parp", shake: 0.15 },
+        ],
+        end: "tee",
+      };
+    const top: Vec3 = [x, p.y + 8.4, p.z - 0.7];
+    const view: Leg["view"] = { from: [x + 2.4, p.y + 3.4, p.z + 8.6], look: [x, p.y + 4, p.z] };
+    return {
+      legs: [
+        { dur: PIPE.suck, view, to: inside, toast: "🎶 It breathes in...", sound: "whoosh" },
+        { dur: PIPE.up, view, to: top, sound: "organ" },
+        { dur: PIPE.blow, to: cup, arc: 1.6, toast: "🎶 Bravo!", sound: "fanfarette" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "jawed") {
+    const p = hole.pieces.find((q) => q.kind === "newel") as NewelPiece;
+    const mouth: Vec3 = [p.at[0] + 0.05, p.at[1] + p.mouth, p.at[2]];
+    const foot: Vec3 = [cup[0] + 0.2, hole.cup[1] + r + 0.02, cup[2] - 1.7];
+    const view: Leg["view"] = { from: [p.at[0] + 0.4, p.at[1] + 1.7, p.at[2] + 3.9], look: [p.at[0], p.at[1] + p.mouth + 0.2, p.at[2]] };
+    return {
+      legs: [
+        { dur: JAW.snap, view, to: mouth, toast: "💀 Snap!", sound: "wood", shake: 0.1 },
+        { dur: JAW.gulp, view, to: mouth, sound: "soft" },
+        { dur: JAW.drop, to: foot, arc: 0.9, toast: "💀 Down the hatch", sound: "boing" },
+        { dur: 0.45, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "swallowed") return { legs: [{ dur: 0.75, to: [here[0], here[1] - 5, here[2] + 0.6], toast: "🕳️ Nothing there!", sound: "whoosh" }], end: "lost" };
+  if (e === "ferried") {
+    const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
+    const off = here[0] - p.dock[0];
+    const deck = p.dock[1] + 0.3 + r;
+    const a: Vec3 = [p.dock[0] + off * 0.6, deck, p.dock[2] + 0.35];
+    const b: Vec3 = [p.land[0] + off * 0.6, deck, p.land[2] + 0.35];
+    const way = (u: number): Vec3 => {
+      const k = u * u * (3 - 2 * u);
+      return [a[0] + (b[0] - a[0]) * k, deck + Math.sin(u * 17) * 0.03 * Math.sin(u * Math.PI), a[2] + (b[2] - a[2]) * k];
+    };
+    const view: Leg["view"] = { from: [(a[0] + b[0]) / 2 + 3, p.dock[1] + 3.7, a[2] - 5.2], look: [(a[0] + b[0]) / 2 - 0.8, p.dock[1] + 0.8, b[2]] };
+    const legs: Leg[] = [
+      { dur: FERRY.settle, to: a, toast: "🚣 All aboard...", sound: "wood" },
+      { dur: FERRY.cross, view, to: b, path: way, sound: "splash" },
+    ];
+    if (Math.abs(off) < p.middle) return { legs: [...legs, { dur: FERRY.tip, to: cup, arc: 1.1, toast: "🪙 That's the fare paid", sound: "chime" }], end: "cup" };
+    // Off to one side it rolls out over that side of the bow.
+    const s = Math.sign(off);
+    const out: Vec3 = [p.land[0] + s * 1.5, hole.cup[1] + r + 0.02, p.land[2] + 2.3];
+    return { legs: [...legs, { dur: FERRY.tip, to: out, arc: 0.7, toast: "🚣 She tips to one side...", sound: "wood" }], end: [s * 4.2, 0.6] };
+  }
+  if (e === "swept") {
+    const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
+    const wet = p.dock[1] + r * 0.3;
+    const start: Vec3 = [here[0], wet, here[2]];
+    const mid = (p.water[1] + p.water[3]) / 2;
+    const out: Vec3 = [p.ashore[0], p.ashore[1] + r + 0.02, p.ashore[2]];
+    const last: Vec3 = [p.ashore[0] + 0.6, wet, p.water[1] + 0.9];
+    const run = along([start, [here[0] + (last[0] - here[0]) * 0.25, wet, mid], [here[0] + (last[0] - here[0]) * 0.75, wet, mid - 0.6], last]);
+    const way = (u: number): Vec3 => {
+      const q = run(u);
+      return [q[0], q[1] + Math.sin(u * 26) * 0.05, q[2] + Math.sin(u * 15) * 0.18];
+    };
+    return {
+      legs: [
+        { dur: 0.25, to: start, sound: "splash" },
+        { dur: 0.6 + Math.abs(here[0] - last[0]) * 0.13, to: last, path: way, toast: "🌊 Swept downstream!", sound: "whoosh" },
+        { dur: 0.6, to: out, arc: 0.8, sound: "splash" },
+      ],
+      end: [0.4, -0.8],
     };
   }
   const k = find(hole, "knocker")[0] as KnockerPiece | undefined;

@@ -267,6 +267,9 @@ function shootCurrent(dx: number, dz: number, power: number) {
  * other about. Rules (rolling friction, water, mine shafts, cup, out of
  * bounds, resting) run on the fixed physics step for every moving ball.
  */
+/** What's said of a ball that's left the course. */
+const lostText = (id: string) => (id === "haunted-16" ? "Lost down the tower!" : id === "haunted-18" ? "Off the roof!" : "Out of bounds");
+
 export default function Ball({ player }: { player: number }) {
   const body = useRef<RapierRigidBody>(null);
   const marker = useRef<THREE.Group>(null);
@@ -497,7 +500,7 @@ export default function Ball({ player }: { player: number }) {
       const end = rideHaunt(b, rt, hole, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
-      if (end === "lost") sendBack("Through the trapdoor!");
+      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "Down the crack!" : hauntFx.event === "choked" ? "Coughed off the roof!" : hauntFx.event === "dissolved" ? "Dissolved!" : "Through the trapdoor!");
       if (end === "tee") {
         // Back where you started, but nothing to pay: the putt itself was the price.
         placeAt(b, hole.tee, radius);
@@ -549,6 +552,19 @@ export default function Ball({ player }: { player: number }) {
       play("whoosh", 0.5);
       buzz(20);
     }
+    if (event === "zapped") {
+      g.showToast("⚡ Zapped!");
+      play("zap", 0.9);
+      addShake(0.1);
+      buzz([20, 20, 30]);
+    }
+    if (event === "belled") {
+      g.showToast("🔔 BONG!");
+      play("bong");
+      addShake(0.15);
+      buzz([40, 30, 60]);
+    }
+    if (event === "mirrored") play("glass", 0.8);
     if (isCarried(event)) {
       const t = b.translation();
       hauntFx.event = event;
@@ -566,7 +582,7 @@ export default function Ball({ player }: { player: number }) {
     if (event === "desert") {
       play("thud");
       buzz(30);
-      sendBack("Out of bounds");
+      sendBack(lostText(hole.id));
       return;
     }
     if (event === "pocket") {
@@ -712,7 +728,7 @@ export default function Ball({ player }: { player: number }) {
     // Out of bounds: fell off the course.
     if (fellOff(hole, pos.x, pos.y, pos.z, BALL_RADIUS)) {
       play("thud", 0.6);
-      sendBack("Out of bounds");
+      sendBack(lostText(hole.id));
       return;
     }
 
@@ -726,7 +742,7 @@ export default function Ball({ player }: { player: number }) {
         // plinth, on top of a wall or a building...): out of bounds, not a lie.
         if (!onCourseSurface(hole, pos, radius) && !onFlap(hole, pos, radius, gameRefs.physTime)) {
           play("thud", 0.6);
-          sendBack("Out of bounds");
+          sendBack(lostText(hole.id));
           return;
         }
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);

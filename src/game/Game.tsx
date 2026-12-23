@@ -33,6 +33,10 @@ import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
 import Estate from "./haunted/Estate";
 import Rooms from "./haunted/Rooms";
+import Below from "./haunted/Below";
+import Hidden from "./haunted/Hidden";
+import { dawn } from "./haunted/fx";
+import High from "./haunted/High";
 import { hauntLook } from "./haunted/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
@@ -88,12 +92,13 @@ function SunLight({ dim = false, look }: { dim?: boolean; look: SkyLook }) {
  * Thick fog rolls in around a fogged player's ball: the course a few steps
  * away disappears, so they have to remember the line.
  */
-function SceneFog({ colour, indoor = false, near, far }: { colour: string; indoor?: boolean; near?: number; far?: number }) {
+function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: string; sunrise?: string; indoor?: boolean; near?: number; far?: number }) {
   const scene = useThree((s) => s.scene);
   const open = useMemo(() => ({ near: near ?? (indoor ? 45 : 70), far: far ?? (indoor ? 190 : 220), colour: new THREE.Color(colour) }), [colour, indoor, near, far]);
   // Underground: the dark closes in a little way off.
   const mine = useMemo(() => ({ near: 14, far: 48, colour: new THREE.Color(MINE_DARK) }), []);
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
+  const gold = useMemo(() => (sunrise ? new THREE.Color(sunrise) : null), [sunrise]);
   const k = useRef(0);
   useFrame((_, dt) => {
     const fog = scene.fog as THREE.Fog | null;
@@ -106,7 +111,10 @@ function SceneFog({ colour, indoor = false, near, far }: { colour: string; indoo
     // Interpolate in log space so the wall of fog closes in smoothly.
     fog.near = Math.exp(Math.log(clear.near) * (1 - e) + Math.log(thick.near) * e);
     fog.far = Math.exp(Math.log(clear.far) * (1 - e) + Math.log(thick.far) * e);
-    fog.color.copy(clear.colour).lerp(thick.colour, e);
+    fog.color.copy(clear.colour);
+    // (On the last hole it goes gold with the sky.)
+    if (gold) fog.color.lerp(gold, dawn.k);
+    fog.color.lerp(thick.colour, e);
   });
   return null;
 }
@@ -212,11 +220,14 @@ export default function Game() {
       >
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
         <fog attach="fog" args={[sky.fog, 70, 220]} />
-        <SceneFog colour={sky.fog} indoor={pub} near={haunted?.fogNear} far={haunted?.fogFar} />
+        <SceneFog colour={sky.fog} indoor={pub} near={haunted?.fogNear} far={haunted?.fogFar} sunrise={haunted?.dawn?.fog} />
         {!mine && !pub && !haunted && <SkyDome top={sky.top} horizon={sky.horizon} />}
         {!mine && !pub && !haunted && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
         {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
-        {haunted && hole.throughRoom && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.number < 10 && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.number > 12 && hole.number < 16 && <Hidden key={`hidden-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.number > 15 && <High key={`high-${hole.id}`} hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight

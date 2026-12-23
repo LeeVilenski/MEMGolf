@@ -17,6 +17,7 @@ import { Flame, Halo, LightPool, shining } from "./Glow";
 import { IRON, IronGate, Railings } from "./IronGate";
 import { Headstone } from "./Pieces";
 import House from "./House";
+import { dawn } from "./fx";
 import { hauntLook, type HauntLook } from "./look";
 
 const still = { noCam: true, noFade: true };
@@ -28,7 +29,7 @@ function rng(seed: number) {
 
 // ------------------------------------------------------------------ the sky
 
-function Sky({ look }: { look: HauntLook }) {
+export function Sky({ look }: { look: HauntLook }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -41,15 +42,16 @@ function Sky({ look }: { look: HauntLook }) {
           glow: { value: new THREE.Color(look.glow) },
           fogc: { value: new THREE.Color(look.fog) },
           flash: { value: 0 },
+          way: { value: new THREE.Vector2(...(look.glowFrom ?? [0, -1])).normalize() },
         },
         vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; uniform vec3 fogc; uniform float flash; varying vec3 vPos;
+        fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; uniform vec3 fogc; uniform float flash; uniform vec2 way; varying vec3 vPos;
           void main(){
             vec3 d = normalize(vPos);
             float h = clamp(d.y * 1.5, 0.0, 1.0);
             vec3 c = mix(horizon, top, pow(h, 0.62));
             // The last of the light, low in the north behind the house.
-            float n = pow(clamp(-d.z * 0.5 + 0.5, 0.0, 1.0), 2.5);
+            float n = pow(clamp(dot(d.xz, way) * 0.5 + 0.5, 0.0, 1.0), 2.5);
             c = mix(c, glow, n * exp(-max(d.y, 0.0) * 6.5) * 0.9);
             c = mix(fogc, c, smoothstep(0.0, 0.1, d.y + 0.02));
             c += vec3(0.5, 0.52, 0.75) * flash * (0.35 + 0.65 * clamp(d.x * 0.6 - d.z * 0.7, 0.0, 1.0));
@@ -75,7 +77,12 @@ function Sky({ look }: { look: HauntLook }) {
   }, []);
   const starMat = useMemo(() => new THREE.PointsMaterial({ color: "#e6e9ff", size: 1.7, sizeAttenuation: true, transparent: true, opacity: look.stars, fog: false, depthWrite: false }), [look]);
   const flashLight = useRef<THREE.DirectionalLight>(null);
+  const turns = useMemo(() => look.dawn && (["top", "horizon", "glow", "fog"] as const).map((k) => ({ u: k === "fog" ? "fogc" : k, a: new THREE.Color(look[k]), b: new THREE.Color(look.dawn![k]) })), [look]);
   useFrame(({ clock }) => {
+    if (turns) {
+      for (const t of turns) mat.uniforms[t.u].value.lerpColors(t.a, t.b, dawn.k);
+      starMat.opacity = look.stars * (1 - dawn.k);
+    }
     if (!look.lightning) return;
     // Sheet lightning a long way off: a slow glow and a second, never a strobe.
     const t = clock.elapsedTime % look.lightning;
@@ -126,7 +133,7 @@ function Moon() {
 }
 
 /** Long flat clouds that slide across the moon. */
-function Clouds({ look }: { look: HauntLook }) {
+export function Clouds({ look }: { look: HauntLook }) {
   const g = useRef<THREE.Group>(null);
   const mat = useMemo(() => new THREE.SpriteMaterial({ map: mistTexture(), color: look.cloud, opacity: 0.95, transparent: true, fog: false, depthWrite: false }), [look]);
   const at = useMemo(() => {
@@ -148,7 +155,7 @@ function Clouds({ look }: { look: HauntLook }) {
 }
 
 /** Hills and black woods, all the way round. */
-function Woods() {
+export function Woods() {
   const g = useMemo(() => {
     const r = rng(4);
     const v: number[] = [];
@@ -177,7 +184,7 @@ function Woods() {
 // ------------------------------------------------------------------ the grounds
 
 /** A flat patch of the drive's gravel, just on top of the grass. */
-function Gravel({ outline }: { outline: Vec2[] }) {
+export function Gravel({ outline }: { outline: Vec2[] }) {
   const g = useMemo(() => {
     const s = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
     const g = new THREE.ShapeGeometry(s);
@@ -188,10 +195,10 @@ function Gravel({ outline }: { outline: Vec2[] }) {
   return <mesh geometry={g} material={toonMap(tiled(driveTexture(false), 0.5, 0.5), "#9d93a6")} receiveShadow />;
 }
 
-const DRIVE: Vec2[] = [
+export const DRIVE: Vec2[] = [
   [9.3, 9.6], [9.1, 0], [9.6, -9], [11.4, -16], [12.3, -19.7], [17.7, -19.7], [16.6, -15], [14.9, -9], [14.4, 0], [14.7, 9.6],
 ];
-const ROAD: Vec2[] = [
+export const ROAD: Vec2[] = [
   [9.4, 22.4], [8.9, 28], [4, 34], [-60, 40], [-60, 47], [70, 47], [70, 40], [21, 34], [15.4, 28], [14.6, 22.4],
 ];
 
@@ -234,7 +241,7 @@ export function DeadTree({ at, h = 7, seed = 1, twist = 0 }: { at: Vec3; h?: num
 }
 
 /** A gas lamp on a bent post. */
-function LampPost({ at, light = false, lean = 0 }: { at: Vec3; light?: boolean; lean?: number }) {
+export function LampPost({ at, light = false, lean = 0 }: { at: Vec3; light?: boolean; lean?: number }) {
   const iron = toon(IRON);
   return (
     <group position={at} rotation={[0, 0, lean]}>
@@ -412,7 +419,7 @@ function Mist({ look }: { look: HauntLook }) {
 }
 
 /** The gates themselves, wedged open, with the house framed under the arch. */
-function Gates() {
+export function Gates() {
   const stone = toonMap(tiled(graveyardTexture(), 0.55, 6));
   const name = useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ map: gateNameTexture("HOLLOWMERE"), color: "#ffe2a0", fog: false, transparent: true, side: THREE.DoubleSide, alphaTest: 0.35 });
@@ -502,7 +509,7 @@ const NAMES = ["Percival", "Aunt Mildred", "Rev. Snodgrass", "Tibbles", "Colonel
 const LINES = ["Told you so", "Gone out", "Mind the step", "Nine lives", "Tactical error", "Three putts", "Halves", "Over par"];
 
 /** The rest of the churchyard: stones every which way, a mausoleum with somebody in. */
-function Churchyard() {
+export function Churchyard() {
   const stones = useMemo(() => {
     const r = rng(31);
     const out: { x: number; z: number; kind: number; yaw: number; lean: number; s: number; n: number }[] = [];

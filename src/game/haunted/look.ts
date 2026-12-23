@@ -14,6 +14,10 @@ export interface HauntLook extends SkyLook {
   /** Colour and thickness of the ground mist. */
   mist: string;
   mistiness: number;
+  /** Which way the glow is (x, z). North, behind the house, if it doesn't say. */
+  glowFrom?: [number, number];
+  /** What the sky turns to as the sun comes up (see fx.ts). */
+  dawn?: { top: string; horizon: string; glow: string; fog: string };
   /** Seconds between flickers of far-off lightning (0 = none). */
   lightning: number;
 }
@@ -93,7 +97,7 @@ const LOOKS: HauntLook[] = [
 const INDOORS: HauntLook = { ...LOOKS[2], top: "#17132a", horizon: "#17132a", glow: "#17132a", fog: "#17132a", hemiSky: "#ffe0b8", hemiGround: "#6a5068", hemiIntensity: 1.5, sun: "#ffd9a0", sunIntensity: 1.7, lightning: 0 };
 
 const DARK = (c: string) => ({ top: c, horizon: c, glow: c, fog: c });
-/** Holes 4 to 9, room by room. */
+/** Holes 4 on, room by room. */
 const ROOM_LOOKS: Record<number, HauntLook> = {
   // Half past nine: torches, and cold stone.
   4: { ...INDOORS, ...DARK("#191428"), fogNear: 30, fogFar: 95, hemiSky: "#ffd9b8", hemiGround: "#5c5072", hemiIntensity: 1.35, sun: "#cddaff", sunIntensity: 1.35, sunOffset: [-13, 22, 9], hour: 9.5 },
@@ -107,6 +111,30 @@ const ROOM_LOOKS: Record<number, HauntLook> = {
   8: { ...INDOORS, ...DARK("#1d1226"), fogNear: 30, fogFar: 95, hemiSky: "#ffd6b4", hemiGround: "#5f4a68", hemiIntensity: 1.35, sun: "#ffd2a0", sunIntensity: 1.45, sunOffset: [-7, 22, 9], hour: 12 },
   // One in the morning: moonlight, through bars.
   9: { ...INDOORS, ...DARK("#141736"), fogNear: 30, fogFar: 95, hemiSky: "#c3ccff", hemiGround: "#5a4a78", hemiIntensity: 1.35, sun: "#dce4ff", sunIntensity: 1.6, sunOffset: [-11, 22, 8], hour: 1 },
+  // Two: candles going out, and a cold draught from below.
+  10: { ...INDOORS, ...DARK("#151130"), fogNear: 34, fogFar: 100, hemiSky: "#e0ccff", hemiGround: "#514676", hemiIntensity: 1.35, sun: "#d6dcff", sunIntensity: 1.5, sunOffset: [9, 24, 8], hour: 2 },
+  // Half past: torches, and that glow out of the crack.
+  11: { ...INDOORS, ...DARK("#0e1420"), fogNear: 30, fogFar: 95, hemiSky: "#ffdcb4", hemiGround: "#3f6660", hemiIntensity: 1.3, sun: "#d8ffe8", sunIntensity: 1.2, sunOffset: [-9, 22, -8], hour: 2.5 },
+  // Three: lanterns on black water.
+  12: { ...INDOORS, ...DARK("#0b1520"), fogNear: 30, fogFar: 95, hemiSky: "#c4ecff", hemiGround: "#2f5a5c", hemiIntensity: 1.3, sun: "#c8fff0", sunIntensity: 1.35, sunOffset: [-8, 22, -9], hour: 3 },
+  // Half past three: green glass and lightning.
+  13: { ...INDOORS, ...DARK("#0f1c1c"), fogNear: 30, fogFar: 95, hemiSky: "#d2ffdc", hemiGround: "#40605c", hemiIntensity: 1.35, sun: "#e6fff0", sunIntensity: 1.5, sunOffset: [8, 22, 9], hour: 3.5 },
+  // Four: moonlight through the slates.
+  14: { ...INDOORS, ...DARK("#141433"), fogNear: 30, fogFar: 95, hemiSky: "#c9d2ff", hemiGround: "#5a4c74", hemiIntensity: 1.35, sun: "#e0e8ff", sunIntensity: 1.65, sunOffset: [-10, 22, 9], hour: 4 },
+  // Half past four: candles, and coloured glass.
+  15: { ...INDOORS, ...DARK("#1a1026"), fogNear: 34, fogFar: 100, hemiSky: "#ffd8c0", hemiGround: "#5a4668", hemiIntensity: 1.35, sun: "#ffdcb4", sunIntensity: 1.5, sunOffset: [-9, 24, 9], hour: 4.5 },
+  // Five: the last of the moon, through the louvres.
+  16: { ...INDOORS, ...DARK("#141638"), fogNear: 34, fogFar: 110, hemiSky: "#c6cfff", hemiGround: "#54486e", hemiIntensity: 1.35, sun: "#e4e6ff", sunIntensity: 1.6, sunOffset: [9, 24, 10], hour: 5 },
+  // Half past five: brass by lamplight, behind the dial.
+  17: { ...INDOORS, ...DARK("#1c1420"), fogNear: 34, fogFar: 110, hemiSky: "#ffe2b4", hemiGround: "#6a4c50", hemiIntensity: 1.4, sun: "#ffe0ac", sunIntensity: 1.6, sunOffset: [9, 24, 10], hour: 5.5 },
+  // Six: the sun comes up.
+  18: {
+    ...LOOKS[0],
+    top: "#322a6e", horizon: "#b06a9c", glow: "#ffb070", fog: "#a8749c", fogNear: 45, fogFar: 200,
+    hemiSky: "#ffd6e0", hemiGround: "#6a5478", hemiIntensity: 1.3, sun: "#ffd2a0", sunIntensity: 1.9, sunOffset: [19, 17, 8],
+    cloud: "#c87a96", stars: 0.3, hour: 6, mist: "#e8b8c8", mistiness: 0.4, lightning: 0, glowFrom: [1, -0.15],
+    dawn: { top: "#6a8ad0", horizon: "#ffc890", glow: "#ffe6a0", fog: "#ffc49a" },
+  },
 };
 
 export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? (hole.throughRoom && ROOM_LOOKS[hole.number]) || INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

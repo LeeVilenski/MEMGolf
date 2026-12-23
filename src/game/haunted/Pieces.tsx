@@ -23,6 +23,9 @@ import { Bone, Skeleton } from "./Skeleton";
 import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
 import { Blocks, Bookcase, Bookdoor, Goldbook, JackBox, NightProp, Passage, Portrait, Train } from "./NightPieces";
+import { Coffin, CrashPiano, Ferry, Lids, Newel } from "./BelowPieces";
+import { Bell, Catcher, Gargoyle, Gear, Pendulum, Puffer } from "./HighPieces";
+import { Acid, Arc, Keys, Machine, Mirror, Moonbeam, Pipes } from "./HiddenPieces";
 import { Armour, Axe, Butler, Dance, Glider, Hound, RoomProp, Trapdoor } from "./RoomPieces";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -787,13 +790,13 @@ function Step({ piece, i }: { piece: StairsPiece; i: number }) {
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={at} quaternion={[q0.x, q0.y, q0.z, q0.w]} friction={0.8} restitution={0.05}>
       <CuboidCollider args={[piece.width / 2, h / 2, f.tread / 2]} position={[0, -h / 2, 0]} collisionGroups={SURFACE_GROUPS} />
       <Static>
-        <mesh position={[0, -h / 2, 0]} material={toonMap(ebonyTexture())} castShadow receiveShadow>
+        <mesh position={[0, -h / 2, 0]} material={toonMap(ebonyTexture())} receiveShadow>
           <boxGeometry args={[piece.width, h, f.tread]} />
         </mesh>
         <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(tiled(hallTexture(), 2, 0.45))} receiveShadow>
           <planeGeometry args={[piece.width * 0.72, f.tread]} />
         </mesh>
-        <mesh position={[0, -h / 2, f.tread / 2 + 0.006]} material={toonMap(tiled(hallTexture(), 2, 0.25))} receiveShadow>
+        <mesh position={[0, -h / 2, f.tread / 2 + 0.006]} material={toonMap(tiled(hallTexture(), 2, 0.45))} receiveShadow>
           <planeGeometry args={[piece.width * 0.72, h]} />
         </mesh>
       </Static>
@@ -852,6 +855,42 @@ export function HauntedPieceView({ piece }: { piece: HauntedPiece }) {
       return <JackBox piece={piece} />;
     case "train":
       return <Train piece={piece} />;
+    case "newel":
+      return <Newel piece={piece} />;
+    case "crashpiano":
+      return <CrashPiano piece={piece} />;
+    case "lids":
+      return <Lids piece={piece} />;
+    case "coffin":
+      return <Coffin piece={piece} />;
+    case "ferry":
+      return <Ferry piece={piece} />;
+    case "bell":
+      return <Bell piece={piece} />;
+    case "gear":
+      return <Gear piece={piece} />;
+    case "pendulum":
+      return <Pendulum piece={piece} />;
+    case "catcher":
+      return <Catcher piece={piece} />;
+    case "gargoyle":
+      return <Gargoyle piece={piece} />;
+    case "puffer":
+      return <Puffer piece={piece} />;
+    case "machine":
+      return <Machine piece={piece} />;
+    case "acid":
+      return <Acid piece={piece} />;
+    case "arc":
+      return <Arc piece={piece} />;
+    case "mirror":
+      return <Mirror piece={piece} />;
+    case "moonbeam":
+      return <Moonbeam piece={piece} />;
+    case "pipes":
+      return <Pipes piece={piece} />;
+    case "keys":
+      return <Keys piece={piece} />;
     case "hauntprop":
       return <HauntProp piece={piece} />;
   }

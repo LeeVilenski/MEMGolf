@@ -27,7 +27,7 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
-import { driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
+import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -421,6 +421,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "flags") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagsTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "slates") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slateTexture(), 0.5, 0.5), 0.5), color: new THREE.Color("#e6cfe2").multiplyScalar(1.9), gradientMap });
+    else if (surface === "lab") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(labTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "attic") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(atticTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "aisle") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(aisleTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "tombs") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(tombsTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "cloth") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(clothTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "study") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(true), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "playroom") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(playroomTexture(), 0.25, 0.25), 0.25), gradientMap });
@@ -436,7 +441,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat.polygonOffsetUnits = -4;
     }
     // Furniture has wooden edges, not a sandstone plinth.
-    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : PALETTE.woodDark, gradientMap }) : side;
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
     return [topMat, behindWalls(edge)];
   }, [piece.color, side, surface, cx, cz, piece.thickness]);
 
@@ -578,7 +583,7 @@ export function Path({ piece }: { piece: PathPiece }) {
       if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
       vv.push(L[i].x, L[i].y + lift, L[i].z, R[i].x, R[i].y + lift, R[i].z);
       if (piece.style === "felt") uv.push(L[i].x, -L[i].z, R[i].x, -R[i].z);
-      else if (piece.style === "brass") uv.push(0, run, 1, run);
+      else if (piece.style === "brass" || piece.style === "banister") uv.push(0, run, 1, run);
       else uv.push(-half[i], run, half[i], run);
     }
     vis.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3));
@@ -630,11 +635,11 @@ export function Path({ piece }: { piece: PathPiece }) {
     skirt.setIndex(ki);
     skirt.computeVertexNormals();
     const legs: THREE.Vector3[] = [];
-    const step = Math.max(1, Math.round(1.8 / 0.12));
+    const step = Math.max(1, Math.round((piece.style === "banister" ? 0.62 : 1.8) / 0.12));
     if (!rock && piece.style !== "brass" && piece.style !== "steel") for (let i = step; i < n - step / 2; i += step) legs.push(pts[i]);
     // A brass fender's rolled edges: a polished tube along each side of the top.
     const rails =
-      piece.style === "brass" && n > 1
+      (piece.style === "brass" || piece.style === "banister") && n > 1
         ? [L, R].map((edge) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge.map((p) => p.clone().setY(p.y + 0.035))), Math.max(8, n * 2), 0.045, 6, false))
         : [];
     return {
@@ -660,7 +665,7 @@ export function Path({ piece }: { piece: PathPiece }) {
       ? surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt))
       : piece.style === "rock"
         ? surfaceMaterial("ledge", ledgeTexture)
-        : piece.style === "brass"
+        : piece.style === "brass" || piece.style === "banister"
           ? surfaceMaterial("pub:fender-top", fenderTopTexture)
           : surfaceMaterial("plank", plankTexture);
   const fretMat = useMemo(() => {
@@ -706,6 +711,12 @@ export function Path({ piece }: { piece: PathPiece }) {
         {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
       </RigidBody>
       {legs.map((p, i) => {
+        if (piece.style === "banister")
+          return (
+            <mesh key={i} position={[p.x, p.y - 0.62, p.z]} material={toon("#4a3658")} castShadow>
+              <cylinderGeometry args={[0.07, 0.11, 0.95, 7]} />
+            </mesh>
+          );
         const h = p.y - 0.16 - DESERT_Y;
         return (
           <mesh key={i} position={[p.x, DESERT_Y + h / 2, p.z]} material={toon(PALETTE.woodDark)} castShadow>

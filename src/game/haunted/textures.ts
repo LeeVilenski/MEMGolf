@@ -309,6 +309,256 @@ export function flagsTexture() {
   });
 }
 
+/** Coloured glass in a lancet window: a saint (0), a skeleton (1), a moon and bats (2) or a rose (3). */
+export function stainedTexture(kind: 0 | 1 | 2 | 3) {
+  const round = kind === 3;
+  return canvasTexture(`haunt:stained:${kind}`, 256, round ? 256 : 512, (ctx) => {
+    const r = rng(41 + kind * 7);
+    const H = round ? 256 : 512;
+    const cs = [["#c8455e", "#e8a24a", "#4a78c8", "#5a4aa8"], ["#3f9a80", "#4a78c8", "#7a4ab0", "#d9a441"], ["#3a4fa8", "#5a3f9a", "#2f7a9a", "#8a4ab0"], ["#d04a6a", "#e8a24a", "#4a78c8", "#7a4ab0"]][kind];
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#1b1426";
+    ctx.lineWidth = 6;
+    if (round) {
+      ctx.fillStyle = "#1b1426";
+      ctx.fillRect(0, 0, 256, 256);
+      for (const [n, a, b] of [[16, 74, 122], [8, 30, 74]])
+        for (let i = 0; i < n; i++) {
+          const [p, q] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+          ctx.fillStyle = cs[(i + (n === 8 ? 1 : 0)) % 4];
+          ctx.beginPath();
+          ctx.arc(128, 128, b, p, q);
+          ctx.arc(128, 128, a, q, p, true);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      ctx.fillStyle = "#ffe2a0";
+      ctx.beginPath();
+      ctx.arc(128, 128, 30, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = cs[Math.floor(r() * 4)];
+        ctx.beginPath();
+        ctx.moveTo(i * 64, j * 64 + (i % 2) * 20);
+        ctx.lineTo(i * 64 + 64, j * 64 + ((i + 1) % 2) * 20);
+        ctx.lineTo(i * 64 + 64, j * 64 + 64 + ((i + 1) % 2) * 20);
+        ctx.lineTo(i * 64, j * 64 + 64 + (i % 2) * 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    const shape = (c: string, pts: [number, number][]) => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    const disc = (c: string, x: number, y: number, k: number) => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(x, y, k, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+    };
+    if (kind === 2) {
+      disc("#fff0b8", 128, 180, 62);
+      for (const [x, y] of [[70, 290], [180, 330], [110, 400]]) shape("#1f1830", [[x - 44, y - 10], [x - 20, y - 22], [x, y - 6], [x + 20, y - 22], [x + 44, y - 10], [x + 22, y + 4], [x, y + 16], [x - 22, y + 4]]);
+      return;
+    }
+    disc("#ffe08a", 128, 160, 58);
+    shape(kind ? "#4a4068" : "#e9d8b0", [[88, 220], [168, 220], [200, 470], [56, 470]]);
+    disc(kind ? "#f3ecd8" : "#f0c8a8", 128, 164, 38);
+    if (kind) {
+      disc("#1b1426", 114, 160, 7);
+      disc("#1b1426", 142, 160, 7);
+    }
+    shape("#d9a441", [[168, 150], [178, 150], [190, 470], [178, 470]]);
+    if (kind) shape("#cdd6e6", [[172, 150], [110, 96], [90, 128], [176, 176]]);
+  });
+}
+
+/** What somebody worked out on the laboratory's blackboard. */
+export function sumsTexture() {
+  return canvasTexture("haunt:sums", 256, 160, (ctx) => {
+    ctx.fillStyle = "#24403c";
+    ctx.fillRect(0, 0, 256, 160);
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(20, 20, 120, 60);
+    ctx.strokeStyle = ctx.fillStyle = "#e6f2ea";
+    ctx.lineWidth = 2.5;
+    ctx.font = "italic 20px Georgia, serif";
+    ctx.fillText("E = m⚡²", 14, 34);
+    ctx.fillText("ball + zap = ?", 14, 62);
+    // The table, the cloud over it, and a dotted line right over to a flag.
+    ctx.strokeRect(24, 116, 46, 8);
+    ctx.beginPath();
+    ctx.moveTo(30, 124);
+    ctx.lineTo(30, 144);
+    ctx.moveTo(64, 124);
+    ctx.lineTo(64, 144);
+    ctx.moveTo(52, 80);
+    ctx.lineTo(42, 96);
+    ctx.lineTo(52, 96);
+    ctx.lineTo(44, 112);
+    ctx.stroke();
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(54, 110);
+    ctx.quadraticCurveTo(130, 40, 206, 138);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(210, 144);
+    ctx.lineTo(210, 100);
+    ctx.lineTo(230, 108);
+    ctx.lineTo(210, 116);
+    ctx.stroke();
+  });
+}
+
+/** The laboratory's floor: old white tiles, some cracked, and some with something spilt on them. */
+export function labTexture() {
+  return canvasTexture("haunt:lab", 512, 512, (ctx) => {
+    const r = rng(131);
+    ctx.fillStyle = "#3d5552";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 8; j++) {
+        const v = Math.floor(r() * 14);
+        const [a, b, c] = (i + j) % 2 ? [92, 122, 118] : [156, 180, 170];
+        ctx.fillStyle = `rgb(${a + v},${b + v},${c + v})`;
+        ctx.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.fillRect(i * 64 + 4, j * 64 + 4, 56, 4);
+        if (r() < 0.14) {
+          ctx.strokeStyle = "rgba(30,50,50,0.6)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(i * 64 + r() * 60, j * 64);
+          ctx.lineTo(i * 64 + 20 + r() * 24, j * 64 + 32);
+          ctx.lineTo(i * 64 + r() * 60, j * 64 + 63);
+          ctx.stroke();
+        }
+      }
+    for (let k = 0; k < 7; k++) {
+      ctx.fillStyle = k % 3 ? "rgba(116,220,110,0.35)" : "rgba(150,90,190,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(r() * 512, r() * 512, 14 + r() * 26, 10 + r() * 16, r() * 3, 0, 7);
+      ctx.fill();
+    }
+  });
+}
+
+/** The attic's boards: wide, grey and dusty, with a trail through the dust where somebody walks. */
+export function atticTexture() {
+  return canvasTexture("haunt:attic", 512, 512, (ctx) => {
+    const r = rng(57);
+    ctx.fillStyle = "#3b3048";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 8; i++) {
+      let y = -r() * 160;
+      while (y < 512) {
+        const l = 150 + r() * 170;
+        const v = Math.floor(r() * 22);
+        ctx.fillStyle = `rgb(${112 + v},${94 + v},${116 + v})`;
+        ctx.fillRect(i * 64 + 1.5, y + 1.5, 61, l - 3);
+        ctx.strokeStyle = "rgba(60,44,70,0.35)";
+        ctx.lineWidth = 1.5;
+        for (let g = 0; g < 4; g++) {
+          const x = i * 64 + 8 + r() * 48;
+          ctx.beginPath();
+          ctx.moveTo(x, y + 6);
+          ctx.bezierCurveTo(x + 6 * r(), y + l * 0.3, x - 6 * r(), y + l * 0.6, x + 3, y + l - 6);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#2b2236";
+        for (const [dx, dy] of [[10, 9], [54, 9], [10, l - 9], [54, l - 9]]) ctx.fillRect(i * 64 + dx - 2, y + dy - 2, 4, 4);
+        y += l;
+      }
+    }
+    for (let k = 0; k < 40; k++) {
+      ctx.fillStyle = "rgba(210,200,230,0.07)";
+      ctx.beginPath();
+      ctx.ellipse(r() * 512, r() * 512, 20 + r() * 50, 10 + r() * 30, r() * 3, 0, 7);
+      ctx.fill();
+    }
+  });
+}
+
+/** The chapel's runner: deep plum with a gold border and a line of crosses up the middle. */
+export function aisleTexture() {
+  return canvasTexture("haunt:aisle", 512, 512, (ctx) => {
+    const r = rng(23);
+    ctx.fillStyle = "#6a2450";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = "#7a2c5c";
+    for (let j = 0; j < 8; j += 2) ctx.fillRect(0, j * 64, 512, 64);
+    // (A 4 ft picture on a 4.6 ft runner: its middle is the runner's.)
+    ctx.fillStyle = "#4c1838";
+    ctx.fillRect(0, 0, 26, 512);
+    ctx.fillRect(486, 0, 26, 512);
+    ctx.fillStyle = "#d9a441";
+    for (const x of [26, 478]) ctx.fillRect(x, 0, 8, 512);
+    for (const y of [64, 192, 320, 448]) {
+      ctx.fillStyle = "#d9a441";
+      ctx.fillRect(248, y - 34, 16, 68);
+      ctx.fillRect(230, y - 18, 52, 14);
+    }
+    for (let k = 0; k < 200; k++) {
+      ctx.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.07)" : "rgba(255,220,240,0.05)";
+      ctx.fillRect(r() * 512, r() * 512, 2 + r() * 6, 2 + r() * 3);
+    }
+  });
+}
+
+/** The crypt's floor: big worn slabs, some of them somebody's lid, and green creeping up between. */
+export function tombsTexture() {
+  return canvasTexture("haunt:tombs", 512, 512, (ctx) => {
+    const r = rng(41);
+    ctx.fillStyle = "#26303a";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const v = Math.floor(r() * 12);
+        const [a, b, c] = (i + j) % 2 ? [88, 98, 108] : [112, 120, 128];
+        const x = i * 128;
+        const y = j * 128;
+        ctx.fillStyle = `rgb(${a + v},${b + v},${c + v})`;
+        ctx.beginPath();
+        ctx.roundRect(x + 3, y + 3, 122, 122, 9);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fillRect(x + 9, y + 6, 110, 5);
+        for (let k = 0; k < 14; k++) {
+          ctx.fillStyle = r() < 0.5 ? "rgba(30,40,50,0.18)" : "rgba(200,220,220,0.12)";
+          ctx.fillRect(x + 10 + r() * 100, y + 10 + r() * 100, 3 + r() * 9, 2 + r() * 4);
+        }
+        if ((i * 3 + j) % 5 === 1) {
+          // A name, walked off long ago, and a cross.
+          ctx.fillStyle = "rgba(38,46,58,0.5)";
+          ctx.fillRect(x + 58, y + 20, 12, 46);
+          ctx.fillRect(x + 44, y + 32, 40, 11);
+          for (const [k, w] of [[78, 70], [91, 50], [104, 60]]) ctx.fillRect(x + 64 - w / 2, y + k, w, 5);
+        }
+      }
+    for (let k = 0; k < 90; k++) {
+      ctx.fillStyle = ["rgba(74,130,96,0.4)", "rgba(96,150,100,0.28)"][k % 2];
+      const line = Math.floor(r() * 4) * 128 + (r() - 0.5) * 12;
+      const along = r() * 512;
+      ctx.beginPath();
+      ctx.ellipse(k % 2 ? line : along, k % 2 ? along : line, 4 + r() * 10, 3 + r() * 5, 0, 0, 7);
+      ctx.fill();
+    }
+  });
+}
+
 /** The tablecloth: ivory damask, in a chequer so you can judge a putt on it, with a few old stains. */
 export function clothTexture() {
   return canvasTexture("haunt:cloth", 256, 256, (ctx) => {

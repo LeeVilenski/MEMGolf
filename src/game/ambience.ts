@@ -9,11 +9,11 @@ import type { HoleDef } from "./holes/types";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
-  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
+  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -158,6 +158,14 @@ const TRIM: Record<Scene, number> = {
   manor: 1.3,
   ballroom: 1.1,
   nursery: 1.1,
+  crypt: 1.3,
+  river: 1,
+  lab: 1.1,
+  attic: 1.2,
+  chapel: 1.2,
+  belfry: 1.1,
+  clock: 1.1,
+  daybreak: 1,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -457,6 +465,58 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       bed(brown(ctx), 0.07, "lowpass", 240, { sway: 0.5, period: 12 });
       creak([9, 22]);
       musicBox(0.03);
+      break;
+    case "crypt":
+      moan(0.7, 220);
+      bed(brown(ctx), 0.16, "lowpass", 200, { sway: 0.6, period: 14 });
+      drips([2, 6]);
+      creak([5, 14]);
+      break;
+    case "river":
+      // The fall at the far end, and the river going by.
+      bed(brown(ctx), 0.5, "bandpass", 420, { q: 0.5, sway: 0.2, period: 7 });
+      bed(white(ctx), 0.05, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
+      moan(0.4, 260);
+      drips([3, 8]);
+      break;
+    case "lab":
+      // Mains hum, something on the boil, and drips.
+      bed(brown(ctx), 0.4, "bandpass", 100, { q: 12, sway: 0.3, period: 5 });
+      bed(brown(ctx), 0.2, "bandpass", 520, { q: 3, sway: 0.7, period: 3, sweep: 180 });
+      drips([1.5, 5]);
+      break;
+    case "attic":
+      wind(0.16, 420);
+      moan(0.6, 340);
+      creak([3, 9]);
+      break;
+    case "belfry":
+      wind(0.24, 460);
+      moan(0.6, 380);
+      creak([2, 6]);
+      break;
+    case "clock":
+      clock(0.05);
+      bed(brown(ctx), 0.16, "bandpass", 240, { q: 2, sway: 0.4, period: 4 });
+      creak([4, 10]);
+      break;
+    case "daybreak":
+      wind(0.14, 420);
+      // The first birds.
+      often([1.2, 4], (t) => {
+        const f = rnd(2100, 3200);
+        const pan = side();
+        [0, 0.12, 0.22].forEach((d, i) => note(t + d, "sine", f * (1 + i * 0.07), f * (1.16 - i * 0.05), 0.09, 0.014, pan, 0.01));
+      });
+      break;
+    case "chapel":
+      moan(0.5, 260);
+      bed(brown(ctx), 0.1, "lowpass", 220, { sway: 0.5, period: 12 });
+      creak([10, 24]);
+      // The organist, trying something over to himself.
+      often([9, 15], (t) => {
+        [[0, 146.8], [0.9, 174.6], [1.8, 164.8], [2.7, 138.6], [3.6, 146.8]].forEach(([d, f]) => [1, 2, 3].forEach((h) => note(t + d, "sine", f * h, f * h, 1.1, 0.016 / h, 0.2, 0.06)));
+      });
       break;
     case "ballroom":
       moan(0.4, 300);

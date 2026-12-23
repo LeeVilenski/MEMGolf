@@ -188,7 +188,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
   const ground = hasGround(hole);
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted";
-  const indoors = hole.setting === "manor";
+  const indoors = hole.setting === "manor" && !hole.outdoors;
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
   const extra = useMemo(() => {
