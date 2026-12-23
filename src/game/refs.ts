@@ -47,7 +47,7 @@ export interface KinematicTrack {
   /** The obstacle's own clock right now. */
   now: () => number;
   /** Where it will be at its own time `t` (translation and/or rotation). */
-  pose: (t: number) => { p?: { x: number; y: number; z: number }; q?: { x: number; y: number; z: number; w: number } };
+  pose: (t: number) => { p?: { x: number; y: number; z: number }; q?: { x: number; y: number; z: number; w: number }; /** False while a ball goes through it. */ solid?: boolean };
 }
 
 /**

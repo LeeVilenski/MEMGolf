@@ -1,4 +1,4 @@
-// The Hollowmere estate, as if it were really there. Every hole outside the
+// The estate of Bogey Manor, as if it were really there. Every hole outside the
 // house is laid out in the same coordinates (north is -z), so what you see
 // beyond one hole is the next one, where you'll walk to it: in at the gates,
 // up the drive, through the graveyard, up the porch steps and in at the door.

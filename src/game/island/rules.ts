@@ -142,7 +142,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     const view: Leg["view"] = { from: [mid + 1, 7.5, wave.wet[3] + 9.5], look: [mid + 2.5, 0, wave.wet[1] - 0.5] };
     return {
       legs: [
-        { dur: SURF.lift, to: bob(0), toast: "🏄 Surf's up!", sound: "splash" },
+        { dur: SURF.lift, to: bob(0), toast: "Surf's up!", sound: "splash" },
         { dur: SURF.ride, view, to: bob(1), path: bob, sound: "whoosh" },
         { dur: SURF.drop, view, to: cup, sound: "soft" },
       ],
@@ -160,7 +160,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
       return [x, y + Math.sin(u * 20) * 0.06 * (1 - u), z];
     };
     return {
-      legs: [{ dur: e === "dragged" ? 2.6 : 1.9, to: back, path: bob, toast: e === "dragged" ? "🌊 Swept back down the beach!" : "🌊 The tide brings it back", sound: "splash" }],
+      legs: [{ dur: e === "dragged" ? 2.6 : 1.9, to: back, path: bob, toast: e === "dragged" ? "Swept back down the beach!" : "The tide brings it back", sound: "splash" }],
       end: [0, -0.2],
     };
   }
@@ -171,10 +171,10 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     const mouth: Vec3 = pipe?.kind === "isleprop" ? [pipe.at[0], 0.75, pipe.at[2]] : [cup[0], 0.6, cup[2] - 1];
     return {
       legs: [
-        { dur: PIPE.in, to: down, toast: "🐚 That's the one!", sound: "wood" },
+        { dur: PIPE.in, to: down, toast: "That's the one!", sound: "wood" },
         { dur: PIPE.under, view, to: [mouth[0], -0.6, mouth[2]], sound: "whoosh" },
         { dur: 0.2, view, to: mouth },
-        { dur: PIPE.out, view, to: cup, arc: 0.9, toast: "🦀 Click click click!", sound: "boing" },
+        { dur: PIPE.out, view, to: cup, arc: 0.9, toast: "Click click click!", sound: "boing" },
       ],
       end: "cup",
     };
@@ -188,7 +188,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     };
     return {
       legs: [
-        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "🦀 No peeking! Wait till we've stopped" : "🦀 Not under that one!", sound: "wood" },
+        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "No peeking! Wait till we've stopped" : "Not under that one!", sound: "wood" },
         { dur: CLAW.run, to: held(1), path: held, sound: "soft" },
         { dur: CLAW.bow, to: tee, sound: "soft" },
       ],
@@ -203,18 +203,18 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
       return {
         legs: [
           { dur: 0.15, to: lean, sound: "wood", shake: 0.1 },
-          { dur: 1.3, to: p.bay, arc: 2.4, toast: "🏄 Too hard: over the top!", sound: "whoosh" },
+          { dur: 1.3, to: p.bay, arc: 2.4, toast: "Too hard: over the top!", sound: "whoosh" },
         ],
         end: "lost",
-        lost: "🌊 Into the bay!",
+        lost: "Into the bay!",
       };
     return {
       legs: [
-        { dur: BOARD.bend, to: lean, toast: "🏄 Cowabunga!", sound: "wood", shake: 0.08 },
+        { dur: BOARD.bend, to: lean, toast: "Cowabunga!", sound: "wood", shake: 0.08 },
         { dur: BOARD.flight, to: cup, arc: 1.7, sound: "boing" },
       ],
       end: "cup",
     };
   }
-  return { legs: [{ dur: 0.9, to: [here[0], -0.9, here[2]], toast: "💦 Splosh!", sound: "splash" }], end: "lost", lost: "💦 Sunk!" };
+  return { legs: [{ dur: 0.9, to: [here[0], -0.9, here[2]], toast: "Splosh!", sound: "splash" }], end: "lost", lost: "Sunk!" };
 }

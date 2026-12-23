@@ -183,6 +183,7 @@ export function simulate(
     const placeKin = (t: number, teleport: boolean) => {
       for (const { k, body } of kb) {
         const pose = k.track.pose(k.t0 + lead + t);
+        if (pose.solid !== undefined) for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(pose.solid);
         if (pose.p) {
           if (teleport) body.setTranslation(pose.p, false);
           else body.setNextKinematicTranslation(pose.p);
@@ -517,6 +518,16 @@ export class ShotPlanner {
       this.robust.push(entry);
       for (let i = 0; i < 12; i++) this.robustQueue.push({ of: entry, shot: this.jitter(r) });
     }
+  }
+
+  /**
+   * On a hole with a ride-on cart: nothing gets us much closer from here, so
+   * it's better to wait for the cart to come round than to nudge the ball along.
+   */
+  get worthWaiting() {
+    if (!this.hole.pieces.some((p) => p.kind === "ridecart")) return false;
+    const best = this.best();
+    return !best || best.cost > strokesLeft(this.startCost) - 0.5;
   }
 
   /** The best putt found so far, struck perfectly (for the shot audit). */

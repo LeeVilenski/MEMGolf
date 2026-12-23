@@ -442,6 +442,53 @@ const TEETH = { y: -0.18, z: 0.42 };
 /** Where his neck comes out of his shoulders. */
 const NECK = { y: 0.94, z: 0.44 };
 
+/** One tapering length of a leg. */
+function Limb({ a, b, r, mat }: { a: Vec3; b: Vec3; r: [number, number]; mat: THREE.Material }) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const l = d.length();
+  return (
+    <group position={a} quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize())}>
+      <mesh position={[0, -l / 2, 0]} material={mat} castShadow>
+        <cylinderGeometry args={[r[0], r[1], l, 10]} />
+      </mesh>
+      <mesh position={[0, -l, 0]} material={mat}>
+        <sphereGeometry args={[r[1] * 1.12, 10, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
+let trunk: THREE.BufferGeometry | null = null;
+/** His body, rump to chest in one skin: a deep chest, tucked up at the waist, with something behind it. */
+function houndBody() {
+  if (trunk) return trunk;
+  // Along his back: z, the height of the middle, half his width, half his depth.
+  const along: [number, number, number, number][] = [[-0.82, 0.94, 0.01, 0.01], [-0.77, 0.94, 0.15, 0.17], [-0.62, 0.93, 0.24, 0.26], [-0.42, 0.95, 0.245, 0.245], [-0.2, 0.96, 0.225, 0.215], [0, 0.92, 0.255, 0.265], [0.2, 0.87, 0.295, 0.33], [0.38, 0.87, 0.3, 0.34], [0.54, 0.92, 0.24, 0.27], [0.66, 0.98, 0.12, 0.14], [0.7, 1, 0.01, 0.01]];
+  const mid = new THREE.CatmullRomCurve3(along.map(([z, y]) => new THREE.Vector3(0, y, z)));
+  const fat = new THREE.CatmullRomCurve3(along.map(([, , w, h]) => new THREE.Vector3(w, h, 0)));
+  const [N, M] = [40, 18];
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= N; i++) {
+    const p = mid.getPoint(i / N);
+    const f = fat.getPoint(i / N);
+    for (let j = 0; j <= M; j++) {
+      const a = (j / M) * Math.PI * 2;
+      pos.push(Math.cos(a) * Math.max(0.005, f.x), p.y + Math.sin(a) * Math.max(0.005, f.y), p.z);
+      if (i < N && j < M) {
+        const k = i * (M + 1) + j;
+        idx.push(k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1);
+      }
+    }
+  }
+  trunk = new THREE.BufferGeometry();
+  trunk.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  trunk.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  trunk.setIndex(idx);
+  trunk.computeVertexNormals();
+  return trunk;
+}
+
 export function Hound({ piece }: { piece: HoundPiece }) {
   const showcase = useContext(ShowcaseContext);
   const me = useRef<THREE.Group>(null);
@@ -551,28 +598,40 @@ export function Hound({ piece }: { piece: HoundPiece }) {
       </group>
       <group ref={me} position={piece.at} userData={{ noCam: true, noFade: true }}>
         <Static>
-          <mesh position={[0, 0.88, -0.05]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>
-            <capsuleGeometry args={[0.25, 0.85, 5, 12]} />
+          <mesh geometry={houndBody()} material={fur} castShadow />
+          {/* A paler chest, then shoulders and haunches. */}
+          <mesh position={[0, 0.8, 0.5]} rotation={[-0.35, 0, 0]} scale={[0.75, 1.15, 0.5]} material={pale}>
+            <sphereGeometry args={[0.24, 12, 10]} />
           </mesh>
-          <mesh position={[0, 0.86, 0.36]} scale={[1, 1.15, 1]} material={fur} castShadow>
-            <sphereGeometry args={[0.31, 12, 10]} />
-          </mesh>
-          {/* His ribs show. He'd like you to know that. */}
-          {[-0.28, -0.12, 0.04].map((z) => (
-            <mesh key={z} position={[0, 0.88, z - 0.1]} material={pale}>
-              <torusGeometry args={[0.252, 0.018, 5, 18]} />
-            </mesh>
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <mesh position={[s * 0.2, 0.78, 0.34]} rotation={[0.25, 0, s * 0.08]} scale={[0.55, 1.25, 0.8]} material={fur} castShadow>
+                <sphereGeometry args={[0.22, 12, 10]} />
+              </mesh>
+              <mesh position={[s * 0.19, 0.76, -0.5]} rotation={[-0.35, 0, s * 0.1]} scale={[0.55, 1.2, 0.95]} material={fur} castShadow>
+                <sphereGeometry args={[0.25, 12, 10]} />
+              </mesh>
+            </group>
           ))}
+          {/* His hackles, right down his back. */}
+          {Array.from({ length: 9 }, (_, i) => {
+            const u = i / 8;
+            return (
+              <mesh key={i} position={[(i % 2 ? 1 : -1) * 0.025, 1.21 - Math.sin(u * Math.PI) * 0.03 - (u < 0.3 ? 0.03 : 0), -0.6 + u * 0.98]} rotation={[-1, 0, 0]} scale={[0.7, 1, 1]} material={pale} castShadow>
+                <coneGeometry args={[0.075, 0.24 + u * 0.08, 5]} />
+              </mesh>
+            );
+          })}
         </Static>
         <group ref={neck} position={[0, NECK.y, NECK.z]} rotation={[0.7, 0, 0]}>
           <Static>
             <mesh position={[0, 0.25, 0]} material={fur} castShadow>
-              <cylinderGeometry args={[0.16, 0.22, 0.56, 10]} />
+              <cylinderGeometry args={[0.185, 0.285, 0.6, 12]} />
             </mesh>
             <mesh position={[0, 0.26, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#a3243c")}>
-              <torusGeometry args={[0.19, 0.035, 6, 16]} />
+              <torusGeometry args={[0.235, 0.038, 6, 18]} />
             </mesh>
-            <mesh position={[0, 0.22, 0.23]} material={toon(BRASS)}>
+            <mesh position={[0, 0.2, 0.28]} material={toon(BRASS)}>
               <sphereGeometry args={[0.05, 8, 6]} />
             </mesh>
           </Static>
@@ -580,10 +639,21 @@ export function Hound({ piece }: { piece: HoundPiece }) {
         <group ref={head} position={[0, 1.32, 0.76]}>
           <Static>
             <mesh material={fur} castShadow scale={[0.95, 0.9, 1.05]}>
-              <sphereGeometry args={[0.24, 12, 10]} />
+              <sphereGeometry args={[0.25, 14, 12]} />
             </mesh>
-            <mesh position={[0, -0.045, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={pale} castShadow>
-              <capsuleGeometry args={[0.1, 0.22, 4, 10]} />
+            {/* A heavy brow, and jowls. */}
+            {[-1, 1].map((s) => (
+              <group key={s}>
+                <mesh position={[s * 0.1, 0.125, 0.17]} rotation={[0.5, 0, s * -0.3]} scale={[1.2, 0.55, 0.9]} material={fur}>
+                  <sphereGeometry args={[0.085, 10, 8]} />
+                </mesh>
+                <mesh position={[s * 0.075, -0.09, 0.27]} scale={[0.6, 0.9, 1.2]} material={pale}>
+                  <sphereGeometry args={[0.105, 10, 8]} />
+                </mesh>
+              </group>
+            ))}
+            <mesh position={[0, -0.035, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={pale} castShadow>
+              <capsuleGeometry args={[0.115, 0.22, 4, 12]} />
             </mesh>
             {[-1, 1].map((s) => (
               <mesh key={s} position={[s * 0.066, -0.145, 0.385]} rotation={[Math.PI, 0, 0]} material={toon("#f6f1df")}>
@@ -621,18 +691,23 @@ export function Hound({ piece }: { piece: HoundPiece }) {
         </group>
         <group ref={tail} position={[0, 1, -0.68]}>
           <mesh position={[0, 0.02, -0.28]} rotation={[-Math.PI / 2, 0, 0]} material={fur}>
-            <coneGeometry args={[0.06, 0.6, 7]} />
+            <coneGeometry args={[0.085, 0.72, 8]} />
           </mesh>
         </group>
         {[[-0.17, 0.4], [0.17, 0.4], [-0.17, -0.5], [0.17, -0.5]].map(([x, z], i) => (
           <group key={i} ref={(g) => void (legs.current[i] = g)} position={[x, 0.76, z]}>
             <Static>
-              <mesh position={[0, -0.34, 0]} material={fur} castShadow>
-                <cylinderGeometry args={[0.085, 0.05, 0.72, 7]} />
+              {/* Straight in front; bent at the hock behind. */}
+              <Limb a={[0, 0, 0]} b={i < 2 ? [0, -0.36, 0.02] : [0, -0.36, -0.1]} r={[0.115, 0.07]} mat={fur} />
+              <Limb a={i < 2 ? [0, -0.36, 0.02] : [0, -0.36, -0.1]} b={[0, -0.7, 0]} r={[0.07, 0.055]} mat={fur} />
+              <mesh position={[0, -0.7, 0.06]} scale={[1.05, 0.62, 1.45]} material={pale} castShadow>
+                <sphereGeometry args={[0.092, 10, 8]} />
               </mesh>
-              <mesh position={[0, -0.71, 0.05]} scale={[1, 0.6, 1.4]} material={pale}>
-                <sphereGeometry args={[0.075, 8, 6]} />
-              </mesh>
+              {[-0.04, 0.04].map((q) => (
+                <mesh key={q} position={[q, -0.72, 0.17]} rotation={[Math.PI / 2, 0, 0]} material={toon("#15101c")}>
+                  <coneGeometry args={[0.018, 0.06, 5]} />
+                </mesh>
+              ))}
             </Static>
           </group>
         ))}
@@ -849,8 +924,9 @@ export function Dance({ piece }: { piece: DancePiece }) {
   const showcase = useContext(ShowcaseContext);
   const couples = useRef<(THREE.Group | null)[]>([]);
   const arms = useRef<THREE.Group>(null);
-  const st = useRef({ dim: 1 });
-  useChimes(piece.strike, "🕚 It strikes! They all stand still", showcase);
+  const st = useRef({ dim: 1, kicker: -1 });
+  const ring = useRef<THREE.Mesh>(null);
+  useChimes(piece.strike, "It strikes! They all stand still", showcase);
   const list = useMemo(() => piece.rings.flatMap((r, g) => Array.from({ length: r.n }, (_, i) => ({ g, i }))), [piece]);
   // (Materials of their own, so the whole company can fade together.)
   const mats = useMemo(() => {
@@ -870,6 +946,23 @@ export function Dance({ piece }: { piece: DancePiece }) {
     mats.coat.opacity = 0.62 * s.dim;
     mats.pale.opacity = 0.8 * s.dim;
     const c = clock.elapsedTime;
+    // Whoever's just booted a ball: a hop, a quick twirl, and a ring of ghost-light where it was.
+    const kick = showcase ? 1e6 : now - hauntFx.kick.at;
+    if (kick < 0.1 && s.kicker < 0) {
+      let best = 1.6;
+      list.forEach(({ g, i }, k) => {
+        const p = dancerAt(piece, g, i, now);
+        const d = Math.hypot(p.x - hauntFx.kick.x, p.z - hauntFx.kick.z);
+        if (d < best) [best, s.kicker] = [d, k];
+      });
+    } else if (kick > 0.8) s.kicker = -1;
+    if (ring.current) {
+      const u = kick / 0.45;
+      ring.current.visible = u >= 0 && u < 1;
+      ring.current.position.set(hauntFx.kick.x, piece.at[1] + 0.06, hauntFx.kick.z);
+      ring.current.scale.setScalar(0.3 + u * 1.3);
+      (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - u);
+    }
     list.forEach(({ g, i }, k) => {
       const o = couples.current[k];
       if (!o) return;
@@ -887,6 +980,12 @@ export function Dance({ piece }: { piece: DancePiece }) {
         // The couples spin as they go; she looks where she's going, and into every face.
         o.rotation.y = bride ? Math.atan2(p.dx, p.dz) + Math.sin(c * 0.9) * 0.4 : -p.a * 3 + k;
       }
+      const hop = k === s.kicker ? clamp(kick / 0.75) : 0;
+      if (hop) {
+        o.rotation.y += (1 - (1 - hop) ** 2) * Math.PI * 2;
+        o.position.y += Math.sin(hop * Math.PI) * 0.35;
+      }
+      o.scale.setScalar(1 + Math.sin(hop * Math.PI) * 0.18);
       if (bride && arms.current) arms.current.rotation.x = b ? -0.1 : 0.25 + Math.sin(c * 1.4) * 0.1;
     });
   });
@@ -897,6 +996,10 @@ export function Dance({ piece }: { piece: DancePiece }) {
           {g === piece.bride && i === 0 ? <Bride arms={arms} /> : <Couple mat={mats.coat} pale={mats.pale} />}
         </group>
       ))}
+      <mesh ref={ring} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
+        <ringGeometry args={[0.62, 0.8, 32]} />
+        <meshBasicMaterial color="#d5e6ff" transparent depthWrite={false} />
+      </mesh>
     </group>
   );
 }

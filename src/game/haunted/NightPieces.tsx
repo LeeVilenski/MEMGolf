@@ -127,7 +127,7 @@ export function Goldbook({ piece }: { piece: GoldbookPiece }) {
   const spin = useRef<THREE.Group>(null);
   const book = useRef<THREE.Group>(null);
   const f = piece.facing;
-  useChimes(piece.strike, "🕦 It strikes! The bookcases swing open", showcase);
+  useChimes(piece.strike, "It strikes! The bookcases swing open", showcase);
   useFrame(({ camera }) => {
     if (!spin.current || !book.current || !all.current) return;
     // (Part of the wall, so it's only there from inside, like the rest of it.)
@@ -917,7 +917,7 @@ export function Horse() {
 }
 
 const PANES: Vec2[] = [[-1.05, 2.15], [0, 2.15], [1.05, 2.15], [-1.05, 0.95], [1.05, 0.95]];
-/** The dolls' house: Hollowmere itself, 3 feet across. Somebody's in. */
+/** The dolls' house: Bogey Manor itself, 3 feet across. Somebody's in. */
 function DollsHouse() {
   const showcase = useContext(ShowcaseContext);
   const lamps = useRef<(THREE.Mesh | null)[]>([]);

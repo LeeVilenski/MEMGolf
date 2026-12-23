@@ -178,7 +178,7 @@ function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying:
       {rewards.map((r) =>
         stars >= r.stars ? (
           <button key={r.name} className={`mchoice-opt ${on(r) ? "on" : ""}`} onClick={() => onPick(r)}>
-            {r.icon} {r.name}
+            {r.name}
           </button>
         ) : (
           <button
@@ -187,7 +187,7 @@ function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying:
             aria-label={`Try ${r.name}: unlocks at ${r.stars} stars`}
             onClick={() => onTry(r)}
           >
-            🔒 {r.name} · {r.stars}★
+            {r.name} · {r.stars}★
           </button>
         ),
       )}
@@ -216,7 +216,7 @@ function LookEditor({ player, stars, onChange: change }: { stars: number; player
         look={shown}
         colour={player.colour}
         ball={trying && "ball" in trying ? trying.ball : player.ball}
-        caption={trying ? `🔒 ${trying.name} ${rewardKind(trying)}: ${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}` : undefined}
+        caption={trying ? `${trying.name} ${rewardKind(trying)}: ${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}` : undefined}
       />
       <div className="look-row">
         <span>Golfer</span>
@@ -469,7 +469,7 @@ export default function Menu() {
   const singleSub =
     cpus === 0 ? `Just you · ${course.length} holes` : `vs ${cpus} ${levelName} CPU${cpus > 1 ? "s" : ""} · ${course.length} holes`;
   const bestText = best
-    ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) ${medalFor(best.diff).icon}`
+    ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) · ${medalFor(best.diff).name}`
     : "No round yet";
   const aced = holesAced(records, course);
   const totalPar = course.reduce((a, h) => a + h.par, 0);
@@ -491,7 +491,7 @@ export default function Menu() {
               </span>
               <span className="mplayer-text">
                 <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
-                <span className="mplayer-sub">{courseName} · {bestText}{aced > 0 && ` · ⭐ ${aced}/${course.length} aced`}</span>
+                <span className="mplayer-sub">{courseName} · {bestText}{aced > 0 && ` · ${aced}/${course.length} aced`}</span>
               </span>
               <span className="mplayer-change">Change ›</span>
             </button>
@@ -512,7 +512,6 @@ export default function Menu() {
                     }
                   }}
                 >
-                  <span className="mcourse-ic">{id === "pub" ? "🍺" : id === "haunted" ? "👻" : id === "island" ? "🏝️" : "🌵"}</span>
                   {COURSES[id].name}
                 </button>
               ))}
@@ -630,7 +629,7 @@ export default function Menu() {
                   <span className="mhole-par">
                     Par {h.par}
                     {records[h.id] && ` · Best ${records[h.id]!.best}`}
-                    {!!records[h.id]?.aces && " ⭐"}
+                    {!!records[h.id]?.aces && " · Aced"}
                   </span>
                 </button>
               ))}
@@ -646,7 +645,7 @@ export default function Menu() {
               </b>
               <span>
                 {nextUp
-                  ? `${nextUp.icon} ${nextUp.name} ${rewardKind(nextUp)} in ${nextUp.stars - stars} more star${nextUp.stars - stars === 1 ? "" : "s"}`
+                  ? `${nextUp.name} ${rewardKind(nextUp)} in ${nextUp.stars - stars} more star${nextUp.stars - stars === 1 ? "" : "s"}`
                   : "Everything unlocked!"}
               </span>
               <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />

@@ -113,12 +113,12 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 
 ## The Haunted Mansion
 
-One real place, Hollowmere, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.
+One real place, Bogey Manor, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.
 
 | # | Hole | Par | What's there |
 |---|---|---|---|
 | 1 | The Gates | 2 | Past the stone angel and two pairs of iron gates. Bank off the kerb and stop on Mr Bones's slab, and he'll climb out and whack it to the cup |
-| 2 | Grave Mistake | 3 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
+| 2 | Grave Mistake | 2 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
 | 3 | The Knocker | 3 | Up the porch steps, in at the coal hatch and round into the hall. Hit the sleeping knocker and he spits you back to the tee; bank off the boot scraper to ring the doorbell and he coughs the ball into the cup |
 | 4 | Suits of Armour | 3 | Half past nine, in the great hall. The red carpet runs straight to the cup, over two trapdoors. Clang the ball off three shields in a zigzag past two swinging axes, and the third knight bats it in |
 | 5 | Dinner Is Served | 3 | Pick up the Spring on the way up on to the long table, thread the floating plates and candlesticks, and jump at the very end: over the hound, into the butler's silver dish. Drop short and the hound takes the ball back to the tee. Or go round the side, minding the chairs |

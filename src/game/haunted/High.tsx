@@ -525,7 +525,7 @@ function Farewell() {
     arms.current.forEach((a, i) => {
       if (a) a.rotation.z = near ? 2.3 + Math.sin(c * 8 + i) * 0.45 : 0.4 + Math.sin(c + i) * 0.06;
     });
-    if (skel.arms.current) skel.arms.current.rotation.x = near ? -1.3 + Math.sin(c * 7) * 0.4 : 0;
+    if (skel.arms.current) skel.arms.current.rotation.x = near ? -0.6 + Math.sin(c * 7) * 0.4 : 1;
     if (skel.jaw.current) skel.jaw.current.rotation.x = near ? Math.abs(Math.sin(c * 7)) * 0.4 : 0;
     if (ferry.arms.current) ferry.arms.current.rotation.x = near ? -0.5 + Math.sin(c * 5) * 0.25 : 0;
   });

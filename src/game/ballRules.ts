@@ -1053,7 +1053,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const e = stepHauntedRules(b, st, ctx, onGround, dt);
     if (e) {
       // (Or the next step would take the change of direction for a bad bounce, and put it right.)
-      if (e === "zapped" || e === "mirrored" || e === "belled" || e === "hushed") clearImpact(st);
+      if (e === "kicked" || e === "zapped" || e === "mirrored" || e === "belled" || e === "hushed") clearImpact(st);
       return e;
     }
   }

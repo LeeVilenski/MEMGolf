@@ -1,6 +1,6 @@
 "use client";
 
-// Hollowmere itself. It's one building, stood where plan.ts says, seen from the
+// Bogey Manor itself. It's one building, stood where plan.ts says, seen from the
 // gates (hole 1), over the churchyard wall (hole 2) and from its own front steps
 // (hole 3). Once the ball goes indoors the outside melts away, like the front
 // coming off a doll's house, and there's the hall.
@@ -486,19 +486,8 @@ function Hall() {
         </Static>
         <Eyes />
       </group>
-      {/* The grandfather clock, and a table with candles. */}
       <group position={[3.9, Y, -8.95]} userData={{ fade: true, noCam: true }}>
-        <Static>
-          <Beam at={[0, 1.9, 0]} size={[0.9, 3.8, 0.6]} c="#4a2a2a" />
-          <Beam at={[0, 4, 0]} size={[1.15, 0.5, 0.75]} c="#5c3636" />
-          <mesh position={[0, 3.2, 0.32]} material={shining(clockFaceTexture())}>
-            <circleGeometry args={[0.33, 20]} />
-          </mesh>
-          <Beam at={[0, 1.5, 0.3]} size={[0.5, 1.7, 0.03]} c="#1d1220" />
-          <mesh position={[0.08, 1.2, 0.34]} material={toon("#d9a441")}>
-            <circleGeometry args={[0.17, 16]} />
-          </mesh>
-        </Static>
+        <LongCase />
       </group>
       {/* The great stairs go up out of sight to the east. */}
       <group position={[4.9, Y, -5.6]} userData={{ fade: true, noCam: true }}>
@@ -530,6 +519,127 @@ function Hall() {
     </group>
   );
 }
+
+/** The grandfather clock: a walnut case, a glazed door with the pendulum going behind it, and a brass-trimmed hood. */
+function LongCase() {
+  const pendulum = useRef<THREE.Group>(null);
+  const minute = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (pendulum.current) pendulum.current.rotation.z = Math.sin(t * Math.PI) * 0.085;
+    // Always nearly midnight: the hand creeps up to it, and thinks better of it.
+    if (minute.current) minute.current.rotation.z = 0.34 - 0.05 * (Math.floor(t) % 6);
+  });
+  const [wood, dark, pale] = ["#6b3b2a", "#4a261f", "#8a5236"];
+  const brass = toon("#d9a441");
+  return (
+    <>
+      <Static>
+        {/* The base, on bracket feet. */}
+        {[-0.42, 0.42].map((x) => (
+          <Beam key={x} at={[x, 0.07, 0.06]} size={[0.26, 0.14, 0.62]} c={dark} />
+        ))}
+        <Beam at={[0, 0.22, 0]} size={[1.16, 0.18, 0.76]} c={pale} />
+        <Beam at={[0, 0.74, 0]} size={[1, 0.88, 0.64]} c={wood} />
+        <Beam at={[0, 0.74, 0.325]} size={[0.72, 0.6, 0.03]} c={pale} />
+        <Beam at={[0, 0.74, 0.345]} size={[0.58, 0.46, 0.03]} c={wood} />
+        <Beam at={[0, 1.22, 0]} size={[1.1, 0.12, 0.72]} c={pale} />
+        {/* The trunk: open in front, but for the glass. */}
+        <Beam at={[0, 2.04, -0.18]} size={[0.76, 1.56, 0.1]} c="#21131c" />
+        {[-0.34, 0.34].map((x) => (
+          <Beam key={x} at={[x, 2.04, 0]} size={[0.13, 1.56, 0.48]} c={wood} />
+        ))}
+        {[1.34, 2.74].map((y) => (
+          <Beam key={y} at={[0, y, 0.02]} size={[0.6, 0.16, 0.44]} c={wood} />
+        ))}
+        {[-0.26, 0.26].map((x) => (
+          <Beam key={x} at={[x, 2.04, 0.245]} size={[0.035, 1.26, 0.03]} c="#d9a441" />
+        ))}
+        {[1.42, 2.66].map((y) => (
+          <Beam key={y} at={[0, y, 0.245]} size={[0.555, 0.035, 0.03]} c="#d9a441" />
+        ))}
+        {/* The weights on their chains, one lower than the other. */}
+        {[[-0.15, 1.98], [0.15, 2.16]].map(([x, y]) => (
+          <group key={x} position={[x, y, -0.06]}>
+            <mesh material={brass}>
+              <cylinderGeometry args={[0.05, 0.05, 0.34, 10]} />
+            </mesh>
+            <Beam at={[0, 0.42, 0]} size={[0.012, 0.6, 0.012]} c="#a37a35" />
+          </group>
+        ))}
+        {/* The hood. */}
+        <Beam at={[0, 2.88, 0]} size={[1.12, 0.12, 0.74]} c={pale} />
+        <Beam at={[0, 3.42, -0.03]} size={[0.98, 0.98, 0.58]} c={wood} />
+        <Beam at={[0, 3.42, 0.265]} size={[0.8, 0.86, 0.02]} c={dark} />
+        {[-0.5, 0.5].map((x) => (
+          <group key={x} position={[x, 3.42, 0.24]}>
+            <mesh material={toon(pale)} castShadow>
+              <cylinderGeometry args={[0.05, 0.06, 0.88, 10]} />
+            </mesh>
+            {[-0.44, 0.44].map((y) => (
+              <mesh key={y} position={[0, y, 0]} material={brass}>
+                <cylinderGeometry args={[0.075, 0.075, 0.07, 10]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+        <mesh position={[0, 3.42, 0.285]} material={shining(clockFaceTexture())}>
+          <circleGeometry args={[0.345, 32]} />
+        </mesh>
+        <mesh position={[0, 3.42, 0.29]} material={brass}>
+          <torusGeometry args={[0.36, 0.03, 8, 32]} />
+        </mesh>
+        <mesh position={[-0.045, 3.51, 0.3]} rotation={[0, 0, 0.5]} material={toon("#1d1220")}>
+          <boxGeometry args={[0.035, 0.2, 0.01]} />
+        </mesh>
+        <mesh position={[0, 3.42, 0.315]} material={brass}>
+          <sphereGeometry args={[0.03, 10, 8]} />
+        </mesh>
+        <Beam at={[0, 3.98, 0]} size={[1.18, 0.12, 0.78]} c={pale} />
+        {/* Two swan's necks, and three finials. */}
+        {[-1, 1].map((s) => (
+          <group key={s}>
+            <mesh position={[s * 0.52, 4.02, 0.28]} rotation={[0, 0, s > 0 ? Math.PI / 2 : 0]} material={toon(wood)} castShadow>
+              <torusGeometry args={[0.36, 0.055, 8, 14, Math.PI / 2]} />
+            </mesh>
+            <mesh position={[s * 0.14, 4.36, 0.28]} material={brass}>
+              <sphereGeometry args={[0.075, 12, 10]} />
+            </mesh>
+          </group>
+        ))}
+        {[-0.5, 0, 0.5].map((x) => (
+          <group key={x} position={[x, x ? 4.04 : 4.1, x ? -0.12 : 0.2]}>
+            <mesh position={[0, 0.06, 0]} material={toon(pale)}>
+              <cylinderGeometry args={[0.06, 0.09, 0.14, 8]} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]} material={brass} castShadow>
+              <sphereGeometry args={[0.09, 12, 10]} />
+            </mesh>
+            <mesh position={[0, 0.34, 0]} material={brass}>
+              <coneGeometry args={[0.04, 0.16, 8]} />
+            </mesh>
+          </group>
+        ))}
+      </Static>
+      <group ref={pendulum} position={[0, 2.72, 0.08]}>
+        <mesh position={[0, -0.5, 0]} material={brass}>
+          <boxGeometry args={[0.028, 1, 0.014]} />
+        </mesh>
+        <mesh position={[0, -1.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={brass}>
+          <cylinderGeometry args={[0.15, 0.15, 0.035, 24]} />
+        </mesh>
+        <mesh position={[0, -1.02, 0.02]} material={shining("#ffe09a")}>
+          <circleGeometry args={[0.085, 20]} />
+        </mesh>
+      </group>
+      <group position={[0, 3.42, 0.306]}>
+        <mesh ref={minute} geometry={minuteHand()} material={toon("#1d1220")} />
+      </group>
+    </>
+  );
+}
+let hand: THREE.BufferGeometry | null = null;
+const minuteHand = () => (hand ??= new THREE.BoxGeometry(0.026, 0.3, 0.01).translate(0, 0.13, 0));
 
 const UNCLE = eyesOf(2.6, 3.3, 0.24);
 /** The portrait's eyes: they come and look at you when they think you're lining up a putt. */

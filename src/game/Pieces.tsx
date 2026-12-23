@@ -14,6 +14,7 @@ import {
   TrimeshCollider,
   useBeforePhysicsStep,
   type RapierRigidBody,
+  type RapierCollider,
 } from "@react-three/rapier";
 import type {
   HoleDef,
@@ -930,16 +931,22 @@ export function Door({ piece }: { piece: DoorPiece }) {
   };
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(), []);
+  const iron = piece.style === "iron";
+  // An iron gate folds back flat against the kerb. Nearly there, it stops being
+  // solid, so it can't pin a ball or leave one shut in behind it.
+  const solidAt = (t: number) => Math.abs(angleAt(t) / piece.swing) < 0.7;
+  const leaf = useRef<RapierCollider>(null);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
     time.current += PHYSICS_STEP;
+    if (iron && leaf.current && leaf.current.isEnabled() !== solidAt(time.current)) leaf.current.setEnabled(solidAt(time.current));
     e.set(0, yaw0 + angleAt(time.current), 0);
     q.setFromEuler(e);
     body.current.setNextKinematicRotation(q);
   });
   useKinematicTrack(body, time, (t) => {
     const r = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw0 + angleAt(t), 0));
-    return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
+    return { q: { x: r.x, y: r.y, z: r.z, w: r.w }, solid: iron ? solidAt(t) : undefined };
   });
   const vault = piece.style === "vault";
   // Vault doors have a signal lamp on top of the hinge post: green while the
@@ -967,7 +974,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
       </group>
     )}
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.hinge} rotation={[0, yaw0, 0]} {...BUMPER}>
-      <CuboidCollider args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
+      <CuboidCollider ref={leaf} args={[0.06, h / 2, piece.length / 2]} position={[0, h / 2, piece.length / 2]} collisionGroups={OBSTACLE_GROUPS} />
       {vault ? (
         <group position={[0, h / 2, piece.length / 2]}>
           <mesh material={toon("#8a8f99")} castShadow>
@@ -983,7 +990,9 @@ export function Door({ piece }: { piece: DoorPiece }) {
           ))}
         </group>
       ) : piece.style === "iron" ? (
-        <IronGate h={h} length={piece.length} />
+        <group userData={{ noFade: true, noCam: true }}>
+          <IronGate h={h} length={piece.length} />
+        </group>
       ) : piece.style === "ranch" ? (
         <RanchGate h={h} length={piece.length} />
       ) : (

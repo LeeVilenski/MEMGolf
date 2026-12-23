@@ -90,10 +90,11 @@ export interface BallState {
 export interface Toast {
   id: number;
   text: string;
-  /** "event": a set piece, in the course's own lettering. "miss": the same, writ large, with what it cost. */
-  style?: "event" | "miss";
+  /** "score": how a hole was done, in the same (`under` par, or `over`). "event": a set piece, in the course's own lettering. "miss": the same, writ large, with what it cost. */
+  style?: "event" | "miss" | "score";
   strokes?: number;
   whose?: string;
+  tone?: ScoreTone;
 }
 
 interface GameState {
@@ -214,6 +215,9 @@ function freshBalls(hole: HoleDef, n: number): BallState[] {
     lastRest: hole.tee,
   }));
 }
+
+export type ScoreTone = "ace" | "under" | "level" | "over";
+export const scoreTone = (strokes: number, par: number): ScoreTone => (strokes === 1 ? "ace" : strokes < par ? "under" : strokes === par ? "level" : "over");
 
 export function scoreName(strokes: number, par: number): string {
   if (strokes === 1) return "HOLE IN ONE!";
@@ -455,12 +459,11 @@ export const useGame = create<GameState>((set, get) => {
         balls[player] = { ...balls[player], holed: true };
         const scores = s.scores.map((r) => r.slice());
         scores[player][s.holeIndex] = strokes;
-        const name = s.players.length > 1 ? `${s.players[player].name}: ` : "";
         return {
           balls,
           scores,
           lastHoled: { player, strokes, id: ++holedCounter, news },
-          toast: { id: ++toastCounter, text: name + scoreName(strokes, s.hole.par) },
+          toast: { id: ++toastCounter, text: scoreName(strokes, s.hole.par), style: "score", tone: scoreTone(strokes, s.hole.par), whose: s.players.length > 1 ? s.players[player].name : undefined },
           // If the current player's ball topples in while they're lining up, end their turn.
           phase: player === s.current && s.phase !== "rolling" ? "rolling" : s.phase,
         };
@@ -484,7 +487,7 @@ export const useGame = create<GameState>((set, get) => {
           balls[p] = { ...balls[p], lastRest: s.hole.tee };
         }
         const names = hit.map((p) => s.players[p].name).join(" & ");
-        toast = { id: ++toastCounter, text: hit.length ? `💣 BOOM! ${names} blown back to the tee!` : "💣 BOOM! (nobody close enough)" };
+        toast = { id: ++toastCounter, text: hit.length ? `BOOM! ${names} blown back to the tee!` : "BOOM! (nobody close enough)" };
         fx = { id: ++fxCounter, kind: "bomb", from: s.current, targets: hit, at: [at.x, at.y, at.z] };
       }
 
@@ -589,7 +592,7 @@ export const useGame = create<GameState>((set, get) => {
       set({
         inventory,
         crates,
-        toast: { id: ++toastCounter, text: `${who}${POWER_UPS[kind].icon} ${POWER_UPS[kind].name}!` },
+        toast: { id: ++toastCounter, text: `${who}${POWER_UPS[kind].name}!` },
         fx: { id: ++fxCounter, kind: "pickup", from: player, targets: [], at: c.at },
       });
     },
@@ -622,7 +625,7 @@ export const useGame = create<GameState>((set, get) => {
       if (!hit.length) return;
       set({
         phase: s.phase === "ready" ? "effect" : s.phase,
-        toast: { id: ++toastCounter, text: `⚡ Zapped ${hit.map((p) => s.players[p].name).join(" & ")}!` },
+        toast: { id: ++toastCounter, text: `Zapped ${hit.map((p) => s.players[p].name).join(" & ")}!` },
         fx: { id: ++fxCounter, kind: "lightning", from: me, targets: hit },
       });
     },
@@ -649,7 +652,7 @@ export const useGame = create<GameState>((set, get) => {
       if (def.attack && def.needsTarget && target !== undefined && s.effects[target].shield) {
         set({
           ...base,
-          toast: toast(`🛡️ Blocked by ${name(target)}'s shield!`),
+          toast: toast(`Blocked by ${name(target)}'s shield!`),
           fx: { id: ++fxCounter, kind: "blocked", from: me, targets: [target] },
         });
         return true;
@@ -659,7 +662,7 @@ export const useGame = create<GameState>((set, get) => {
         case "spring":
           if (rolling) {
             springJump(me);
-            set({ ...base, toast: toast("🦘 Boing!") });
+            set({ ...base, toast: toast("Boing!") });
             return true;
           }
         // falls through: armed for the coming shot (JUMP button)
@@ -672,7 +675,7 @@ export const useGame = create<GameState>((set, get) => {
           effects[me] = { ...effects[me], [key]: true };
           const cupPull = s.cupPull.slice();
           if (kind === "magnet") cupPull[me] = MAGNET_PULL;
-          set({ ...base, effects, cupPull, toast: toast(`${def.icon} ${def.name}: ${def.blurb}`) });
+          set({ ...base, effects, cupPull, toast: toast(`${def.name}: ${def.blurb}`) });
           return true;
         }
         case "freeze":
@@ -684,8 +687,8 @@ export const useGame = create<GameState>((set, get) => {
             effects,
             toast: toast(
               kind === "freeze"
-                ? `🧊 ${name(target!)} is frozen solid — next putt max ${Math.round(FREEZE_CAP * 100)}% power!`
-                : `🌫️ ${name(target!)} is fogged in — they won't see a thing next turn!`,
+                ? `${name(target!)} is frozen solid — next putt max ${Math.round(FREEZE_CAP * 100)}% power!`
+                : `${name(target!)} is fogged in — they won't see a thing next turn!`,
             ),
             fx: { id: ++fxCounter, kind, from: me, targets: [target!] },
           });
@@ -693,7 +696,7 @@ export const useGame = create<GameState>((set, get) => {
         }
         case "swap": {
           applySwap(me, target!);
-          set({ ...base, toast: toast(`🔄 Swapped with ${name(target!)}!`), fx: { id: ++fxCounter, kind: "swap", from: me, targets: [target!] } });
+          set({ ...base, toast: toast(`Swapped with ${name(target!)}!`), fx: { id: ++fxCounter, kind: "swap", from: me, targets: [target!] } });
           return true;
         }
         case "rewind": {
@@ -709,7 +712,7 @@ export const useGame = create<GameState>((set, get) => {
             balls,
             prevShot,
             phase: "effect",
-            toast: toast(rolling ? "⏪ Shot rewound — go again" : "⏪ Rewound your last shot"),
+            toast: toast(rolling ? "Shot rewound — go again" : "Rewound your last shot"),
             fx: { id: ++fxCounter, kind: "rewind", from: me, targets: [] },
           });
           return true;
@@ -718,7 +721,7 @@ export const useGame = create<GameState>((set, get) => {
           const effects = s.effects.slice();
           effects[me] = { ...effects[me], charged: true };
           resetCharge();
-          set({ ...base, effects, toast: toast("⚡ Charged! Your ball zaps anyone it gets near this shot") });
+          set({ ...base, effects, toast: toast("Charged! Your ball zaps anyone it gets near this shot") });
           get().zapNearby();
           return true;
         }
@@ -729,14 +732,14 @@ export const useGame = create<GameState>((set, get) => {
           set({
             ...base,
             effects,
-            toast: toast(kind === "fire" ? "🔥 On fire! Your ball leaves a trail of flames" : "🧴 Sticky! Your ball leaves a trail of glue"),
+            toast: toast(kind === "fire" ? "On fire! Your ball leaves a trail of flames" : "Sticky! Your ball leaves a trail of glue"),
           });
           return true;
         }
         case "bomb": {
           const effects = s.effects.slice();
           effects[me] = { ...effects[me], bomb: true };
-          set({ ...base, effects, toast: toast("💣 Bomb armed: it goes off where your ball stops") });
+          set({ ...base, effects, toast: toast("Bomb armed: it goes off where your ball stops") });
           return true;
         }
       }

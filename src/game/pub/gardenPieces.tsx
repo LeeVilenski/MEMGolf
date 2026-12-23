@@ -110,7 +110,7 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     const nx = (v.x * c - v.z * s) * 0.75 + away.x * 0.9;
     const nz = (v.x * s + v.z * c) * 0.75 + away.z * 0.9;
     b.setLinvel({ x: nx, y: Math.max(0, v.y), z: nz }, true);
-    useGame.getState().showToast("🐕 Woof! The dog's got it");
+    useGame.getState().showToast("Woof! The dog's got it");
     play("knock", 0.5);
   };
   const fur = toon("#b07a45");
@@ -318,7 +318,7 @@ function DimVeil({ piece }: { piece: DimPiece }) {
     if (veil.current) veil.current.visible = mat.opacity > 0.005;
     const dark = k > 0.5;
     if (dark && !wasDark.current && live) {
-      g.showToast("🔔 Last orders! Lights down...");
+      g.showToast("Last orders! Lights down...");
       play("knock", 0.4);
     }
     wasDark.current = dark;
