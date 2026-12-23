@@ -94,7 +94,11 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       for (const p of hole.pieces) {
         if (p.kind === "wall") {
           const t = (p.thickness ?? 0.34) / 2 + BALL_RADIUS;
-          if (segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) < t) ok = false;
+          if (segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) < t) {
+            // (One with a lip up to it can be hopped, at a price.)
+            if (p.hop) plankCell = true;
+            else ok = false;
+          }
         } else if (p.kind === "post") {
           if (Math.hypot(x - p.at[0], z - p.at[2]) < p.radius + BALL_RADIUS) ok = false;
         } else if (p.kind === "bookdoor") {

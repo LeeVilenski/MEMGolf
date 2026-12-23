@@ -9,6 +9,7 @@ import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/ru
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
+import { lipHeight } from "./holes/pubCornerTypes";
 import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
 import { SPIKE_SPEED, cannonSays, flapStops, horseSays, shaftAt, shuttle, spinesAt } from "./west/rules";
 import {
@@ -333,6 +334,13 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     return null;
   }
   if (p.kind === "stairs") return stairsSurface(p, x, z);
+  if (p.kind === "wirelip") {
+    const a = Math.atan2(z - p.at[2], x - p.at[0]) - p.a0;
+    const d = Math.hypot(x - p.at[0], z - p.at[2]);
+    const h = lipHeight(p, d, a - Math.floor(a / (Math.PI * 2)) * Math.PI * 2);
+    // (Where it fades out, the wire sticks up through it: that's a wall there, not ground.)
+    return h === null || (d < p.crest - 0.02 && h < p.wire) ? null : p.at[1] + h;
+  }
   // (Always there to roll on: whether there was a lid under the ball is for the rules to say.)
   if (p.kind === "lids") return Math.abs(x - p.x) <= p.width / 2 && z >= p.z1 - 0.2 && z <= p.z2 + 0.2 ? FLOOR_Y : null;
   if (p.kind === "strip") {

@@ -34,19 +34,23 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
   const legs = useRef<(THREE.Group | null)[]>([]);
   const dog = useMemo<ChaserState>(() => chaserAt(piece), [piece]);
   const stride = useRef(0);
-  const time = useRef(0);
   const { pos, vel } = dog;
   useBeforePhysicsStep((w) => {
     const b = body.current;
     if (!b) return;
     const dt = w.timestep;
-    time.current += dt;
     const balls: Chased[] = [];
     for (const [, rt] of gameRefs.balls) {
       const o = rt.body;
       if (o && o.isEnabled() && rt.moving) balls.push({ p: o.translation(), v: o.linvel() });
     }
     stepChaser(piece, dog, balls, dt);
+    if (!watching(useGame.getState()))
+      for (const [, rt] of gameRefs.balls) {
+        if (!rt.body || !rt.body.isEnabled() || !rt.moving || !noseBall(piece, dog, rt.body, rt, rt.radius)) continue;
+        useGame.getState().showToast("Woof! The dog's got it");
+        play("knock", 0.5);
+      }
     stride.current += (Math.hypot(vel.x, vel.z) * dt * 9) / DOG_SCALE;
     b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
     b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dog.yaw, 0)));
@@ -69,7 +73,6 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
       if (gameRefs.chaser === dog) gameRefs.chaser = undefined;
     };
   }, [dog, showcase]);
-  useKinematicTrack(body, time, () => ({ p: { x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z } }));
   useFrame(({ clock }) => {
     const sp = Math.hypot(vel.x, vel.z);
     if (tail.current) tail.current.rotation.z = Math.sin(clock.elapsedTime * (sp > 0.2 ? 18 : 6)) * 0.5;
@@ -78,20 +81,11 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     });
     if (look.current) look.current.position.y = -DOG_LIFT + (sp > 0.2 ? Math.abs(Math.sin(stride.current)) * 0.06 : 0);
   });
-  /** Nose the ball off its line (a nudge sideways, not a wallop). */
-  const nose = (other: { rigidBody?: RapierRigidBody }) => {
-    const b = other.rigidBody;
-    if (!b || !b.isDynamic() || dog.cooldown > 0 || dog.bored > 0 || watching(useGame.getState())) return;
-    b.setLinvel(noseBall(dog, b.translation(), b.linvel()), true);
-    useGame.getState().showToast("Woof! The dog's got it");
-    play("knock", 0.5);
-  };
   const fur = toon("#b07a45");
   const dark = toon("#5b3a22");
   const pale = toon("#e8d2b0");
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + DOG_LIFT, pos.z]} {...BUMPER} onCollisionEnter={({ other }) => nose(other)}>
-      <CuboidCollider args={[0.16 * DOG_SCALE, DOG_LIFT, 0.4 * DOG_SCALE]} collisionGroups={OBSTACLE_GROUPS} />
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + DOG_LIFT, pos.z]}>
       <group ref={look} position={[0, -DOG_LIFT, 0]} scale={DOG_SCALE}>
         {/* body */}
         <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>

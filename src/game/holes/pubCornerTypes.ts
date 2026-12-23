@@ -11,6 +11,8 @@ export interface DartWire {
   radius: number;
   /** Gaps as [centre angle, width] in radians (0 = +x, π/2 = +z, i.e. towards the tee). */
   gaps: Vec2[];
+  /** Stretches with wire but no lip up to it, as [centre angle, width]. */
+  bare?: Vec2[];
 }
 
 /**
@@ -29,6 +31,40 @@ export interface DartboardPiece {
   soft?: number;
   /** Height of the wires above the board. */
   wireHeight: number;
+}
+
+/**
+ * A low curved lip against the outside of a wire on the dartboard: roll at it
+ * firmly enough and the ball hops the wire. It climbs towards the centre, from
+ * nothing at `outer` to `height` at `crest`, just short of the wire, then runs
+ * level over the wire's top to `inner` (so the ball never catches the wire's
+ * edge). It fades out at both ends, so it has no sides to run into.
+ */
+export interface WireLipPiece {
+  kind: "wirelip";
+  /** Centre of the ring, at the board's surface. */
+  at: Vec3;
+  /** The board's radius (its painted face carries on up the slope). */
+  board: number;
+  inner: number;
+  crest: number;
+  outer: number;
+  height: number;
+  /** Height of the wire it leads up to. */
+  wire: number;
+  /** From one end to the other, in radians (a1 > a0; 0 = +x, π/2 = +z). */
+  a0: number;
+  a1: number;
+  /** How much of each end it takes to fade in (radians). */
+  fade: number;
+}
+
+/** Height of a lip above the board at a radius and an angle (radians past its a0), or null if it isn't there. */
+export function lipHeight(p: WireLipPiece, r: number, along: number): number | null {
+  const span = p.a1 - p.a0;
+  if (r < p.inner || r > p.outer || along < 0 || along > span) return null;
+  const end = Math.min(1, along / p.fade, (span - along) / p.fade);
+  return p.height * Math.min(1, (p.outer - r) / (p.outer - p.crest)) * end;
 }
 
 /**
@@ -150,4 +186,4 @@ export interface PubPropPiece {
   colour?: string;
 }
 
-export type CornerPiece = DartboardPiece | DartThrowPiece | FruitMachinePiece | JukeboxPiece | SkittlesPiece | SkittleBowlPiece | PubPropPiece;
+export type CornerPiece = DartboardPiece | WireLipPiece | DartThrowPiece | FruitMachinePiece | JukeboxPiece | SkittlesPiece | SkittleBowlPiece | PubPropPiece;

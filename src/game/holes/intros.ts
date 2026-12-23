@@ -73,7 +73,7 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Up on the pool table. Mind the pockets.",
     "Full-size snooker, and he's still on his break.",
     "On the floor, past the dog. Mind the tail.",
-    "Find the gaps in the wires. Finish on the bull.",
+    "Find the gaps in the wires, or hop them off the lips.",
     "Round the jukebox. The bass has quite a kick.",
     "Fast as glass, and the regulars are still bowling.",
     "Mind the trapdoor, then down the cellar steps.",

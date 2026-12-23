@@ -250,6 +250,8 @@ function cobwebs(): HoleDef {
       { kind: "slick", at: [-4.6, 0, 0.9], radii: [0.55, 0.38], rotation: -0.4, look: "water" },
       // Gas cylinders in the corner by the cup.
       block(5.5, -7.6, 0, 0.7),
+      // The barrel the cat sits on, in the other one.
+      { kind: "post", at: [-5.55, 0, -7.6], radius: 0.46, height: 1.05, style: "post", hidden: true },
 
       // ---- dressing
       pubDecor("pubroom", [0, -0.065, 0], { size: [32, 38], height: 18, variant: "cellar" }),

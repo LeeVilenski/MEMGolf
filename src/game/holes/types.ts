@@ -255,6 +255,8 @@ export interface WallPiece {
   hidden?: boolean;
   /** Restitution, overriding the bumper default (a snooker pocket's dead back). */
   bounce?: number;
+  /** There's a lip to hop it by on the side away from the cup: the CPU needn't go round. */
+  hop?: boolean;
 }
 
 /** What a hole's bumper walls are made of. */

@@ -1,6 +1,6 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
-import { chaserAt, dogHasBall, noseBall, stepChaser, type ChaserState } from "../pub/chaser";
+import { chaserAt, noseBall, stepChaser, type ChaserState } from "../pub/chaser";
 import { hauntScript, isCarried } from "../haunted/rules";
 import { letOut } from "../west/rules";
 import { islandScript, isIslandCarried } from "../island/rules";
@@ -255,10 +255,6 @@ function play(
     // The dog on the loose: this putt runs its own copy of him.
     const chaser = hole.pieces.find((p) => p.kind === "chaser");
     const dog = chaser?.kind === "chaser" ? structuredClone(extras.dog ?? chaserAt(chaser)) : undefined;
-    const dogBody = dog && kb.find(({ k }) => {
-      const q = k.track.pose(k.t0 + lead).p;
-      return !!q && !!extras.dog && Math.hypot(q.x - extras.dog.pos.x, q.z - extras.dog.pos.z) < 0.01;
-    })?.body;
     // (Waiting for the moment to putt, he trots back to his spot.)
     if (dog && chaser?.kind === "chaser") for (let t = 0; t < lead; t += 1 / 30) stepChaser(chaser, dog, [], 1 / 30);
     let simT = 0;
@@ -427,11 +423,8 @@ function play(
       if (extras.trace && s % 2 === 0) extras.trace.push([pos.x, pos.y, pos.z]);
       if (kb.length) placeKin(simT, false);
       if (dog && chaser?.kind === "chaser") {
-        const ball = { p: b.translation(), v: b.linvel() };
-        stepChaser(chaser, dog, [ball], PHYSICS_STEP);
-        dogBody?.setNextKinematicTranslation({ x: dog.pos.x, y: dogBody.translation().y, z: dog.pos.z });
-        dogBody?.setNextKinematicRotation({ x: 0, y: Math.sin(dog.yaw / 2), z: 0, w: Math.cos(dog.yaw / 2) });
-        if (dogHasBall(dog, ball.p, extras.radius)) b.setLinvel(noseBall(dog, ball.p, ball.v), true);
+        stepChaser(chaser, dog, [{ p: b.translation(), v: b.linvel() }], PHYSICS_STEP);
+        if (noseBall(chaser, dog, b, st, extras.radius)) extras.events?.push("dog");
       }
       const was = watch && b.translation();
       w.step();
