@@ -180,6 +180,7 @@ export function simulate(
     const placeKin = (t: number, teleport: boolean) => {
       for (const { k, body } of kb) {
         const pose = k.track.pose(k.t0 + lead + t);
+        if (pose.solid !== undefined) for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(pose.solid);
         if (pose.p) {
           if (teleport) body.setTranslation(pose.p, false);
           else body.setNextKinematicTranslation(pose.p);

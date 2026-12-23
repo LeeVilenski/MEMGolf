@@ -36,7 +36,8 @@ export interface HauntScript {
 }
 
 /** How long each set piece takes over each part (seconds): the drawing keeps the same time. */
-export const DIG = { lid: 0.5, lift: 0.9, flight: 1.2 };
+/** (`lift`: he tosses the ball up, and it's struck as it comes down.) */
+export const DIG = { lid: 0.5, lift: 1.25, flight: 1.3 };
 export const HANDS = { grab: 0.5, under: 1.5, toss: 1 };
 export const FACE = { wake: 0.8, lick: 0.28, swallow: 0.4, gulp: 1.1, cough: 0.65, chew: 0.4, spit: 1.1 };
 
@@ -100,8 +101,13 @@ export const swingPath = (a: Vec3, b: Vec3, u: number): Vec3 => {
 /** The mouth of the face on the door. */
 export const mouthOf = (p: KnockerPiece): Vec3 => [p.at[0], p.at[1] + 1.02, p.at[2] + 0.42];
 
-/** Where the skeleton holds the ball up to hit it. */
-export const batSpot = (p: SlabPiece): Vec3 => [p.at[0] + 0.1, p.at[1] + 0.95, p.at[2] + 0.45];
+/** Mr Bones: where he stands in his grave, and which way he faces (a yaw), side on to the cup. */
+export const batter = (p: SlabPiece, cup: Vec3) => ({ x: p.at[0], z: p.at[2] - 0.2, yaw: Math.atan2(-(cup[2] - p.at[2]), cup[0] - p.at[0]) });
+/** Where the flat of his shovel meets the ball: straight out in front of him, at the bottom of the swing. */
+export const batSpot = (p: SlabPiece, cup: Vec3): Vec3 => {
+  const m = batter(p, cup);
+  return [m.x + Math.sin(m.yaw) * 1.25 + Math.cos(m.yaw) * 0.1, p.at[1] + 0.5, m.z + Math.cos(m.yaw) * 1.25 - Math.sin(m.yaw) * 0.1];
+};
 
 /** Which piece has the ball at p, and what it does with it. */
 export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): HauntEvent | HauntKnock | null {
@@ -300,10 +306,10 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
             continue;
           }
           if (still) continue;
-          // Swept along the way they're going, and out towards the wall.
-          const vx = c.dx * 2.6 + Math.cos(c.a) * 3.6;
-          const vz = c.dz * 2.6 + Math.sin(c.a) * 3.6;
-          b.setLinvel({ x: vx, y: 0, z: vz }, true);
+          // Booted off the floor: along the way they're going, and out towards the wall.
+          const vx = c.dx * 5 + Math.cos(c.a) * 6.5;
+          const vz = c.dz * 5 + Math.sin(c.a) * 6.5;
+          b.setLinvel({ x: vx, y: 2.8, z: vz }, true);
           b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
           st.kicked = 0.7;
           return "kicked";
@@ -377,12 +383,20 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
   const tee: Vec3 = [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
   if (e === "dug") {
     const s = find(hole, "slab")[0] as SlabPiece;
-    const view: Leg["view"] = { from: [s.at[0] + 1.7, s.at[1] + 1.35, s.at[2] + 3.3], look: [s.at[0], s.at[1] + 0.75, s.at[2]] };
+    const bat = batSpot(s, hole.cup);
+    const m = batter(s, hole.cup);
+    // Face on to him, so the whole swing's in the picture.
+    const view: Leg["view"] = { from: [m.x + Math.sin(m.yaw) * 4.1 - Math.cos(m.yaw) * 0.7, s.at[1] + 1.5, m.z + Math.cos(m.yaw) * 4.1 + Math.sin(m.yaw) * 0.7], look: [m.x + Math.sin(m.yaw) * 0.5, s.at[1] + 0.85, m.z + Math.cos(m.yaw) * 0.5] };
+    // Up out of the grave, and down on to the shovel.
+    const toss = (u: number): Vec3 => {
+      const k = Math.min(1, u / 0.75);
+      return [here[0] + (bat[0] - here[0]) * k, here[1] + (bat[1] - here[1]) * u + 6 * u * (1 - u), here[2] + (bat[2] - here[2]) * k];
+    };
     return {
       legs: [
-        { dur: DIG.lid, view, to: here, toast: "💀 Who's that on my roof?", sound: "stone" },
-        { dur: DIG.lift, view, to: batSpot(s) },
-        { dur: DIG.flight, to: cup, arc: 3.6, sound: "metal", shake: 0.12 },
+        { dur: DIG.lid, view, to: here, toast: "Who's that on my roof?", sound: "stone" },
+        { dur: DIG.lift, view, to: bat, path: toss },
+        { dur: DIG.flight, to: cup, arc: 4.2, toast: "Fore!", sound: "bat", shake: 0.3 },
       ],
       end: "cup",
     };
@@ -394,20 +408,20 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     // Thrown out of your own grave: the same way the others send you.
     const exit = e === "shoved" && g.named ? ((find(hole, "grave") as GravePiece[]).find((p) => !p.named) ?? g) : g;
     const up: Vec3 = [exit.out[0], exit.out[1] - 0.8, exit.out[2]];
-    const grab: Leg = { dur: HANDS.grab, to: down, toast: e === "handed" ? "🪦 We've been expecting you..." : g.named ? "🪦 Gently! Show some respect!" : "🪦 Wrong grave!", sound: "thud" };
+    const grab: Leg = { dur: HANDS.grab, to: down, toast: e === "handed" ? "We've been expecting you..." : g.named ? "Gently! Show some respect!" : "Wrong grave!", sound: "thud" };
     const under: Leg = { dur: HANDS.under, to: up, sound: "soft" };
     if (e === "handed") return { legs: [grab, under, { dur: HANDS.toss, to: cup, arc: 2.6, sound: "whoosh" }], end: "cup" };
     return { legs: [grab, under, { dur: 0.4, to: [exit.out[0], exit.out[1] + r + 0.02, exit.out[2]], arc: 0.5, sound: "thud" }], end: exit.push ?? [0, 0] };
   }
-  if (e === "dropped") return { legs: [{ dur: DROP, to: [here[0], here[1] - 3, here[2]], toast: "🕳️ Trapdoor!", sound: "wood" }], end: "lost" };
+  if (e === "dropped") return { legs: [{ dur: DROP, to: [here[0], here[1] - 3, here[2]], toast: "Trapdoor!", sound: "wood" }], end: "lost" };
   if (e === "fetched") {
     const d = hole.pieces.find((p) => p.kind === "hound") as HoundPiece;
     const way = houndWay(d, here, tee);
     return {
       legs: [
-        { dur: FETCH.bite, to: here, toast: "🐕 Good boy!" },
+        { dur: FETCH.bite, to: here, toast: "Good boy!" },
         { dur: FETCH.snatch - FETCH.bite, to: way(0), sound: "soft" },
-        { dur: FETCH.trot, to: way(1), path: way, toast: "🐕 Oh. No, no..." },
+        { dur: FETCH.trot, to: way(1), path: way, toast: "Oh. No, no..." },
         { dur: FETCH.drop, to: tee, sound: "soft" },
         { dur: FETCH.off, to: tee },
       ],
@@ -419,7 +433,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const dish: Vec3 = [cup[0], hole.cup[1] + r, cup[2]];
     return {
       legs: [
-        { dur: SERVE.catch, view, to: dish, toast: "🛎️ Dinner is served!", sound: "metal" },
+        { dur: SERVE.catch, view, to: dish, toast: "Dinner is served!", sound: "metal" },
         { dur: SERVE.lid, view, to: dish },
         { dur: SERVE.plate, view, to: cup, sound: "metal" },
       ],
@@ -435,7 +449,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [p.at[0] + 1, p.at[1] + 6.2, p.at[2] + 10.6], look: [p.at[0], p.at[1] + 0.6, p.at[2] - 1.5] };
     return {
       legs: [
-        { dur: WALTZ.lift, view, to: path(0), toast: "👰 May I have this dance?", sound: "chime" },
+        { dur: WALTZ.lift, view, to: path(0), toast: "May I have this dance?", sound: "chime" },
         { dur: WALTZ.dance, view, to: path(1), path },
         { dur: WALTZ.set, to: down },
         { dur: 0.7, to: cup, sound: "soft" },
@@ -458,7 +472,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const over: Leg["view"] = p.view;
     return {
       legs: [
-        { dur: SHELF.spin, view, to: spin(1), path: spin, toast: "📚 Click...", sound: "stone", shake: 0.1 },
+        { dur: SHELF.spin, view, to: spin(1), path: spin, toast: "Click...", sound: "stone", shake: 0.1 },
         { dur: 0.25, view: over, to: start },
         { dur: SHELF.run, view: over, to: end, path: way, sound: "whoosh" },
         { dur: SHELF.roll, to: cup, sound: "soft" },
@@ -474,8 +488,8 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
       const inside: Vec3 = [p.at[0], p.at[1] + 1.5, p.at[2] - p.facing * 0.5];
       return {
         legs: [
-          { dur: FRAME.grab, view, to: inside, toast: "🖼️ Hands off the paintings!", sound: "whoosh" },
-          { dur: FRAME.chute, view, to: [inside[0], inside[1] - 2.8, inside[2]], toast: "🧺 Down the laundry chute", sound: "thud" },
+          { dur: FRAME.grab, view, to: inside, toast: "Hands off the paintings!", sound: "whoosh" },
+          { dur: FRAME.chute, view, to: [inside[0], inside[1] - 2.8, inside[2]], toast: "Down the laundry chute", sound: "thud" },
           { dur: 0.05, view: chute, to: [tee[0], tee[1] + 2.6, tee[2]] },
           { dur: FRAME.drop, view: chute, to: tee, sound: "soft" },
           { dur: 0.35, view: chute, to: tee },
@@ -490,7 +504,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const over: Leg["view"] = { from: [z[0] + 4.2, p.at[1] + 5, a[2] - 0.3], look: [(a[0] + z[0]) / 2 + 0.9, p.at[1], z[2] + 1.2] };
     return {
       legs: [
-        { dur: FRAME.open, view, to: a, toast: "🖼️ Nobody was watching...", sound: "wood" },
+        { dur: FRAME.open, view, to: a, toast: "Nobody was watching...", sound: "wood" },
         { dur: FRAME.slide, view: over, to: z, path: way, sound: "whoosh" },
         { dur: FRAME.roll, to: cup, sound: "soft" },
       ],
@@ -503,7 +517,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
       const chest: Vec3 = [p.chest[0], p.chest[1] + 0.7, p.chest[2]];
       return {
         legs: [
-          { dur: JACK.bounce, to: chest, arc: 1.5, toast: "🧸 Missed him! Into the toy box", sound: "boing" },
+          { dur: JACK.bounce, to: chest, arc: 1.5, toast: "Missed him! Into the toy box", sound: "boing" },
           { dur: JACK.shut, to: chest, sound: "wood" },
           { dur: JACK.tip, to: [p.out[0], p.out[1] + r + 0.02, p.out[2]], arc: 1.3, sound: "soft" },
         ],
@@ -513,7 +527,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [p.door[0] - 2.6, p.at[1] + 2.7, p.door[2] + 5], look: [p.door[0] + 0.2, p.at[1] + 1.4, p.door[2] - 0.8] };
     return {
       legs: [
-        { dur: JACK.throw, to: p.chimney, arc: 3.2, toast: "🤡 Pop goes the weasel!", sound: "boing", shake: 0.12 },
+        { dur: JACK.throw, to: p.chimney, arc: 3.2, toast: "Pop goes the weasel!", sound: "boing", shake: 0.12 },
         { dur: JACK.rattle, view, to: [p.door[0], p.door[1] + r + 0.05, p.door[2] - 0.6], sound: "wood" },
         { dur: JACK.roll, view, to: cup, sound: "chime" },
       ],
@@ -528,9 +542,9 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [p.a[0] + 8.6, p.a[1] + 2.6, (p.a[2] + p.b[2]) / 2 + 1.5], look: [p.a[0] - 1.2, p.a[1] + 0.9, (p.a[2] + p.b[2]) / 2] };
     return {
       legs: [
-        { dur: CRADLE.land, view, to: a, toast: "🕰️ Tick...", sound: "tick" },
+        { dur: CRADLE.land, view, to: a, toast: "Tick...", sound: "tick" },
         { dur: CRADLE.swing, view, to: b, path: (u) => swingPath(a, b, u), sound: "whoosh" },
-        { dur: CRADLE.tip, to: cup, arc: 0.5, toast: "🕰️ ...tock!", sound: "tick" },
+        { dur: CRADLE.tip, to: cup, arc: 0.5, toast: "...tock!", sound: "tick" },
       ],
       end: "cup",
     };
@@ -542,15 +556,15 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     if (e === "choked")
       return {
         legs: [
-          { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Right on the nose!", sound: "stone", shake: 0.1 },
+          { dur: GARGLE.gulp, view, to: mouth, toast: "Right on the nose!", sound: "stone", shake: 0.1 },
           { dur: 1.2, view, to: [mouth[0] - 1.6, mouth[1] - 9, mouth[2] - 0.4], arc: 1, sound: "whoosh" },
         ],
         end: "lost",
       };
     return {
       legs: [
-        { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Glug glug glug...", sound: "soft" },
-        { dur: GARGLE.spit, to: cup, arc: 3, toast: "🗿 Ptooey!", sound: "boing" },
+        { dur: GARGLE.gulp, view, to: mouth, toast: "Glug glug glug...", sound: "soft" },
+        { dur: GARGLE.spit, to: cup, arc: 3, toast: "Ptooey!", sound: "boing" },
       ],
       end: "cup",
     };
@@ -561,14 +575,14 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [p.at[0] + 5.6, p.at[1] + 2.4, p.at[2] + 3], look: [p.at[0], p.at[1] + 0.9, p.at[2] - 1.4] };
     return {
       legs: [
-        { dur: BOLT.charge, view, to: on, toast: "⚡ More power, Igor!", sound: "whirr" },
+        { dur: BOLT.charge, view, to: on, toast: "More power, Igor!", sound: "whirr" },
         { dur: BOLT.strike, view, to: [on[0], on[1] + 0.5, on[2]], sound: "zap", shake: 0.3 },
-        { dur: BOLT.flight, to: cup, arc: 4.2, toast: "🧟 It's aliiive!", sound: "bang" },
+        { dur: BOLT.flight, to: cup, arc: 4.2, toast: "It's aliiive!", sound: "bang" },
       ],
       end: "cup",
     };
   }
-  if (e === "dissolved") return { legs: [{ dur: 1, to: [here[0], here[1] - 0.7, here[2]], toast: "🧪 Fzzzz...", sound: "fizz" }], end: "lost" };
+  if (e === "dissolved") return { legs: [{ dur: 1, to: [here[0], here[1] - 0.7, here[2]], toast: "Fzzzz...", sound: "fizz" }], end: "lost" };
   if (e === "glassed") {
     const p = (hole.pieces.filter((q) => q.kind === "mirror" && q.empty) as MirrorPiece[]).reduce((a, q) => (Math.hypot(q.at[0] - pos.x, q.at[2] - pos.z) < Math.hypot(a.at[0] - pos.x, a.at[2] - pos.z) ? q : a));
     const n: Vec2 = [Math.sin(p.yaw), Math.cos(p.yaw)];
@@ -577,7 +591,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [tee[0] + 0.4, tee[1] + 2.2, tee[2] - 4.6], look: [tee[0], tee[1] + 0.5, tee[2] + 1] };
     return {
       legs: [
-        { dur: GLASS.in, to: inside, toast: "🪞 Nobody in that one...", sound: "chime" },
+        { dur: GLASS.in, to: inside, toast: "Nobody in that one...", sound: "chime" },
         { dur: GLASS.lost, view, to: back, sound: "whoosh" },
         { dur: GLASS.out, view, to: tee, sound: "glass" },
       ],
@@ -592,7 +606,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
       return {
         legs: [
           { dur: 0.25, to: inside, sound: "soft" },
-          { dur: 1.5, to: tee, arc: 2.6, toast: "🎺 Paaarp!", sound: "parp", shake: 0.15 },
+          { dur: 1.5, to: tee, arc: 2.6, toast: "Paaarp!", sound: "parp", shake: 0.15 },
         ],
         end: "tee",
       };
@@ -600,9 +614,9 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [x + 2.4, p.y + 3.4, p.z + 8.6], look: [x, p.y + 4, p.z] };
     return {
       legs: [
-        { dur: PIPE.suck, view, to: inside, toast: "🎶 It breathes in...", sound: "whoosh" },
+        { dur: PIPE.suck, view, to: inside, toast: "It breathes in...", sound: "whoosh" },
         { dur: PIPE.up, view, to: top, sound: "organ" },
-        { dur: PIPE.blow, to: cup, arc: 1.6, toast: "🎶 Bravo!", sound: "fanfarette" },
+        { dur: PIPE.blow, to: cup, arc: 1.6, toast: "Bravo!", sound: "fanfarette" },
       ],
       end: "cup",
     };
@@ -614,15 +628,15 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     const view: Leg["view"] = { from: [p.at[0] + 0.4, p.at[1] + 1.7, p.at[2] + 3.9], look: [p.at[0], p.at[1] + p.mouth + 0.2, p.at[2]] };
     return {
       legs: [
-        { dur: JAW.snap, view, to: mouth, toast: "💀 Snap!", sound: "wood", shake: 0.1 },
+        { dur: JAW.snap, view, to: mouth, toast: "Snap!", sound: "wood", shake: 0.1 },
         { dur: JAW.gulp, view, to: mouth, sound: "soft" },
-        { dur: JAW.drop, to: foot, arc: 0.9, toast: "💀 Down the hatch", sound: "boing" },
+        { dur: JAW.drop, to: foot, arc: 0.9, toast: "Down the hatch", sound: "boing" },
         { dur: 0.45, to: cup, sound: "soft" },
       ],
       end: "cup",
     };
   }
-  if (e === "swallowed") return { legs: [{ dur: 0.75, to: [here[0], here[1] - 5, here[2] + 0.6], toast: "🕳️ Nothing there!", sound: "whoosh" }], end: "lost" };
+  if (e === "swallowed") return { legs: [{ dur: 0.75, to: [here[0], here[1] - 5, here[2] + 0.6], toast: "Nothing there!", sound: "whoosh" }], end: "lost" };
   if (e === "ferried") {
     const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
     const off = here[0] - p.dock[0];
@@ -635,14 +649,14 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     };
     const view: Leg["view"] = { from: [(a[0] + b[0]) / 2 + 3, p.dock[1] + 3.7, a[2] - 5.2], look: [(a[0] + b[0]) / 2 - 0.8, p.dock[1] + 0.8, b[2]] };
     const legs: Leg[] = [
-      { dur: FERRY.settle, to: a, toast: "🚣 All aboard...", sound: "wood" },
+      { dur: FERRY.settle, to: a, toast: "All aboard...", sound: "wood" },
       { dur: FERRY.cross, view, to: b, path: way, sound: "splash" },
     ];
-    if (Math.abs(off) < p.middle) return { legs: [...legs, { dur: FERRY.tip, to: cup, arc: 1.1, toast: "🪙 That's the fare paid", sound: "chime" }], end: "cup" };
+    if (Math.abs(off) < p.middle) return { legs: [...legs, { dur: FERRY.tip, to: cup, arc: 1.1, toast: "That's the fare paid", sound: "chime" }], end: "cup" };
     // Off to one side it rolls out over that side of the bow.
     const s = Math.sign(off);
     const out: Vec3 = [p.land[0] + s * 1.5, hole.cup[1] + r + 0.02, p.land[2] + 2.3];
-    return { legs: [...legs, { dur: FERRY.tip, to: out, arc: 0.7, toast: "🚣 She tips to one side...", sound: "wood" }], end: [s * 4.2, 0.6] };
+    return { legs: [...legs, { dur: FERRY.tip, to: out, arc: 0.7, toast: "She tips to one side...", sound: "wood" }], end: [s * 4.2, 0.6] };
   }
   if (e === "swept") {
     const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
@@ -659,7 +673,7 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
     return {
       legs: [
         { dur: 0.25, to: start, sound: "splash" },
-        { dur: 0.6 + Math.abs(here[0] - last[0]) * 0.13, to: last, path: way, toast: "🌊 Swept downstream!", sound: "whoosh" },
+        { dur: 0.6 + Math.abs(here[0] - last[0]) * 0.13, to: last, path: way, toast: "Swept downstream!", sound: "whoosh" },
         { dur: 0.6, to: out, arc: 0.8, sound: "splash" },
       ],
       end: [0.4, -0.8],
@@ -673,19 +687,19 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
   if (e === "spat") {
     return {
       legs: [
-        { dur: FACE.chew, view, to: mouth, toast: "😠 Some of us are asleep!", sound: "metal" },
+        { dur: FACE.chew, view, to: mouth, toast: "Some of us are asleep!", sound: "metal" },
         { dur: FACE.spit, to: tee, arc: 3.4, sound: "boing" },
       ],
       end: "tee",
     };
   }
-  const wake: Leg = { dur: FACE.wake, view, to: here, toast: e === "rung" ? "🔔 Ding dong!" : "🔔 Tink...", sound: "chime" };
+  const wake: Leg = { dur: FACE.wake, view, to: here, toast: e === "rung" ? "Ding dong!" : "Tink...", sound: "chime" };
   const lick: Leg = { dur: FACE.lick, view, to: here, sound: "whoosh" };
   const swallow: Leg = { dur: FACE.swallow, view, to: mouth };
-  if (e === "grumbled") return { legs: [wake, lick, swallow, { dur: FACE.spit, to: tee, arc: 3.4, toast: "😠 Ring it properly!", sound: "boing" }], end: "tee" };
+  if (e === "grumbled") return { legs: [wake, lick, swallow, { dur: FACE.spit, to: tee, arc: 3.4, toast: "Ring it properly!", sound: "boing" }], end: "tee" };
   const inside: Vec3 = [mouth[0], mouth[1], mouth[2] - 1];
   return {
-    legs: [wake, lick, swallow, { dur: FACE.gulp, view, to: inside, toast: "😋 Gulp.", sound: "soft" }, { dur: FACE.cough, to: cup, arc: 0.9, toast: "🤧 Ptoo!", sound: "boing" }],
+    legs: [wake, lick, swallow, { dur: FACE.gulp, view, to: inside, toast: "Gulp.", sound: "soft" }, { dur: FACE.cough, to: cup, arc: 0.9, toast: "Ptoo!", sound: "boing" }],
     end: "cup",
   };
 }

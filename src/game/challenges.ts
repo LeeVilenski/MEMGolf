@@ -30,20 +30,20 @@ export const holeStars = (r: HoleRecord | undefined, hole: HoleDef) => CHALLENGE
 export const countStars = (records: HoleRecords, holes: HoleDef[]) =>
   holes.reduce((n, h) => n + holeStars(records[h.id], h).filter(Boolean).length, 0);
 
-export type Reward = { name: string; icon: string; stars: number } & ({ ball: BallDesign } | { outfit: OutfitId });
+export type Reward = { name: string; stars: number } & ({ ball: BallDesign } | { outfit: OutfitId });
 
 /** In the order they're earned; both courses together have 108 stars. */
 export const REWARDS: Reward[] = [
-  { ball: "stripe", name: "Stripe", icon: "🎯", stars: 3 },
-  { outfit: "hawaiian", name: "Hawaiian", icon: "🌺", stars: 8 },
-  { ball: "beach", name: "Beach ball", icon: "🏖️", stars: 15 },
-  { outfit: "cowboy", name: "Cowboy", icon: "🤠", stars: 24 },
-  { ball: "eight", name: "Eight ball", icon: "🎱", stars: 34 },
-  { outfit: "landlord", name: "Landlord", icon: "🍺", stars: 46 },
-  { ball: "marble", name: "Marble", icon: "🌀", stars: 58 },
-  { outfit: "sheriff", name: "Sheriff", icon: "⭐", stars: 72 },
-  { ball: "gold", name: "Gold", icon: "🥇", stars: 86 },
-  { outfit: "champion", name: "Champion", icon: "👑", stars: 100 },
+  { ball: "stripe", name: "Stripe", stars: 3 },
+  { outfit: "hawaiian", name: "Hawaiian", stars: 8 },
+  { ball: "beach", name: "Beach ball", stars: 15 },
+  { outfit: "cowboy", name: "Cowboy", stars: 24 },
+  { ball: "eight", name: "Eight ball", stars: 34 },
+  { outfit: "landlord", name: "Landlord", stars: 46 },
+  { ball: "marble", name: "Marble", stars: 58 },
+  { outfit: "sheriff", name: "Sheriff", stars: 72 },
+  { ball: "gold", name: "Gold", stars: 86 },
+  { outfit: "champion", name: "Champion", stars: 100 },
 ];
 
 export const rewardKind = (r: Reward) => ("ball" in r ? "ball" : "outfit");

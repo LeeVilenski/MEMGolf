@@ -16,7 +16,9 @@ export const hauntFx: {
   from: Vec3;
   /** When the bust in the gallery was last knocked. */
   latch: number;
-} = { event: null, at: -100, from: [0, 0, 0], latch: -100 };
+  /** Where and when a dancer last booted a ball. */
+  kick: { at: number; x: number; z: number };
+} = { event: null, at: -100, from: [0, 0, 0], latch: -100, kick: { at: -100, x: 0, z: 0 } };
 
 /** Seconds since `e` last happened (big if it hasn't, or something else has since). */
 export const sinceHaunt = (e: HauntEvent, now: number) => (hauntFx.event === e ? now - hauntFx.at : 1e6);

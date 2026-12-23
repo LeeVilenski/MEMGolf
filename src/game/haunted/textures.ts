@@ -49,9 +49,9 @@ export function driveTexture(raked = true) {
 export function mossTexture() {
   return canvasTexture("haunt:moss", 256, 256, (ctx) => {
     const r = rng(5);
-    ctx.fillStyle = "#4f8f5e";
+    ctx.fillStyle = "#58814f";
     ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = "#458254";
+    ctx.fillStyle = "#4c7348";
     ctx.fillRect(0, 0, 128, 128);
     ctx.fillRect(128, 128, 128, 128);
     for (let i = 0; i < 3000; i++) {
@@ -779,15 +779,16 @@ export function gateNameTexture(text: string) {
     ctx.clearRect(0, 0, 1024, 160);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "bold 112px Georgia, 'Times New Roman', serif";
+    ctx.font = "bold 104px Georgia, 'Times New Roman', serif";
     const n = text.length;
     for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) / n;
       ctx.save();
       ctx.translate(512 + u * 960, 84);
-      ctx.rotate(((i * 37) % 7) * 0.012 - 0.036 + (i === 6 ? 0.16 : 0));
+      // (One of them's come loose.)
+      ctx.rotate(((i * 37) % 7) * 0.012 - 0.036 + (i === n - 2 ? 0.16 : 0));
       ctx.fillStyle = "#ffffff";
-      ctx.fillText(text[i], 0, i === 6 ? 7 : 0);
+      ctx.fillText(text[i], 0, i === n - 2 ? 6 : 0);
       ctx.restore();
     }
   });

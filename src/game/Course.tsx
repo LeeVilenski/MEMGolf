@@ -28,10 +28,10 @@ import type {
   WallStyle,
 } from "./holes/types";
 import { RoundedBox } from "@react-three/drei";
-import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
+import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonGradient, toonMap } from "./materials";
 import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
 import { Clapper, Landlord } from "./pub/gardenPieces";
-import {
+import { canvasTexture,
   adobeTexture,
   bandTexture,
   barkTexture,
@@ -597,14 +597,14 @@ function Mover({ piece }: { piece: MoverPiece }) {
       const uz = (lz / l) * dir;
       const vv = b.linvel();
       b.setLinvel({ x: ux * 2.6 + nx * side * 0.6, y: Math.min(vv.y, 0.2), z: uz * 2.6 + nz * side * 0.6 }, true);
-      if (b === gameRefs.ball) useGame.getState().showToast("🧽 Wiped along the bar!");
+      if (b === gameRefs.ball) useGame.getState().showToast("Wiped along the bar!");
       return;
     }
     // The pint shoves a ball off the way it's being set down (off the rail).
     if (isBoot) {
       if (!ease(time.current).forward) return;
       b.setLinvel({ x: v.x + (lx / l) * 2.4, y: Math.min(v.y, 0.3), z: v.z * 0.5 + (lz / l) * 2.4 }, true);
-      if (b === gameRefs.ball) useGame.getState().showToast("🍺 Knocked off by a pint!");
+      if (b === gameRefs.ball) useGame.getState().showToast("Knocked off by a pint!");
       return;
     }
     const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
@@ -616,26 +616,26 @@ function Mover({ piece }: { piece: MoverPiece }) {
         .getState()
         .showToast(
           style === "scorpion"
-            ? "🦂 Stung by a scorpion!"
+            ? "Stung by a scorpion!"
             : style === "cow"
-              ? "🐄 Moo! Out of the way!"
+              ? "Moo! Out of the way!"
               : style === "stagecoach"
-                ? "🐎 Run down by the stagecoach!"
+                ? "Run down by the stagecoach!"
                 : style === "hearse"
-                  ? "⚰️ Run down by the hearse!"
+                  ? "Run down by the hearse!"
                   : style === "mouse"
-                    ? "🐭 Squeak! A mouse ran into you"
+                    ? "Squeak! A mouse ran into you"
                   : isBarrel
-                    ? "🛢️ Flattened by a rolling barrel!"
+                    ? "Flattened by a rolling barrel!"
                   : style === "dog"
-                    ? "🐕 Nudged by the pub dog!"
+                    ? "Nudged by the pub dog!"
                     : style === "cat"
-                      ? "🐈 The cat's in the way!"
+                      ? "The cat's in the way!"
                       : style === "landlord"
-                        ? "🧹 Mind the mop!"
+                        ? "Mind the mop!"
                         : style === "clapper"
-                          ? "🔔 DING! Clanged by the bell"
-                          : "🐍 Rattlesnake!",
+                          ? "DING! Clanged by the bell"
+                          : "Rattlesnake!",
         );
   };
 
@@ -1614,13 +1614,55 @@ function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; 
   );
 }
 
-function Cup({ at }: { at: [number, number, number] }) {
+/** Each course flies its own colours: the flag, its stripe down the pole, and the number. */
+const FLAGS: Record<HoleDef["course"], [string, string, string]> = {
+  "wild-west": ["#c9402a", "#8f2418", "#fff3d6"],
+  pub: ["#1f7d5a", "#d9a441", "#fff3d6"],
+  haunted: ["#7a3fd0", "#4c1f91", "#eaffb0"],
+};
+
+function flagTexture(course: HoleDef["course"], number: number) {
+  return canvasTexture(`flag:${course}:${number}`, 256, 176, (ctx) => {
+    const [cloth, stripe, ink] = FLAGS[course];
+    ctx.fillStyle = cloth;
+    ctx.fillRect(0, 0, 256, 176);
+    ctx.fillStyle = stripe;
+    ctx.fillRect(0, 0, 22, 176);
+    ctx.font = "900 142px 'Arial Black', Arial, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = stripe === "#d9a441" ? "#0f3a28" : stripe;
+    ctx.strokeText(String(number), 134, 96, 196);
+    ctx.fillStyle = ink;
+    ctx.fillText(String(number), 134, 96, 196);
+  });
+}
+
+/** The cloth, hung from its left edge, with a ripple in it. */
+let cloth: THREE.BufferGeometry | null = null;
+function flagCloth() {
+  if (cloth) return cloth;
+  cloth = new THREE.PlaneGeometry(0.95, 0.65, 14, 1).translate(0.5, 0, 0);
+  const p = cloth.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 8) * 0.045 * p.getX(i));
+  cloth.computeVertexNormals();
+  return cloth;
+}
+
+function Cup({ at, course, number }: { at: [number, number, number]; course: HoleDef["course"]; number: number }) {
   const showcase = useContext(ShowcaseContext);
   const flag = useRef<THREE.Group>(null);
   const pole = useRef<THREE.Group>(null);
   const lift = useRef(0);
-  useFrame(({ clock }, dt) => {
-    if (flag.current) flag.current.rotation.y = Math.sin(clock.elapsedTime * 2.4) * 0.25;
+  const colours = useMemo(() => {
+    const m = new THREE.MeshToonMaterial({ map: flagTexture(course, number), gradientMap: toonGradient(), side: THREE.DoubleSide, emissive: "#ffffff", emissiveMap: flagTexture(course, number), emissiveIntensity: 0.22 });
+    return m;
+  }, [course, number]);
+  useFrame(({ clock, camera }, dt) => {
+    // It flies side on to you, wherever you're looking from, so you can always read it.
+    if (flag.current) flag.current.rotation.y = Math.atan2(camera.position.x - at[0], camera.position.z - at[2]) + Math.sin(clock.elapsedTime * 2.4) * 0.22;
     // Like attending the pin: the flag lifts out as the ball comes near.
     const b = showcase ? null : gameRefs.ball;
     let want = 0;
@@ -1643,9 +1685,7 @@ function Cup({ at }: { at: [number, number, number] }) {
           <cylinderGeometry args={[0.025, 0.025, 2.2 + CUP_DEPTH, 6]} />
         </mesh>
         <group ref={flag} position={[0, 1.95, 0]}>
-          <mesh position={[0.32, 0, 0]} material={toon(PALETTE.flag)} castShadow>
-            <boxGeometry args={[0.62, 0.4, 0.03]} />
-          </mesh>
+          <mesh geometry={flagCloth()} material={colours} castShadow />
         </group>
       </group>
     </group>
@@ -2060,7 +2100,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
       ))}
       {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
       <TeeMat at={hole.tee} />
-      <Cup at={hole.cup} />
+      <Cup at={hole.cup} course={hole.course} number={hole.number} />
     </group>
     </ThemeContext.Provider>
     </ShowcaseContext.Provider>
