@@ -1,7 +1,7 @@
 // Holes 13 to 15: the laboratory, the hall of mirrors up in the attic, and the
 // chapel with its organ. Each is a room of its own. (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
-import { channel, floor, polyFloor, walls } from "../build";
+import { arcPoints, channel, floor, polyFloor, walls } from "../build";
 import { bank } from "./bank";
 import { FLOOR_Y as Y } from "./plan";
 
@@ -65,6 +65,9 @@ const M2: Vec2 = [14 - R, 9.6];
 /** A looking glass on a wall with nothing behind it. */
 const empty = (x: number, z: number, nx: number, nz: number, width = 1.9): Piece => ({ kind: "mirror", at: at3(x + nx * 0.19, z + nz * 0.19), yaw: Math.atan2(nx, nz), width, empty: true });
 
+/** Something under a dust sheet, right in the way up the east side. */
+export const WARDROBE = { x: 25.4, z: 19.4, r: 0.72 };
+
 const mirrors: HoleDef = {
   ...INDOORS,
   id: "haunted-14",
@@ -73,33 +76,39 @@ const mirrors: HoleDef = {
   par: 4,
   tee: at3(...T14),
   cup: at3(...CUP14),
-  teeAim: at3(10.6, 20),
+  teeAim: at3(16, 26.4),
   storey: 3,
-  flyover: [at3(10, 20.6), at3(16.4, 20.4), at3(16.4, 25.6), at3(24, 25.6), at3(24.4, 14.2), at3(15, 13.9), at3(15, 9.6)],
+  flyover: [at3(17, 26.4), at3(25.2, 26), at3(25.2, 14.6), at3(15.4, 14.2), at3(15.2, 7.6)],
   parSign: { at: at3(12.4, 28.7, Y - 0.6), rotation: -0.3 },
-  powerups: [at3(24.4, 21), at3(9, 14)],
-  shortcutHint: "When the clock strikes the turning mirrors come into line and a moonbeam shows the way: two bounces, then the cup. Play the same line before they turn away again.",
+  powerups: [at3(23.6, 22), at3(9, 19.4)],
+  shortcutHint: "Not down the corridor but through the hall of mirrors: when the clock strikes, the two that turn stop in line. Off the one the moonlight falls on, on to the other, and in.",
   pieces: [
     as(floor(A.x1, A.z1, A.x2, A.z2, Y), "attic"),
     ...wall([[A.x1, A.z1], [A.x2, A.z1], [A.x2, A.z2], [A.x1, A.z2]], 0.6, { closed: true }),
-    ...wall([[13, 28.6], [13, 24.8]]),
-    ...wall([[20.6, 23.4], [20.6, 17], [22.6, 17]]),
+    // The way round: east, north, west and north again, with a bank to play off at every turn.
+    ...wall([[13.4, 24.2], [22.4, 24.2], [22.4, 17], [20.6, 17]]),
     ...wall([[7, 17], [18.5, 17]]),
-    ...wall([[7, 11], [14, 11]]),
+    ...wall([[13.2, 17], [13.2, 4]]),
+    ...wall([[13.2, 11], [14, 11]]),
     ...wall([[17, 11], [27, 11]]),
+    ...bank([27, 28.6], -1, -1, 3.8, "trunk"),
+    ...bank([27, 11], -1, 1, 4.8, "trunk"),
+    ...bank([13.2, 17], 1, -1, 4.6, "trunk"),
+    ...bank([13.2, 4], 1, 1, 4.6, "trunk"),
     { kind: "mirror", at: at3(...M1), yaw: -Math.PI / 2, width: 1.2, turns: 1, strike },
     { kind: "mirror", at: at3(...M2), yaw: Math.PI / 2, width: 1.2, turns: -1, strike, focus: CUP14 },
-    ...bank([7, 17], 1, 1, 3.2, "trunk"),
-    ...bank([27, 28.6], -1, -1, 3.4, "trunk"),
-    ...bank([27, 11], -1, 1, 3.1, "trunk"),
     // These ones have nobody in them.
-    empty(12.4, 17, 0, 1, 2.2),
-    empty(16.4, 28.6, 0, -1, 2.2),
-    empty(27, 23, -1, 0, 2.2),
+    empty(9.6, 17, 0, 1, 2.2),
+    empty(15, 17, 0, 1, 2.2),
+    empty(7, 21.6, 1, 0, 2.2),
+    empty(22.4, 20.6, -1, 0, 2.2),
+    empty(17.6, 24.2, 0, -1, 2.2),
+    empty(19.4, 28.6, 0, -1, 2.2),
     empty(21.6, 11, 0, 1, 2.2),
-    empty(7, 14, 1, 0, 2.2),
-    empty(9.6, 4, 0, 1, 2.2),
-    { kind: "moonbeam", points: [at3(...T14), at3(20.4, 16), at3(14, 9.6), at3(...CUP14)], strike, show: 1.6 },
+    empty(22, 4, 0, 1, 2.2),
+    ...walls(arcPoints(WARDROBE.x, WARDROBE.z, WARDROBE.r, 0, Math.PI * 1.75, 7), { closed: true, y: Y, height: 1.6, style: "ebony" }).map((w): Piece => ({ ...w, hidden: true })),
+    // Just enough moonlight to make you wonder about the first of them.
+    { kind: "moonbeam", points: [at3(M1[0], M1[1], Y + 1.1)], strike, show: strike.on },
   ],
 };
 
@@ -107,8 +116,8 @@ const mirrors: HoleDef = {
 
 export const KEYS = { x1: 4.6, z1: 14.6, x2: 31.6, z2: 22.6 };
 const AISLE = { x1: 15.7, x2: 20.3, z2: 34.8 };
-export const PIPES = [11.6, 14.7, 18, 21.3, 24.4];
-const chimes = { period: 14, on: 5, phase: 0.55 };
+export const PIPES = [12.4, 15.2, 18, 20.8, 23.6];
+const chimes = { period: 14, on: 3.5, phase: 0.55 };
 const around: Vec2[] = [[4.8, KEYS.z1], [4.8, 2.6], [31.4, 2.6], [31.4, 12.6], [21.6, 12.6], [21.6, 8.6], [27.4, 8.6], [27.4, 6.6], [8.8, 6.6], [8.8, KEYS.z1]];
 
 const organ: HoleDef = {
@@ -124,7 +133,7 @@ const organ: HoleDef = {
   flyover: [at3(18, 18), at3(7.6, 17.4), at3(6.8, 14), at3(6.8, 5), at3(29, 4.8)],
   parSign: { at: at3(21.4, 30.6, Y - 0.6), rotation: -0.5 },
   powerups: [at3(29.6, 17.2), at3(6.8, 9.4)],
-  shortcutHint: "One pipe at a time glows and breathes in when the clock strikes. Get the ball across the keys and into that one, and it's blown out over the wall to the cup. The others breathe out.",
+  shortcutHint: "When the clock strikes, one of the two pipes on the ends breathes in: watch the dust. You can't see either from the tee, so play it off the wall of the aisle, and it's blown out over the wall to the cup. The others breathe out.",
   pieces: [
     as(floor(AISLE.x1, KEYS.z2, AISLE.x2, AISLE.z2, Y), "aisle"),
     as(floor(KEYS.x1, KEYS.z1, KEYS.x2, KEYS.z2, Y), "oak", { invisible: true }),

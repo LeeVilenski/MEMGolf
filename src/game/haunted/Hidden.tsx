@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { FLOOR_Y as Y, HIDDEN } from "../holes/haunted/plan";
+import { WARDROBE } from "../holes/haunted/hidden";
 import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
@@ -538,14 +539,15 @@ function Attic() {
           <Beam at={[cx, Y + ridge, (A.z1 + A.z2) / 2]} size={[0.34, 0.4, A.z2 - A.z1]} c="#63506e" />
         </Static>
         <Static>
-          {/* Things nobody's wanted for a hundred years, along the tops of the partitions' far sides. */}
-          <Trunk at={[25.6, Y, 5.3]} yaw={-0.3} />
-          <Trunk at={[25.8, Y, 7.4]} yaw={-1.3} c="#4f5a7a" />
-          <Sheeted at={[8, Y, 8.8]} s={[1.5, 2.2, 1.4]} />
-          <Sheeted at={[21.4, Y, 18.6]} s={[1.9, 1.3, 1.6]} yaw={0.6} />
-          <Sheeted at={[26, Y, 12.4]} s={[1.3, 2.6, 1.3]} />
-          <Trunk at={[21.4, Y, 21]} yaw={1.4} c="#6b4a5a" />
-          <Trunk at={[14.2, Y, 27.6]} yaw={0.1} c="#5a5a78" />
+          {/* Things nobody's wanted for a hundred years, shut away where no ball can get at them. */}
+          <Trunk at={[8.6, Y, 5.4]} yaw={0.3} />
+          <Trunk at={[11.4, Y, 5.2]} yaw={-0.2} c="#4f5a7a" />
+          <Trunk at={[11.8, Y, 9.4]} yaw={1.5} c="#6b4a5a" />
+          <Trunk at={[8.4, Y, 15.6]} yaw={0.1} c="#5a5a78" />
+          <Sheeted at={[WARDROBE.x, Y, WARDROBE.z]} s={[1.24, 2, 1.24]} />
+          <Sheeted at={[8.6, Y, 8.4]} s={[1.5, 2.2, 1.4]} />
+          <Sheeted at={[11, Y, 12.6]} s={[1.9, 1.3, 1.6]} yaw={0.6} />
+          <Sheeted at={[8.4, Y, 12.4]} s={[1.3, 2.6, 1.3]} />
         </Static>
       </group>
       <Dust />

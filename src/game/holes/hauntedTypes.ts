@@ -385,7 +385,7 @@ export interface MirrorPiece {
   focus?: Vec2;
 }
 
-/** Moonlight along the way round the mirrors, for the first `show` seconds of each strike. */
+/** Moonlight in at the skylight and on from point to point, for the first `show` seconds of each strike. */
 export interface MoonbeamPiece {
   kind: "moonbeam";
   points: Vec3[];
@@ -416,18 +416,23 @@ export interface KeysPiece {
   n: number;
 }
 
-/** A bell as big as you are, swinging across a beam (east and west of `at`). It knocks a ball flying. They all swing together while the clock strikes. */
+/** A bell as big as you are, swinging across a beam (east and west of `at`). It knocks a ball flying. */
 export interface BellPiece {
   kind: "bell";
   at: Vec3;
   /** How far out it swings. */
   swing: number;
-  /** Full swings between one strike and the next. */
-  cycles: number;
-  strike: Strike;
+  /** Seconds there and back, and how far through that it is at the start (0 to 1). */
+  period: number;
+  phase: number;
+  /** What it sounds (Hz). */
+  note: number;
 }
 
-/** A great brass wheel lying flat, that a ball rides round on. It stops dead while the clock strikes. (There's a round floor under it.) */
+/**
+ * A great brass wheel lying flat. A ball that isn't just shooting across is
+ * carried round near the edge, and slung off it at `out`. (There's a round floor under it.)
+ */
 export interface GearPiece {
   kind: "gear";
   at: Vec3;
@@ -436,7 +441,8 @@ export interface GearPiece {
   dir: 1 | -1;
   /** Radians a second. */
   speed: number;
-  strike: Strike;
+  /** Where it lets go (radians, 0 = east, on through south). */
+  out: number;
 }
 
 /** The clock's pendulum, with a cradle on it: it waits `dwell` seconds at `a`, and carries whatever it's got to `b` and the cup. */
@@ -450,20 +456,17 @@ export interface PendulumPiece {
   maxSpeed: number;
 }
 
-/** The big wheel under the works: anything that falls below `below` is caught, and lifted up to `to`. */
-export interface CatcherPiece {
-  kind: "catcher";
-  below: number;
-  to: Vec3;
-}
-
-/** A gargoyle on the end of a gutter. Whatever runs into his mouth he spits at the cup. */
+/**
+ * A gargoyle at the edge of the roof. For `on` seconds of every `period` his mouth's
+ * open, and whatever goes in it he spits at the cup. Otherwise it's off his nose and down.
+ */
 export interface GargoylePiece {
   kind: "gargoyle";
   at: Vec3;
   reach: number;
-  /** Any faster than this (or any putt but a player's first) and he chokes on it, and coughs it off the roof. */
-  maxSpeed: number;
+  period: number;
+  on: number;
+  phase?: number;
 }
 
 /** A chimney that puffs southward across the way for `on` seconds of every `period`. */
@@ -479,4 +482,4 @@ export interface PufferPiece {
   push: number;
 }
 
-export type HauntedPiece = BellPiece | GearPiece | PendulumPiece | CatcherPiece | GargoylePiece | PufferPiece | MachinePiece | AcidPiece | ArcPiece | MirrorPiece | MoonbeamPiece | PipesPiece | KeysPiece | NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
+export type HauntedPiece = BellPiece | GearPiece | PendulumPiece | GargoylePiece | PufferPiece | MachinePiece | AcidPiece | ArcPiece | MirrorPiece | MoonbeamPiece | PipesPiece | KeysPiece | NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;

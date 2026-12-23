@@ -28,6 +28,7 @@ export type Sfx =
   | "chime"
   | "tick"
   | "bong"
+  | "bell"
   | "piano"
   | "creak"
   | "whirr"
@@ -169,7 +170,8 @@ const lastPlayed = new Map<Sfx, number>();
 const MIN_GAP: Partial<Record<Sfx, number>> = { wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
 
 /** Play a sound. `k` (0..1) scales how hard it was: putt power, impact speed... */
-export function play(s: Sfx, k = 1) {
+/** `k`: how hard (0 to 1). `note`: for a bell, how big it is (Hz). */
+export function play(s: Sfx, k = 1, note = 220) {
   if (muted || !ctx || !master || ctx.state !== "running") return;
   const t = ctx.currentTime;
   const gap = MIN_GAP[s];
@@ -274,6 +276,24 @@ export function play(s: Sfx, k = 1) {
         tone("sine", 392 * 1.19, 392 * 1.185, t + d, 1, 0.09, 0.003);
         tone("sine", 392 * 2.02, 392 * 2, t + d, 0.6, 0.05, 0.002);
       });
+      break;
+    case "bell":
+      // A church bell: a hum an octave down that hangs on, a minor third in the
+      // middle that makes it mournful, and a clatter of metal at the start.
+      // [times the note, how loud, how long]
+      [
+        [0.5, 0.3, 4.2],
+        [0.503, 0.16, 3.8],
+        [1, 0.34, 3],
+        [1.004, 0.14, 2.6],
+        [1.19, 0.26, 2.2],
+        [1.5, 0.1, 1.5],
+        [2, 0.3, 1.5],
+        [2.52, 0.09, 0.8],
+        [3.01, 0.08, 0.6],
+        [4.17, 0.05, 0.35],
+      ].forEach(([m, v, d]) => tone("sine", note * m, note * m, t, d, v * k * 0.7, m < 1 ? 0.03 : 0.004));
+      noise(t, 0.05, 0.22 * k, "bandpass", note * 9, note * 6, 3, 0.001);
       break;
     case "piano":
       // A grand piano arriving at the bottom of a flight of stairs.

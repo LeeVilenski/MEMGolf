@@ -6,7 +6,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
-import type { BellPiece, GearPiece } from "../holes/hauntedTypes";
+import type { GearPiece, Strike } from "../holes/hauntedTypes";
 import { FLOOR_Y as Y, GATE, GROUNDS, GROUNDS_FROM_ROOF, HIGH, TOWER, WORKS } from "../holes/haunted/plan";
 import { GEARS, RIDGE } from "../holes/haunted/high";
 import { toon, toonMap } from "../materials";
@@ -79,13 +79,14 @@ const wing = (() => {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 })();
 
-/** They sleep under the roof till the bells go, and then they're everywhere, just for a moment. */
-function BellBats({ strike }: { strike: BellPiece["strike"] }) {
+/** They sleep under the roof till the bells get to be too much for them, and then they're everywhere, just for a moment. */
+const BATS: Strike = { period: 13, on: 4, phase: 0.35 };
+function BellBats() {
   const refs = useRef<(THREE.Group | null)[]>([]);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#241c3e", side: THREE.DoubleSide }), []);
   const N = 22;
   useFrame(({ clock }) => {
-    const t = sinceStrike(strike, gameRefs.physTime);
+    const t = sinceStrike(BATS, gameRefs.physTime);
     refs.current.forEach((b, i) => {
       if (!b) return;
       const s = t - (i % 6) * 0.08;
@@ -114,7 +115,7 @@ function BellBats({ strike }: { strike: BellPiece["strike"] }) {
   );
 }
 
-function Belfry({ strike }: { strike: BellPiece["strike"] }) {
+function Belfry() {
   const stone = useMemo(() => tinted(graveyardTexture(), 1.6, 3.4, "#968cb4"), []);
   const up = B - Y;
   const h = up + 13;
@@ -180,7 +181,7 @@ function Belfry({ strike }: { strike: BellPiece["strike"] }) {
       {lanterns.map((l) => (
         <Halo key={l[1]} at={l} size={6} strength={0.42} />
       ))}
-      <BellBats strike={strike} />
+      <BellBats />
       <LightPool at={[8, B + 0.004, 29]} size={5} colour="#c8d4ff" strength={0.36} />
       <LightPool at={[8, B + 0.004, 7]} size={5.4} colour="#ffd9a0" strength={0.4} />
       <LightPool at={[17, B + 0.004, 23]} size={[4, 9]} colour="#c8d4ff" strength={0.28} />
@@ -194,12 +195,12 @@ function Belfry({ strike }: { strike: BellPiece["strike"] }) {
 
 const E = HIGH.clock;
 
-/** The back of the dial, lit from outside. Its hands tell you when it'll next strike. */
-function Dial({ strike, at, r }: { strike: GearPiece["strike"]; at: Vec3; r: number }) {
+const HANDS: Strike = { period: 40, on: 0 };
+/** The back of the dial, lit from outside. */
+function Dial({ strike, at, r }: { strike: Strike; at: Vec3; r: number }) {
   const minute = useRef<THREE.Group>(null);
   const hour = useRef<THREE.Group>(null);
   useFrame(() => {
-    // Twelve when it strikes; the last minutes go round as you watch.
     const u = untilStrike(strike, gameRefs.physTime) / strike.period;
     const on = sinceStrike(strike, gameRefs.physTime) < strike.on;
     if (minute.current) minute.current.rotation.z = on ? 0 : u * Math.PI * 2 * (strike.period / (strike.period - strike.on));
@@ -245,12 +246,12 @@ const WHEELS: { at: Vec2; r: number; dir: number; c: string; z: number }[] = [
   { at: [0, 9.4], r: 2.8, dir: 1.2, c: "#a87a3a", z: 0.5 },
 ];
 
-/** A wallful of wheels, all going round together (and all stopping together). */
+/** A wallful of wheels, all going round together. */
 function Wheels({ piece, flip = 1 }: { piece: GearPiece; flip?: number }) {
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const geometry = useMemo(() => WHEELS.map((w) => gearGeometry(w.r, 0.24, Math.round(w.r * 7), 0.28, w.r > 2 ? 5 : 0).rotateX(Math.PI / 2)), []);
   useFrame((_, dt) => {
-    const s = Math.abs(gearSpeed(piece, gameRefs.physTime));
+    const s = Math.abs(gearSpeed(piece));
     refs.current.forEach((m, i) => {
       if (m) m.rotation.z += dt * s * WHEELS[i].dir * flip;
     });
@@ -294,7 +295,7 @@ function Works({ gear }: { gear: GearPiece }) {
         n={<>{band(35)}<Wheels piece={gear} /></>}
         e={<>{band(36)}<Wheels piece={gear} flip={-1} /></>}
         s={band(35)}
-        w={<>{band(36)}<Dial strike={gear.strike} at={[5, up + 5.4, 0]} r={5.2} /></>}
+        w={<>{band(36)}<Dial strike={HANDS} at={[5, up + 5.4, 0]} r={5.2} /></>}
       />
       <group userData={still}>
         <Static>
@@ -341,7 +342,7 @@ function Works({ gear }: { gear: GearPiece }) {
       {GEARS.map((g) => (
         <LightPool key={g.at[0]} at={[g.at[0], g.at[1] + 0.016, g.at[2]]} size={8} colour="#ffd9a0" strength={0.24} />
       ))}
-      <LightPool at={[8, E + 1.006, 7.4]} size={5.6} strength={0.36} />
+      <LightPool at={[8, E + 0.006, 7.4]} size={5.6} strength={0.36} />
       <pointLight position={[14, E + 4, 16]} color="#ffcf8a" intensity={40} distance={22} decay={1.5} />
     </>
   );
@@ -670,14 +671,6 @@ function Roof({ hole }: { hole: HoleDef }) {
           <mesh position={[17, (R - 0.7) / 2, 2.1]} material={toon("#6d6288")}>
             <boxGeometry args={[18, R - 0.7, 2.6]} />
           </mesh>
-          {/* Brackets under the gutter. */}
-          {[28, 24, 20, 16, 12].map((z) => (
-            <group key={z} position={[31.7, R - 0.08 - (28 - z) * 0.0226, z]}>
-              <Beam at={[0.5, -0.34, 0]} size={[1.7, 0.12, 0.14]} rot={[0, 0, 0.4]} c={DARK} />
-              <Beam at={[1.4, -4, 0]} size={[0.3, 8, 0.3]} c={DARK} />
-            </group>
-          ))}
-          <Beam at={[33.1, R - 8.1, 20]} size={[0.5, 0.5, 18]} c={DARK} />
         </Static>
       </group>
       <LooseSlates />
@@ -693,11 +686,10 @@ function Roof({ hole }: { hole: HoleDef }) {
 /** The room (or roof) this hole's on. */
 export default function High({ hole }: { hole: HoleDef }) {
   const n = hole.number;
-  const bell = hole.pieces.find((p) => p.kind === "bell") as BellPiece | undefined;
   const gear = hole.pieces.find((p) => p.kind === "gear") as GearPiece | undefined;
   return (
     <>
-      {n === 16 && bell && <Belfry strike={bell.strike} />}
+      {n === 16 && <Belfry />}
       {n === 17 && gear && <Works gear={gear} />}
       {n === 18 ? (
         <Roof hole={hole} />

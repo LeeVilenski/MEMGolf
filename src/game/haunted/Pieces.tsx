@@ -25,7 +25,7 @@ import { Halo, shining } from "./Glow";
 import { Spear, IRON } from "./IronGate";
 import { Blocks, Bookcase, Bookdoor, Goldbook, JackBox, NightProp, Passage, Portrait, Train } from "./NightPieces";
 import { Coffin, CrashPiano, Ferry, Lids, Newel } from "./BelowPieces";
-import { Bell, Catcher, Gargoyle, Gear, Pendulum, Puffer } from "./HighPieces";
+import { Bell, Gargoyle, Gear, Pendulum, Puffer } from "./HighPieces";
 import { Acid, Arc, Keys, Machine, Mirror, Moonbeam, Pipes } from "./HiddenPieces";
 import { Armour, Axe, Butler, Dance, Glider, Hound, RoomProp, Trapdoor } from "./RoomPieces";
 
@@ -873,8 +873,6 @@ export function HauntedPieceView({ piece }: { piece: HauntedPiece }) {
       return <Gear piece={piece} />;
     case "pendulum":
       return <Pendulum piece={piece} />;
-    case "catcher":
-      return <Catcher piece={piece} />;
     case "gargoyle":
       return <Gargoyle piece={piece} />;
     case "puffer":
