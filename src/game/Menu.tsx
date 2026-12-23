@@ -378,6 +378,8 @@ export default function Menu() {
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
   const [editing, setEditing] = useState<number | null>(null);
+  /** Your golfer while being changed: only kept on Save. */
+  const [draft, setDraft] = useState<Player | null>(null);
   const [cpus, setCpus] = useState(0);
   const [level, setLevel] = useState<CpuLevel>("medium");
   const [best, setBest] = useState<{ total: number; diff: number } | null>(null);
@@ -416,11 +418,20 @@ export default function Menu() {
   const update = (i: number, f: (p: Player) => Player) => setRoster((r) => r.map((p, k) => (k === i ? f(p) : p)));
   const named = (list: Player[]) => list.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
   /** Keep the saved roster in step (so the pass-and-play line-up survives a solo round). */
-  const remember = (n: number) => savePlayers(named(roster.slice(0, Math.max(1, n))));
+  const remember = (n: number, list = roster) => savePlayers(named(list.slice(0, Math.max(1, n))));
 
   const go = (to: Screen) => {
     setEditing(null);
+    setDraft(to === "golfer" ? me : null);
     setScreen(to);
+  };
+  const change = (f: (p: Player) => Player) => setDraft((d) => d && f(d));
+  const saveGolfer = () => {
+    if (!draft) return;
+    const next = roster.map((p, i) => (i === 0 ? draft : p));
+    setRoster(next);
+    remember(count, next);
+    go("home");
   };
 
   const startSingle = () => {
@@ -670,28 +681,22 @@ export default function Menu() {
           </Sheet>
         )}
 
-        {screen === "golfer" && (
+        {screen === "golfer" && draft && (
           <Sheet title="Your golfer" colour="navy" onBack={() => go("home")}>
             <div className="mroster-row">
-              <span className="mplayer-av small" style={{ background: me.colour }}>
-                {(me.name.trim()[0] ?? "P").toUpperCase()}
+              <span className="mplayer-av small" style={{ background: draft.colour }}>
+                {(draft.name.trim()[0] ?? "P").toUpperCase()}
               </span>
               <input
                 className="mname"
-                value={me.name}
+                value={draft.name}
                 maxLength={12}
-                onChange={(e) => update(0, (pl) => ({ ...pl, name: e.target.value }))}
+                onChange={(e) => change((pl) => ({ ...pl, name: e.target.value }))}
                 aria-label="Your name"
               />
             </div>
-            <LookEditor player={me} stars={stars} onChange={(f) => update(0, f)} />
-            <button
-              className="mgo navy"
-              onClick={() => {
-                remember(count);
-                go("home");
-              }}
-            >
+            <LookEditor player={draft} stars={stars} onChange={change} />
+            <button className="mgo navy" onClick={saveGolfer}>
               Save
             </button>
           </Sheet>
