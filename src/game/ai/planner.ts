@@ -517,6 +517,16 @@ export class ShotPlanner {
     }
   }
 
+  /**
+   * On a hole with a ride-on cart: nothing gets us much closer from here, so
+   * it's better to wait for the cart to come round than to nudge the ball along.
+   */
+  get worthWaiting() {
+    if (!this.hole.pieces.some((p) => p.kind === "ridecart")) return false;
+    const best = this.best();
+    return !best || best.cost > strokesLeft(this.startCost) - 0.5;
+  }
+
   /** The best putt found so far, struck perfectly (for the shot audit). */
   best(): Result | null {
     return this.results.reduce<Result | null>((a, b) => (!a || b.cost < a.cost ? b : a), null);
