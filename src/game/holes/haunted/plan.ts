@@ -71,3 +71,14 @@ export const HIDDEN = {
   attic: { x1: 6.8, z1: 3.8, x2: 27.2, z2: 28.8, h: 6.5 },
   chapel: { x1: 2.4, z1: 2.2, x2: 33.4, z2: 36.6, h: 12 },
 };
+
+/**
+ * And up: the bell tower, the works of its clock on the floor below, and the
+ * roof at sunrise, with the grounds spread out where they really are. Each has
+ * a long way to fall, so their floors are up here. (`GROUNDS_FROM_ROOF`: how far
+ * the grounds are shifted, to lie at the foot of this side of the house.)
+ */
+export const HIGH = { belfry: 14, clock: 9, roof: 22 };
+export const TOWER = { x1: 0, z1: -1, x2: 35, z2: 36 };
+export const WORKS = { x1: -1, z1: 1, x2: 34, z2: 37.4 };
+export const GROUNDS_FROM_ROOF = { x: 4, z: 72 };

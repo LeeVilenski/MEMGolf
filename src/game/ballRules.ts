@@ -410,6 +410,7 @@ export function inCup(hole: HoleDef, p: { x: number; y: number; z: number }, r =
  * there before it has fallen far enough to count as falling).
  */
 export function fellOff(hole: HoleDef, x: number, y: number, z: number, r: number) {
+  if (hole.lostBelow !== undefined && y < hole.lostBelow) return true;
   if (y >= OUT_OF_BOUNDS_Y || inCupHole(hole, { x, y, z }, r)) return false;
   const g = courseBelow(hole, x, z, y);
   return g === null || g < y - r - 0.25;
@@ -1005,7 +1006,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const e = stepHauntedRules(b, st, ctx, onGround, dt);
     if (e) {
       // (Or the next step would take the change of direction for a bad bounce, and put it right.)
-      if (e === "zapped" || e === "mirrored") clearImpact(st);
+      if (e === "zapped" || e === "mirrored" || e === "belled") clearImpact(st);
       return e;
     }
   }

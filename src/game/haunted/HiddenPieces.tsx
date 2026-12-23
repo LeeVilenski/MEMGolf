@@ -510,7 +510,7 @@ const lip = (() => {
 })();
 const throat = new THREE.ShapeGeometry(archShape(1.08, 1.32), 8);
 
-function Phantom({ playing }: { playing: () => boolean }) {
+export function Phantom({ playing }: { playing: () => boolean }) {
   const hands = useRef<(THREE.Group | null)[]>([]);
   const head = useRef<THREE.Group>(null);
   const all = useRef<THREE.Group>(null);

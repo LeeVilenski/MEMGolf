@@ -34,7 +34,7 @@ const staircase: HoleDef = {
   wallStyle: "ebony",
   arrival: { from: [20.5, TOP + 3.4, 31.5], to: [21.5, TOP - 1, 27], look: [9.5, 9.5, 12] },
   flyover: [[8, TOP, 28], [8, MID, 11.5], [8.6, MID, 6], [13, MID, 6], [24, Y, 6], [28, Y, 7]],
-  parSign: { at: [10.6, TOP - 0.6, 33.4], rotation: -0.5 },
+  parSign: { at: [3.5, TOP - 0.6, 29.4], rotation: 0.4 },
   powerups: [[9.6, MID, 5.2], [28.8, Y, 5]],
   shortcutHint: "Hop on to the brass banister at the top and ride it all the way down, round the bend and into the skull on the last post: he swallows the ball and it drops out by the cup.",
   pieces: [

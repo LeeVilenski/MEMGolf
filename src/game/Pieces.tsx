@@ -27,7 +27,7 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
-import { aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
+import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -421,6 +421,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "flags") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagsTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "slates") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slateTexture(), 0.5, 0.5), 0.5), color: new THREE.Color("#e6cfe2").multiplyScalar(1.9), gradientMap });
     else if (surface === "lab") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(labTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "attic") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(atticTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "aisle") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(aisleTexture(), 0.25, 0.25), 0.25), gradientMap });
@@ -440,7 +441,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat.polygonOffsetUnits = -4;
     }
     // Furniture has wooden edges, not a sandstone plinth.
-    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : PALETTE.woodDark, gradientMap }) : side;
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
     return [topMat, behindWalls(edge)];
   }, [piece.color, side, surface, cx, cz, piece.thickness]);
 

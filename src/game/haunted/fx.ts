@@ -6,6 +6,9 @@ import type { HauntEvent } from "./rules";
 /** How much of the front of the house is there (0: lifted off, to see indoors). House.tsx keeps it; the door and its knocker go with it. */
 export const houseFront = { k: 1 };
 
+/** How far the sun's up on the last hole (0 to 1). High.tsx keeps it; the sky goes with it. */
+export const dawn = { k: 0 };
+
 export const hauntFx: {
   /** The last thing to take hold of a ball, when, and where the ball was. */
   event: HauntEvent | null;

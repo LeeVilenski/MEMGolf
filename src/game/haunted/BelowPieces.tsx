@@ -433,7 +433,7 @@ function hullGeometry(w: number, l: number) {
 }
 
 /** Hood, robe and hardly anything inside. */
-function Ferryman({ arms, head }: { arms: React.RefObject<THREE.Group | null>; head: React.RefObject<THREE.Group | null> }) {
+export function Ferryman({ arms, head }: { arms: React.RefObject<THREE.Group | null>; head: React.RefObject<THREE.Group | null> }) {
   const g = useMemo(() => {
     const lathe = (p: Vec2[], n = 14) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);
     return {

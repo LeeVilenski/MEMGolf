@@ -14,6 +14,10 @@ export interface HauntLook extends SkyLook {
   /** Colour and thickness of the ground mist. */
   mist: string;
   mistiness: number;
+  /** Which way the glow is (x, z). North, behind the house, if it doesn't say. */
+  glowFrom?: [number, number];
+  /** What the sky turns to as the sun comes up (see fx.ts). */
+  dawn?: { top: string; horizon: string; glow: string; fog: string };
   /** Seconds between flickers of far-off lightning (0 = none). */
   lightning: number;
 }
@@ -119,6 +123,18 @@ const ROOM_LOOKS: Record<number, HauntLook> = {
   14: { ...INDOORS, ...DARK("#141433"), fogNear: 30, fogFar: 95, hemiSky: "#c9d2ff", hemiGround: "#5a4c74", hemiIntensity: 1.35, sun: "#e0e8ff", sunIntensity: 1.65, sunOffset: [-10, 22, 9], hour: 4 },
   // Half past four: candles, and coloured glass.
   15: { ...INDOORS, ...DARK("#1a1026"), fogNear: 34, fogFar: 100, hemiSky: "#ffd8c0", hemiGround: "#5a4668", hemiIntensity: 1.35, sun: "#ffdcb4", sunIntensity: 1.5, sunOffset: [-9, 24, 9], hour: 4.5 },
+  // Five: the last of the moon, through the louvres.
+  16: { ...INDOORS, ...DARK("#141638"), fogNear: 34, fogFar: 110, hemiSky: "#c6cfff", hemiGround: "#54486e", hemiIntensity: 1.35, sun: "#e4e6ff", sunIntensity: 1.6, sunOffset: [9, 24, 10], hour: 5 },
+  // Half past five: brass by lamplight, behind the dial.
+  17: { ...INDOORS, ...DARK("#1c1420"), fogNear: 34, fogFar: 110, hemiSky: "#ffe2b4", hemiGround: "#6a4c50", hemiIntensity: 1.4, sun: "#ffe0ac", sunIntensity: 1.6, sunOffset: [9, 24, 10], hour: 5.5 },
+  // Six: the sun comes up.
+  18: {
+    ...LOOKS[0],
+    top: "#322a6e", horizon: "#b06a9c", glow: "#ffb070", fog: "#a8749c", fogNear: 45, fogFar: 200,
+    hemiSky: "#ffd6e0", hemiGround: "#6a5478", hemiIntensity: 1.3, sun: "#ffd2a0", sunIntensity: 1.9, sunOffset: [19, 17, 8],
+    cloud: "#c87a96", stars: 0.3, hour: 6, mist: "#e8b8c8", mistiness: 0.4, lightning: 0, glowFrom: [1, -0.15],
+    dawn: { top: "#6a8ad0", horizon: "#ffc890", glow: "#ffe6a0", fog: "#ffc49a" },
+  },
 };
 
 export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? (hole.throughRoom && ROOM_LOOKS[hole.number]) || INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

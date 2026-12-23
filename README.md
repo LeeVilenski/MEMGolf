@@ -70,7 +70,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West and The Pub (pool tables, dartboards, beer-mat bumpers) are playable; Space Station is planned. The Haunted Mansion is being built: holes 1 to 15 are in.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable; Space Station is planned.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -109,7 +109,7 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about (a soft patch of dust under each one: their exact reach is for you to find out) |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it |
 
-## The Haunted Mansion (being built)
+## The Haunted Mansion
 
 One real place, Hollowmere, with every outdoor hole where it truly stands in the grounds (`src/game/holes/haunted/plan.ts`), so each can be seen from the others.
 
@@ -130,6 +130,9 @@ One real place, Hollowmere, with every outdoor hole where it truly stands in the
 | 13 | The Laboratory | 5 | Round the benches, minding the lightning between the coils: it throws a ball back the way it came. Or take the plank up over the acid and stop dead on the operating table. The lightning brings the monster to life and throws the ball right over the room to the cup. Short or long, it dissolves |
 | 14 | The Hall of Mirrors | 4 | Up in the attic. When the clock strikes the turning mirrors stop in line, and for a moment a moonbeam shows the way: off one, off the other, into the cup. The mirrors with nobody in them have nothing behind them, and a ball goes in and rolls out behind the tee |
 | 15 | The Organ | 5 | Up the chapel aisle, across the keys (they sound) and round behind the pipes. When the clock strikes one pipe glows and breathes in: get the ball into that one, perhaps off the side of the aisle, and it is blown out over the wall to the cup. The others blow it back to the tee |
+| 16 | The Belfry | 5 | Beams round the top of the bell tower, with nothing at the sides and a long way down. Or straight on, along a foot-wide beam with three great bells swinging across it, each in its own time. When the clock strikes they all swing together and the bats come out |
+| 17 | Clockwork | 5 | Inside the clock, across great turning wheels that carry the ball round; they stop dead while it strikes. Cross the first and drop off the spout just as the pendulum arrives, and it carries the ball past the clock face to the cup. Miss, and the big wheel below lifts you up to the second walkway. First putt only |
+| 18 | Daybreak | 6 | The roof at sunrise: round the walkways past three chimneys that puff, with gaps in the walls. Or into the brass gutter along the edge, to the gargoyle, who spits the ball across to the cup. Too fast, or on a later putt, and he coughs it off the roof. The sky turns gold as you get nearer, and everyone you've met is there to wave you off |
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 

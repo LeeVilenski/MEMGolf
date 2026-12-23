@@ -28,7 +28,7 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
 export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel" | "lawn";
 
 /** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) "hall" (a red patterned carpet), "flags" (the great hall's stone), "cloth" (a tablecloth), "study" (the library's green carpet), "playroom" (the nursery's) and "parquet" (the ballroom floor). They all roll like felt. */
-export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom" | "tombs" | "lab" | "attic" | "aisle";
+export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom" | "tombs" | "lab" | "attic" | "aisle" | "slates";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -583,6 +583,8 @@ export interface HoleDef {
    * onto it is out of bounds.
    */
   pits?: Vec2[][];
+  /** High up: a ball that falls below this is lost, without waiting for it to land. */
+  lostBelow?: number;
   /** What the bumper walls are made of (default sandstone). */
   wallStyle?: WallStyle;
   /** What surrounds the hole (defaults by hole number). */

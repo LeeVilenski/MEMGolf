@@ -396,4 +396,67 @@ export interface KeysPiece {
   n: number;
 }
 
-export type HauntedPiece = MachinePiece | AcidPiece | ArcPiece | MirrorPiece | MoonbeamPiece | PipesPiece | KeysPiece | NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
+/** A bell as big as you are, swinging across a beam (east and west of `at`). It knocks a ball flying. They all swing together while the clock strikes. */
+export interface BellPiece {
+  kind: "bell";
+  at: Vec3;
+  /** How far out it swings. */
+  swing: number;
+  /** Full swings between one strike and the next. */
+  cycles: number;
+  strike: Strike;
+}
+
+/** A great brass wheel lying flat, that a ball rides round on. It stops dead while the clock strikes. (There's a round floor under it.) */
+export interface GearPiece {
+  kind: "gear";
+  at: Vec3;
+  r: number;
+  /** 1: clockwise from above. */
+  dir: 1 | -1;
+  /** Radians a second. */
+  speed: number;
+  strike: Strike;
+}
+
+/** The clock's pendulum, with a cradle on it: it waits `dwell` seconds at `a`, and carries whatever it's got to `b` and the cup. */
+export interface PendulumPiece {
+  kind: "pendulum";
+  a: Vec3;
+  b: Vec3;
+  period: number;
+  dwell: number;
+  reach: number;
+  maxSpeed: number;
+}
+
+/** The big wheel under the works: anything that falls below `below` is caught, and lifted up to `to`. */
+export interface CatcherPiece {
+  kind: "catcher";
+  below: number;
+  to: Vec3;
+}
+
+/** A gargoyle on the end of a gutter. Whatever runs into his mouth he spits at the cup. */
+export interface GargoylePiece {
+  kind: "gargoyle";
+  at: Vec3;
+  reach: number;
+  /** Any faster than this (or any putt but a player's first) and he chokes on it, and coughs it off the roof. */
+  maxSpeed: number;
+}
+
+/** A chimney that puffs southward across the way for `on` seconds of every `period`. */
+export interface PufferPiece {
+  kind: "puffer";
+  at: Vec3;
+  /** How far it blows, and how far either side. */
+  reach: number;
+  half: number;
+  period: number;
+  on: number;
+  phase?: number;
+  push: number;
+}
+
+export type HauntedPiece = BellPiece | GearPiece | PendulumPiece | CatcherPiece | GargoylePiece | PufferPiece | MachinePiece | AcidPiece | ArcPiece | MirrorPiece | MoonbeamPiece | PipesPiece | KeysPiece | NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
