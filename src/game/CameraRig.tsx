@@ -398,8 +398,8 @@ export default function CameraRig() {
       if (sh.slow && (sh.holed > 0.35 || sh.t > SHOTS.slowFor || (!holed && cupD > CUP_RADIUS + 0.3 && sh.closest < cupD - 0.1) || (!holed && speed < 0.05))) {
         sh.slow = false;
         g.setSlowMo(false);
-        // Over the hole and out again: a lip-out.
-        if (sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 && !holed) g.showToast("😱 Lipped out!");
+        // Over the hole and well out again: a lip-out. (One still hanging on the edge is on its way in.)
+        if (sh.closest < CUP_RADIUS + BALL_RADIUS * 0.5 && !holed && cupD > CUP_RADIUS + BALL_RADIUS * 1.2) g.showToast("😱 Lipped out!");
       }
       if (!sh.slow) {
         sh.after += dt;

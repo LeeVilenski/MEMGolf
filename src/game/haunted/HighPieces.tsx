@@ -5,7 +5,7 @@
 import { useContext, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import type { BellPiece, CatcherPiece, GargoylePiece, GearPiece, PendulumPiece, PufferPiece } from "../holes/hauntedTypes";
+import type { BellPiece, GargoylePiece, GearPiece, PendulumPiece, PufferPiece } from "../holes/hauntedTypes";
 import type { Vec2 } from "../holes/types";
 import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
@@ -18,7 +18,7 @@ import { bellAt, gearSpeed, pendulumAt, puffing } from "./clock";
 import { sinceHaunt } from "./fx";
 import { shining } from "./Glow";
 import { Beam } from "./House";
-import { CRADLE, GARGLE, WHEEL, swingPath } from "./rules";
+import { CRADLE, GARGLE, swingPath } from "./rules";
 import { graveyardTexture, tiled } from "./textures";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -43,8 +43,6 @@ export function Bell({ piece }: { piece: BellPiece }) {
   const swing = useRef<THREE.Group>(null);
   const clapper = useRef<THREE.Group>(null);
   const was = useRef(0);
-  const first = piece.cycles === 3;
-  useChimes(piece.strike, "🔔 All together now...", showcase || !first);
   useFrame(() => {
     if (!swing.current) return;
     const now = gameRefs.physTime;
@@ -52,11 +50,13 @@ export function Bell({ piece }: { piece: BellPiece }) {
     const a = Math.asin(Math.max(-0.95, Math.min(0.95, c.x / ROPE)));
     swing.current.rotation.z = a;
     if (clapper.current) clapper.current.rotation.z = -c.v * 0.05;
-    // A stroke at the end of every swing.
+    // It sounds at the end of every other swing, louder the nearer the ball is.
     const s = Math.sign(c.v);
-    if (!showcase && s !== was.current && was.current) {
+    if (!showcase && s < 0 && was.current > 0) {
       const g = useGame.getState();
-      if (!g.flyover && g.phase !== "menu") play("chime", 0.25);
+      const b = theBall();
+      const far = b ? Math.hypot(b.x - piece.at[0], b.z - piece.at[2]) : 12;
+      if (!g.flyover && g.phase !== "menu") play("bell", Math.max(0.12, 0.42 - far * 0.018), piece.note);
     }
     was.current = s;
   });
@@ -130,15 +130,13 @@ export function gearGeometry(r: number, h: number, teeth: number, tooth = 0.42, 
 export function Gear({ piece }: { piece: GearPiece }) {
   const showcase = useContext(ShowcaseContext);
   const g = useRef<THREE.Group>(null);
-  const first = piece.at[0] < 12;
-  useChimes(piece.strike, "🕠 The works stop dead...", showcase || !first);
   const { rim, plate } = useMemo(() => ({ rim: gearGeometry(piece.r, 0.36, Math.round(piece.r * 5.4)), plate: new THREE.CircleGeometry(piece.r - 0.45, 40).rotateX(-Math.PI / 2) }), [piece]);
   useFrame((_, dt) => {
     if (!g.current) return;
     // (It holds still under a ball that's been left lying on it.)
     const b = showcase ? null : theBall();
     const held = b && useGame.getState().phase !== "rolling" && Math.abs(b.y - piece.at[1]) < 0.3 && Math.hypot(b.x - piece.at[0], b.z - piece.at[2]) < piece.r;
-    if (!held) g.current.rotation.y -= gearSpeed(piece, gameRefs.physTime) * Math.min(dt, 0.05);
+    if (!held) g.current.rotation.y -= gearSpeed(piece) * Math.min(dt, 0.05);
   });
   const mark = piece.r * 0.62;
   return (
@@ -184,7 +182,6 @@ export function Pendulum({ piece }: { piece: PendulumPiece }) {
   const bob = useRef<THREE.Group>(null);
   const rod = useRef<THREE.Group>(null);
   const cup = useRef<THREE.Group>(null);
-  const over = useRef(0);
   const [a, b] = [piece.a, piece.b];
   const top = useMemo(() => new THREE.Vector3((a[0] + b[0]) / 2, a[1] + PIVOT, (a[2] + b[2]) / 2), [a, b]);
   const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
@@ -195,11 +192,6 @@ export function Pendulum({ piece }: { piece: PendulumPiece }) {
     const now = gameRefs.physTime;
     const t = showcase ? 1e6 : sinceHaunt("cradled", now);
     let k = pendulumAt(piece, showcase ? 0 : now);
-    // One go each: after that the scoop's tipped over, and carries nothing.
-    const g = useGame.getState();
-    const strokes = g.balls[g.current]?.strokes ?? 0;
-    const shut = !showcase && t > 8 && (strokes > 1 || (strokes === 1 && g.phase !== "rolling" && g.phase !== "holeDone"));
-    over.current += ((shut ? 1 : 0) - over.current) * 0.06;
     // With a ball in it, it keeps time with the ball; then falls back in with the clock.
     const T = CRADLE.land + CRADLE.swing;
     let u = Math.acos(1 - 2 * k) / Math.PI;
@@ -211,7 +203,7 @@ export function Pendulum({ piece }: { piece: PendulumPiece }) {
     }
     const p = swingPath(a, b, u);
     bob.current.position.set(...p);
-    if (cup.current) cup.current.rotation.x = ramp(t, T - 0.05, T + 0.2) * (1 - ramp(t, T + 0.5, T + 0.9)) * 0.9 + over.current * 2.6;
+    if (cup.current) cup.current.rotation.x = ramp(t, T - 0.05, T + 0.2) * (1 - ramp(t, T + 0.5, T + 0.9)) * 0.9;
     dir.set(...p).sub(top);
     const l = dir.length();
     rod.current.quaternion.setFromUnitVectors(down, dir.divideScalar(l));
@@ -276,46 +268,10 @@ export function Pendulum({ piece }: { piece: PendulumPiece }) {
   );
 }
 
-export function Catcher({ piece }: { piece: CatcherPiece }) {
-  const showcase = useContext(ShowcaseContext);
-  const g = useRef<THREE.Group>(null);
-  const hook = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => gearGeometry(10.4, 0.7, 44, 0.7, 6), []);
-  const hub = useMemo(() => new THREE.RingGeometry(8.2, 10, 56).rotateX(-Math.PI / 2), []);
-  const low = piece.below - 2.6;
-  useFrame((_, dt) => {
-    const t = showcase ? 1e6 : sinceHaunt("caught", gameRefs.physTime);
-    const ride = t > WHEEL.fall && t < WHEEL.fall + WHEEL.ride;
-    if (g.current) g.current.rotation.y -= dt * (ride ? 1.6 : 0.12);
-    if (hook.current) {
-      const k = ramp(t, WHEEL.fall + WHEEL.ride, WHEEL.fall + WHEEL.ride + WHEEL.lift) * (1 - ramp(t, WHEEL.fall + WHEEL.ride + WHEEL.lift + 0.2, WHEEL.fall + WHEEL.ride + WHEEL.lift + 1.2));
-      hook.current.position.y = low + 0.02 + (piece.to[1] - low) * k;
-      hook.current.visible = t < 6;
-    }
-  });
-  return (
-    <group userData={scenery}>
-      <group ref={g} position={[16.5, low, 18]}>
-        <Static>
-          <mesh geometry={geometry} material={toon("#7a5a3c")} receiveShadow />
-          <mesh geometry={hub} position={[0, 0.01, 0]} material={toon("#94703f")} receiveShadow />
-          <mesh position={[0, 0.2, 0]} material={toon(DIM)}>
-            <cylinderGeometry args={[1.3, 1.6, 0.8, 18]} />
-          </mesh>
-        </Static>
-      </group>
-      <group ref={hook} position={[piece.to[0], low, piece.to[2]]} visible={false}>
-        <mesh position={[0, -0.04, 0]} material={toon(BRASS)}>
-          <cylinderGeometry args={[0.34, 0.26, 0.07, 16]} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
 // ------------------------------------------------------------------ the roof
 
 export function Gargoyle({ piece }: { piece: GargoylePiece }) {
+  const yawn = useRef(0);
   const showcase = useContext(ShowcaseContext);
   const all = useRef<THREE.Group>(null);
   const jaw = useRef<THREE.Group>(null);
@@ -334,28 +290,28 @@ export function Gargoyle({ piece }: { piece: GargoylePiece }) {
     const now = gameRefs.physTime;
     const t = showcase ? 1e6 : Math.min(sinceHaunt("gargled", now), sinceHaunt("choked", now));
     const choked = sinceHaunt("choked", now) < 4;
-    const b = showcase ? null : theBall();
     const full = ramp(t, 0.05, 0.4) * (1 - ramp(t, GARGLE.gulp - 0.08, GARGLE.gulp + 0.05));
     const spit = ramp(t, GARGLE.gulp - 0.08, GARGLE.gulp + 0.04) * (1 - ramp(t, GARGLE.gulp + 0.3, GARGLE.gulp + 0.7));
-    // He opens up when he hears it coming down the gutter.
-    const near = b && t > 5 && b.x > 28 ? 1 - clamp((b.z - piece.at[2] - 1.5) / 9) : 0;
-    if (jaw.current) jaw.current.rotation.x = Math.max(near * 0.6, spit * 0.8, 0.08) + full * Math.sin(c * 30) * 0.06;
+    // He breathes in along with the chimney.
+    const open = !showcase && puffing(piece, now) ? 1 : 0;
+    yawn.current += (open - yawn.current) * 0.22;
+    if (jaw.current) jaw.current.rotation.x = Math.max(yawn.current * 0.85, spit * 0.8, 0.04) + full * Math.sin(c * 30) * 0.06;
     cheeks.current.forEach((m) => m?.scale.setScalar(1 + full * 0.9));
     wings.current.forEach((w, i) => {
       if (w) w.rotation.y = (i ? 1 : -1) * (0.45 + Math.sin(c * 1.2) * 0.05 + spit * 0.7);
     });
     if (all.current) {
-      // Facing up the gutter; round to the green to spit.
+      // Facing the chimney; round to the green to spit.
       const turn = ramp(t, 0.45, GARGLE.gulp - 0.1) * (1 - ramp(t, GARGLE.gulp + 1.4, GARGLE.gulp + 2.2));
-      all.current.rotation.y = 0.55 - turn * (choked ? -1.6 : 2.25);
+      all.current.rotation.y = Math.PI - (choked ? 0 : turn * 0.3);
     }
   });
   const [x, y, z] = piece.at;
   return (
     <group position={[x, y, z]} userData={scenery}>
       <Static>
-        <mesh position={[0, -1.4, -0.1]} material={stone} castShadow>
-          <cylinderGeometry args={[0.62, 0.42, 2.6, 8]} />
+        <mesh position={[0, -4.9, 0]} material={stone} castShadow>
+          <cylinderGeometry args={[0.62, 0.5, 9.6, 8]} />
         </mesh>
         <mesh position={[0, -0.1, -0.1]} material={pale}>
           <cylinderGeometry args={[0.8, 0.72, 0.24, 8]} />

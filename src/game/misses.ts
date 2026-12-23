@@ -9,6 +9,7 @@ const LOST: Record<string, string> = {
   "pub-06": "Off the bar!",
   "haunted-10": "Over the banisters!",
   "haunted-16": "Down the tower!",
+  "haunted-17": "Into the works!",
   "haunted-18": "Off the roof!",
 };
 /** Out of bounds, plain and simple. */

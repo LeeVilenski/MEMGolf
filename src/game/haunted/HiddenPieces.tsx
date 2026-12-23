@@ -419,15 +419,14 @@ export function Mirror({ piece }: { piece: MirrorPiece }) {
   );
 }
 
-const MIRROR_TOAST = "🕓 The mirrors come into line...";
 export function Moonbeam({ piece }: { piece: MoonbeamPiece }) {
   const showcase = useContext(ShowcaseContext);
-  useChimes(piece.strike, MIRROR_TOAST, showcase);
+  useChimes(piece.strike, null, showcase);
   const g = useRef<THREE.Group>(null);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#dfe9ff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), []);
   const legs = useMemo(() => {
     const p: Vec3[] = piece.points.map(([x, y, z]) => [x, y + 0.1, z]);
-    // It comes in through the skylight, on to the tee.
+    // It comes in through the skylight.
     const all: Vec3[] = [[p[0][0] - 3, p[0][1] + 7, p[0][2] + 1], ...p];
     return all.slice(1).map((b, i) => {
       const a = all[i];
@@ -568,32 +567,25 @@ export function Phantom({ playing }: { playing: () => boolean }) {
   );
 }
 
-const PIPE_TOAST = "🎶 One of the pipes breathes in...";
 export function Pipes({ piece }: { piece: PipesPiece }) {
   const showcase = useContext(ShowcaseContext);
-  useChimes(piece.strike, PIPE_TOAST, showcase);
+  useChimes(piece.strike, null, showcase);
   const all = useRef<THREE.Group>(null);
-  const glow = useRef<THREE.Group>(null);
   const wind = useRef<THREE.InstancedMesh>(null);
   const puff = useRef<THREE.InstancedMesh>(null);
-  const breath = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffe9b0", transparent: true, opacity: 0.8, depthWrite: false }), []);
+  const breath = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d9cfe0", transparent: true, opacity: 0.45, depthWrite: false }), []);
   const mid = (piece.xs[0] + piece.xs[piece.xs.length - 1]) / 2;
   const zc = piece.z - 0.92;
-  const N = 16;
+  const N = 9;
   const P = 10;
   useFrame(({ clock, camera }) => {
     const now = gameRefs.physTime;
     const c = clock.elapsedTime;
     const since = sinceStrike(piece.strike, now);
     const on = !showcase && since < piece.strike.on;
-    const warming = !showcase && !on && untilStrike(piece.strike, now) < WHIRR;
     const i = pipeOf(piece, now);
     const x = piece.xs[i];
-    if (glow.current) {
-      glow.current.visible = on || (warming && c % 0.3 < 0.18);
-      glow.current.position.x = x;
-    }
-    // Everything loose goes in at the one that's breathing in...
+    // A bit of dust goes in at the one that's breathing in, if you're watching...
     if (wind.current) {
       wind.current.visible = on;
       if (on)
@@ -601,7 +593,7 @@ export function Pipes({ piece }: { piece: PipesPiece }) {
           const u = (c * 0.9 + k / N) % 1;
           const a = (k * 2.4) % Math.PI;
           const r = (1 - u) ** 1.3 * 3.4;
-          _m.makeScale(0.03, 0.03, 0.12 + (1 - u) * 0.34).setPosition(x + Math.cos(a) * r, piece.y + 0.35 + Math.sin(k * 5) * 0.2 + (1 - u) * 0.3, piece.z + 0.05 + Math.sin(a) * r);
+          _m.makeScale(0.03, 0.03, 0.05 + (1 - u) * 0.12).setPosition(x + Math.cos(a) * r, piece.y + 0.35 + Math.sin(k * 5) * 0.2 + (1 - u) * 0.3, piece.z + 0.05 + Math.sin(a) * r);
           wind.current.setMatrixAt(k, _m);
         }
       wind.current.instanceMatrix.needsUpdate = true;
@@ -694,11 +686,6 @@ export function Pipes({ piece }: { piece: PipesPiece }) {
             <Phantom playing={() => !showcase && sinceStrike(piece.strike, gameRefs.physTime) < piece.strike.on} />
           </group>
         </group>
-      </group>
-      <group ref={glow} position={[0, 0, 0]} visible={false}>
-        <mesh geometry={throat} position={[0, piece.y, zc + 0.76]} material={shining("#ffcf6a")} />
-        <Halo at={[0, piece.y + 0.7, piece.z + 0.2]} size={3.4} colour="#ffc86a" strength={0.7} />
-        <LightPool at={[0, piece.y + 0.005, piece.z + 1]} size={[3, 3.4]} colour="#ffc86a" strength={0.6} />
       </group>
       <instancedMesh ref={wind} args={[spark, breath, N]} frustumCulled={false} visible={false} userData={scenery} />
       <instancedMesh ref={puff} args={[undefined, toon("#d9cfe0"), P]} frustumCulled={false} userData={scenery}>

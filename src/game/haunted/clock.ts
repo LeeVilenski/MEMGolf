@@ -1,7 +1,7 @@
 // The clock strikes: every `period` seconds, for `on` seconds, something in the
 // house changes. All on physics time, so the game, the CPU's practice putts and
 // the drawing agree about when.
-import type { ArcPiece, BellPiece, BookdoorPiece, DancePiece, FerryPiece, GearPiece, JackPiece, LidsPiece, MirrorPiece, PendulumPiece, PipesPiece, PufferPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
+import type { ArcPiece, BellPiece, BookdoorPiece, DancePiece, FerryPiece, GargoylePiece, GearPiece, JackPiece, LidsPiece, MirrorPiece, PendulumPiece, PipesPiece, PufferPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
 
 /** The clock whirrs for this long before it strikes. */
 export const WHIRR = 2;
@@ -93,27 +93,19 @@ export function mirrorYaw(p: MirrorPiece, t: number) {
 export function pipeOf(p: PipesPiece, t: number) {
   // (From the moment it starts to wind up, it's the next one's turn to glow.)
   const n = Math.floor((t + WHIRR) / p.strike.period + (p.strike.phase ?? 0));
-  // (Never the one straight ahead: that would be too kind.)
-  return [3, 0, 1, 4][((n % 4) + 4) % 4];
+  // (Only ever the two on the ends: you can't see those straight from the tee.)
+  return n % 2 ? 0 : p.xs.length - 1;
 }
 
 /** How far to the east of the beam a bell is, and how fast it's going. */
 export function bellAt(p: BellPiece, t: number) {
-  const s = sinceStrike(p.strike, t);
-  const on = s < p.strike.on;
-  const T = on ? p.strike.on / 2 : (p.strike.period - p.strike.on) / p.cycles;
-  const w = (Math.PI * 2) / T;
-  const a = (on ? s : s - p.strike.on) * w;
+  const w = (Math.PI * 2) / p.period;
+  const a = t * w + p.phase * Math.PI * 2;
   return { x: Math.sin(a) * p.swing, v: Math.cos(a) * p.swing * w };
 }
 
-/** How fast a gear's turning (radians a second; it takes a moment to start and stop). */
-export function gearSpeed(p: GearPiece, t: number) {
-  const s = sinceStrike(p.strike, t);
-  if (s < p.strike.on) return 0;
-  const k = Math.max(0, Math.min(1, (s - p.strike.on) / 0.5));
-  return p.dir * p.speed * k;
-}
+/** How fast a gear's turning (radians a second). */
+export const gearSpeed = (p: GearPiece) => p.dir * p.speed;
 
 /** Where the pendulum is: 0 at `a`, 1 at `b`. */
 export function pendulumAt(p: PendulumPiece, t: number) {
@@ -126,8 +118,8 @@ export function pendulumAt(p: PendulumPiece, t: number) {
   return 1 - ease((u - p.dwell * 2 - go) / go);
 }
 
-/** Is a chimney puffing? */
-export function puffing(p: PufferPiece, t: number) {
+/** Is a chimney puffing (or a gargoyle breathing in)? */
+export function puffing(p: PufferPiece | GargoylePiece, t: number) {
   const u = (((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1;
   return u * p.period < p.on;
 }

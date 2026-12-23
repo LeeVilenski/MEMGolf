@@ -82,3 +82,6 @@ export const HIGH = { belfry: 14, clock: 9, roof: 22 };
 export const TOWER = { x1: 0, z1: -1, x2: 35, z2: 36 };
 export const WORKS = { x1: -1, z1: 1, x2: 34, z2: 37.4 };
 export const GROUNDS_FROM_ROOF = { x: 4, z: 72 };
+
+/** How far in from its edge a wheel of the clock carries a ball. */
+export const GEAR_EDGE = 0.65;

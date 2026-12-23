@@ -50,6 +50,10 @@ export interface RuleBody {
 export interface RuleState {
   /** Seconds the ball may still fly (after a kicker, spring, bomb, jump pad...). */
   air: number;
+  /** Being carried round on a gear, or just slung off one. */
+  gear?: "riding" | "slung";
+  /** How fast it's being carried. */
+  pace?: number;
   /** Seconds before a jump pad can fire again. */
   padCooldown: number;
   /** Seconds spent pinned in flowing water. */
@@ -1319,9 +1323,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         const a = (CUP_LIP_ACCEL * ctx.cupPull * dt) / dist;
         b.setLinvel({ x: vv2.x + cdx * a, y: Math.min(vv2.y, 0), z: vv2.z + cdz * a }, true);
         if (vh < 0.35 && dist < CUP_RADIUS + r * 0.5) {
-          // Teeter, then topple.
-          const s = (CUP_RADIUS - r * 0.4) / dist;
-          b.setTranslation({ x: hole.cup[0] - cdx * s, y: pos.y - 0.01, z: hole.cup[2] - cdz * s }, true);
+          // Teeter, then topple: rolled over the edge, not moved there.
+          const vx = (cdx / dist) * 0.6;
+          const vz = (cdz / dist) * 0.6;
+          b.setLinvel({ x: vx, y: Math.min(vv2.y, 0), z: vz }, true);
+          b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
         }
       }
     }

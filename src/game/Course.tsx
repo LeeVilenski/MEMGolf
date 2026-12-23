@@ -2029,7 +2029,6 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "bell":
           case "gear":
           case "pendulum":
-          case "catcher":
           case "gargoyle":
           case "puffer":
           case "machine":

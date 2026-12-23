@@ -1,14 +1,15 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { CatcherPiece, DancePiece, FerryPiece, GargoylePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PendulumPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { DancePiece, FerryPiece, GargoylePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PendulumPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
 import { arcing, bellAt, dancerAt, ferryAt, gearSpeed, lidAt, lidOut, mirrorYaw, pendulumAt, pipeOf, puffing, sinceJack, striking } from "./clock";
+import { GEAR_EDGE } from "../holes/haunted/plan";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 /** What can take the ball away (hauntScript says where to)... */
-const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept", "galvanised", "dissolved", "glassed", "piped", "blasted", "cradled", "caught", "gargled", "choked"] as const;
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept", "galvanised", "dissolved", "glassed", "piped", "blasted", "cradled", "gargled", "choked"] as const;
 export type HauntEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: the dancers, lightning and looking glasses. */
 export type HauntKnock = "kicked" | "zapped" | "mirrored" | "belled" | "hushed" | "latched";
@@ -54,7 +55,6 @@ export const GLASS = { in: 0.5, lost: 1.1, out: 0.7 };
 export const PIPE = { suck: 0.5, up: 1.1, blow: 1.2 };
 /** The pendulum's swing, and its tip into the cup; the big wheel's ride; the gargoyle's mouthful. */
 export const CRADLE = { land: 0.3, swing: 1.9, tip: 0.6 };
-export const WHEEL = { fall: 0.45, ride: 1.7, lift: 1 };
 export const GARGLE = { gulp: 0.9, spit: 1.3 };
 /** Any touch firmer than this and a portrait has you. */
 const TOUCH = 1.4;
@@ -85,6 +85,12 @@ function struck(b: RuleBody, r: number, at: Vec3, nx: number, nz: number, half: 
 /** How long the door in the gallery's off the latch once the bust's been knocked (seconds). */
 const LATCH = 1.6;
 
+/** Any slower than this over the brass and a gear has it; and how fast it slings it off. */
+const GEAR_GRAB = 4.4;
+const GEAR_SLING = 5.6;
+/** However hard it came on, it goes round no faster than this. */
+const GEAR_TOP = 12;
+
 /** Down through the bottom of the swing and up again. */
 export const swingPath = (a: Vec3, b: Vec3, u: number): Vec3 => {
   const k = (1 - Math.cos(u * Math.PI)) / 2;
@@ -104,26 +110,58 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
   const v = b.linvel();
   const speed = Math.hypot(v.x, v.z);
   let over = false;
+  let geared = false;
   st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
   for (const p of hole.pieces) {
     if (p.kind === "gear") {
       const dx = pos.x - p.at[0];
       const dz = pos.z - p.at[2];
-      if (!onGround || Math.abs(pos.y - r - p.at[1]) > 0.12 || dx * dx + dz * dz > p.r * p.r) continue;
-      const w = gearSpeed(p, ctx.time);
-      if (!w) continue;
-      // Dragged along with the brass under it, and held to its circle.
-      const k = Math.min(1, 1.7 * dt);
-      const vx = v.x + (-dz * w - v.x) * k - w * w * dx * dt;
-      const vz = v.z + (dx * w - v.z) * k - w * w * dz * dt;
+      const d = Math.hypot(dx, dz) || 1e-4;
+      if (!onGround || Math.abs(pos.y - r - p.at[1]) > 0.12 || d > p.r) continue;
+      geared = true;
+      if (st.gear === "slung") continue;
+      const w = gearSpeed(p);
+      const [ux, uz] = [dx / d, dz / d];
+      const s = Math.abs(w) * d;
+      // How fast it's going round the way the wheel is, and out from the middle.
+      const along = (-v.x * uz + v.z * ux) * p.dir;
+      const outward = v.x * ux + v.z * uz;
+      // A firm putt goes over it, bending a little. Anything slower is along for the
+      // ride, and so is one that comes on near the edge going the wheel's way: that keeps its pace.
+      const whips = d > p.r * 0.5 && along > s && Math.abs(outward) < along * 0.6;
+      if (st.gear !== "riding" && !whips && Math.hypot(v.x + dz * w, v.z - dx * w) > GEAR_GRAB) {
+        const k = 0.5 * dt;
+        b.setLinvel({ x: v.x + (-dz * w - v.x) * k, y: v.y, z: v.z + (dx * w - v.z) * k }, true);
+        continue;
+      }
+      if (st.gear !== "riding") st.pace = Math.min(GEAR_TOP, Math.max(s, along));
+      st.gear = "riding";
+      // (It's the brass that's moving, so what pace it brought lasts.)
+      const pace = (st.pace = Math.max(s, (st.pace ?? s) - 0.9 * dt));
+      const edge = p.r - GEAR_EDGE;
+      const past = (Math.atan2(dz, dx) - p.out) * p.dir;
+      let vx: number;
+      let vz: number;
+      if (d > edge - 0.5 && Math.sin(past) >= 0 && Math.sin(past) < 0.3 && Math.cos(past) > 0) {
+        // Off it goes, the way it was going round.
+        st.gear = "slung";
+        const go = Math.max(GEAR_SLING, pace);
+        vx = -uz * p.dir * go;
+        vz = ux * p.dir * go;
+      } else {
+        // Round with the brass, out toward the edge, and held to its circle there.
+        const out = Math.max(-2.4, Math.min(2.4, (edge - d) * 1.6));
+        const k = Math.min(1, 6 * dt);
+        const hold = (along * along) / d;
+        vx = v.x + (-uz * p.dir * pace + ux * out - v.x) * k - hold * ux * dt;
+        vz = v.z + (ux * p.dir * pace + uz * out - v.z) * k - hold * uz * dt;
+      }
       b.setLinvel({ x: vx, y: v.y, z: vz }, true);
       b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
     } else if (p.kind === "pendulum") {
-      if (!ctx.gravesShut && speed < p.maxSpeed && pendulumAt(p, ctx.time) < 0.02 && pos.y < p.a[1] + 0.9 && pos.y > p.a[1] - 0.5 && Math.hypot(pos.x - p.a[0], pos.z - p.a[2]) < p.reach) return "cradled";
-    } else if (p.kind === "catcher") {
-      if (pos.y < p.below) return "caught";
+      if (speed < p.maxSpeed && pendulumAt(p, ctx.time) < 0.02 && pos.y < p.a[1] + 0.9 && pos.y > p.a[1] - 0.5 && Math.hypot(pos.x - p.a[0], pos.z - p.a[2]) < p.reach) return "cradled";
     } else if (p.kind === "gargoyle") {
-      if (Math.abs(pos.y - r - p.at[1]) < 0.4 && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.reach) return ctx.gravesShut || speed > p.maxSpeed ? "choked" : "gargled";
+      if (Math.abs(pos.y - r - p.at[1]) < 0.4 && Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.reach) return puffing(p, ctx.time) ? "gargled" : "choked";
     } else if (p.kind === "puffer") {
       if (Math.abs(pos.x - p.at[0]) > p.half || pos.z < p.at[2] || pos.z > p.at[2] + p.reach || Math.abs(pos.y - r - p.at[1]) > 0.8 || speed < 0.05 || !puffing(p, ctx.time)) continue;
       const vz = v.z + p.push * dt;
@@ -283,6 +321,7 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
     }
   }
   if (!over) st.ducked = false;
+  if (!geared) st.gear = undefined;
   return null;
 }
 
@@ -496,39 +535,15 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
       end: "cup",
     };
   }
-  if (e === "caught") {
-    const p = hole.pieces.find((q) => q.kind === "catcher") as CatcherPiece;
-    const low = p.below - 2.6;
-    const c: Vec2 = [16.5, 18];
-    const a0 = Math.atan2(here[2] - c[1], here[0] - c[0]);
-    const r0 = Math.min(9.4, Math.hypot(here[0] - c[0], here[2] - c[1]));
-    const a1 = Math.atan2(p.to[2] - c[1], p.to[0] - c[0]);
-    const turn = (((a1 - a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    const r1 = Math.hypot(p.to[0] - c[0], p.to[2] - c[1]);
-    const ride = (u: number): Vec3 => {
-      const a = a0 + turn * u;
-      const k = r0 + (r1 - r0) * u;
-      return [c[0] + Math.cos(a) * k, low + r, c[1] + Math.sin(a) * k];
-    };
-    const view: Leg["view"] = { from: [17.5, p.to[1] + 6.4, 33.5], look: [16.5, low, 18.5] };
-    return {
-      legs: [
-        { dur: WHEEL.fall, view, to: ride(0), sound: "wood", toast: "⚙️ Caught on the big wheel!" },
-        { dur: WHEEL.ride, view, to: ride(1), path: ride, sound: "creak" },
-        { dur: WHEEL.lift, view, to: [p.to[0], p.to[1] + r + 0.03, p.to[2]], sound: "tick" },
-      ],
-      end: [0.8, 0.2],
-    };
-  }
   if (e === "gargled" || e === "choked") {
     const p = hole.pieces.find((q) => q.kind === "gargoyle") as GargoylePiece;
     const mouth: Vec3 = [p.at[0], p.at[1] + 0.55, p.at[2]];
-    const view: Leg["view"] = { from: [p.at[0] - 0.4, p.at[1] + 2.1, p.at[2] + 4.6], look: [p.at[0] - 0.8, p.at[1] + 0.6, p.at[2]] };
+    const view: Leg["view"] = { from: [p.at[0] + 2.4, p.at[1] + 2.1, p.at[2] - 4.6], look: [p.at[0], p.at[1] + 0.6, p.at[2]] };
     if (e === "choked")
       return {
         legs: [
-          { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Hrk! Wrong way down!", sound: "wood", shake: 0.1 },
-          { dur: 1.2, view, to: [mouth[0] + 4, mouth[1] - 9, mouth[2] - 3], arc: 3, toast: "🗿 Ptooey!", sound: "boing" },
+          { dur: GARGLE.gulp, view, to: mouth, toast: "🗿 Right on the nose!", sound: "stone", shake: 0.1 },
+          { dur: 1.2, view, to: [mouth[0] - 1.6, mouth[1] - 9, mouth[2] - 0.4], arc: 1, sound: "whoosh" },
         ],
         end: "lost",
       };

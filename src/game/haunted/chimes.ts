@@ -9,8 +9,8 @@ import { play } from "../sfx";
 import { useGame } from "../store";
 import { WHIRR, sinceStrike, untilStrike } from "./clock";
 
-/** Ticks and strikes in time with `strike`, and says `toast` the first time. */
-export function useChimes(strike: Strike, toast: string, quiet: boolean) {
+/** Ticks and strikes in time with `strike`, and says `toast` (if there is one) the first time. */
+export function useChimes(strike: Strike, toast: string | null, quiet: boolean) {
   const st = useRef({ last: -1, tick: 0, told: false });
   useFrame(() => {
     const now = gameRefs.physTime;
@@ -26,7 +26,7 @@ export function useChimes(strike: Strike, toast: string, quiet: boolean) {
       }
       if (since < strike.on && s.last > since + 1) {
         play("bong");
-        if (!s.told) g.showToast(toast, "event");
+        if (toast && !s.told) g.showToast(toast, "event");
         s.told = true;
       }
     }
