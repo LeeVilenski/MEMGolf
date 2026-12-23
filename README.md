@@ -37,7 +37,9 @@ Roll over a crate to collect what's painted on it (carry up to 2, kept between h
 | 🎈 | Ballgrow | Giant ball for this shot — bowls others over (too big for the cup!) |
 | 🧲 | Magnet | The cup pulls your ball in hard this shot |
 | 👻 | Ghost | Your ball goes straight through walls this shot |
-| ⏪ | Rewind | Undo your shot — even mid-roll as it heads for the edge — stroke refunded, go again |
+| ⏪ | Rewind | Undo your shot — even mid-roll as it heads for the edge — stroke refunded, go again (a rewound tee shot still counts, so it can't buy a hole-in-one) |
+| 🔥 | Fire | Your ball leaves a trail of flames: anyone who rolls into it is blasted into the air |
+| 🧴 | Glue | Your ball leaves a sticky trail: anyone who rolls into it is stopped dead |
 
 In solo games, attack crates hold something useful instead (a bomb crate gives a Spring, lightning a Magnet, freeze Ghost, fog Ballgrow, swap Rewind).
 
@@ -47,7 +49,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **HOLD to putt** (right-hand side): press and hold the button — the power meter climbs to full and falls back again — and let go to putt at the power shown. To cancel, slide your finger off the button and let go, or press Esc.
 - **Replay** (after a shot): watch your last shot again, and turn the view to see it from any angle. Slow-mo and restart buttons along the bottom.
 - **Keyboard:** ← → (or A D) turn the shot, slowly at first and with Shift held; ↑ ↓ tilt the view; hold Space to putt (Esc cancels), and Space again to jump with a Spring armed. 1 and 2 use power-ups, O is the overview, C the scorecard, Enter the next hole.
-- **Background sound** changes with the place: desert wind with birds in the morning and crickets at sunset, the mine, the pub's chatter, fire and glasses, the cellar, the beer garden. The Haunted Mansion has a creeping tune of its own, played differently in every room, and things that go bump over it: cackles, ghosts, creaking boards, footsteps upstairs, thunder (`haunted/score.ts`). All synthesised (`ambience.ts`); it can be turned off on its own in the ☰ menu, and stops when the page is hidden.
+- **Background sound** changes with the place: desert wind with birds in the morning and crickets at sunset, the mine, the pub's fire, with pints being pulled, pool shots, darts and a quiet murmur (`pub/sounds.ts`), the cellar, the beer garden. The Haunted Mansion has a creeping tune of its own, played differently in every room, and things that go bump over it: cackles, ghosts, creaking boards, footsteps upstairs, thunder (`haunted/score.ts`). All synthesised (`ambience.ts`); it can be turned off on its own in the ☰ menu, and stops when the page is hidden.
 - **Two fingers** zoom. The camera starts behind the ball, looking roughly (never exactly) towards the pin, and anything between it and the ball turns see-through.
 - **Following the ball:** once a putt has been rolling a moment, the camera swings slowly round behind the way the ball is going, looks ahead of it and pulls back as it speeds up; near the cup it frames the ball and the cup together, looking along the line between them. Turning the view yourself while it rolls takes over.
 - **Special shots:** a jump or a launch (a kicker, a jump pad, the giant gun, a powder keg, a horse's kick) is watched side-on; a ride (a minecart, the barmaid's tray, the yard of ale) from high up behind; and a ball heading into the cup at speed in slow motion, from down low beside the cup, with a *Lipped out!* if it rolls over the edge and out. Slow motion slows the physics (and the obstacles with it), not the camera or the replay.
@@ -83,7 +85,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Landing spot:** every ball has a dark spot straight under it on whatever it would land on, so you can judge where a ball in the air off a kicker or spring will come down.
 - **Sound & feel:** every sound is synthesised with the Web Audio API (no audio files): putter clack, ball knocks, bounces that sound like what was hit (wood, stone, glass, brass, cushion, carpet), cup rattle, splashes, boings, bangs and zaps. Phones that support it buzz on putts, knocks and holes, and bombs and the giant gun shake the camera. The 🔊 button turns sound and buzz off (remembered on the device).
 - **Records:** your best score on every hole and how often you've aced it are kept on the device (`src/game/records.ts`) and shown after each hole, on the scorecard and on the menu. Rounds with one person playing count (with or without CPUs); practice and pass-and-play don't.
-- **Challenges:** three stars on every hole: par or better, under par, and no walls or penalties (`src/game/challenges.ts`; three holes that need a bounce allow one). They're worked out from the hole records, so the same rounds count. Stars unlock outfits (`src/game/avatar/outfits.ts`) and ball designs (`src/game/ballDesigns.ts`), put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; designs keep some of the player's colour. Only a whole round counts for a medal or as your best.
+- **Challenges:** three stars on every hole: par or better, under par, and no walls or penalties (`src/game/challenges.ts`; three holes that need a bounce allow one; an ace always counts as clean). A course's aces are collected too: hole them all in one and there's a ball design for it (aces with a Magnet are marked as assisted and don't count towards it). They're worked out from the hole records, so the same rounds count. Stars unlock outfits (`src/game/avatar/outfits.ts`) and ball designs (`src/game/ballDesigns.ts`), put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; designs keep some of the player's colour. Only a whole round counts for a medal or as your best.
 - **Hole-in-one:** confetti out of the cup, a fanfare, big gold letters and a longer celebration.
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. (Online doesn't lean on that: see *Online*.)
@@ -94,24 +96,49 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 
 | # | Hole | Par | What's there |
 |---|---|---|---|
-| 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, steeply banked mine plank cuts the corner — it needs real pace, and it flares wide at the far end to roll you down to the cup |
-| 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off a side wall |
-| 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup, but only the right pace drops: too soft rolls all the way back, too hard runs on past and off the crumbled back edge of the mesa, out of bounds |
-| 4 | Rattlesnake Pass | 4 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line |
-| 5 | Minecart Express | 4 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with |
-| 6 | Bank Job | 4 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors on different clocks — a lamp on each hinge post shows green while it's open, blinks red as it swings (or the dynamite hole). Hit the powder keg between the doors and it blows you into the cup |
-| 7 | Canyon Leap | 4 | Kicker onto a small ledge across the canyon, then a plank to a ridged green that's open at the back: too soft and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
-| 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; fans at either end of each tumbleweed lane gust on and off, blowing the weed — and your ball — across the street. Overshoot and it runs down the back past a tumbleweed |
-| 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a narrow tilted plank over the canyon — or a firm putt into the narrow mouth of a lipped gully, round behind the tee past four six-shooters (a lamp and a line of fire warn of each volley; a fast ball shrugs off a bullet, a slow one gets shot off), into a giant gun that fires you across town into the cup |
-| 10 | The Mine Shaft | 3 | U-shaped hole round a rocky ravine; bank it off the angled corner behind the tee and along a long, narrow, tilted rock ledge across the ravine into the mine shaft — it needs a perfect line and plenty of pace |
-| 11 | Prickly Pear | 3 | Irregular cactus garden with cacti right on the line, and a big scorpion patrolling across the front of the cup: touch it and you're stung, flung back down among the cacti |
-| 12 | Boot Hill | 4 | Up into a graveyard of bare, slow dirt: thread the headstones, dodge the undertaker's hearse, jump the open grave off the boot and climb to the summit by the chapel — too soft rolls back, the summit drops away behind |
+| 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, steeply banked mine plank, roped off, cuts the corner — it needs real pace, and it flares wide at the far end to roll you down to the cup |
+| 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off the right-hand wall, past the stretch that's fallen down, while the loose barrel's rolled out of the way |
+| 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup. Not quite enough pace and a one-way flap at the first bend catches it on the way back; too much and it runs on past and off the crumbled back edge of the mesa |
+| 4 | Rattlesnake Pass | 4 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line, and one more that cuts the last corner, past the last snake |
+| 5 | Minecart Express | 4 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with. The miners' walkway round the pit is slower but doesn't leave without you |
+| 6 | Bank Job | 4 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors, each with a clock over it (hand in the green: open) — or the dynamite hole. Stop between the doors and you're locked in and let out of the front. Hit the powder keg in there and it blows you into the cup |
+| 7 | Canyon Leap | 4 | Kicker onto a ledge across the canyon, then a plank to a ridged green that's open at the back: a little too soft and there's a shelf to catch you, softer still and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
+| 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; one slow tumbleweed, then two, blown by fans that gust and die (the shutters and signs stir first) — and the wind takes your ball too. Overshoot and it runs down the back past another |
+| 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a narrow tilted plank over the canyon — or a firm putt into the very narrow mouth of a lipped gully, past four gunslingers (a lamp and a line of fire warn of each volley; anything under about 60% is shot clean off) into a giant gun, fired as the town clock strikes noon. Take a bullet on the way and it fires you wide of the cup |
+| 10 | The Mine Shaft | 3 | U-shaped hole round a rocky ravine; bank it off the angled corner behind the tee (somebody's painted an arrow there) and along a long, narrow, tilted rock ledge across the ravine into the mine shaft |
+| 11 | Prickly Pear | 3 | Cactus garden with two sandy paths through it. Run into a cactus hard and the ball sticks on its spines: the next putt is capped at half power. A big scorpion patrols across the front of the cup |
+| 12 | Boot Hill | 4 | Up into a graveyard of bare, slow dirt: thread the headstones, dodge the undertaker's hearse (it waits at each side before it sets off), jump the open grave off a coffin lid and climb to the summit by the chapel — too soft rolls back, the summit drops away behind |
 | 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both over waterfalls into a gorge |
-| 14 | Horseshoe | 4 | The hole is an iron horseshoe: the long way round the toe, or across the swinging ranch gate between the heels (time it: it's wide open for under a second) |
-| 15 | Saloon Brawl | 3 | Through the swinging batwing doors, off the tables, past the bar |
-| 16 | Ghost Town | 4 | Deserted town with the stagecoach still running. A Ghost crate sits on Main Street: roll over it, use it before you reach the back wall, and pass through at just the right spot to drop down the old mine shaft hidden behind it (a faint glow on the wall is the only clue) |
-| 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where six dust devils fling balls about (a soft patch of dust under each one: their exact reach is for you to find out) |
-| 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it |
+| 14 | Horseshoe | 3 | The hole is an iron horseshoe: the long way round the toe, or over the plank into the corral, off the hay bales and through the ranch gate to the horse. Roll it gently into his hooves and he just flicks his tail; hit him too hard and he kicks it over the cup; in between, he kicks it in |
+| 15 | Saloon Brawl | 3 | Through the swinging batwing doors and between the tables — or up the plank through the smashed window and down the polished bar top, past a sliding glass and a stretch where the edge has been broken off |
+| 16 | Ghost Town | 4 | Deserted town with the stagecoach still running. A Ghost crate sits on Main Street: roll over it, use it before you reach the back wall, and pass through where the glow is (it wanders, and so does the shaft behind it). Further along, a stretch of wall comes and goes, with a walkway to the green behind it |
+| 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where three big dust devils fling balls about, and an open mine vent waits just past the flag |
+| 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it. The long way round waits for a corral gate. Two gunmen draw if you ace it |
+
+## The Pub (par 64)
+
+The Crooked Pheasant, from the front door at lunchtime to last orders: the front bar, the bar top, the games room, the corner with the machines, the cellar and kitchen, the garden, then the lock-in.
+
+| # | Hole | Par | What's there |
+|---|---|---|---|
+| 1 | Wipe Your Feet | 2 | Round the end of the open inner door. Or through its cat flap, dead in line with the cup, when the draught blows it open (it trembles first) |
+| 2 | The Inglenook | 3 | Past the armchair and round, or along the curved brass fender across the front of the fire: too slow and you're in the ash, too quick and you're in the embers |
+| 3 | The Settle | 3 | Up the footstool on to the seat, or firmly into the black cat's paws and she bats the ball up on to the seat. Too hard and it clears the cushions |
+| 4 | Beer Mat Alley | 2 | Down the crowned bar top between the pints. Or stop dead in the spilt beer, and a regular's fan slides you along the trail to the cup |
+| 5 | Pull a Pint | 4 | Round the corner of the bar, whose far end leans to the cup. Or up the brass foot rail, past a pint that keeps being put down on it, into the drip tray as the beer surges down the gutter |
+| 6 | Round of Drinks | 4 | A breadboard, a bench and a walking stick laid as a bridge. Or a soft putt on to the barmaid's tray while she waits: she carries you over and tips you out by the cup |
+| 7 | Pocket Rocket | 3 | A pool table with loose balls and pockets that pull. The ace banks off the right cushion, just short of the middle pocket, and back across the top of the rack |
+| 8 | Chalk and Cue | 3 | A snooker table. Stop on the chalk mark and the regular plays you up the table: watch which way his cue is swaying |
+| 9 | Under the Table | 3 | Past the pub dog and its tail. Or off the beer crate on to the table and into the far pocket, down the ball return and out into the cup |
+| 10 | Double Top | 3 | Gap to gap through the wires of a fallen dartboard, or up a leaning dart and over the treble wire. The board is cork: a ball landing on it digs in |
+| 11 | One-Armed Bandit | 4 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
+| 12 | Skittle Alley | 4 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
+| 13 | Down the Hatch | 4 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
+| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through |
+| 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
+| 16 | The Beer Garden | 4 | Past the pond and the dog (she loses interest after two goes). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
+| 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
+| 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
 
 ## The Haunted Mansion
 
@@ -142,13 +169,20 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 
 ## Mulligan's Island
 
-The fourth course, being built three holes at a time (1 to 3 so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+The fourth course, half built (the front nine so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
 2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
 3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
+4. **Pelican Pier:** down a jetty and back. Out through a gap in the rail there's a plank to a fish crate, and a pelican who dives into it every few seconds: be in it when she does and she'll carry the ball to the cup. A second or so early and the crate's tipped into the sea.
+5. **X Marks the Spot:** across the diggings and round to the cup. The map joins up landmarks in pairs, a different set each round: stop where the two lines would cross and the ball drops into the treasure cave.
+6. **All Hands:** along the deck of a galleon that rolls, and balls roll with it. Past the cargo and the open hold; a long putt at the right moment bends round the lot. (The deck stays flat: it's the rest of the world that tilts, `island/Heel.tsx`.)
+7. **Monkey Business:** up to the treehouse by the ramps, or knock the leaning palm and be on the low end of the see-saw when its coconut lands on the other. First putt only.
+8. **Let Sleeping Snakes Lie:** through the bamboo, or off the mossy log and into the python's mouth while he's yawning. Touch any bamboo on the way and he won't open it.
+9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
 
-- **Clockwork:** the waves and the shells run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is.
+- **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), and a python and a crocodile who can be set on whoever's next (8 and 9). See `island/mess.ts`.
+- **Clockwork:** the waves, the shells, the pelican, the ship and the python run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, or where the treasure is.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
 ## Online

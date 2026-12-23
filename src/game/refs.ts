@@ -28,6 +28,8 @@ export interface BallRuntime extends RuleState {
     keg?: boolean;
     /** Kicked by a horse. */
     kick?: boolean;
+    /** Comes down here instead of in the cup, and carries on from there. */
+    land?: { x: number; y: number; z: number };
     /** Something else doing the lobbing (a fruit machine paying out): its toast and sound. */
     toast?: string;
     sound?: import("./sfx").Sfx;
@@ -81,15 +83,26 @@ export const gameRefs: {
   physTime: number;
   /** Physics time the giant gun last went off (for its flash and recoil). */
   cannonFired: number;
+  /** When it goes off next (physics time), once a ball's in the breech. */
+  /** The dog on the loose (Pub 16), for the CPU's practice putts to copy. */
+  chaser?: import("./pub/chaser").ChaserState;
+  gunLoaded: number;
+  /** When the kicking horse last flicked its tail at a ball too gentle to kick. */
+  horseSwished: number;
   /** Physics time the powder keg last blew (it's gone for KEG_GONE seconds). */
   kegBlown: number;
   /** Physics time a kicking horse last let fly (for its buck). */
   horseKicked: number;
   /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. */
   websBurnt: Set<number>;
+  /** Time runs slow till then (performance.now()): a moment to use the crate you've just rolled over. */
+  breatherUntil: number;
 } = {
+  breatherUntil: 0,
   websBurnt: new Set(),
   horseKicked: -100,
+  horseSwished: -100,
+  gunLoaded: -100,
   cannonFired: -100,
   kegBlown: -100,
   kinematics: new Map(),
@@ -131,6 +144,8 @@ export interface ReplayFrame {
  * React state (it's written every frame).
  */
 export const replayState: {
+  /** Which hole it was played on. */
+  hole?: string;
   /** Frames of the shot being recorded right now. */
   recording: ReplayFrame[];
   /** Frames of the last finished shot. */

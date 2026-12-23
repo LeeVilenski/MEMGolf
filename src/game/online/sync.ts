@@ -22,10 +22,10 @@ import { clearTrails } from "../powerFx";
 import { hauntScript } from "../haunted/rules";
 import { hauntFx } from "../haunted/fx";
 import { islandScript } from "../island/rules";
-import { islandFx } from "../island/fx";
+import { islandFx, islandLive } from "../island/fx";
 import { cornerFx } from "../pub/corner/state";
 import type { Vec3 } from "../holes/types";
-import { driver, echoes, mirrors, role, watching } from "./role";
+import { driver, early, echoes, mirrors, role, watching } from "./role";
 
 type State = ReturnType<typeof useGame.getState>;
 
@@ -108,13 +108,16 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 const plain = <T extends object>(key: string, o: T) => mirrors.set(key, { get: () => o, set: (v: never) => void Object.assign(o, v) });
 plain("haunt", hauntFx);
 plain("island", islandFx);
+plain("islandLive", islandLive);
 plain("corner", cornerFx);
 mirrors.set("refs", {
-  get: () => [gameRefs.cannonFired, gameRefs.kegBlown, gameRefs.horseKicked, [...gameRefs.websBurnt]],
-  set: (([cannon, keg, horse, webs]: [number, number, number, number[]]) => {
+  get: () => [gameRefs.cannonFired, gameRefs.kegBlown, gameRefs.horseKicked, [...gameRefs.websBurnt], gameRefs.horseSwished, gameRefs.gunLoaded],
+  set: (([cannon, keg, horse, webs, swished, loaded]: [number, number, number, number[], number, number]) => {
     gameRefs.cannonFired = cannon;
     gameRefs.kegBlown = keg;
     gameRefs.horseKicked = horse;
+    gameRefs.horseSwished = swished;
+    gameRefs.gunLoaded = loaded;
     gameRefs.websBurnt.clear();
     webs.forEach((w) => gameRefs.websBurnt.add(w));
   }) as (v: never) => void,
@@ -169,6 +172,7 @@ export function startSync(to: typeof send) {
     const diff = shared(s, was);
     if (!diff && !reset) return;
     if (driver(s) !== role.me) letGo();
+    if (reset) sent.clear();
     send({
       k: "s",
       e: epoch,
@@ -274,7 +278,11 @@ export function follow() {
 }
 
 function setMirrors(m?: Record<string, unknown>) {
-  for (const key in m) mirrors.get(key)?.set(m[key] as never);
+  for (const key in m) {
+    const it = mirrors.get(key);
+    if (it) it.set(m[key] as never);
+    else early.set(key, m[key]);
+  }
 }
 
 /** Where each ball is at time t, between the last frame and the next. */
@@ -311,11 +319,7 @@ export function mirrorBall(player: number, b: RapierRigidBody, rt: BallRuntime) 
   if (!last) return;
   const p = poses.get(player);
   if (!p) {
-    if (b.isEnabled()) {
-      b.setTranslation({ x: 0, y: -50, z: 0 }, true);
-      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      b.setEnabled(false);
-    }
+    if (b.isEnabled()) b.setEnabled(false);
     rt.moving = false;
     return stopRiding(rt);
   }
@@ -362,13 +366,11 @@ function place(pos: Pos[]) {
     const b = rt.body;
     if (!b) continue;
     const at = pos.find((q) => q[0] === p);
-    // (Never wake a ball that's off the course: the physics engine then gets how the others roll wrong.)
-    if (at) b.setEnabled(true);
-    const wake = b.isEnabled();
-    b.setTranslation(at ? { x: at[1], y: at[2], z: at[3] } : { x: 0, y: -50, z: 0 }, wake);
-    b.setLinvel({ x: 0, y: 0, z: 0 }, wake);
-    b.setAngvel({ x: 0, y: 0, z: 0 }, wake);
-    if (!at) b.setEnabled(false);
+    b.setEnabled(!!at);
+    if (!at) continue;
+    b.setTranslation({ x: at[1], y: at[2], z: at[3] }, true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
   }
 }
 
@@ -458,6 +460,7 @@ export function applySnapshot(m: Snap) {
   applying = true;
   useGame.setState(next);
   applying = false;
+  early.clear();
   setMirrors(m.m);
 }
 

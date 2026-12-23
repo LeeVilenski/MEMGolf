@@ -4,7 +4,7 @@
 // 15 Sunday Roast: a U of kitchen counters (or two kickers across the island).
 import type { HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import type { CellarSpec } from "../../pub/CellarProps";
-import { barrel, floor, path, wall, walls } from "../build";
+import { barrel, current, floor, path, wall, walls } from "../build";
 
 const course = "pub" as const;
 
@@ -36,7 +36,8 @@ function downTheHatch(): HoleDef {
   const step = 0.35;
   const slideX = 2.4;
   const tee: Vec3 = [slideX, bar, 9.4];
-  const cup: Vec3 = [slideX, 0, -4.6];
+  // Off to the right of the slide: the water running across the flags has to carry the ball there.
+  const cup: Vec3 = [slideX + 0.6, 0, -5.7];
   const hatchN = 3.75; // far edge of the hatch (the lid's hinge)
   const hatchS = 4.9; // near edge (where the bar floor stops)
   // The draymen's barrel slide: a polished steel chute from the hatch straight down to the cellar floor.
@@ -68,7 +69,7 @@ function downTheHatch(): HoleDef {
     pubArea: "cellar",
     parSign: { at: [-5.2, bar, 12.5], rotation: 0.4 },
     powerups: [[-3.8, bar, 7.5]],
-    shortcutHint: "Through the open hatch onto the steel barrel slide: it runs you straight down to the cup, but softly or it carries you into the drain",
+    shortcutHint: "Through the open hatch onto the steel barrel slide: off the bottom of it, the water running across the flags carries a well-judged ball to the cup, and a fast one into the drain",
     pieces: split(13, [
       // Behind the bar (floorboards), with a ledge either side of the hatch.
       { ...floor(-6, hatchS, 6, 15, bar), surface: "boards" },
@@ -96,9 +97,11 @@ function downTheHatch(): HoleDef {
         shut: 0,
         open: Math.PI / 2 - 0.06,
         period: 7,
-        openFor: 0.3,
+        openFor: 0.19,
         phase: 0.15,
         style: "trapdoor",
+        // Over the slide, the ball ducks under the propped-up lid with nearly all the pace it came with.
+        under: { at: slideX, half: 0.35, drop: 0.36, keep: 0.8 },
       },
       // Stone steps: each tread catches a slow ball.
       stone(floor(-2.3, 2.5, 1.92, hatchS, bar - step)),
@@ -108,19 +111,21 @@ function downTheHatch(): HoleDef {
       ...wall([-2.3, hatchS], [-2.3, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.22, style: "stone" }),
       ...wall([2.0, hatchS], [2.0, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.16, style: "stone" }),
       slide,
+      // Water from the beer cooler, running across the foot of the slide: it nudges a ball off line to the right, a slow one most.
+      { ...current(1.75, -2.4, 5.6, -0.7, 0, [1, 0], 1.6), drag: 0.8, look: "puddle" },
       // The cellar floor, with the drain gully along the back wall (out of bounds).
-      stone(floor(-6, -7.2, 6, 0.1, 0)),
+      stone(floor(-6, -6.6, 6, 0.1, 0)),
       ...walls(
         [
           [-6, 0.1],
-          [-6, -8.2],
+          [-6, -7.6],
         ],
         { style: "stone" },
       ),
       ...walls(
         [
           [6, 0.1],
-          [6, -8.2],
+          [6, -7.6],
         ],
         { style: "stone" },
       ),
@@ -131,11 +136,11 @@ function downTheHatch(): HoleDef {
       barrel(-3.6, -2.2, 0, 0.38),
       barrel(-2.9, -2.9, 0, 0.34),
       barrel(-0.6, -4.3, 0, 0.36),
-      barrel(4.6, -3.0, 0, 0.36),
-      barrel(0.6, -6.3, 0, 0.36),
-      barrel(4.4, -5.9, 0, 0.38),
-      barrel(-4.8, -6.2, 0, 0.4),
-      pubDecor("drain", [0, 0.0, -7.7], { size: [12, 1.0] }),
+      barrel(5.4, -4.3, 0, 0.36),
+      barrel(0.6, -5.9, 0, 0.36),
+      barrel(5.2, -5.9, 0, 0.38),
+      barrel(-4.8, -5.7, 0, 0.4),
+      pubDecor("drain", [0, 0.0, -7.1], { size: [12, 1.0] }),
 
       // ---- dressing
       pubDecor("pubroom", [0, -0.065, 2.5], { size: [30, 40], height: 20, variant: "cellar" }),
@@ -168,7 +173,7 @@ function cobwebs(): HoleDef {
   const ux = dx / L;
   const uz = dz / L;
   const xAtZ = (z: number) => tee[0] + ((z - tee[2]) / uz) * ux;
-  const across = 0.42 / Math.abs(uz); // the barrel's half-width, measured along x
+  const across = 0.37 / Math.abs(uz); // the barrel's half-width, measured along x
   /** A barrel rack (z1..z2, x1..x2) with an empty barrel through it on the line: two solid blocks either side of the barrel. */
   const rack = (x1: number, x2: number, zFront: number, zBack: number): (Piece | CellarSpec)[] => {
     const xf = xAtZ(zFront);
@@ -212,7 +217,7 @@ function cobwebs(): HoleDef {
     course,
     number: 14,
     name: "Cobwebs",
-    par: 5,
+    par: 4,
     tee,
     cup,
     teeAim: [4.5, 0, 6.2],
@@ -276,10 +281,12 @@ function sundayRoast(): HoleDef {
   const lip = { y: top, height: 0.17, thickness: 0.08, style: "iron" as const };
   // Ladle on the edge of the left counter, frying-pan handle on the edge of the island: two kickers on the line.
   const ladleA: Vec3 = [-3.55, top, zAtX(-3.55)];
-  const ladleB: Vec3 = [-2.8, top + 0.3, zAtX(-2.8)];
+  const ladleB: Vec3 = [-2.8, top + 0.28, zAtX(-2.8)];
   const panA: Vec3 = [0.75, top, zAtX(0.75)];
   const panB: Vec3 = [1.4, top + 0.27, zAtX(1.4)];
   const yaw = Math.atan2(ux, uz);
+  /** The hanging rack crosses the line square on, over the middle of the island. */
+  const rackEnd = (d: number): Vec2 => [-0.2 - uz * d, zAtX(-0.2) + ux * d];
   return {
     id: "pub-15",
     course,
@@ -357,6 +364,8 @@ function sundayRoast(): HoleDef {
         phase: 0.5,
         style: "cleaver",
       },
+      // The chef's pans, hung low over the island: hit the ladle too hard and the ball clangs into them.
+      ...hidden(wall(rackEnd(-1.9), rackEnd(1.9), { y: top + 0.74, height: 1.3, thickness: 0.12 })),
       // A bowl of potatoes on the island (in the way of a lazy approach).
       block(0.6, -1.25, top, 0.95, 0.5),
 

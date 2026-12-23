@@ -45,7 +45,7 @@ function bounds(h: HoleDef) {
 
 /** Is there a wall (or a kicker's walled side) along the line between two samples? */
 function walled(h: HoleDef, ax: number, az: number, bx: number, bz: number, owners: string[]) {
-  if (owners.some((o) => o.split("+").some((i) => { const p = h.pieces[Number(i)]; return p.kind === "strip" && p.launch; }))) return true;
+  if (owners.some((o) => o.split("+").some((i) => { const p = h.pieces[Number(i)]; return p.kind === "strip" && (p.launch || p.sided); }))) return true;
   const mx = (ax + bx) / 2;
   const mz = (az + bz) / 2;
   // The lips along the sides of a lipped path wall it in (but not its open ends).
@@ -93,6 +93,8 @@ const INTENDED: Record<string, string[]> = {
   // The plank goes up over the vat at a slant, so one corner of it leaves the floor before the other.
   "haunted 13": ["floor/strip"],
   "pub 12": ["floor/floor", "floor/strip"],
+  // The side of the see-saw, seen from the path beside it.
+  "island 7": ["floor/strip"],
 };
 
 let problems = 0;

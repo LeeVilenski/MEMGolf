@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { BOMB_RANGE, LIGHTNING_RANGE, MAX_CARRIED, type PowerUpId } from "../powerups";
 import { canTarget } from "../powerFx";
 import { BALL_RADIUS, FREEZE_CAP } from "../constants";
+import { SPIKED_CAP } from "../west/rules";
 import type { CpuLevel } from "../players";
 
 /** Seconds from starting to plan to striking the putt (planning + lining up). */
@@ -76,6 +77,7 @@ export default function CpuController() {
         from: opts.from,
         jumpZ: opts.jumpZ,
         jumpX: opts.jumpX,
+        dog: gameRefs.chaser,
       };
       const r = simulate(rapier as never, world.takeSnapshot(), rb.handle, hole, { dx: dx / l, dz: dz / l, power }, 1, kin, opts.lead ?? 0, extras);
       return { ...r, trace, events, crossed: extras.crossed, topSpeed: extras.topSpeed, walls: extras.walls ?? 0, others: extras.placed };
@@ -185,7 +187,7 @@ export default function CpuController() {
         const rb = gameRefs.balls.get(me)?.body;
         if (!from || !rb) break;
         if (!s.planner) {
-          const maxPower = g.effects[me]?.frozen ? FREEZE_CAP : 1;
+          const maxPower = Math.min(g.effects[me]?.frozen ? FREEZE_CAP : 1, g.effects[me]?.spiked ? SPIKED_CAP : 1);
           // Plan for a launch LEAD seconds from now, with spinners/carts where they'll be then.
           const kin = [...gameRefs.kinematics.entries()].map(([handle, track]) => ({ handle, track, t0: track.now() }));
           s.launchAt = gameRefs.physTime + LEAD;
@@ -205,7 +207,7 @@ export default function CpuController() {
             level,
             kin,
             LEAD,
-            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0 },
+            { others, radius: gameRefs.balls.get(me)?.radius ?? BALL_RADIUS, time0: gameRefs.physTime, crates, burnt: [...gameRefs.websBurnt], ghost: !!useGame.getState().effects[me]?.ghost, blind: true, gravesShut: (useGame.getState().balls[me]?.strokes ?? 0) > 0, dog: gameRefs.chaser && structuredClone(gameRefs.chaser) },
           );
         }
         const done = s.planner.step(7);

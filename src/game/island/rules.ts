@@ -6,13 +6,18 @@ import type { ShellsPiece, SurfboardPiece, WavePiece } from "../holes/islandType
 import { COAST } from "../holes/island/plan";
 import type { HauntScript, Leg } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
+import { COVE_CARRIED, coveScript, stepCove } from "./cove";
+import { JUNGLE_CARRIED, jungleScript, stepJungle } from "./jungle";
+import { alongLine } from "./lines";
 import { SEA, shellsAt, waterAt, waveAt } from "./clock";
 
 /** What can take the ball away (islandScript says where to)... */
-const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged"] as const;
+const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED] as const;
 export type IslandEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: a skip off the water, the buoy, and a wave. */
-export type IslandKnock = "skimmed" | "buoyed" | "waved";
+export type IslandKnock = "skimmed" | "buoyed" | "waved" | "boarded_loose" | "tolled" | "shaken" | "bananaed" | "rattled" | "woken" | "snaked" | "bucketed";
+const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed"] as const;
+export const isIslandMess = (e: string | null): e is (typeof MESSES)[number] => MESSES.includes(e as (typeof MESSES)[number]);
 export const isIslandCarried = (e: string | null): e is IslandEvent => CARRIED.includes(e as IslandEvent);
 
 /** Any slower than `min` and a ball sinks instead of skipping. How much of its pace it keeps with each skip, and how much of that goes into the hop. */
@@ -24,7 +29,7 @@ export const PIPE = { roll: 0.45, swirl: 0.85, in: 0.3, under: 1.2, out: 0.7 };
 export const CLAW = { grab: 0.7, run: 2.6, bow: 0.6 };
 export const BOARD = { bend: 0.4, flight: 1.1 };
 
-function inPoly(poly: Vec2[], x: number, z: number) {
+export function inPoly(poly: Vec2[], x: number, z: number) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i];
@@ -42,6 +47,10 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
   const v = b.linvel();
   const speed = Math.hypot(v.x, v.z);
   st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
+  if (hole.number > 3) {
+    const e = hole.number < 7 ? stepCove(b, st, ctx, onGround, dt) : stepJungle(b, st, ctx, onGround, dt);
+    if (e) return e;
+  }
   if (onCourse && onGround && speed < 3) st.skips = 0;
 
   // Water: skip over it, or go in.
@@ -108,22 +117,6 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
   return null;
 }
 
-/** Along a line of points at a steady pace, corners rounded off. */
-export function alongLine(pts: Vec3[]) {
-  let line = pts;
-  for (let pass = 0; pass < 3; pass++)
-    line = [line[0], ...line.slice(1).flatMap((b, i): Vec3[] => [0.25, 0.75].map((k) => [0, 1, 2].map((c) => line[i][c] + (b[c] - line[i][c]) * k) as Vec3)), line[line.length - 1]];
-  const d = [0];
-  for (let i = 1; i < line.length; i++) d.push(d[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][2] - line[i - 1][2]));
-  return (u: number): Vec3 => {
-    const at = Math.max(0, Math.min(1, u)) * d[d.length - 1];
-    let i = 1;
-    while (i < line.length - 1 && d[i] < at) i++;
-    const k = (at - d[i - 1]) / (d[i] - d[i - 1] || 1);
-    return [0, 1, 2].map((c) => line[i - 1][c] + (line[i][c] - line[i - 1][c]) * k) as Vec3;
-  };
-}
-
 /** Which place a ball touched a shell in, once they've stopped (x, z). */
 export const pipeUnder = (p: ShellsPiece, [x]: Vec3): Vec2 => [p.at[0] + Math.max(-1, Math.min(1, Math.round((x - p.at[0]) / p.gap))) * p.gap, p.at[2]];
 
@@ -135,6 +128,8 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   const tee: Vec3 = [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
+  const later = coveScript(hole, e, here, r) ?? jungleScript(hole, e, here, r);
+  if (later) return later;
   const wave = hole.pieces.find((p) => p.kind === "wave") as WavePiece | undefined;
   if (e === "beached") return { legs: [{ dur: 1.1, to: [here[0] + 0.3, -0.35, here[2] + 2.6], sound: "splash" }], end: "lost", lost: "Out to sea!" };
   if (e === "dragged" && wave) {

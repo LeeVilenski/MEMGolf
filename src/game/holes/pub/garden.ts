@@ -53,9 +53,11 @@ export const GARDEN_PROPS = (() => {
   // 16: the Spring crate on the patio, the garden wall, then the picnic table
   // pointing straight at the cup.
   const cup16: Vec3 = [2.2, 0, -8.6];
-  const crate: Vec3 = [-1.7, 0, 8.7];
-  const ang = Math.atan2(cup16[0] - crate[0], -(cup16[2] - crate[2])); // turn from due north
-  const table: Vec2 = [crate[0] + Math.sin(ang) * 5.8, crate[2] - Math.cos(ang) * 5.8];
+  // The line to the cup, and the crate a good way back along it (time to use what's in it before the wall).
+  const on: Vec2 = [-1.7, 8.7];
+  const ang = Math.atan2(cup16[0] - on[0], -(cup16[2] - on[1])); // turn from due north
+  const crate: Vec3 = [on[0] - Math.sin(ang) * 0.9, 0, on[1] + Math.cos(ang) * 0.9];
+  const table: Vec2 = [on[0] + Math.sin(ang) * 5.8, on[1] - Math.cos(ang) * 5.8];
   return {
     hole16: {
       cup: cup16,
@@ -64,7 +66,11 @@ export const GARDEN_PROPS = (() => {
       table: { at: table, rotation: -ang },
       /** The second picnic table (not playable). */
       table2: { at: [4.9, -3.5] as Vec2, rotation: Math.PI / 2 },
-      pond: { at: [-7.4, -5.6] as Vec2, r: 3.4 },
+      pond: { at: [-6.7, -5.6] as Vec2, r: 3.9 },
+      /** Half the width of the picnic table's top. */
+      tableHalf: 0.72,
+      /** Where the dog waits. */
+      dog: [5.6, 0, -13.0] as Vec3,
       tubs: [
         [-2.6, -1.0, 0.42],
         [4.6, 1.6, 0.38],
@@ -107,7 +113,7 @@ function beerGarden(): HoleDef {
   const [tx, tz] = P.table.at;
   const rot = P.table.rotation;
   const side = (k: number): [number, number] => [tx + Math.cos(-rot) * k, tz + Math.sin(-rot) * k];
-  const tableTop = rotRect(tx, tz, 0.62, 2.7, rot);
+  const tableTop = rotRect(tx, tz, P.tableHalf, 2.7, rot);
   const benchL = rotRect(...side(-1.05), 0.26, 2.7, rot);
   const benchR = rotRect(...side(1.05), 0.26, 2.7, rot);
   const around = rotRect(tx, tz, 1.36, 2.75, rot);
@@ -147,7 +153,7 @@ function beerGarden(): HoleDef {
     wallStyle: "hedge",
     parSign: { at: [-5.6, 0, 11.2], rotation: 0.3 },
     shortcutHint: "Pick up the Spring crate on the patio and hop the garden wall onto the picnic table, which runs straight at the cup",
-    fixedPowerups: [{ at: P.crate, kind: "spring" }],
+    fixedPowerups: [{ at: P.crate, kind: "spring", keep: true }],
     powerups: [],
     // The duck pond: roll in and it's out of bounds.
     pits: [pond],
@@ -183,10 +189,19 @@ function beerGarden(): HoleDef {
       ...solidBox(P.table2.at[0] - 1.1, P.table2.at[1] - 1.3, P.table2.at[0] + 1.1, P.table2.at[1] + 1.3, 0.75),
       ...P.tubs.map(([x, z, r]) => hiddenPost(x, z, r, 0.5)),
       // The pub dog, loose on the lawn: it chases whichever ball is moving.
-      { kind: "chaser", home: [5.4, 0, -11.8], yard: [-1.2, -12.6, 6.0, 3.4], speed: 2.6, style: "dog" },
+      { kind: "chaser", home: P.dog, yard: [-1.2, -13.2, 6.0, 3.4], speed: 2.2, style: "dog" },
     ],
   };
 }
+
+/** The profile up hole 17's crate: how far along, how high. */
+export const CRATE17: Vec2[] = [
+  [0, 0],
+  [0.9, 0.25],
+  [1.8, 0.85],
+];
+/** The swinging end panel in hole 17's first settle. */
+export const GATE17 = { x1: 5.4, x2: 7.0, phase: 0 };
 
 // ---------------------------------------------------------------- 17
 function lockIn(): HoleDef {
@@ -197,7 +212,9 @@ function lockIn(): HoleDef {
   // The tipped-up beer crate in the bottom aisle, lined up over both settles at the bar.
   const k0 = P.crate;
   const dir = P.crateDir;
-  const kick = kicker(k0, [k0[0] + dir[0] * 0.95, 0.66, k0[2] + dir[1] * 0.95], 0.9);
+  // A bar towel wedged up its foot eases the ball onto it, so less pace is lost at the bottom.
+  const up = (d: number, y: number): Vec3 => [k0[0] + dir[0] * d, y, k0[2] + dir[1] * d];
+  const kick = CRATE17.slice(1).map((q, i) => ({ ...kicker(up(...CRATE17[i]), up(...q), 0.9), cover: "towel" as const, sided: true, launch: i === CRATE17.length - 2 }));
   return {
     id: "pub-17",
     course,
@@ -237,13 +254,16 @@ function lockIn(): HoleDef {
         { chamfer: 0.6, height: 0.7 },
       ),
       // Two long, high-backed settles: you can only go round them (drawn by the dressing).
-      ...wall([-3.4, 6.2], [8.1, 6.2], { height: 1.15, thickness: 0.42 }).map((w) => ({ ...w, hidden: true })),
+      // (One end panel of the first swings open while the landlord's back is turned: he's mopping the far side.)
+      ...wall([-3.4, 6.2], [GATE17.x1, 6.2], { height: 1.15, thickness: 0.42 }).map((w) => ({ ...w, hidden: true })),
+      ...wall([GATE17.x2, 6.2], [8.1, 6.2], { height: 1.15, thickness: 0.42 }).map((w) => ({ ...w, hidden: true })),
+      door([GATE17.x1, 0, 6.2], GATE17.x2 - GATE17.x1 - 0.05, [1, 0], 1.45, 6, { style: "ranch", height: 0.6, phase: GATE17.phase }),
       ...wall([-8.1, 0.6], [3.4, 0.6], { height: 1.15, thickness: 0.42 }).map((w) => ({ ...w, hidden: true })),
-      kick,
+      ...kick,
       // Run-off: the glass washer at the foot of the counter, where short balls drop.
       { ...sand(-3.6, -3.4, 1.8, 0.92, 0, 0), depth: 0.2, look: "glasswasher" },
       // The roller shutter over the counter, and the bell that dims the lights.
-      { kind: "shutter", from: [-8.1, -5.45], to: [5.6, -5.45], y: counterY, open: 1.5, period: 7, shut: 0.38, lamp: [-0.2, 3.3, -5.45] },
+      { kind: "shutter", from: [-8.1, -5.45], to: [5.6, -5.45], y: counterY, open: 1.5, period: 7, shut: 0.38, lamp: [-0.2, 3.3, -5.45], costs: true },
       { kind: "dim", period: 16, length: 3.2, phase: 0.55, bell: P.bell },
       // Tables with the chairs up on them.
       ...P.tables.flatMap(([x, z]) => solidBox(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.75)),
@@ -333,11 +353,12 @@ function timeGentlemen(): HoleDef {
           [5.08, 0.25, 7.3],
           [5.1, 0.12, 8.0],
         ],
-        mouth: 0.3,
+        mouth: 0.22,
         inDir: [0, -1],
         exitDir: [0, 1],
-        minSpeed: 5.4,
-        keep: 4.4,
+        minSpeed: 6,
+        maxSpeed: 7.2,
+        keep: 10,
       },
     ] as Piece[],
   };

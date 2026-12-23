@@ -1,7 +1,7 @@
 // The Wild West course: 18 holes that get longer as the round goes on. Every
 // hole has a normal route and a risky line that can give you a hole-in-one —
 // nothing on the course tells you where it is.
-import type { DecorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "./types";
+import type { DecorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3, WestDecorPiece } from "./types";
 import {
   arcPoints,
   atZ,
@@ -26,6 +26,8 @@ import {
   path,
   plank,
   polyFloor,
+  post,
+  rollingBarrel,
   cannon,
   revolver,
   ramp,
@@ -63,6 +65,9 @@ function pitUnder(s: StripPiece, pad: number): Vec2[] {
     [s.from[0] - nx, s.from[2] - nz],
   ];
 }
+
+/** Something for the eye only (see west/Decor.tsx). */
+const west = (item: WestDecorPiece["item"], at: Vec3, opts: Partial<Omit<WestDecorPiece, "kind" | "item" | "at">> = {}): WestDecorPiece => ({ kind: "west", item, at, ...opts });
 
 /** Planks bridging every gap where the straight line a→b leaves the outline `poly`. */
 function bridgeLine(poly: Vec2[], a: Vec3, b: Vec3, width: number): StripPiece[] {
@@ -104,7 +109,7 @@ function deadMansPlank(): HoleDef {
     ],
     0.9,
     // Untilted while it lies on the tee box and the green, so it meets both flush.
-    { bank: -0.17, unbanked: [2.3, 1.6], widths: [0.9, 0.9, 0.9, 0.95, 1.25, 1.75, 1.9] },
+    { bank: -0.15, unbanked: [2.3, 1.6], widths: [1.1, 1.1, 1.1, 1.15, 1.4, 1.8, 1.9] },
   );
   return {
     id: "ww-01",
@@ -162,6 +167,13 @@ function deadMansPlank(): HoleDef {
       rock(11.2, -2.3, 0.6, 0.35),
       decor("skull", 4.5, 8.5, -1.2, 0.6),
       decor("pickaxe", 3.2, -5.4, -1.2, 0.4),
+      // Rope rails either side, planks that didn't hold, and a lantern left burning at the far end.
+      west("rope", [0, 0, 0], { points: [[0.95, 0, 8.4], [2.3, 0.05, 6.75], [3.6, 0.3, 5.5], [5.2, 0.5, 4.3]] }),
+      west("rope", [0, 0, 0], { points: [[2.4, 0, 9.4], [3.9, 0.15, 8.1], [5.5, 0.45, 6.5], [6.9, 0.6, 5.5]] }),
+      west("snapped", [4.6, -1.15, 8.6], { rotation: 0.8 }),
+      west("snapped", [3.4, -1.15, 4.4], { rotation: 2.1, scale: 0.8 }),
+      west("lamppost", [6.55, 0.6, 5.0], { rotation: -0.8, scale: 0.9 }),
+      sign(-2.9, 9.4, "DEAD MAN'S PLANK", 0.35),
     ],
   };
 }
@@ -177,18 +189,31 @@ function barrelRun(): HoleDef {
     par: 2,
     tee: [0, 0, 8.5],
     cup: [0, 0, -8],
-    shortcutHint: "A barrel blocks the straight line: bank it off the right-hand wall",
+    shortcutHint: "A barrel blocks the straight line: bank it off the right-hand wall, past the gap, while the loose barrel's away",
+    pits: [
+      [
+        [2.37, 2.4],
+        [3.9, 2.0],
+        [4.2, 4.9],
+        [2.37, 4.6],
+      ],
+    ],
     pieces: [
       floor(-2.2, -10, 2.2, 10),
+      // The right-hand wall is down for a stretch just short of the spot to bank off.
       ...walls(
         [
-          [-2.2, -10],
+          [2.2, 2.6],
           [2.2, -10],
-          [2.2, 10],
+          [-2.2, -10],
           [-2.2, 10],
+          [2.2, 10],
+          [2.2, 4.4],
         ],
-        { closed: true, chamfer: 0.8 },
+        { chamfer: 0.8 },
       ),
+      // One's got loose, and rolls from side to side.
+      rollingBarrel([-1.7, 0, -2], [1.7, 0, -2], 5),
       // Dead on the line to the cup.
       barrel(0, 0, 0, 0.34),
       barrel(1.5, 5.4),
@@ -197,6 +222,13 @@ function barrelRun(): HoleDef {
       barrel(1.7, -5.7, 0, 0.26),
       barrel(-1.6, -8.6, 0, 0.26),
       decor("wagon", -4.2, 3, -1.2, 0.3),
+      // The loading yard.
+      west("dock", [-4.6, -0.07, -1.5], { rotation: 0.1 }),
+      west("dock", [4.7, -0.07, -5.5], { rotation: Math.PI }),
+      west("straw", [0, 0, 6.4], { size: [3.6, 5], n: 26 }),
+      west("straw", [0, 0, -5.5], { size: [3.6, 6], n: 26 }),
+      west("snapped", [2.9, -1.1, 3.5], { rotation: 1.4 }),
+      west("stakes", [0, 0, 0], { points: [[2.55, 0, 2.45], [2.55, 0, 4.55]] }),
     ],
   };
 }
@@ -234,8 +266,8 @@ function upTheMesa(): HoleDef {
   // The back of the mesa has crumbled away behind the cup, with no wall, right
   // on the line out of the trail: come out too hard and you're over the cliff.
   const crumbled: Vec2[] = [
-    [2.1, -12],
-    [1.6, -10.4],
+    [2.7, -12],
+    [2.2, -10.4],
     [-0.7, -10.4],
     [-1.6, -12],
   ];
@@ -265,6 +297,10 @@ function upTheMesa(): HoleDef {
       rampA,
       rampB,
       trail,
+      // Not quite enough to get round? A flap stops it running all the way home.
+      { kind: "oneway", at: [6.36, 0.33, 6.1], dir: [0, -1], width: 0.62 },
+      // A rock against the wall behind the tee: no bouncing it in the back way.
+      rock(-0.4, 11.6, 0, 0.35),
       // Bottom tier
       ...walls(
         [
@@ -303,6 +339,12 @@ function upTheMesa(): HoleDef {
       scorpion([0.2, 1.8, -6.2], [3.0, 1.8, -6.2], 5.5),
       barrel(3.6, -11, 1.8),
       decor("skull", 0.4, -11.5, -0.07, 0.3),
+      west("pebbles", [6.35, 0.02, 9.7], { size: [1.6, 0.8], n: 16 }),
+      west("pebbles", [0.9, 1.8, -10.0], { size: [2.4, 0.7], n: 14 }),
+      west("stakes", [0, 0, 0], { points: [[-1.0, 1.8, -10.6], [2.45, 1.8, -10.6]] }),
+      west("scrub", [-4.0, 0, 6.2], { size: [1, 1.4], n: 6 }),
+      west("scrub", [4.1, 1.8, -5.2], { size: [0.9, 1.4], n: 5 }),
+      west("scrub", [-4.2, 0.9, 0.4], { size: [0.8, 1.4], n: 5 }),
     ],
   };
 }
@@ -322,7 +364,10 @@ function rattlesnakePass(): HoleDef {
     3.6,
   );
   // Planks over every drop on the dead-straight line from tee to cup.
-  const planks = bridgeLine(pass, tee, cup, 0.42);
+  const straight = bridgeLine(pass, tee, cup, 0.55);
+  // A short cut across the last bend for those who've gone the long way: it saves a putt, and drops you by the last snake.
+  const short = extend(plank([4.45, 0, -3.35], [3.6, 0, -7.1], 0.7), 0.3);
+  const planks = [...straight, short];
   return {
     id: "ww-04",
     course,
@@ -341,13 +386,18 @@ function rattlesnakePass(): HoleDef {
       ...walls(pass, { closed: true, chamfer: 1.0, cut: planks }),
       // Rattlers slither across the pass.
       snake([-1.3, 0, 8], [1.3, 0, 8], 3.2),
-      snake([1.9, 0, -1.7], [3.8, 0, -3.4], 2.8, 0.4),
+      snake([1.9, 0, -1.7], [3.8, 0, -3.4], 3.6, 0.4),
       snake([2.2, 0, -9.2], [4.6, 0, -8.0], 3.6, 0.7),
       rock(4.4, 2.6, 0, 0.45),
       rock(0.9, -4.3, 0, 0.4),
       rock(-1.1, 4.4, 0, 0.35),
       cactus(1.3, 12, 0, 0.28, 1.1),
       decor("skull", -3, 0, -1.2, 0.4),
+      west("strata", [2.0, -1.2, 3.4], { size: [2.2, 0], rotation: 0.6 }),
+      west("pebbles", [1.2, 0, 7], { size: [1, 4], n: 14 }),
+      west("scrub", [-1.2, 0, 10.6], { size: [0.8, 1.6], n: 5 }),
+      west("warning", [-1.45, 0, 9.6], { text: "SNAKES", rotation: 0.3, scale: 0.9 }),
+      west("scrub", [4.9, 0, 0.4], { size: [0.8, 1], n: 4 }),
     ],
   };
 }
@@ -376,18 +426,42 @@ function minecartExpress(): HoleDef {
           [-6, 0.69],
           [-6, 7.5],
           [-1.5, 7.5],
-          [-1.5, 0.69],
+          [-1.5, 6.2],
         ],
         { chamfer: 0.7 },
       ),
-      ...wall([-6, 0.69], [-3.85, 0.69]),
-      ...wall([-2.15, 0.69], [-1.5, 0.69]),
-      rideCart([-3, 0, 0], [2, 0, 0], [0, -1], 2.2, 1.6),
+      ...wall([-1.5, 4.6], [-1.5, 0.69]),
+      ...wall([-6, 0.69], [-3.75, 0.69]),
+      ...wall([-2.25, 0.69], [-1.5, 0.69]),
+      rideCart([-3, 0, 0], [2, 0, 0], [0, -1], 2.2, 1.2),
+      // (No banking it in round the back.)
+      rock(-5.45, 6.0, 0, 0.36),
+      // The miners' walkway round the pit: slow, and through a turnstile, but it doesn't leave without you.
+      { ...floor(-1.5, 4.6, 6.2, 6.2), surface: "boards" },
+      { ...floor(4.6, -0.52, 6.2, 4.6), surface: "boards" },
+      ...walls(
+        [
+          [-1.5, 6.2],
+          [6.2, 6.2],
+          [6.2, -0.69],
+        ],
+        { chamfer: 0.7 },
+      ),
+      ...walls([
+        [-1.5, 4.6],
+        [4.6, 4.6],
+        [4.6, -0.69],
+      ]),
+      // Loose spoil on the corner, so nobody gets round in one.
+      sand(5.35, 5.35, 0.68, 0.66),
+      sand(5.4, 3.3, 0.66, 0.5),
+      spinner(5.4, 1.6, 0.66, 0.9, 3),
 
       // Green ledge
       floor(0, -8.5, 7, -0.52),
       ...wall([0, -0.69], [1.15, -0.69]),
-      ...wall([2.85, -0.69], [7, -0.69]),
+      ...wall([2.85, -0.69], [4.6, -0.69]),
+      ...wall([6.2, -0.69], [7, -0.69]),
       ...walls(
         [
           [0, -0.69],
@@ -398,9 +472,17 @@ function minecartExpress(): HoleDef {
         { chamfer: CH },
       ),
       sand(1.5, -6.6, 0.9, 1.1),
+      // Spoil across the way from the cart to the cup: roll in too gently and it stops there.
+      sand(3.4, -3.8, 0.55, 0.4),
       sand(5.8, -3.2, 0.6, 1.0),
       barrel(1.4, -3.6),
       rock(5.6, -7.4, 0, 0.35),
+      west("lamppost", [-1.75, 0, 0.95], { rotation: Math.PI, scale: 0.85 }),
+      west("lamppost", [0.35, 0, -1.0], { scale: 0.85 }),
+      west("lamppost", [6.0, 0, 5.95], { rotation: Math.PI, scale: 0.85 }),
+      west("nuggets", [-6.6, -1.1, 3], { size: [0.7, 4], n: 14 }),
+      west("nuggets", [2.2, -1.15, 2.2], { size: [3.4, 2.4], n: 18 }),
+      west("nuggets", [7.6, -1.1, -5], { size: [0.7, 4], n: 12 }),
     ],
   };
 }
@@ -454,11 +536,21 @@ function bankJob(): HoleDef {
       barrel(-2.4, -10.2, 0, 0.26),
       // A powder keg between the vault doors: knock it and it blows you over
       // the strongroom wall into the cup.
-      keg(2.3, -6),
+      keg(2.3, -6, 0, 0.22),
+      // Stop between the two doors and you're locked in: out of the front you go.
+      { kind: "lockup", from: [-3.03, -6.83], to: [3.03, -5.17], y: 0, out: [0, 0, -3.6] },
       barrel(-4.8, -3, 0, 0.3),
       barrel(4.6, 3.4, 0, 0.3),
       cactus(-4.4, 10.5, 0, 0.3, 1.2),
       building(0, -2.5, [12, 3.2, 17], { y: 0, open: true, sign: "BANK", colour: "#8f6b4a" }),
+      west("scorch", [3.75, 0, -9.9], { size: [1.7, 1.9], n: 9 }),
+      west("warning", [2.75, 0, -6.55], { text: "TNT", scale: 0.75, rotation: -0.3 }),
+      west("coins", [-1.7, 0, -9.6], { size: [1.5, 1.2], n: 16 }),
+      west("coins", [2.2, 0, -8.3], { size: [1.0, 0.8], n: 10 }),
+      west("coins", [4.6, 0, -8.6], { size: [0.9, 1.6], n: 7 }),
+      // Each clock's hand is in the green while the door under it is open.
+      west("vaultclock", [-1.55, 0.85, -5], { period: 4.2 }),
+      west("vaultclock", [1.45, 0.85, -7], { period: 2.9, phase: 0.45 }),
     ],
   };
 }
@@ -469,15 +561,18 @@ function canyonLeap(): HoleDef {
   // From the ledge a narrow plank crosses a second gully to the green. Too soft
   // and you're in the canyon, too hard and you sail over the ledge into the
   // gully or off the back of the green: only the right pace pays off.
-  const walk = extend(plank([0, 0, 1.0], [0, 0, -1.8], 0.5), 0.25);
+  // (On the line from the tee to the cup.)
+  const walk = extend(plank([0.3, 0, 1.0], [0.37, 0, -1.8], 0.8), 0.25);
+  // Too soft, but not by much: a shelf below the edge, and a way back up to the long route.
+  const shelfUp = ramp([1.6, -0.4, 6.9], [4, 0, 6.9], 1.4);
   // The long way round is a rollercoaster: up onto a mesa shelf past a
   // turning wagon wheel, and down the other side.
   const up = ramp([5.5, 0, 6], [5.5, 0.6, 4], 3);
   const down = ramp([5.5, 0.6, 0.6], [5.5, 0, -1.6], 3);
   // A ridge across the front of the green: the plank and the long way both
   // have to get over it, and it turns away anything without the pace.
-  const ridgeUp = ramp([1.5, 0, -1.95], [1.5, 0.24, -2.75], 11);
-  const ridgeDown = ramp([1.5, 0.24, -2.75], [1.5, 0, -3.65], 11);
+  const ridgeUp = ramp([1.5, 0, -1.95], [1.5, 0.16, -2.75], 11);
+  const ridgeDown = ramp([1.5, 0.16, -2.75], [1.5, 0, -3.65], 11);
   return {
     id: "ww-07",
     course,
@@ -513,8 +608,12 @@ function canyonLeap(): HoleDef {
       down,
       floor(4, -2, 7, -1.6),
       // The landing ledge: small, with a long drop all round.
-      floor(-1.2, 1, 1.2, 4.5),
+      floor(-1.6, 1, 1.6, 5.4),
       walk,
+      floor(-1.4, 5.6, 1.6, 7.6, -0.4),
+      shelfUp,
+      ...rampWalls(shelfUp, 0.3),
+      ...walls([[1.6, 6.2], [1.6, 5.6], [-1.4, 5.6], [-1.4, 7.6]], { y: -0.4, height: 0.3, thickness: 0.2 }),
       // The green, with a drop off the back behind the flag.
       floor(-4, -7, 7, -2),
       ridgeUp,
@@ -544,17 +643,20 @@ function canyonLeap(): HoleDef {
       ),
       // Square at the near corner: the ridge fills it right out to the walls.
       ...wall([-4, -3], [-4, -2]),
-      ...wall([-4, -2], [-0.55, -2]),
-      ...wall([0.55, -2], [4, -2]),
-      ...wall([4, 8], [4, 6]),
+      ...wall([-4, -2], [-0.33, -2]),
+      ...wall([1.07, -2], [4, -2]),
+      ...wall([4, 8], [4, 7.6]),
+      ...wall([4, 6.2], [4, 6]),
       ...wall([4, -1.6], [4, -2]),
       ...wall([-3, 8], [-0.8, 8]),
       ...wall([0.8, 8], [4, 8]),
       // A low kerb round the ledge, open towards the plank.
-      ...wall([-1.2, 1], [-1.2, 4.5], { height: 0.3, thickness: 0.2 }),
-      ...wall([1.2, 4.5], [1.2, 1], { height: 0.3, thickness: 0.2 }),
-      ...wall([-1.2, 1], [-0.4, 1], { height: 0.3, thickness: 0.2 }),
-      ...wall([0.4, 1], [1.2, 1], { height: 0.3, thickness: 0.2 }),
+      ...wall([-1.6, 1], [-1.6, 5.4], { height: 0.3, thickness: 0.2 }),
+      ...wall([1.6, 5.4], [1.6, 1], { height: 0.3, thickness: 0.2 }),
+      // Just enough of a lip at the front to stop a ball that's bounced off the far kerb trickling back over.
+      ...wall([-1.5, 5.32], [1.5, 5.32], { height: 0.18, thickness: 0.12 }),
+      ...wall([-1.6, 1], [-0.25, 1], { height: 0.3, thickness: 0.2 }),
+      ...wall([0.85, 1], [1.6, 1], { height: 0.3, thickness: 0.2 }),
       // Walled at the back corner the long way comes in; open behind the flag.
       ...wall([7, -7], [2.6, -7]),
       // The wagon wheel on the shelf.
@@ -567,17 +669,23 @@ function canyonLeap(): HoleDef {
       rock(5.8, -6.2, 0, 0.4),
       decor("skull", -2.6, 3.2, -1.2, 0.5),
       decor("wagon", -2.2, -0.2, -1.2, 0.6, 0.8),
+      west("creek", [0, 0, 0], { points: [[-3.9, -1.17, 5.2], [-1.6, -1.17, 5.0], [0.6, -1.17, 5.4], [3.9, -1.17, 4.7]], size: [0.7, 0] }),
+      west("creek", [0, 0, 0], { points: [[-3.9, -1.17, -0.3], [-0.8, -1.17, -0.6], [3.9, -1.17, -0.1]], size: [0.55, 0] }),
+      west("strata", [0, -1.2, 0.97], { size: [3.2, 0], rotation: Math.PI }),
+      west("strata", [0, -1.2, 7.7], { size: [7.6, 0], rotation: Math.PI }),
+      west("strata", [0, -1.2, -1.85], { size: [7.6, 0] }),
+      west("scrub", [6.4, 0, 14.2], { size: [0.8, 0.8], n: 4 }),
     ],
   };
 }
 
 // ---------------------------------------------------------------- 8
 function tumbleweedAlley(): HoleDef {
-  const up = ramp([0, 0, 6], [0, 0.7, 3], 7);
-  const climb = ramp([0, 0.7, -5], [0, 1.4, -8], 7);
+  const up = ramp([0, 0, 6], [0, 0.45, 3], 7);
+  const climb = ramp([0, 0.45, -5], [0, 0.9, -8], 7);
   // Behind the raised green the hill drops away to a gully: too much pace and down you go,
   // with a tumbleweed blowing across the slope.
-  const runoff = ramp([1.5, 1.4, -13], [1.5, 0.25, -17], 4);
+  const runoff = ramp([0.95, 0.9, -13], [0.95, 0.2, -17], 5.1);
   return {
     id: "ww-08",
     course,
@@ -585,25 +693,25 @@ function tumbleweedAlley(): HoleDef {
     name: "Tumbleweed Alley",
     wallStyle: "planks",
     par: 3,
-    tee: [-1.8, 0, 13],
-    cup: [1.8, 1.4, -11.4],
+    tee: [-1.8, 0, 11.4],
+    cup: [1.8, 0.9, -11.4],
     shortcutHint: "The long diagonal over both rises, timing the gusts — stop it on the raised green or it runs off the back",
     pits: [
       [
-        [-2.6, -13.3],
+        [-3.6, -13.3],
         [5.6, -13.3],
         [5.6, -16.8],
-        [-2.6, -16.8],
+        [-3.6, -16.8],
       ],
     ],
     pieces: [
       floor(-3.5, 6, 3.5, 15),
       up,
-      floor(-3.5, -5, 3.5, 3, 0.7),
+      floor(-3.5, -5, 3.5, 3, 0.45),
       climb,
-      floor(-3.5, -13, 3.5, -8, 1.4),
+      floor(-3.5, -13, 3.5, -8, 0.9),
       runoff,
-      floor(-0.8, -20, 3.8, -17, 0.25),
+      floor(-1.8, -20, 3.8, -17, 0.2),
       ...walls(
         [
           [-3.5, 6],
@@ -614,40 +722,43 @@ function tumbleweedAlley(): HoleDef {
         { chamfer: 0.8 },
       ),
       ...rampWalls(up),
-      ...wall([-3.5, 3], [-3.5, -5], { y: 0.7 }),
-      ...wall([3.5, 3], [3.5, -5], { y: 0.7 }),
+      ...wall([-3.5, 3], [-3.5, -5], { y: 0.45 }),
+      ...wall([3.5, 3], [3.5, -5], { y: 0.45 }),
       ...rampWalls(climb),
       // The green: walled at the sides, open at the back over the run-off.
       ...walls(
         [
           [-3.5, -8],
           [-3.5, -13],
-          [-0.5, -13],
+          [-1.6, -13],
         ],
-        { y: 1.4, chamfer: 0.6 },
+        { y: 0.9, chamfer: 0.6 },
       ),
-      ...wall([3.5, -8], [3.5, -13], { y: 1.4 }),
+      ...wall([3.5, -8], [3.5, -13], { y: 0.9 }),
+      // A hitching rail behind the flag: a touch firm and it's there to save you, much more and there's no missing the drop.
+      ...wall([1.2, -12.35], [2.5, -12.35], { y: 0.9, height: 0.2, thickness: 0.14, style: "planks" }),
       ...walls(
         [
-          [-0.8, -17],
-          [-0.8, -20],
+          [-1.8, -17],
+          [-1.8, -20],
           [3.8, -20],
           [3.8, -17],
         ],
-        { y: 0.25, chamfer: 0.6 },
+        { y: 0.2, chamfer: 0.6 },
       ),
       // Why so much tumbleweed? The town's big fans. Each lane has a fan at
       // either end, taking turns to gust: the tumbleweed rolls whichever way
       // the wind blows, and so does a ball caught in the gust. (Lanes stop
       // well short of the walls so a ball can't get pinned and batted about.)
-      ...windyTumbleweed([-2.3, 0, 9.6], [2.3, 0, 8.4], 3.4, 0.2, { size: 0.8 }),
-      ...windyTumbleweed([2.3, 0.7, 0.9], [-2.3, 0.7, -0.7], 3.0, 0.5, { size: 0.9 }),
-      ...windyTumbleweed([-2.3, 0.7, -3.4], [2.3, 0.7, -2.6], 4.0, 0.1, { size: 0.8 }),
-      tumbleweed([-1.2, 0.83, -15], [4.2, 0.83, -15], 2.6, 0.3, 0.75),
+      // One slow one to start with; then two, close together.
+      ...windyTumbleweed([-2.3, 0, 9.6], [2.3, 0, 8.4], 7.0, 0.2, { size: 0.72, calm: 0.7, strength: 4.5 }),
+      ...windyTumbleweed([2.3, 0.45, 0.9], [-2.3, 0.45, -0.45], 6.0, 0.5, { size: 0.72, calm: 0.7, strength: 4.5 }),
+      ...windyTumbleweed([-2.3, 0.45, -3.4], [2.3, 0.45, -2.6], 6.0, 0.1, { size: 0.72, calm: 0.7, strength: 4.5 }),
+      tumbleweed([-1.2, 0.58, -15], [4.2, 0.58, -15], 2.6, 0.3, 0.75),
       cactus(2.6, 11.8, 0, 0.28, 1.1),
-      barrel(-2.8, -12.2, 1.4),
+      barrel(-2.8, -12.2, 0.9),
       barrel(2.8, 14.2),
-      sand(-1.6, -9.6, 0.9, 0.6, 1.4),
+      sand(-1.6, -9.6, 0.9, 0.6, 0.9),
       // The town either side of the alley.
       building(-7.8, 11, [4, 3, 4], { rotation: Math.PI / 2, sign: "HOTEL" }),
       building(-7.8, 3, [4, 3.4, 5], { rotation: Math.PI / 2, sign: "SALOON" }),
@@ -657,6 +768,12 @@ function tumbleweedAlley(): HoleDef {
       building(7.8, -10, [4, 3, 4], { rotation: -Math.PI / 2, sign: "JAIL" }),
       decor("hitch", -4.6, 7.5, -1.2, Math.PI / 2),
       decor("wanted", 4.6, 4.6, -1.2, -Math.PI / 2),
+      // Shutters bang and signs swing just before each gust.
+      west("hangsign", [-5.55, 1.7, 9.4], { rotation: Math.PI / 2, text: "ROOMS", period: 7, phase: 0.2 }),
+      west("hangsign", [5.55, 1.7, 7.6], { rotation: -Math.PI / 2, text: "FEED", period: 7, phase: 0.2 }),
+      west("hangsign", [-5.55, 1.9, 0.4], { rotation: Math.PI / 2, text: "BEER", period: 6, phase: 0.5 }),
+      west("shutters", [5.72, 0.9, -1.0], { rotation: -Math.PI / 2, size: [0.8, 0.7], period: 6, phase: 0.5 }),
+      west("shutters", [-5.72, 1.0, -4.6], { rotation: Math.PI / 2, size: [0.8, 0.7], period: 6, phase: 0.1 }),
     ],
   };
 }
@@ -703,7 +820,7 @@ function highNoon(): HoleDef {
     ],
     0.7,
     // A narrow mouth: line it up, or it rattles off the lips back onto the street.
-    { lip: 0.16, slick: true, widths: [0.34, 0.4, 0.55, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] },
+    { lip: 0.16, slick: true, widths: [0.2, 0.25, 0.42, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] },
   );
   const breech: Vec3 = [3.0, -1.1, 16.6];
   // The barrel points at the cup, tilted up.
@@ -746,11 +863,16 @@ function highNoon(): HoleDef {
     pieces: [
       floor(-5.5, 6, -1.5, 13),
       gully,
-      revolver([-9.55, -0.36, 8.0], [1, 0], 1.9, 2.3, 0, 0.55),
-      revolver([-7.6, -0.52, 12.2], [-1, 0], 1.9, 2.0, 0.4, 0.55),
-      revolver([-2.6, -0.9, 17.65], [0, -1], 1.7, 2.6, 0.25, 0.55),
-      revolver([0.9, -1.02, 15.85], [0, 1], 1.6, 1.9, 0.7, 0.55),
-      cannon(breech, [1, 0], muzzle),
+      // (Anything under about 60% gets shot clean off.)
+      ...[
+        revolver([-9.55, -0.36, 8.0], [1, 0], 1.9, 2.3, 0, 0.8),
+        revolver([-7.6, -0.52, 12.2], [-1, 0], 1.9, 2.0, 0.4, 0.8),
+        revolver([-2.6, -0.9, 17.65], [0, -1], 1.7, 2.6, 0.25, 0.8),
+        revolver([0.9, -1.02, 15.85], [0, 1], 1.6, 1.9, 0.7, 0.8),
+      ].map((g) => ({ ...g, tough: [7, 11] as [number, number] })),
+      // Its fuse burns down every four seconds. Dawdle in, or take a bullet on
+      // the way, and it fires you onto the far side of the mesa instead.
+      { ...cannon(breech, [1, 0], muzzle), fuse: 4, clean: 4, wide: [3.0, 1.2, -7.2] },
       floor(-5.5, 1, 5.5, 6),
       climb,
       floor(-5.5, -14, 5.5, -4.5, 1.2),
@@ -790,6 +912,12 @@ function highNoon(): HoleDef {
       building(0, -17.5, [5, 4.2, 3], { y: -1.2, sign: "HIGH NOON" }),
       decor("well", 8, 3.5, -1.2),
       decor("hitch", -11, 3.5, -1.2, Math.PI / 2),
+      // The gang behind the guns, and the town clock: it strikes noon as the big gun goes off.
+      west("gunslinger", [-11.3, -0.07, 8.0], { rotation: Math.PI / 2 }),
+      west("gunslinger", [-5.95, -1.2, 12.3], { rotation: -Math.PI / 2 }),
+      west("gunslinger", [-2.6, -1.2, 19.35], { rotation: Math.PI }),
+      west("gunslinger", [1.2, -1.2, 14.1], { rotation: 0 }),
+      west("townclock", [0, 4.4, -15.9], { period: 4 }),
     ],
   };
 }
@@ -803,7 +931,7 @@ function mineShaftHole(): HoleDef {
   const l = Math.hypot(dx, dz);
   // A long, narrow, lipless rock ledge (under two ball widths) across the
   // ravine into the shaft: line it up or fall off.
-  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.27, {
+  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.36, {
     bank: 0.07,
     unbanked: [1.2, 0],
     style: "rock",
@@ -893,6 +1021,10 @@ function mineShaftHole(): HoleDef {
       spinner(0, -8, 1.6, 1.2),
       scorpion([3.6, 0, -2], [6.4, 0, -3.5], 4.2),
       cactus(-5.6, -2),
+      // Shuts off the direct way onto the ledge.
+      rock(-4.3, 4.8, 0, 0.36),
+      barrel(-4.0, -3.9),
+      sand(-6.0, -4.6, 0.6, 0.9),
       barrel(5.6, -4.5),
       sand(5, 1.2, 0.8, 1.1),
       { kind: "decor", item: "timber", at: [0, -1.2, -12], size: [3, 0], height: 2.4 },
@@ -904,6 +1036,13 @@ function mineShaftHole(): HoleDef {
       decor("minecartdecor", -0.6, 0.6, -1.2, 0.9),
       decor("pickaxe", 1.3, 7.6, -1.2, 2.4),
       { kind: "decor", item: "timber", at: [0.6, -1.2, -4.2], size: [2.2, 0], height: 1.6, rotation: 0.3 },
+      // An old claim: somebody's painted an arrow on the bank they used, and left a lamp over the shaft.
+      west("marker", [-5.7, 0, 7.17], { rotation: Math.PI - 0.612 }),
+      west("stakes", [0, 0, 0], { points: [[-6.5, 0, 6.45], [-4.2, 0, 8.0]] }),
+      west("shaftlamp", [1.55, 0.35, 3.2], { rotation: 1.0 }),
+      west("lamppost", [-3.4, 0, -6.6], { rotation: 0.6, scale: 0.9 }),
+      west("pebbles", [-5, 0, -7.6], { size: [3, 2], n: 16 }),
+      west("nuggets", [1.9, 0.02, 3.6], { size: [0.6, 0.6], n: 6 }),
     ],
   };
 }
@@ -923,7 +1062,8 @@ function pricklyPear(): HoleDef {
     [-6.5, 3],
     [-5.5, 9],
   ];
-  const c = (x: number, z: number, r = 0.3, h = 1.2) => cactus(x, z, 0, r, h);
+  // Hit one hard and the ball sticks on its spines.
+  const c = (x: number, z: number, r = 0.3, h = 1.2, style: "cactus" | "pricklypear" | "barrelcactus" = "cactus") => ({ ...cactus(x, z, 0, r, h), style, spines: true });
   return {
     id: "ww-11",
     course,
@@ -944,22 +1084,30 @@ function pricklyPear(): HoleDef {
       c(1.4, -0.7, 0.3, 1.2),
       c(0.75, -5.0, 0.34, 1.4),
       // ...and all over the garden.
-      c(-3.4, 6.4),
+      c(-3.4, 6.4, 0.34, 0.8, "pricklypear"),
       c(3.6, 6.8, 0.3, 1.4),
-      c(-2.2, 2.6, 0.28, 1.0),
-      c(2.8, 2.3),
+      c(-2.2, 2.6, 0.3, 0.55, "barrelcactus"),
+      c(2.8, 2.3, 0.36, 0.8, "pricklypear"),
       c(-4.2, -0.8, 0.3, 1.3),
-      c(4.3, -1.6),
-      c(-1.9, -3.6, 0.3, 1.1),
+      c(4.3, -1.6, 0.32, 0.6, "barrelcactus"),
+      c(-1.9, -3.6, 0.34, 0.8, "pricklypear"),
       c(3.4, -4.3, 0.28, 1.0),
-      c(2.5, -7.4),
+      c(2.5, -7.4, 0.3, 0.55, "barrelcactus"),
+      // On the way round by the left-hand wall.
+      c(-4.0, 8.3, 0.3, 0.55, "barrelcactus"),
       c(-2.4, -7.6, 0.3, 1.3),
       c(-1.4, 8.8, 0.28, 1.0),
       c(2.0, 9.4),
       sand(-0.9, -7.8, 0.8, 0.5),
       // A big desert scorpion patrols right across the front of the cup: touch
       // it and you're stung, flung back down among the cacti.
-      { ...scorpion([-3.2, 0, -8.85], [3.1, 0, -8.85], 5.2), size: [0.95, 0.3, 0.62], sting: 5.5 },
+      { ...scorpion([-3.2, 0, -8.85], [3.1, 0, -8.85], 6.4), size: [0.95, 0.3, 0.62], sting: 5.5 },
+      west("sandpath", [0, 0.004, 0], { points: [[0.2, 0, 11], [1.6, 0, 7.6], [2.0, 0, 4.4], [3.7, 0, 0.4], [1.9, 0, -3], [1.2, 0, -7.4]], size: [0.7, 0] }),
+      west("sandpath", [0, 0.004, 0], { points: [[-0.4, 0, 11], [-2.2, 0, 7.6], [-1.6, 0, 4.4], [-3.2, 0, 1], [-3.2, 0, -5], [-0.6, 0, -8.6]], size: [0.7, 0] }),
+      west("flowers", [-4.6, 0, 3.8], { size: [1.4, 3], n: 12 }),
+      west("flowers", [4.9, 0, 4.6], { size: [1.2, 3], n: 12 }),
+      west("flowers", [0.2, 0, -11.2], { size: [3, 1.4], n: 12 }),
+      west("flowers", [-4.2, 0, -5.4], { size: [1.6, 2.4], n: 10 }),
     ],
   };
 }
@@ -968,7 +1116,7 @@ function pricklyPear(): HoleDef {
 function bootHill(): HoleDef {
   const up = ramp([0, 0, 18], [0, 0.6, 15], 7);
   // "The boot": a little kicker in front of an open grave.
-  const boot = kicker([0, 0.6, 5.1], [0, 0.88, 3.8], 1.2);
+  const boot = kicker([0, 0.6, 5.1], [0, 0.88, 3.8], 1.4);
   const climb = ramp([0, 0.6, 0], [0, 1.4, -4.5], 7);
   const y = 0.6;
   // The graveyard itself: bare, packed earth (slower than felt), wider than the ramps.
@@ -1004,7 +1152,10 @@ function bootHill(): HoleDef {
       boot,
       climb,
       // Summit: falls away behind the flag, towards the chapel.
-      floor(-3.5, -8.4, 3.5, -4.5, 1.4),
+      floor(-3.5, -9.0, 3.5, -4.5, 1.4),
+      sand(0, -8.1, 1.3, 0.42, 1.4),
+      // The churchyard gate, just past the flag.
+      ...wall([-0.7, -7.25], [0.7, -7.25], { y: 1.4, height: 0.2, thickness: 0.14, style: "planks" }),
       ...walls(
         [
           [-3.5, 18],
@@ -1034,8 +1185,8 @@ function bootHill(): HoleDef {
         { y, chamfer: 0.8 },
       ),
       ...rampWalls(climb),
-      ...wall([-3.5, -4.5], [-3.5, -8.4], { y: 1.4 }),
-      ...wall([3.5, -4.5], [3.5, -8.4], { y: 1.4 }),
+      ...wall([-3.5, -4.5], [-3.5, -9.0], { y: 1.4 }),
+      ...wall([3.5, -4.5], [3.5, -9.0], { y: 1.4 }),
       // Two rows of headstones to thread.
       stone(-3.5, 11.8, 0.1),
       stone(-1.15, 12.1, -0.08),
@@ -1046,7 +1197,7 @@ function bootHill(): HoleDef {
       stone(2.0, 6.5, -0.1),
       stone(3.7, 6.3, 0.07),
       // The set piece: the undertaker's hearse rolls across the burial ground.
-      { kind: "mover", from: [-3.2, y, 8.9], to: [3.2, y, 8.9], period: 7.5, phase: 0.15, style: "hearse" },
+      { kind: "mover", from: [-3.2, y, 8.9], to: [3.2, y, 8.9], period: 8.5, phase: 0.15, dwell: 1.3, style: "hearse" },
       rock(-2.6, 1.5, y, 0.3),
       rock(2.5, 1.3, y, 0.3),
       // The chapel on the far side of the hill, and the rest of Boot Hill around it.
@@ -1062,6 +1213,11 @@ function bootHill(): HoleDef {
       decor("cross", 5.5, -7, -1.2, 0),
       decor("skull", 0, 3.0, -1.2, 0.4, 1.2),
       sign(-5, 20, "BOOT HILL", 0.4),
+      west("mist", [0, 0.6, 8.5], { size: [10, 11], n: 9 }),
+      west("crow", [-1.15, 1.42, 12.1], { rotation: 0.4 }),
+      west("crow", [2.0, 1.42, 6.5], { rotation: -0.6 }),
+      west("coffinlid", [0, 0.746, 4.45], { size: [1.3, 1.26], phase: 0.212 }),
+      west("roots", [0, 0.6, 3.0], { size: [2.4, 1.2], n: 9 }),
     ],
   };
 }
@@ -1118,7 +1274,7 @@ function theRapids(): HoleDef {
       rock(-1.4, -4, 0, 0.25),
       sand(2.6, -0.6, 1.0, 0.7),
       // A second trap just past the cup: a firm putt at the flag finishes in sand, not the river.
-      sand(-1.5, -2.15, 0.85, 0.36),
+      sand(-1.5, -2.42, 0.85, 0.36),
       cactus(-4.6, 0.6),
       cactus(-4.4, 11, 0, 0.3, 1.1),
       barrel(4.2, 14.6),
@@ -1130,6 +1286,11 @@ function theRapids(): HoleDef {
       { kind: "decor", item: "pool", at: [-9.03, -1.1, -4], size: [2.5, 5.95], rotation: -Math.PI / 2 },
       sign(8, 9, "WATERFALL", -0.6),
       decor("goldpan", -8.5, 1.5, -1.2, 0.3),
+      west("foam", [0, 0.004, 4], { size: [12, 3.6], n: 22, period: 3.4 }),
+      west("foam", [0, 0.004, -4], { size: [12, 1.7], n: 14, period: 3.8, rotation: Math.PI }),
+      west("drift", [0, 0.02, 4], { size: [12, 2.2], n: 2, period: 1.9 }),
+      west("spray", [6.1, -0.3, 4], { size: [1, 4], n: 12 }),
+      west("spray", [-6.1, -0.3, -4], { size: [1, 2], n: 8, rotation: Math.PI }),
     ],
   };
 }
@@ -1159,9 +1320,10 @@ function horseshoe(): HoleDef {
   const fenceZ = -0.45;
   const fenceX = Math.sqrt(r * r - fenceZ * fenceZ);
   const gap = 0.42;
-  const horse = kickHorse(0, -1.65, [0, -1], 0.55);
+  // Tickle him and he only flicks his tail. Startle him and he boots it clean over the cup, into the gap.
+  const horse = { ...kickHorse(0, -1.65, [0, -1], 0.55), temper: [2.5, 6.5] as [number, number], over: [0.9, 0, 5.4] as Vec3 };
   const nails = [165, 200, 235, 270, 305, 340, 15].map((a) => rock(mid * Math.cos(a * deg), mid * Math.sin(a * deg), 0, 0.3));
-  const spring = { style: "spring" as const, thickness: 0.22, height: 0.4 };
+  const spring = { style: "spring" as const, thickness: 0.22, height: 0.4, hidden: true };
   return {
     id: "ww-14",
     course,
@@ -1192,9 +1354,12 @@ function horseshoe(): HoleDef {
       ...wall(gateW, gateE, { cut: [plankIn], style: "planks" }),
       // Springy rails: the one facing the plank sends the ball back across to
       // the far one, which turns it up towards the gate.
+      // (Tight-packed bales, as it happens.)
       ...wall([1.72, 1.6], [1.98, 0.3], spring),
       ...wall([-2.35, 0.7], [-1.75, -0.1], spring),
-      bumper(-0.6, 0.75, 0, 0.22),
+      west("bales", [1.85, 0, 0.95], { rotation: Math.PI - 0.197, size: [1.45, 0.3] }),
+      west("bales", [-2.05, 0, 0.3], { rotation: 2.498, size: [1.1, 0.3] }),
+      post("tyre", -0.6, 0.75, 0.22, 0.4),
       // The fence across the corral, and the gate in it.
       ...wall([-fenceX, fenceZ], [-gap, fenceZ], { style: "planks", thickness: 0.16, height: 0.42 }),
       ...wall([gap, fenceZ], [fenceX, fenceZ], { style: "planks", thickness: 0.16, height: 0.42 }),
@@ -1207,6 +1372,8 @@ function horseshoe(): HoleDef {
       decor("hay", 8.5, -4, -1.2, -0.4),
       decor("anvil", 9.5, 2.5, -1.2, 0.3),
       decor("campfire", -9.2, 3.5, -1.2),
+      west("straw", [0, 0, -1.4], { size: [2.6, 2], n: 26 }),
+      west("scrub", [9.8, -0.07, -1], { size: [1, 3], n: 6 }),
     ],
   };
 }
@@ -1237,7 +1404,8 @@ function saloonBrawl(): HoleDef {
   ];
   // A narrow plank to start with (aim matters), and a tight turn at the top:
   // putt it too firmly and it jumps the lip there.
-  const barTop = path(bar, 0.46, { lip: 0.07, slick: true, style: "plank", widths: [0.3, 0.32, 0.36, 0.42, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46] });
+  // Halfway along, the fight's taken the edge off on the customers' side: too quick, and off it slides.
+  const barTop = path(bar, 0.46, { lip: 0.07, lipGap: { side: "right", from: 0.4, to: 0.52 }, slick: true, style: "plank", widths: [0.3, 0.32, 0.36, 0.42, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46] });
   // At the bottom a lipped plank on the floor turns it towards the cup, and it runs out across the boards.
   const runOut = path(
     [
@@ -1289,12 +1457,15 @@ function saloonBrawl(): HoleDef {
       // The piano in the corner.
       ...wall([4.4, -7.4], [6.3, -7.4], { thickness: 0.7, height: 0.6 }),
       // The tables still standing (bumpers), and the ones knocked over in the fight.
-      bumper(-1.8, 3.6, 0, 0.55),
-      bumper(0, 0.3, 0, 0.5),
-      bumper(2.6, -2.5, 0, 0.45),
-      ...table(2.3, 3.0, 0.5),
-      ...table(-2.4, -2.0, -0.4),
+      post("table", -1.8, 3.6, 0.55, 0.5),
+      post("table", 0, 0.3, 0.5, 0.5),
+      post("table", 2.6, -2.5, 0.45, 0.5),
+      // Knocked over so as to leave two lanes down the room.
+      ...table(1.6, 3.4, Math.PI / 2 - 0.35),
+      ...table(-1.9, -2.0, Math.PI / 2 + 0.3),
       ...table(4.6, -4.9, 1.1),
+      // Somebody's drink, sliding to and fro across the bar.
+      { kind: "mover", from: [-5.2, 0.5, 3.4], to: [-4.7, 0.5, 3.4], period: 3.4, dwell: 0.5, style: "whiskey", size: [0.15, 0.2, 0.15] },
       // Slingshots guarding the cup.
       ...wall([-2.2, -4.6], [-0.8, -5.8]),
       ...wall([2.2, -4.6], [0.8, -5.8]),
@@ -1320,6 +1491,8 @@ function saloonBrawl(): HoleDef {
       at("cards", 2.9, -3.7, 1.3),
       building(0, -0.5, [13, 3.2, 17], { y: 0, open: true, sign: "SALOON", colour: "#a0522d", brokenWindow: { x: -4.85, y: 0.3, w: 1.0, h: 0.85 } }),
       decor("wagon", -9, 11.5, -1.2, 1.4),
+      west("ghostpiano", [5.35, 0, -7.55], {}),
+      west("coins", [0.4, 0, 2.6], { size: [1.6, 1.4], n: 8 }),
     ],
   };
 }
@@ -1332,6 +1505,7 @@ function ghostTown(): HoleDef {
   // back wall. Only a ghost gets through the wall, and only through the right
   // spot does it drop down the shaft (anywhere else it rolls off into the gulch).
   const shaft: Vec3 = [-2.9, 0, -2.6];
+  const short = path([[1.1, 0, -1.7], [1.1, 0, -3.0], [1.1, 0.25, -5.2], [1.2, 0.58, -7.6], [1.8, 0.6, -8.9], [2.7, 0.6, -9.4], [3.4, 0.6, -9.5]], 0.7);
   return {
     id: "ww-16",
     course,
@@ -1346,7 +1520,7 @@ function ghostTown(): HoleDef {
     // The Ghost crate, on the street just in front of the wall. The other crates
     // are set by hand so no second Ghost turns up earlier on the line.
     fixedPowerups: [
-      { at: [-3.8, 0, 3.0], kind: "ghost" },
+      { at: [-3.8, 0, 3.0], kind: "ghost", keep: true },
       { at: [-6.2, 0, 6.5], kind: "bomb" },
       { at: [2.4, 0, -0.97], kind: "rewind" },
       { at: [5.84, 0, 0.58], kind: "magnet" },
@@ -1359,6 +1533,12 @@ function ghostTown(): HoleDef {
         [0.4, -5.6],
         [-3.6, -5.6],
       ],
+      [
+        [0.4, -2.2],
+        [2.83, -2.2],
+        [2.83, -10.2],
+        [0.4, -10.2],
+      ],
     ],
     pieces: [
       floor(-7, 2, -3, 12),
@@ -1367,7 +1547,7 @@ function ghostTown(): HoleDef {
       // The mine's boarded ledge behind the wall, over the gulch.
       { ...floor(-3.6, -3.1, 0.4, -2), surface: "boards" },
       rampC,
-      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true },
+      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true, mouth: 0.2, drift: { by: 0.35, period: 14 } },
       ...walls(
         [
           [-3, 2],
@@ -1379,9 +1559,11 @@ function ghostTown(): HoleDef {
       ),
       ...wall([-3, 2], [7, 2]),
       ...wall([7, 2], [7, -2]),
-      ...wall([-7, -2], [3, -2]),
-      // Something about this stretch of wall isn't quite solid...
-      { kind: "decor", item: "wallglow", at: [-2.45, 0.24, -1.81], size: [2.3, 0.55] },
+      ...wall([-7, -2], [0.4, -2]),
+      // This bit isn't always there. There's a plank to the green behind it.
+      { kind: "phantom", from: [0.4, -2], to: [1.8, -2], period: 6, gone: 2.2 },
+      ...wall([1.8, -2], [3, -2]),
+      short,
       ...rampWalls(rampC),
       ...walls(
         [
@@ -1390,7 +1572,7 @@ function ghostTown(): HoleDef {
           [7, -15],
           [7, -6],
         ],
-        { y: 0.6, chamfer: 0.8 },
+        { y: 0.6, chamfer: 0.8, cut: [short] },
       ),
       // The old stagecoach still runs down Main Street.
       stagecoach([-4.2, 0, 0.2], [4.6, 0, 0.2], 6.5),
@@ -1398,8 +1580,8 @@ function ghostTown(): HoleDef {
       cactus(-6, 5),
       barrel(-4, 0.9),
       // The deserted town.
-      building(-1, 6, [4, 3, 4], { sign: "SALOON", rotation: Math.PI, colour: "#6f6a62" }),
-      building(4, 6, [4, 2.6, 4], { sign: "BANK", rotation: Math.PI, colour: "#7a6f60" }),
+      building(-0.6, 9, [4, 2.2, 4], { sign: "SALOON", rotation: Math.PI, colour: "#6f6a62" }),
+      building(4.4, 9, [4, 2.0, 4], { sign: "BANK", rotation: Math.PI, colour: "#7a6f60" }),
       building(10.5, -8, [4, 3.2, 4], { sign: "HOTEL", rotation: -Math.PI / 2, colour: "#6a625a" }),
       building(-6, -9, [4, 2.8, 4], { sign: "UNDERTAKER", rotation: Math.PI / 2, colour: "#5e5850" }),
       decor("skull", 2, -4, -1.2),
@@ -1407,6 +1589,11 @@ function ghostTown(): HoleDef {
       decor("pickaxe", -0.2, -2.9, 0, 0.6),
       decor("miner", -5.2, -7.6, -1.2, 2.4),
       decor("tombstone", -3, -10.5, -1.2, 0.4),
+      west("mist", [0, 0, 0], { size: [14, 6], n: 10 }),
+      west("mist", [5, 0.6, -10.5], { size: [5, 8], n: 5 }),
+      west("windowlight", [3.3, 0.35, 6.9], { rotation: Math.PI }),
+      west("hangsign", [-0.6, 1.2, 6.8], { rotation: Math.PI, text: "SALOON" }),
+      west("ghostpiano", [-1.9, -0.07, 6.2], { rotation: Math.PI, scale: 0.9, n: 11 }),
     ],
   };
 }
@@ -1424,6 +1611,8 @@ function dustBowl(): HoleDef {
     [-7, 2],
     [-3, 6],
   ];
+  // An old mine vent, its cover long gone, just past the flag.
+  const [vx1, vx2, vz1, vz2] = [2.2, 3.0, -11.2, -10.4];
   // Bare sand where the twisters have stripped the grass (slows the ball, no lip).
   const patch = (x: number, z: number, rx: number, rz: number, rot = 0) => ({ ...sand(x, z, rx, rz, 0, rot), depth: 0 });
   return {
@@ -1435,11 +1624,16 @@ function dustBowl(): HoleDef {
     par: 3,
     tee: [0, 1.0, 14.5],
     cup: [2.4, 0, -9],
-    shortcutHint: "Straight down into the bowl — the dust devils decide the rest",
+    shortcutHint: "Straight down into the bowl — the dust devils decide the rest, and there's an open vent behind the flag",
+    pits: [[[vx1, vz1], [vx2, vz1], [vx2, vz2], [vx1, vz2]]],
     pieces: [
       floor(-3, 11, 3, 16.5, 1.0),
       down,
-      polyFloor(basin),
+      // (The bowl in four pieces, to leave the vent open.)
+      polyFloor([[3, 6], [7, 2], [7, -8], [4.867, vz2], [-4.867, vz2], [-7, -8], [-7, 2], [-3, 6]]),
+      polyFloor([[-4.867, vz2], [vx1, vz2], [vx1, -12.5], [-3, -12.5]]),
+      polyFloor([[vx1, vz1], [vx2, vz1], [vx2, -12.1], [vx1, -12.46]]),
+      polyFloor([[vx2, vz2], [4.867, vz2], [3.6, -11.83], [vx2, -12.1]]),
       ...walls(
         [
           [-3, 11],
@@ -1451,13 +1645,10 @@ function dustBowl(): HoleDef {
       ),
       ...rampWalls(down),
       ...walls(basin, { chamfer: CH }),
-      // A whole storm of whirlwinds roaming the bowl.
-      dustDevil([-4.5, 0, 0], [4, 0, -4.5], 7, 1.2, 6, 0),
-      dustDevil([4.5, 0, -1.5], [-4, 0, -7.5], 9, 1.2, 6, 0.5),
-      dustDevil([-5, 0, -9], [4.5, 0, -10.5], 6, 1.0, 5.5, 0.25),
-      dustDevil([0.5, 0, 4], [-0.5, 0, -3], 5, 1.0, 5.5, 0.7),
-      dustDevil([5.5, 0, 2.5], [-5.5, 0, 0.5], 8, 1.0, 5.5, 0.1),
-      dustDevil([-5.5, 0, -5], [5.5, 0, -6.5], 10, 1.1, 6, 0.85),
+      // Three big whirlwinds, each on its own way across the bowl.
+      dustDevil([-4.8, 0, 2.2], [4.8, 0, 0.6], 8, 1.5, 6, 0),
+      dustDevil([4.8, 0, -3.2], [-4.8, 0, -4.8], 8, 1.5, 6, 0.1),
+      dustDevil([-5.2, 0, -8.2], [4.6, 0, -9.6], 9, 1.4, 5.5, 0.3),
       // Patchy ground.
       patch(-3.6, 3.6, 1.6, 0.9, 0.4),
       patch(3.4, 3.4, 1.3, 0.8, -0.5),
@@ -1476,6 +1667,9 @@ function dustBowl(): HoleDef {
       decor("skull", 8.8, -4, -1.2, 1.2, 1.3),
       decor("windmill", -9.5, 9, -1.2, 0.5),
       decor("hay", 9.4, 6, -1.2, 0.4),
+      west("stakes", [0, 0, 0], { points: [[2.1, 0, -10.3], [3.1, 0, -10.3], [2.1, 0, -11.3], [3.1, 0, -11.3]] }),
+      west("snapped", [3.4, 0, -10.9], { rotation: 0.3, scale: 0.6 }),
+      west("scrub", [-6, 0, -3], { size: [1, 5], n: 7 }),
     ],
   };
 }
@@ -1495,8 +1689,8 @@ function showdown(): HoleDef {
     tee: [0, 0, 15],
     cup: [0.05, 0, -11.1],
     shortcutHint: "Kicker onto the knife-edge ledge, springboard onto the hill — time it past the fan and judge the pace down to the cup",
-    // A Spring on the ledge, for the brave.
-    fixedPowerups: [{ at: [0, 0, 3.4], kind: "spring" }],
+    // A second chance on the ledge, for the brave.
+    fixedPowerups: [{ at: [0, 0, 3.4], kind: "rewind" }],
     pits: [
       [
         [-4.8, 9.8],
@@ -1518,7 +1712,7 @@ function showdown(): HoleDef {
       floor(-9, 10, 4, 17),
       floor(-9, -5, -5, 10),
       // Knife-edge ledge between the canyons, with a springboard at the end.
-      floor(-0.45, -2, 0.45, 6.6),
+      floor(-0.5, -2, 0.5, 6.6),
       kick,
       jumpPad(0, -1.3, 0, 8.5, 0, [0, -1]),
       hill,
@@ -1568,7 +1762,10 @@ function showdown(): HoleDef {
       spinner(-7, 4, 1.6, 1.4),
       spinner(-7, -1.5, 1.4, -1.2),
       stagecoach([-7, 0, 13.2], [-7, 0, 6.2], 6.5),
-      sand(-4.6, -6.6, 0.9, 0.6),
+      // The long way round has to wait for the corral gate.
+      ...wall([-9, -8.3], [-5.3, -8.3], { style: "planks", thickness: 0.18 }),
+      ...wall([-3.7, -8.3], [-1.5, -8.3], { style: "planks", thickness: 0.18 }),
+      door([-5.3, 0, -8.3], 1.54, [1, 0], (Math.PI / 2) * 0.95, 4.4, { style: "ranch", height: 0.42 }),
       sand(-2.6, -11.6, 0.8, 1.0),
       barrel(-8, -12.4),
       cactus(-3, -9.6),
@@ -1576,6 +1773,12 @@ function showdown(): HoleDef {
       building(8, -13, [4, 3, 4], { rotation: -Math.PI / 2, sign: "SHERIFF" }),
       sign(-11, 13, "SHOWDOWN", 0.6),
       decor("wanted", -11, 6, -1.2, Math.PI / 2),
+      // The whole town's turned out. The two in the street have been waiting for this.
+      west("lowsun", [-11, 1.2, -62], { scale: 4.2 }),
+      west("duellist", [-3.4, -0.07, -15.6], { rotation: Math.PI / 2, scale: 1.05 }),
+      west("duellist", [5.3, -0.07, -15.0], { rotation: -Math.PI / 2, scale: 1.05 }),
+      west("balcony", [5.55, 1.5, 13], { rotation: -Math.PI / 2, n: 4 }),
+      west("balcony", [5.55, 1.3, -13], { rotation: -Math.PI / 2, n: 3 }),
     ],
   };
 }

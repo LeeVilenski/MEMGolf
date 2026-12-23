@@ -27,17 +27,28 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = [...Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 3 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`)), "balls"];
+const all = [...Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 9 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`)), "balls"];
 const queue = process.argv[2]?.split(",") ?? all;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let failed = false;
 
 async function open(query) {
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
+  // Nobody's watching: don't draw, from the very first frame (drawing in software
+  // while the big rooms load can take longer than the wait for them).
+  await page.addInitScript(() => {
+    let made;
+    Object.defineProperty(window, "__memgolfGl", {
+      configurable: true,
+      get: () => made,
+      set: (m) => {
+        m.gl.render = () => {};
+        made = m;
+      },
+    });
+  });
   await page.goto(`${base}/?${query}&flyover=0`);
   await page.waitForFunction(() => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf.sim, null, { timeout: 40000 });
-  // Nobody's watching: don't draw.
-  await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
   await page.waitForTimeout(500);
   return page;
 }

@@ -51,3 +51,5 @@ export interface Mirror {
   set: (v: never) => void;
 }
 export const mirrors = new Map<string, Mirror>();
+/** Copied across before the thing itself was there to take it (coming back to a game). */
+export const early = new Map<string, unknown>();

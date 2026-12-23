@@ -60,18 +60,120 @@ export interface SurfboardPiece {
   bay: Vec3;
 }
 
-export type IslandBankLook = "driftwood" | "castle" | "reef" | "nest";
+export type IslandBankLook = "driftwood" | "castle" | "reef" | "nest" | "nets" | "ferns";
+export type Landmark = "skull" | "palm" | "anchor" | "cannon" | "ribs" | "totem" | "keg";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface IslandPropPiece {
   kind: "isleprop";
-  item: "bank" | "boat" | "castle" | "palm" | "rocks" | "flatrock" | "pipe" | "starfish";
+  item: "bank" | "boat" | "castle" | "palm" | "rocks" | "flatrock" | "pipe" | "starfish" | "jetty" | "treehouse" | "landmark" | "chest" | "ferns" | "mossylog" | "bamboo" | "fallenlog";
   at: Vec3;
   rotation?: number;
   scale?: number;
   /** A bank's: how far back along each wall it cuts, and what's on it. */
   size?: number;
   look?: IslandBankLook;
+  /** Which landmark. */
+  mark?: Landmark;
+  /** Points it's laid out along (a jetty's legs). */
+  points?: Vec2[];
 }
 
-export type IslandPiece = WavePiece | BuoyPiece | ShellsPiece | LagoonPiece | SurfboardPiece | IslandPropPiece;
+/** An open fish crate on the end of a plank, and the pelican who dives into it. */
+export interface PelicanPiece {
+  kind: "pelican";
+  /** The middle of the crate's floor, its size, and how high its sides are. */
+  crate: Vec3;
+  size: number;
+  depth: number;
+  /** Where she sits between dives. */
+  perch: Vec3;
+}
+
+/** A loose board lying along the deck: land on one end and a ball on the other goes flying. */
+export interface LooseBoardPiece {
+  kind: "looseboard";
+  /** Its two ends. */
+  from: Vec3;
+  to: Vec3;
+  /** Where a ball that's flipped comes down. */
+  land: Vec3;
+}
+
+/** A treasure map, and what it shows: landmarks joined up in pairs. The treasure's where the two lines cross. */
+export interface TreasurePiece {
+  kind: "treasure";
+  map: Vec3;
+  rotation: number;
+  marks: { mark: Landmark; at: Vec2 }[];
+  /** The possible spots: each is two pairs of landmarks (indices into marks). */
+  lines: [[number, number], [number, number]][];
+  /** How close to the crossing a ball has to stop. */
+  radius: number;
+  /** The diggings (x1, z1, x2, z2), for the map and for digging in. */
+  field: [number, number, number, number];
+  /** Where the cave comes out. */
+  mouth: Vec3;
+}
+
+/** The deck of a ship rolling at anchor: it leans to one side and then the other (along z), and balls run downhill. */
+export interface ShipDeckPiece {
+  kind: "shipdeck";
+  /** The deck (x1, z1, x2, z2) and how high it is. */
+  deck: [number, number, number, number];
+  y: number;
+  /** The open hold (x1, z1, x2, z2), and the bell. */
+  hold: [number, number, number, number];
+  bell: Vec3;
+  /** Stacks of cargo: x, z1, z2. */
+  cargo: [number, number, number][];
+}
+
+/** Knock the leaning palm hard and a coconut falls on one end of the see-saw. Whatever's on the other end goes up. */
+export interface SeesawPiece {
+  kind: "seesaw";
+  palm: Vec3;
+  /** The see-saw's low end, and the end the coconut lands on. */
+  low: Vec3;
+  high: Vec3;
+  /** Hit it at least this hard; the coconut lands this long after. */
+  min: number;
+  fall: number;
+}
+
+/** A banana tree. Knock it and a monkey fetches the nearest other ball back a bend. */
+export interface BananaPiece {
+  kind: "bananas";
+  at: Vec3;
+  radius: number;
+  /** The way round, bend by bend, for a monkey with a ball. */
+  bends: Vec3[];
+}
+
+/** A python, asleep. He yawns now and then. */
+export interface PythonPiece {
+  kind: "python";
+  /** His mouth, how wide it is, and the length of him (x, z) to the end that's by the cup. */
+  mouth: Vec3;
+  width: number;
+  body: Vec2[];
+  /** Bamboo that rattles if it's touched. */
+  bamboo: Vec2[];
+  /** Across the path, once he's been woken (x, z1, z2). */
+  across: [number, number, number];
+}
+
+/** A shallow river running east: quick in the middle, easier along the far bank, with a calm pool that turns towards the cup. */
+export interface RiverPiece {
+  kind: "river";
+  /** x1, z1, x2, z2: z2's the near bank, z1's the far one. */
+  water: [number, number, number, number];
+  pool: { at: Vec2; radius: number };
+  /** Where the crocodile's mouth is (x). */
+  croc: number;
+  /** Where he lies if he's been called for his dinner (x). */
+  across: number;
+  bucket: Vec3;
+}
+
+export type IslandPiece = WavePiece | BuoyPiece | ShellsPiece | LagoonPiece | SurfboardPiece | IslandPropPiece | PelicanPiece | LooseBoardPiece | TreasurePiece | ShipDeckPiece | SeesawPiece | BananaPiece | PythonPiece | RiverPiece;

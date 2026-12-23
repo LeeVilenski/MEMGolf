@@ -4,7 +4,7 @@ import type { StyleId } from "./avatar/styles";
 
 /** Outfits and ball designs unlocked with stars (challenges.ts). */
 export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion";
-export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold";
+export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold" | "poncho" | "pint";
 
 export interface GolferLook {
   skin: string;

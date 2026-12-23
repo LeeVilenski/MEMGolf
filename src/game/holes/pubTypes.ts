@@ -53,6 +53,11 @@ export interface PopperPiece {
   spin?: number;
   /** Slower than this (into its face) and it just bounces the ball. Default 2. */
   minSpeed?: number;
+  /**
+   * [speed, 0..1]: a judge of pace, not a spring: whatever speed it is hit
+   * at, it bats it most of the way back to this speed (1 = exactly this).
+   */
+  steady?: [number, number];
   /** "brass": a horse brass on a spring box; "cat": a cat on the floor that bats the ball up. */
   style?: "brass" | "cat";
 }
@@ -88,6 +93,8 @@ export interface ShutterPiece {
   /** Fraction of each period it spends shut (including the slide down and up). Default 0.4. */
   shut?: number;
   phase?: number;
+  /** Run into it while it's down and it costs a stroke (it's locked up for the night). */
+  costs?: boolean;
   /** Where the warning lamp hangs. */
   lamp?: Vec3;
 }
@@ -110,6 +117,8 @@ export interface TubePiece {
   exitDir: Vec2;
   /** Speed the ball needs at the funnel to make it out of the bulb at all. */
   minSpeed: number;
+  /** Any faster than this and the ale splashes the ball back out of the funnel. */
+  maxSpeed?: number;
   /** Exit speed out of the bulb per unit of speed beyond `minSpeed`. Default 2. */
   keep?: number;
 }
@@ -151,6 +160,12 @@ export interface FlapPiece {
   openFor?: number;
   /** "trapdoor" is a surface you can roll over when it lies flat; the others are obstacles. */
   style?: "trapdoor" | "cleaver" | "plain";
+  /**
+   * A trapdoor's way through while it's open: a ball crossing the hatch at
+   * x = `at` (give or take `half`) goes down under the lid, `drop` below its
+   * hinge, keeping `keep` of its pace.
+   */
+  under?: { at: number; half: number; drop: number; keep: number };
 }
 
 /**
@@ -192,6 +207,9 @@ export interface PocketPiece {
   at: Vec3;
   radius: number;
   open?: boolean;
+  /** How far out (units from its centre) it draws a rolling ball in, and how hard. Defaults: twice its radius, POCKET_PULL. */
+  reach?: number;
+  pull?: number;
   /** Draw a lamp-lit brass ring round it (the one to aim for). */
   lit?: boolean;
 }
@@ -228,6 +246,8 @@ export interface CuePiece {
   phase?: number;
   /** How many radians a ball 0.1 off the centre of the tip is sent off line (beyond the tip's sweet spot). Default 0.25. */
   spin?: number;
+  /** How far his aim wanders from one shot to the next (radians either way). Default 0: a machine. */
+  waver?: number;
   /** Where his feet are (he's a giant: he stands on the pub floor at this x, z). */
   stand: Vec2;
   /** Height of the pub floor he stands on. */

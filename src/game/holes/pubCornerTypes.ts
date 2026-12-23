@@ -25,6 +25,8 @@ export interface DartboardPiece {
   at: Vec3;
   radius: number;
   wires: DartWire[];
+  /** The bull is worn soft out to this radius: a ball landing in it loses most of its bounce and pace. */
+  soft?: number;
   /** Height of the wires above the board. */
   wireHeight: number;
 }

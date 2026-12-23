@@ -16,10 +16,10 @@ import { Chalkboard, HideInOverview, Pint, Regular, SleepingDog, SnoozingRegular
 import { Fire } from "../PubRoom";
 import { brassTexture, flagstoneTexture, matTexture, oakTexture, wainscotTexture } from "../textures";
 import { brickTexture, hedgeTexture, limewashTexture } from "../gardenTextures";
-import { GARDEN_PROPS } from "../../holes/pub/garden";
+import { CRATE17, GARDEN_PROPS, GATE17 } from "../../holes/pub/garden";
 import { DESERT_Y, GROUND_Y } from "../../constants";
 import { gameRefs } from "../../refs";
-import { dimAt } from "../gardenPieces";
+import { dimAt } from "../clock";
 import { Static, asStatic } from "../../Static";
 
 type V3 = [number, number, number];
@@ -254,13 +254,15 @@ function FairyLights({ strings }: { strings: [V3, V3][] }) {
     return new THREE.BufferGeometry().setFromPoints(pts);
   }, [strings]);
   // A gentle twinkle.
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const g = group.current;
     if (!g) return;
     const t = clock.elapsedTime;
     g.children.forEach((m, i) => {
       const k = 0.85 + Math.sin(t * 2.3 + i * 1.7) * 0.15;
       m.scale.setScalar(k);
+      // Not right in front of the camera.
+      m.visible = m.position.distanceToSquared(camera.position) > 70;
     });
   });
   return (
@@ -365,7 +367,7 @@ function PicnicTable({ at, rotation, top = 0.74, bench = 0.42, parasol = false }
   return (
     <group position={[at[0], 0, at[1]]} rotation={[0, rotation, 0]}>
       {/* Slats along the top and the benches (the playable surfaces are drawn by their floors). */}
-      {[-0.42, -0.14, 0.14, 0.42].map((x) => (
+      {[-0.51, -0.17, 0.17, 0.51].map((x) => (
         <mesh key={x} position={[x, top + 0.004, 0]} material={toon("#6e4628")}>
           <boxGeometry args={[0.02, 0.005, 5.4]} />
         </mesh>
@@ -778,6 +780,38 @@ function LastOrdersBell({ at, dim }: { at: V3; dim?: { period: number; length: n
   );
 }
 
+/** Hole 17's kicker: a beer crate tipped back on a wedge, bottles still in it, a bar towel up the slope. */
+function TippedCrateView() {
+  const P = GARDEN_PROPS.hole17;
+  const [run, rise] = CRATE17[CRATE17.length - 1];
+  const red = toon("#c0392b");
+  const slope = Math.atan2(rise, run);
+  return (
+    <group position={P.crate} rotation={[0, Math.atan2(P.crateDir[0], P.crateDir[1]), 0]}>
+      {/* The sides, slatted, following the slope up. */}
+      {[-1, 1].flatMap((s) =>
+        [0.05, 0.26].map((d) => (
+          <mesh key={`${s}${d}`} position={[s * 0.49, rise / 2 - d + 0.06, run / 2]} rotation={[-slope, 0, 0]} material={red} castShadow>
+            <boxGeometry args={[0.06, 0.13, Math.hypot(run, rise)]} />
+          </mesh>
+        )),
+      )}
+      {/* The high end, the handle slot in it, and the bottles showing through. */}
+      <mesh position={[0, rise / 2 - 0.05, run + 0.03]} material={red} castShadow>
+        <boxGeometry args={[1.04, rise - 0.06, 0.07]} />
+      </mesh>
+      <mesh position={[0, rise * 0.72, run + 0.07]} material={toon("#3a0f0a")}>
+        <boxGeometry args={[0.36, 0.11, 0.02]} />
+      </mesh>
+      {[-0.3, 0, 0.3].map((x) => (
+        <mesh key={x} position={[x, rise * 0.3, run - 0.25]} material={toon("#6b3a14")}>
+          <cylinderGeometry args={[0.1, 0.1, rise * 0.55, 10]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function LockIn({ hole }: { hole: HoleDef }) {
   const P = GARDEN_PROPS.hole17;
   const dim = hole.pieces.find((p) => p.kind === "dim");
@@ -785,14 +819,20 @@ function LockIn({ hole }: { hole: HoleDef }) {
   return (
     <group>
       {/* The two settles (their colliders are hidden walls). */}
-      <group position={[(-3.4 + 8.1) / 2, 0, 6.2]}>
-        <Settle len={11.5} />
-      </group>
+      {/* (The first in two lengths, with the swinging end panel between them.) */}
+      {[
+        [-3.4, GATE17.x1],
+        [GATE17.x2, 8.1],
+      ].map(([a, b]) => (
+        <group key={a} position={[(a + b) / 2, 0, 6.2]}>
+          <Settle len={b - a} />
+        </group>
+      ))}
       <group position={[(-8.1 + 3.4) / 2, 0, 0.6]}>
         <Settle len={11.5} />
       </group>
       {/* A regular who never went home, asleep on the settle. */}
-      <SnoozingRegular at={[4.6, 0.45, 6.5]} rotation={0} scale={0.12} />
+      <SnoozingRegular at={[4.2, 0.45, 6.5]} rotation={0} scale={0.12} />
       {P.tables.map((t, i) => (
         <TableChairsUp key={i} at={t} seed={i} />
       ))}
@@ -820,13 +860,7 @@ function LockIn({ hole }: { hole: HoleDef }) {
         </group>
       ))}
       {/* The tipped-up beer crate that's the kicker. */}
-      <group position={[P.crate[0] + P.crateDir[0] * 0.5, 0, P.crate[2] + P.crateDir[1] * 0.5]} rotation={[0, Math.atan2(P.crateDir[0], P.crateDir[1]), 0]}>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.47, 0.28, 0]} rotation={[0.6, 0, 0]} material={toon("#c0392b")} castShadow>
-            <boxGeometry args={[0.06, 0.4, 1.1]} />
-          </mesh>
-        ))}
-      </group>
+      <TippedCrate />
       {dim && dim.kind === "dim" && <LastOrdersBell at={P.bell} dim={dim} />}
       {/* The dog in its basket in the corner, a "Time please" chalkboard, and the fruit machine switched off. */}
       <group position={[9.6, 0, 10.4]}>
@@ -1059,6 +1093,7 @@ export default function GardenDressing({ hole, look }: DressingProps) {
 const HangingBasket = asStatic(HangingBasketView);
 const FlowerTub = asStatic(FlowerTubView);
 const Settle = asStatic(SettleView);
+const TippedCrate = asStatic(TippedCrateView);
 const TableChairsUp = asStatic(TableChairsUpView);
 const BeerPump = asStatic(BeerPumpView);
 const CrateStack = asStatic(CrateStackView);
