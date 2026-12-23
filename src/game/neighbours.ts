@@ -53,8 +53,8 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const box = fullBox(here);
   if (!Number.isFinite(box.x1)) return [];
   const out: Neighbour[] = [];
-  // The mansion's grounds are one place, and every hole in them is already drawn where it really is.
-  if (here.course === "haunted") {
+  // The mansion's grounds are one place (and so is the island), and every hole in them is already drawn where it really is.
+  if (here.course === "haunted" || here.course === "island") {
     return course
       .filter((h, i) => i !== index && showable(h))
       .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }));

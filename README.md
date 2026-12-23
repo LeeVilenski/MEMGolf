@@ -70,7 +70,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable; Space Station is planned.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable, and so are the first three holes of Mulligan's Island.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -138,10 +138,21 @@ One real place, Bogey Manor, with every outdoor hole where it truly stands in th
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 
+## Mulligan's Island
+
+The fourth course, being built three holes at a time (1 to 3 so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+
+1. **Washed Up:** round your wrecked boat. Every fourth wave is a big one; a ball still rolling on the wet sand when it comes in gets surfed to the cup.
+2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Watch the shuffle, and roll into the right one once they've stopped.
+3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
+
+- **Clockwork:** the waves and the shells run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is.
+- **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
+
 ## Checks
 
 - `npm run typecheck`
-- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west` or `-- haunted` for one course): seams between surfaces, and where a ball may be played from.
+- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.

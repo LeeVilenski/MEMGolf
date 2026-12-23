@@ -31,6 +31,8 @@ import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
+import { islandFx, splashAt } from "./island/fx";
+import { islandScript, isIslandCarried } from "./island/rules";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -497,10 +499,11 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
     if (rt.haunt) {
+      const lost = rt.haunt.script.lost;
       const end = rideHaunt(b, rt, hole, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
-      if (end === "lost") sendBack(hauntFx.event === "swallowed" ? "Down the crack!" : hauntFx.event === "choked" ? "Mouth shut! Off the roof!" : hauntFx.event === "dissolved" ? "Dissolved!" : "Through the trapdoor!");
+      if (end === "lost") sendBack(lost ? lost : hauntFx.event === "swallowed" ? "Down the crack!" : hauntFx.event === "choked" ? "Mouth shut! Off the roof!" : hauntFx.event === "dissolved" ? "Dissolved!" : "Through the trapdoor!");
       if (end === "tee") {
         // Back where you started, but nothing to pay: the putt itself was the price.
         placeAt(b, hole.tee, radius);
@@ -583,6 +586,39 @@ export default function Ball({ player }: { player: number }) {
       hauntFx.at = gameRefs.physTime;
       hauntFx.from = [t.x, t.y, t.z];
       rt.haunt = { script: hauntScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
+    if (event === "skimmed") {
+      const t = b.translation();
+      splashAt(t.x, t.z, gameRefs.physTime);
+      g.showToast(`Skip${"!".repeat(Math.min(3, rt.skips ?? 1))}`, "event");
+      play("splash", 0.6);
+      buzz(12);
+    }
+    if (event === "buoyed") {
+      // A big wave, at once, for everybody else's ball that's lying on the wet sand.
+      islandFx.buoy = gameRefs.physTime;
+      g.showToast("Ding! Here comes a big one", "event");
+      play("bell", 0.8, 392);
+      play("whoosh", 0.8);
+      const wet = hole.pieces.find((p) => p.kind === "wave")?.wet;
+      for (const [other, ort] of gameRefs.balls) {
+        if (!wet || other === player || !ort.body?.isEnabled() || ort.haunt || g.balls[other]?.holed) continue;
+        const o = ort.body.translation();
+        if (o.x < wet[0] || o.x > wet[2] || o.z < wet[1] || o.z > wet[3]) continue;
+        if (g.effects[other]?.shield) continue;
+        ort.haunt = { script: islandScript(hole, "dragged", o, ort.radius), leg: 0, t: 0, from: { x: o.x, y: o.y, z: o.z } };
+        ort.moving = true;
+        ort.restTimer = ort.rollTime = 0;
+      }
+    }
+    if (isIslandCarried(event)) {
+      const t = b.translation();
+      islandFx.event = event;
+      islandFx.at = gameRefs.physTime;
+      islandFx.from = [t.x, t.y, t.z];
+      if (event === "sunk" || event === "beached") splashAt(t.x, t.z, gameRefs.physTime, true);
+      rt.haunt = { script: islandScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
     if (event === "washed") {

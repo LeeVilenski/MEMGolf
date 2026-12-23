@@ -1,0 +1,521 @@
+"use client";
+
+// Mulligan's Island itself: the sea, the shore, the jungle and the volcano, and
+// what's out in the bay. All of it is where holes/island/plan.ts puts it,
+// whichever hole you're on.
+import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import { GROUND_Y } from "../constants";
+import { toon, toonMap } from "../materials";
+import { gameRefs } from "../refs";
+import { Static } from "../Static";
+import { holeBox } from "../Course";
+import { COAST, LAGOON } from "../holes/island/plan";
+import { ISLAND } from "../holes/island";
+import type { HoleDef, Vec2, Vec3 } from "../holes/types";
+import { plankTexture, repeated, waterTexture } from "../textures";
+import { drawnBack } from "./clock";
+import { islandFx } from "./fx";
+import type { IslandLook } from "./look";
+import { Bit, Blob, Log, Palm, Rock, Tube } from "./Pieces";
+import { SKIM_MIN, atSea } from "./rules";
+import { lavaRockTexture } from "./textures";
+
+const still = { noCam: true, noFade: true };
+/** The sea's level (the course is at 0). */
+const SEA = -0.13;
+
+function rng(seed: number) {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+}
+
+/** Strips running outward from (or, for a hole in the ground, into) an outline: each ring is a distance out and a height, with a colour and how solid it is. */
+function skirt(line: Vec2[], rings: { out: number; y: number; c: THREE.Color; a: number }[], inward = false) {
+  let area = 0;
+  line.forEach(([x, z], i) => {
+    const [x2, z2] = line[(i + 1) % line.length];
+    area += x * z2 - x2 * z;
+  });
+  const s = (Math.sign(area) || 1) * (inward ? -1 : 1);
+  const n = line.length;
+  const v: number[] = [];
+  const col: number[] = [];
+  const ix: number[] = [];
+  line.forEach((p, i) => {
+    const a = line[(i - 1 + n) % n];
+    const b = line[(i + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (s * (b[1] - a[1])) / l;
+    const nz = (-s * (b[0] - a[0])) / l;
+    for (const r of rings) {
+      v.push(p[0] + nx * r.out, r.y, p[1] + nz * r.out);
+      col.push(r.c.r, r.c.g, r.c.b, r.a);
+    }
+  });
+  const m = rings.length;
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k + 1 < m; k++) {
+      const a = i * m + k;
+      const b = ((i + 1) % n) * m + k;
+      ix.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The bit of sea with the shallows painted on. */
+const NEAR = { x: -60, z: -50, size: 200 };
+/** How see-through the shallows are: strongest at the shore, fading out to sea. */
+function shallowsMap() {
+  const n = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d")!;
+  const k = n / NEAR.size;
+  g.beginPath();
+  COAST.forEach(([x, z]) => g.lineTo((x - NEAR.x) * k, (z - NEAR.z) * k));
+  g.closePath();
+  g.lineJoin = "round";
+  g.strokeStyle = "rgba(255,255,255,0.055)";
+  for (let w = 26; w > 0.5; w -= 1) {
+    g.lineWidth = w * 2 * k;
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function Sea({ look }: { look: IslandLook }) {
+  const level = useRef<THREE.Group>(null);
+  const { bed, pool, deep, ripples, sand, soft, foam, foamMat } = useMemo(() => {
+    const shore = new THREE.Color("#d9ab6c");
+    const under = new THREE.Color("#a98a62");
+    const map = repeated(waterTexture(), 1 / 7, 1 / 7);
+    const white = new THREE.Color("#ffffff");
+    return {
+      bed: [
+        skirt(COAST, [{ out: -0.02, y: GROUND_Y, c: shore, a: 1 }, { out: 0.2, y: GROUND_Y - 0.07, c: shore, a: 1 }, { out: 5, y: -0.55, c: shore, a: 1 }, { out: 16, y: -2.4, c: under, a: 1 }]),
+        skirt(LAGOON, [{ out: -0.02, y: GROUND_Y, c: shore, a: 1 }, { out: 0.3, y: GROUND_Y - 0.12, c: shore, a: 1 }, { out: 4.4, y: -1, c: new THREE.Color("#5b87a0"), a: 1 }], true),
+      ],
+      pool: new THREE.ShapeGeometry(new THREE.Shape(LAGOON.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2),
+      foam: [skirt(COAST, [{ out: -0.1, y: 0, c: white, a: 0.85 }, { out: 0.35, y: 0, c: white, a: 0.5 }, { out: 0.8, y: 0, c: white, a: 0 }]), skirt(LAGOON, [{ out: -0.1, y: 0, c: white, a: 0.75 }, { out: 0.4, y: 0, c: white, a: 0 }], true)],
+      foamMat: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      deep: new THREE.MeshBasicMaterial({ color: look.deep, transparent: true, opacity: 0.8, depthWrite: false }),
+      ripples: new THREE.MeshBasicMaterial({ map, color: "#ffffff", transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
+      sand: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      soft: new THREE.MeshBasicMaterial({ map: shallowsMap(), color: look.shallows, transparent: true, depthWrite: false }),
+    };
+  }, [look]);
+  const lagoon = useMemo(() => new THREE.MeshBasicMaterial({ color: look.shallows, transparent: true, opacity: 0.8, depthWrite: false }), [look]);
+  useEffect(() => () => [...bed, ...foam, pool, deep, ripples, sand, soft, foamMat, lagoon].forEach((x) => x.dispose()), [bed, foam, pool, deep, ripples, sand, soft, foamMat, lagoon]);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    ripples.map!.offset.set(t * 0.012, Math.sin(t * 0.25) * 0.05);
+    // Out it goes, before the big one.
+    if (level.current) level.current.position.y = SEA - drawnBack(gameRefs.physTime) * 0.16 + Math.sin(t * 0.9) * 0.008;
+  });
+  return (
+    <group userData={still}>
+      {bed.map((g, i) => (
+        <mesh key={i} geometry={g} material={sand} />
+      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, -1, 20]} material={toon("#5b87a0")}>
+        <planeGeometry args={[900, 900]} />
+      </mesh>
+      <group ref={level} position={[0, SEA, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, 0, 20]} material={deep} renderOrder={-1}>
+          <planeGeometry args={[900, 900]} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} material={soft} position={[NEAR.x + NEAR.size / 2, 0.006, NEAR.z + NEAR.size / 2]}>
+          <planeGeometry args={[NEAR.size, NEAR.size]} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, 0.012, 20]} material={ripples} renderOrder={1}>
+          <planeGeometry args={[900, 900]} />
+        </mesh>
+        <mesh geometry={foam[0]} material={foamMat} position={[0, 0.02, 0]} renderOrder={1} />
+      </group>
+      <mesh geometry={pool} material={lagoon} position={[0, SEA + 0.03, 0]} />
+      <mesh geometry={foam[1]} material={foamMat} position={[0, SEA + 0.04, 0]} renderOrder={1} />
+    </group>
+  );
+}
+
+/** Rings where something's gone in, or skipped. */
+function Splashes() {
+  const rings = useRef<(THREE.Group | null)[]>([]);
+  const m = useMemo(() => Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, side: THREE.DoubleSide })), []);
+  useFrame(() => {
+    for (let i = 0; i < 6; i++) {
+      const g = rings.current[i];
+      const s = islandFx.splashes[i];
+      const t = s ? gameRefs.physTime - s.t : 9;
+      if (!g) continue;
+      g.visible = t >= 0 && t < 1.1;
+      if (!g.visible || !s) continue;
+      const k = (0.25 + t * 1.3) * (s.big ? 1.6 : 1);
+      g.position.set(s.x, SEA + 0.09, s.z);
+      g.scale.set(k, 1, k);
+      m[i].opacity = 0.9 * (1 - t / 1.1);
+      g.children.slice(1).forEach((d, j) => d.position.set(Math.cos(j * 1.05) * 0.5, Math.max(-0.2, 3.2 * t - 8 * t * t) * (s.big ? 1.4 : 0.8), Math.sin(j * 1.05) * 0.5));
+    }
+  });
+  return (
+    <>
+      {m.map((mm, i) => (
+        <group key={i} ref={(g) => void (rings.current[i] = g)} visible={false} userData={still}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} material={mm} renderOrder={5}>
+            <ringGeometry args={[0.42, 0.52, 28]} />
+          </mesh>
+          {Array.from({ length: 6 }, (_, j) => (
+            <mesh key={j} material={mm}>
+              <sphereGeometry args={[0.05, 6, 5]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** Now and then a pebble goes skipping across the lagoon all by itself, just the way a ball would. */
+function Pebble() {
+  const g = useRef<THREE.Mesh>(null);
+  const last = useRef(-1);
+  const hops = useMemo(() => [[41.4, 24.1], [45.2, 26.5], [48.4, 28.5], [50.8, 30.1]] as Vec2[], []);
+  useFrame(() => {
+    if (!g.current) return;
+    const t = (gameRefs.physTime + 6) % 11;
+    const u = t / 0.34;
+    const i = Math.floor(u);
+    g.current.visible = i < hops.length - 1;
+    if (i !== last.current && i < hops.length) {
+      if (i > 0 && useGameQuiet()) islandFx.splashes = [...islandFx.splashes.slice(-5), { x: hops[i][0], z: hops[i][1], t: gameRefs.physTime, big: false }];
+      last.current = i;
+    }
+    if (i >= hops.length - 1) return;
+    const k = u - i;
+    const [a, b] = [hops[i], hops[i + 1]];
+    g.current.position.set(a[0] + (b[0] - a[0]) * k, SEA + 0.1 + Math.sin(k * Math.PI) * 0.3, a[1] + (b[1] - a[1]) * k);
+  });
+  return (
+    <mesh ref={g} scale={[1, 0.45, 1]} material={toon("#5f6b73")} userData={still}>
+      <sphereGeometry args={[0.1, 8, 6]} />
+    </mesh>
+  );
+}
+/** (Not while a ball's skipping itself.) */
+const useGameQuiet = () => {
+  const v = gameRefs.ball?.linvel();
+  return !v || Math.hypot(v.x, v.z) < SKIM_MIN * 0.5;
+};
+
+/** The fin. Round and round. */
+function Fin() {
+  const g = useRef<THREE.Group>(null);
+  const shape = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.3, 0);
+    s.quadraticCurveTo(-0.05, 0.42, 0.26, 0.55);
+    s.quadraticCurveTo(0.14, 0.25, 0.26, 0);
+    const e = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.02, bevelSegments: 1 });
+    e.translate(0, 0, -0.025);
+    return e;
+  }, []);
+  useFrame(({ clock }) => {
+    if (!g.current) return;
+    const a = clock.elapsedTime * 0.55;
+    g.current.position.set(45.6 + Math.cos(a) * 3.3, SEA - 0.06, 27 + Math.sin(a) * 4.2);
+    g.current.rotation.y = Math.atan2(-Math.cos(a) * 4.2, -Math.sin(a) * 3.3) + Math.PI;
+  });
+  return (
+    <group ref={g} userData={still}>
+      <mesh geometry={shape} material={toon("#6b7f8c")} castShadow />
+      <mesh position={[0.1, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#e9fbf8")}>
+        <ringGeometry args={[0.32, 0.38, 20]} />
+      </mesh>
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ inland
+
+/** The volcano, with the jungle climbing its skirts. */
+function Volcano() {
+  const puffs = useRef<THREE.Group>(null);
+  const smoke = useMemo(() => new THREE.MeshLambertMaterial({ color: "#e9dcd8", transparent: true, opacity: 0.85, fog: false }), []);
+  const body = useMemo(() => {
+    const g = new THREE.LatheGeometry([[0, 47], [6, 46], [8.5, 51], [10.5, 50], [15, 41], [23, 28], [36, 14], [54, 3], [64, -2]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i));
+      const k = 1 + 0.07 * Math.sin(a * 7) + 0.04 * Math.sin(a * 13 + 1);
+      p.setXYZ(i, p.getX(i) * k, p.getY(i) + Math.sin(a * 5) * (p.getY(i) > 40 ? 0.8 : 0), p.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  useFrame(({ clock }) => {
+    puffs.current?.children.forEach((c, i) => {
+      const u = (clock.elapsedTime * 0.03 + i / 7) % 1;
+      c.position.set(u * 22 + Math.sin(u * 9 + i) * 2, 48 + u * 34, 0);
+      c.scale.setScalar(3 + u * 9 * (1 - u * 0.55));
+    });
+  });
+  return (
+    <group position={[96, 0, -112]} userData={still}>
+      <mesh geometry={body} material={toonMap(repeated(lavaRockTexture(), 8, 1))} />
+      <mesh position={[0, 47.6, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[7, 20]} />
+        <meshBasicMaterial color="#ff7a3a" />
+      </mesh>
+      <group ref={puffs}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <mesh key={i} material={smoke}>
+            <sphereGeometry args={[1, 12, 9]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+const HOLES = ISLAND.map(holeBox);
+const onHole = (x: number, z: number, m: number) => HOLES.some((b) => x > b.x1 - m && x < b.x2 + m && z > b.z1 - m && z < b.z2 + m);
+
+/** The jungle: a wall of green behind the beach, thicker the further in you look. All one mesh a colour. */
+function Jungle() {
+  const meshes = useMemo(() => {
+    const r = rng(271);
+    const spots: { x: number; z: number; s: number }[] = [];
+    for (let i = 0; i < 2600 && spots.length < 520; i++) {
+      const near = i % 3 > 0;
+      const x = near ? -40 + r() * 130 : -70 + r() * 220;
+      const z = near ? -9 - r() * r() * 40 : -20 - r() * 150;
+      const s = 1.6 + r() * 2.2 + (near ? 0 : 1.6);
+      if (atSea(x, z + 5) || atSea(x + 5, z) || atSea(x - 5, z) || onHole(x, z, s + 2.2)) continue;
+      if (Math.hypot(x - 96, z + 112) < 36) continue;
+      spots.push({ x, z, s });
+    }
+    const blob = new THREE.IcosahedronGeometry(1, 1);
+    const m = new THREE.Object3D();
+    return ["#2f7d49", "#3f9650", "#58ab57"].map((c, k) => {
+      const mine = spots.filter((_, i) => i % 3 === k);
+      const mesh = new THREE.InstancedMesh(blob, toon(c), mine.length);
+      mine.forEach((p, i) => {
+        m.position.set(p.x, p.s * 0.45, p.z);
+        m.scale.set(p.s, p.s * (0.85 + ((i * 7) % 5) * 0.12), p.s);
+        m.rotation.set(0, i, 0);
+        m.updateMatrix();
+        mesh.setMatrixAt(i, m.matrix);
+      });
+      mesh.computeBoundingSphere();
+      return mesh;
+    });
+  }, []);
+  return (
+    <group userData={still}>
+      {meshes.map((m, i) => (
+        <primitive key={i} object={m} />
+      ))}
+    </group>
+  );
+}
+
+// x, z, height, lean, which way it leans
+const PALMS: [number, number, number, number, number][] = [
+  [4.6, 2.2, 5.2, 0.7, -0.4], [-3.2, 3.6, 6, 0.5, 3.6], [27.6, 3.4, 5.4, 0.7, 2.6], [23.8, -3.2, 6.4, 0.4, 1], [10, -4, 6.6, 0.5, 2],
+  [40.2, 13.2, 5, 0.6, -0.8], [57.6, 4, 5.8, 0.6, -0.5], [51, 14.2, 5.4, 0.7, 0.6], [26.2, -5.4, 6.6, 0.4, 2.2], [47.4, -6.4, 6, 0.4, 1.4],
+  [58.6, 22, 5.6, 0.8, 0.3], [45, 18, 4.8, 0.7, 2.4], [55.4, 17.6, 6.2, 0.5, 1], [34.4, -8, 7, 0.3, 0], [-9, -4, 7, 0.5, 2.2], [66, 9, 6.4, 0.6, 5.6], [70, 1, 7, 0.4, 0],
+];
+
+function Shore({ hole }: { hole: HoleDef }) {
+  const box = useMemo(() => holeBox(hole), [hole]);
+  const close = (x: number, z: number) => x > box.x1 - 7 && x < box.x2 + 7 && z > box.z1 - 5 && z < box.z2 + 8;
+  const palm = ([x, z, h, l, a]: (typeof PALMS)[number]) => <Palm key={`${x}:${z}`} at={[x, GROUND_Y, z]} h={h} lean={l} turn={a} />;
+  const bits = useMemo(() => {
+    const r = rng(83);
+    const out: { x: number; z: number; r: number; k: number }[] = [];
+    for (let i = 0; i < 400 && out.length < 46; i++) {
+      const x = -16 + r() * 84;
+      const z = -7 + r() * 46;
+      if (atSea(x, z) || onHole(x, z, 0.9)) continue;
+      out.push({ x, z, r: 0.12 + r() * r() * 0.5, k: i });
+    }
+    return out;
+  }, []);
+  return (
+    <>
+      <group userData={still}>
+        <Static>{PALMS.filter(([x, z]) => !close(x, z)).map(palm)}</Static>
+        <Static>
+          {bits.map((b) => (b.k % 4 ? <Rock key={b.k} at={[b.x, GROUND_Y + b.r * 0.2, b.z]} r={b.r} turn={b.k} c={b.k % 3 ? "#9b8b84" : "#b4a396"} /> : <Log key={b.k} at={[b.x, GROUND_Y + 0.07, b.z]} r={0.08 + b.r * 0.1} l={0.7 + b.r * 2} turn={b.k} />))}
+          {/* Black rocks off the point. */}
+          {([[30, 26.5, 1], [28.6, 29.5, 1.5], [62.5, 34, 1.3], [66, 30, 1.8], [-9, 19, 1.4], [27.4, 32, 0.7]] as const).map(([x, z, s]) => (
+            <Rock key={x} at={[x, -0.3, z]} r={s} c="#5f5a66" scale={[1, 0.9, 1]} turn={x} />
+          ))}
+        </Static>
+      </group>
+      {PALMS.filter(([x, z]) => close(x, z)).map((p) => (
+        <group key={`${p[0]}:${p[1]}`} userData={{ fade: true, noCam: true }}>
+          <Static>{palm(p)}</Static>
+        </group>
+      ))}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ out in the bay
+
+/** A pier on legs, with a hut at the end (the fourth hole, one day). */
+function Pier() {
+  const wood = toonMap(plankTexture(), "#ffe9cf");
+  return (
+    <group position={[70, 0, 40]} rotation={[0, 0.5, 0]}>
+      <Bit at={[0, 0.9, 0]} size={[4, 0.2, 30]} c={wood} />
+      {[-13, -7, -1, 5, 11].flatMap((z) => [-1, 1].map((k) => <Tube key={`${z}${k}`} at={[k * 1.8, 0, z]} r={0.16} h={2.6} c="#7d5a3a" n={7} />))}
+      <Bit at={[0, 2.2, 12.4]} size={[3, 2.4, 3]} c="#4fb0a8" />
+      <mesh position={[0, 4, 12.4]} rotation={[0, Math.PI / 4, 0]} material={toon("#e8b85f")} castShadow>
+        <coneGeometry args={[2.9, 1.5, 4]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** An old galleon at anchor (the sixth). */
+function Galleon() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (g.current) g.current.rotation.z = Math.sin(clock.elapsedTime * 0.45) * 0.045;
+  });
+  return (
+    <group position={[104, -0.4, 74]} rotation={[0, -0.75, 0]} userData={still}>
+      <group ref={g}>
+        <Static>
+          <Bit at={[0, 2.2, 0]} size={[24, 4.4, 7]} c={toonMap(repeated(plankTexture(), 6, 2), "#c98f62")} />
+          <Bit at={[-9.4, 5.6, 0]} size={[6, 3, 6.6]} c={toonMap(repeated(plankTexture(), 2, 1), "#b57a50")} />
+          <Bit at={[0, 4.5, 0]} size={[25, 0.4, 7.4]} c="#e2b04a" />
+          <Tube at={[15, 5.4, 0]} r={0.16} r2={0.35} h={9} rot={[0, 0, -1.15]} c="#8a5c38" />
+          {[-6, 1, 7.5].map((x, i) => (
+            <group key={x}>
+              <Tube at={[x, 10.5, 0]} r={0.2} r2={0.36} h={14 + (i === 1 ? 3 : 0)} c="#8a5c38" />
+              {[8.6, 13].map((y, k) => (
+                <group key={y}>
+                  <Tube at={[x + 0.3, y + 1.9, 0]} r={0.13} h={9 - k * 2.4} rot={[Math.PI / 2, 0, 0]} c="#8a5c38" />
+                  <Bit at={[x + 0.75, y, 0]} size={[0.14, 3.4, 8.4 - k * 2.4]} rot={[0, 0, 0.12]} c="#fff3dc" />
+                </group>
+              ))}
+            </group>
+          ))}
+          <Bit at={[1.9, 20, 0]} size={[1.9, 1.1, 0.05]} c="#26202e" />
+        </Static>
+      </group>
+    </group>
+  );
+}
+
+/** Next to where you wake up: somebody's half-built raft (the eighteenth ends on it). */
+function Raft() {
+  return (
+    <group position={[-4.4, -0.02, 13.4]} rotation={[0, 0.35, 0]} userData={still}>
+      <Static>
+        {[-0.9, -0.54, -0.18, 0.18, 0.54, 0.9].map((z) => (
+          <Log key={z} at={[0, 0.05, z]} r={0.18} l={3 + Math.sin(z * 9) * 0.25} />
+        ))}
+        {[-0.9, 0.9].map((x) => (
+          <Bit key={x} at={[x, 0.27, 0]} size={[0.16, 0.1, 2.3]} c="#d8c08a" />
+        ))}
+        <Tube at={[0, 1.2, 0]} r={0.05} r2={0.07} h={2.2} c="#9a6c42" n={7} />
+        <Bit at={[0.32, 2, 0]} size={[0.62, 0.42, 0.03]} c="#ff6a5a" />
+      </Static>
+    </group>
+  );
+}
+
+function Gulls() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    g.current?.children.forEach((b, i) => {
+      const a = clock.elapsedTime * (0.16 + i * 0.02) + i * 1.9;
+      const R = 9 + i * 2;
+      b.position.set(56 + Math.cos(a) * R, 6 + i * 0.9 + Math.sin(a * 3) * 0.8, 52 + Math.sin(a) * R);
+      b.rotation.y = -a;
+      const flap = Math.sin(clock.elapsedTime * 7 + i * 2) * 0.35 * (Math.sin(a * 5) > 0 ? 1 : 0.15);
+      b.children[1].rotation.z = 0.25 + flap;
+      b.children[2].rotation.z = -0.25 - flap;
+    });
+  });
+  const wing = (k: number) => (
+    <group>
+      <mesh position={[k * 0.48, 0, 0]} material={toon("#eef2f5")}>
+        <boxGeometry args={[0.95, 0.04, 0.28]} />
+      </mesh>
+    </group>
+  );
+  return (
+    <group ref={g} userData={still}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <group key={i}>
+          <Blob at={[0, 0, 0]} r={0.2} c="#ffffff" scale={[0.7, 0.7, 1.9]} />
+          {wing(1)}
+          {wing(-1)}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** The sun, where the look puts it, and the shine round it. */
+function Sun({ look }: { look: IslandLook }) {
+  const [disc, glow] = useMemo(() => {
+    const paint = (stops: [number, string][]) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const x = c.getContext("2d")!;
+      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      stops.forEach(([k, s]) => g.addColorStop(k, s));
+      x.fillStyle = g;
+      x.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    };
+    const opts = { transparent: true, fog: false, depthWrite: false, toneMapped: false } as const;
+    return [
+      new THREE.SpriteMaterial({ map: paint([[0, "#fff"], [0.9, "#fff"], [1, "rgba(255,255,255,0)"]]), color: look.disc.colour, ...opts }),
+      new THREE.SpriteMaterial({ map: paint([[0, "rgba(255,255,255,0.6)"], [0.4, "rgba(255,255,255,0.18)"], [1, "rgba(255,255,255,0)"]]), color: look.horizon, blending: THREE.AdditiveBlending, ...opts }),
+    ];
+  }, [look]);
+  const at = look.disc.at as Vec3;
+  return (
+    <group userData={still}>
+      <sprite position={at} scale={[look.disc.size * 5, look.disc.size * 5, 1]} material={glow} renderOrder={-1} />
+      <sprite position={at} scale={[look.disc.size, look.disc.size, 1]} material={disc} renderOrder={-1} />
+    </group>
+  );
+}
+
+export default function Island({ hole, look }: { hole: HoleDef; look: IslandLook }) {
+  return (
+    <group>
+      <Sun look={look} />
+      <Sea look={look} />
+      <Splashes />
+      <Volcano />
+      <Jungle />
+      <Shore key={hole.id} hole={hole} />
+      <Pebble />
+      <Fin />
+      <group userData={still}>
+        <Static>
+          <Pier />
+        </Static>
+      </group>
+      <Galleon />
+      <Raft />
+      <Gulls />
+    </group>
+  );
+}

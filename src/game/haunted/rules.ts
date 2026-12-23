@@ -33,6 +33,8 @@ export interface HauntScript {
   legs: Leg[];
   /** Then: into the cup, back on the tee, lost (a penalty), or rolling on at this speed (x, z). */
   end: "cup" | "tee" | "lost" | [number, number];
+  /** What's said if it's lost. */
+  lost?: string;
 }
 
 /** How long each set piece takes over each part (seconds): the drawing keeps the same time. */

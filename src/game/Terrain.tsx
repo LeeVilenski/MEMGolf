@@ -19,6 +19,8 @@ import { CUP_RADIUS } from "./constants";
 import type { Neighbour } from "./neighbours";
 import { flagstoneTexture, oakTexture, pubFloorTexture } from "./pub/textures";
 import { ebonyTexture, wildGrassTexture } from "./haunted/textures";
+import { duneTexture } from "./island/textures";
+import { COAST, LAGOON } from "./holes/island/plan";
 import { roughTexture } from "./pub/gardenTextures";
 
 /**
@@ -188,6 +190,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
   const ground = hasGround(hole);
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted";
+  const island = hole.course === "island";
   const indoors = hole.setting === "manor" && !hole.outdoors;
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
@@ -208,13 +211,14 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
 
   const { geom, arrays } = useMemo(() => {
     const h = SIZE / 2;
-    const shape = new THREE.Shape([
+    // (The island stops at the shore; the sea's drawn by Island.tsx.)
+    const shape = new THREE.Shape(island ? COAST.map(([x, z]) => new THREE.Vector2(x, -z)) : [
       new THREE.Vector2(cx - h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz + h)),
       new THREE.Vector2(cx - h, -(cz + h)),
     ]);
-    for (const pit of [...allPits, ...sunkenHoles(hole), ...extra.sunk])
+    for (const pit of [...allPits, ...sunkenHoles(hole), ...extra.sunk, ...(island ? [LAGOON] : [])])
       shape.holes.push(new THREE.Path(pit.map(([x, z]) => new THREE.Vector2(x, -z))));
     const g = new THREE.ShapeGeometry(shape);
     g.rotateX(-Math.PI / 2);
@@ -222,7 +226,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     const pos = g.attributes.position.array as ArrayLike<number>;
     const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
     return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
-  }, [hole, cx, cz, allPits, extra]);
+  }, [hole, cx, cz, allPits, extra, island]);
 
   const mats = useMemo(() => {
     const gm = gradientOf();
@@ -236,6 +240,11 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const bed = new THREE.MeshToonMaterial({ map: repeated(flagstoneTexture(), SIZE / 3, SIZE / 3), color: "#6d6258", gradientMap: gm });
       const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
       return { sand, bed, rock };
+    }
+    if (island) {
+      const dune = new THREE.MeshToonMaterial({ map: repeated(duneTexture(), 1 / 5, 1 / 5), gradientMap: gm });
+      vary(dune);
+      return { sand: dune, bed: dune, rock: dune };
     }
     if (haunted) {
       const grass = new THREE.MeshToonMaterial({ map: repeated(wildGrassTexture(), 1 / 4, 1 / 4), gradientMap: gm });
@@ -254,7 +263,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     rock.polygonOffsetFactor = 2;
     rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
-  }, [pub, outdoors, haunted, indoors]);
+  }, [pub, outdoors, haunted, indoors, island]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {

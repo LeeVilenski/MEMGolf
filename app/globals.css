@@ -351,6 +351,13 @@ body {
   --spacing: 0.05em;
 }
 
+.lettering-island {
+  --face: var(--font-island);
+  --ink: #ffe9a8;
+  --edge: #0b4a5c;
+  --glow: rgba(0, 60, 80, 0.45);
+}
+
 .lettering-wild-west {
   --face: var(--font-west);
   --ink: #ffe2a0;
@@ -1754,6 +1761,11 @@ body {
   font-size: 19px;
   line-height: 1;
   color: #1f7a4d;
+}
+
+/* (A wide face: keep two buttons on a phone.) */
+.power-name.lettering-island {
+  font-size: 13px;
 }
 
 .power-name.attack {

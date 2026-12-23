@@ -29,6 +29,7 @@ import type {
   Vec2,
 } from "./holes/types";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
+import { beachTexture, duneTexture, wetSandTexture } from "./island/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -97,7 +98,7 @@ function behindWalls(m: THREE.Material) {
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -418,6 +419,8 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "lawn") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(lawnTexture(), 0.3, 0.3), 0.3), gradientMap });
     else if (surface === "drive") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(driveTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "beach") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(beachTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "wetsand") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(wetSandTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });

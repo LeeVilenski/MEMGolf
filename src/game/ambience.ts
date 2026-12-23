@@ -10,11 +10,12 @@ import { bumps, music, type Kit } from "./haunted/score";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
   if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
+  if (hole.course === "island") return "beach";
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -180,6 +181,7 @@ const TRIM: Record<Scene, number> = {
   belfry: 1.49,
   clock: 1.49,
   daybreak: 1.35,
+  beach: 0.75,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -436,6 +438,18 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
   const kit: Kit = { ctx, place, often, note, puff, record: (name, seconds, fill) => recording(ctx, name, seconds, fill) };
 
   switch (scene) {
+    case "beach":
+      // Surf: a slow heave with a hiss on top of it.
+      bed(brown(ctx), 0.2, "lowpass", 520, { sway: 1, period: 3.5, sweep: 260 });
+      bed(white(ctx), 0.02, "bandpass", 2600, { q: 0.6, sway: 1, period: 3.5, sweep: 900 });
+      birds([5, 12], 0.012);
+      // Gulls.
+      often([8, 19], (t) => {
+        const pan = side();
+        const n = Math.floor(rnd(2, 5));
+        for (let i = 0; i < n; i++) note(t + i * 0.34, "sawtooth", rnd(1250, 1400), 860, 0.26, 0.006, pan, 0.04);
+      });
+      break;
     case "gates":
       wind(0.14, 380);
       moan(0.24, 330);
