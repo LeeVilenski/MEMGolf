@@ -9,11 +9,11 @@ import type { HoleDef } from "./holes/types";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
-  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
+  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -158,6 +158,8 @@ const TRIM: Record<Scene, number> = {
   manor: 1.3,
   ballroom: 1.1,
   nursery: 1.1,
+  crypt: 1.3,
+  river: 1,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -457,6 +459,19 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       bed(brown(ctx), 0.07, "lowpass", 240, { sway: 0.5, period: 12 });
       creak([9, 22]);
       musicBox(0.03);
+      break;
+    case "crypt":
+      moan(0.7, 220);
+      bed(brown(ctx), 0.16, "lowpass", 200, { sway: 0.6, period: 14 });
+      drips([2, 6]);
+      creak([5, 14]);
+      break;
+    case "river":
+      // The fall at the far end, and the river going by.
+      bed(brown(ctx), 0.5, "bandpass", 420, { q: 0.5, sway: 0.2, period: 7 });
+      bed(white(ctx), 0.05, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
+      moan(0.4, 260);
+      drips([3, 8]);
       break;
     case "ballroom":
       moan(0.4, 300);

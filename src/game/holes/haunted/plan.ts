@@ -43,3 +43,20 @@ export const NIGHT = {
 };
 /** The small doors: into the library, and into the nursery. */
 export const SMALL_DOOR = { half: 1.5, h: 3.1, library: HOUSE_X, nursery: 18 };
+
+/**
+ * Down the grand staircase from the bedrooms to the cellars: from the foot of
+ * it a door leads into the crypt (which must lie right under the churchyard),
+ * and the crypt opens on to the river that runs under everything. The holes go
+ * south down here, back the way you came. [`y` of every floor is FLOOR_Y; the
+ * landing the stairs start from is `TOP`.]
+ */
+export const TOP = 17;
+export const BELOW = {
+  /** The stairwell is an L: tall over the stairs (as far east as `well`), with the cellar at its foot running on to `x2`. */
+  stairs: { x1: 4.5, z1: 2.5, x2: 31.5, z2: 36.4, well: 24.4, foot: 16.7, h: 26, low: 9 },
+  crypt: { x1: 25.9, z1: 17.4, x2: 49.9, z2: 43.4, nookX: 30.9, nookZ: 26.9, h: 7 },
+  river: { x1: 4, z1: 44.4, x2: 31, z2: 71.4, h: 9 },
+};
+/** The doors down here: at the foot of the stairs, and out to the river. */
+export const LOW_DOOR = { half: 1.9, h: 4, crypt: 28.4, river: 28.5 };

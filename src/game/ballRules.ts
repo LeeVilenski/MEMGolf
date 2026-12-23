@@ -2,6 +2,7 @@
 // (ai/planner.ts), so both behave identically: rolling resistance, sand,
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
+import { FLOOR_Y } from "./holes/haunted/plan";
 import { stairClock, stairsSurface } from "./haunted/stairs";
 import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
@@ -303,6 +304,8 @@ export function surfaceOf(p: Piece, x: number, z: number): number | null {
     return null;
   }
   if (p.kind === "stairs") return stairsSurface(p, x, z);
+  // (Always there to roll on: whether there was a lid under the ball is for the rules to say.)
+  if (p.kind === "lids") return Math.abs(x - p.x) <= p.width / 2 && z >= p.z1 - 0.2 && z <= p.z2 + 0.2 ? FLOOR_Y : null;
   if (p.kind === "strip") {
     const dx = p.to[0] - p.from[0];
     const dz = p.to[2] - p.from[2];

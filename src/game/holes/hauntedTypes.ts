@@ -249,4 +249,74 @@ export interface TrainPiece {
   period: number;
 }
 
-export type HauntedPiece = BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;
+/** The skull on the last post of the banister. A ball that rides the rail into his mouth is swallowed, and drops out by the cup. */
+export interface NewelPiece {
+  kind: "newel";
+  at: Vec3;
+  /** How far up his mouth is. */
+  mouth: number;
+}
+
+/** A grand piano that comes down the stairs behind you and overtakes, once the ball's north of `after` (z, and still above y). Only for show. */
+export interface CrashPianoPiece {
+  kind: "crashpiano";
+  from: Vec3;
+  /** The top step. */
+  over: Vec3;
+  /** Where it ends up, in pieces. */
+  to: Vec3;
+  after: Vec2;
+}
+
+/**
+ * Coffin lids that slide out over a crack when the clock strikes, one after
+ * another going south (+z): the first `first` seconds after it strikes, each of
+ * the rest `step` later, and each there for `stay` seconds. There's nothing
+ * under a ball between them.
+ */
+export interface LidsPiece {
+  kind: "lids";
+  x: number;
+  z1: number;
+  z2: number;
+  width: number;
+  n: number;
+  strike: Strike;
+  first: number;
+  step: number;
+  stay: number;
+}
+
+/** A coffin standing in the way (a hidden wall makes it solid). */
+export interface CoffinPiece {
+  kind: "coffin";
+  at: Vec3;
+  rotation: number;
+  who: "vampire" | "shut";
+}
+
+/**
+ * The ferry, and the river it's on. He waits `wait` seconds at the jetty (`dock`),
+ * takes `cross` to get to the far bank (`land`), waits there as long, and comes
+ * back. On a player's first putt a ball in the boat goes over with him: down the
+ * middle and he tips it into the cup. Anything else in the water is swept down
+ * to the bridge and washed up at `ashore`.
+ */
+export interface FerryPiece {
+  kind: "ferry";
+  dock: Vec3;
+  land: Vec3;
+  /** Beam (x) and length (z). */
+  size: Vec2;
+  wait: number;
+  cross: number;
+  phase?: number;
+  maxSpeed: number;
+  /** This far off the middle still counts as down the middle. */
+  middle: number;
+  /** [x1, z1, x2, z2] */
+  water: [number, number, number, number];
+  ashore: Vec3;
+}
+
+export type HauntedPiece = NewelPiece | CrashPianoPiece | LidsPiece | CoffinPiece | FerryPiece | BookcasePiece | BookdoorPiece | GoldbookPiece | PassagePiece | PortraitPiece | BlocksPiece | JackPiece | TrainPiece | SlabPiece | GravePiece | KnockerPiece | StairsPiece | HauntPropPiece | ArmourPiece | AxePiece | TrapdoorPiece | HauntMoverPiece | HoundPiece | DishPiece | DancePiece;

@@ -309,6 +309,47 @@ export function flagsTexture() {
   });
 }
 
+/** The crypt's floor: big worn slabs, some of them somebody's lid, and green creeping up between. */
+export function tombsTexture() {
+  return canvasTexture("haunt:tombs", 512, 512, (ctx) => {
+    const r = rng(41);
+    ctx.fillStyle = "#26303a";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const v = Math.floor(r() * 12);
+        const [a, b, c] = (i + j) % 2 ? [88, 98, 108] : [112, 120, 128];
+        const x = i * 128;
+        const y = j * 128;
+        ctx.fillStyle = `rgb(${a + v},${b + v},${c + v})`;
+        ctx.beginPath();
+        ctx.roundRect(x + 3, y + 3, 122, 122, 9);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fillRect(x + 9, y + 6, 110, 5);
+        for (let k = 0; k < 14; k++) {
+          ctx.fillStyle = r() < 0.5 ? "rgba(30,40,50,0.18)" : "rgba(200,220,220,0.12)";
+          ctx.fillRect(x + 10 + r() * 100, y + 10 + r() * 100, 3 + r() * 9, 2 + r() * 4);
+        }
+        if ((i * 3 + j) % 5 === 1) {
+          // A name, walked off long ago, and a cross.
+          ctx.fillStyle = "rgba(38,46,58,0.5)";
+          ctx.fillRect(x + 58, y + 20, 12, 46);
+          ctx.fillRect(x + 44, y + 32, 40, 11);
+          for (const [k, w] of [[78, 70], [91, 50], [104, 60]]) ctx.fillRect(x + 64 - w / 2, y + k, w, 5);
+        }
+      }
+    for (let k = 0; k < 90; k++) {
+      ctx.fillStyle = ["rgba(74,130,96,0.4)", "rgba(96,150,100,0.28)"][k % 2];
+      const line = Math.floor(r() * 4) * 128 + (r() - 0.5) * 12;
+      const along = r() * 512;
+      ctx.beginPath();
+      ctx.ellipse(k % 2 ? line : along, k % 2 ? along : line, 4 + r() * 10, 3 + r() * 5, 0, 0, 7);
+      ctx.fill();
+    }
+  });
+}
+
 /** The tablecloth: ivory damask, in a chequer so you can judge a putt on it, with a few old stains. */
 export function clothTexture() {
   return canvasTexture("haunt:cloth", 256, 256, (ctx) => {

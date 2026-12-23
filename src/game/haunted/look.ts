@@ -93,7 +93,7 @@ const LOOKS: HauntLook[] = [
 const INDOORS: HauntLook = { ...LOOKS[2], top: "#17132a", horizon: "#17132a", glow: "#17132a", fog: "#17132a", hemiSky: "#ffe0b8", hemiGround: "#6a5068", hemiIntensity: 1.5, sun: "#ffd9a0", sunIntensity: 1.7, lightning: 0 };
 
 const DARK = (c: string) => ({ top: c, horizon: c, glow: c, fog: c });
-/** Holes 4 to 9, room by room. */
+/** Holes 4 on, room by room. */
 const ROOM_LOOKS: Record<number, HauntLook> = {
   // Half past nine: torches, and cold stone.
   4: { ...INDOORS, ...DARK("#191428"), fogNear: 30, fogFar: 95, hemiSky: "#ffd9b8", hemiGround: "#5c5072", hemiIntensity: 1.35, sun: "#cddaff", sunIntensity: 1.35, sunOffset: [-13, 22, 9], hour: 9.5 },
@@ -107,6 +107,12 @@ const ROOM_LOOKS: Record<number, HauntLook> = {
   8: { ...INDOORS, ...DARK("#1d1226"), fogNear: 30, fogFar: 95, hemiSky: "#ffd6b4", hemiGround: "#5f4a68", hemiIntensity: 1.35, sun: "#ffd2a0", sunIntensity: 1.45, sunOffset: [-7, 22, 9], hour: 12 },
   // One in the morning: moonlight, through bars.
   9: { ...INDOORS, ...DARK("#141736"), fogNear: 30, fogFar: 95, hemiSky: "#c3ccff", hemiGround: "#5a4a78", hemiIntensity: 1.35, sun: "#dce4ff", sunIntensity: 1.6, sunOffset: [-11, 22, 8], hour: 1 },
+  // Two: candles going out, and a cold draught from below.
+  10: { ...INDOORS, ...DARK("#151130"), fogNear: 34, fogFar: 100, hemiSky: "#e0ccff", hemiGround: "#514676", hemiIntensity: 1.35, sun: "#d6dcff", sunIntensity: 1.5, sunOffset: [9, 24, 8], hour: 2 },
+  // Half past: torches, and that glow out of the crack.
+  11: { ...INDOORS, ...DARK("#0e1420"), fogNear: 30, fogFar: 95, hemiSky: "#ffdcb4", hemiGround: "#3f6660", hemiIntensity: 1.3, sun: "#d8ffe8", sunIntensity: 1.2, sunOffset: [-9, 22, -8], hour: 2.5 },
+  // Three: lanterns on black water.
+  12: { ...INDOORS, ...DARK("#0b1520"), fogNear: 30, fogFar: 95, hemiSky: "#c4ecff", hemiGround: "#2f5a5c", hemiIntensity: 1.3, sun: "#c8fff0", sunIntensity: 1.35, sunOffset: [-8, 22, -9], hour: 3 },
 };
 
 export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? (hole.throughRoom && ROOM_LOOKS[hole.number]) || INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

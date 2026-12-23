@@ -28,6 +28,8 @@ export type Sfx =
   | "chime"
   | "tick"
   | "bong"
+  | "piano"
+  | "creak"
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
@@ -267,6 +269,17 @@ export function play(s: Sfx, k = 1) {
         tone("sine", 392 * 1.19, 392 * 1.185, t + d, 1, 0.09, 0.003);
         tone("sine", 392 * 2.02, 392 * 2, t + d, 0.6, 0.05, 0.002);
       });
+      break;
+    case "piano":
+      // A grand piano arriving at the bottom of a flight of stairs.
+      noise(t, 0.3, 0.6, "lowpass", 700, 120);
+      [65, 69, 98, 104, 147, 156, 220, 311, 466].forEach((f, i) => tone("triangle", f * vary, f * vary * 0.995, t + i * 0.012, 1.8, 0.09, 0.003));
+      [880, 1245, 1661].forEach((f, i) => tone("sine", f, f * 0.99, t + 0.25 + i * 0.13, 0.7, 0.05));
+      break;
+    case "creak":
+      // An old hinge.
+      tone("sawtooth", 180 * vary, 320 * vary, t, 0.35, 0.05, 0.05);
+      tone("sawtooth", 262 * vary, 210 * vary, t + 0.38, 0.4, 0.045, 0.05);
       break;
     case "fanfare": {
       // A hole-in-one: da-da-da-DAAA on brass, a held chord, and the party poppers going off.

@@ -1,14 +1,14 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { DancePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { DancePiece, FerryPiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, NewelPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import { dancerAt, sinceJack, striking } from "./clock";
+import { dancerAt, ferryAt, lidAt, lidOut, sinceJack, striking } from "./clock";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
 /** What can take the ball away (hauntScript says where to)... */
-const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested"] as const;
+const CARRIED = ["dug", "handed", "shoved", "rung", "spat", "grumbled", "dropped", "fetched", "served", "waltzed", "shelved", "unmasked", "snatched", "jacked", "chested", "jawed", "swallowed", "ferried", "swept"] as const;
 export type HauntEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: the dancers. */
 export type HauntKnock = "kicked";
@@ -46,6 +46,8 @@ export const WALTZ = { lift: 0.6, dance: 6.4, set: 0.9 };
 export const SHELF = { spin: 1.2, run: 2.6, roll: 0.9 };
 export const FRAME = { open: 0.95, slide: 1.5, roll: 0.8, grab: 0.55, chute: 1.3, drop: 0.45 };
 export const JACK = { throw: 1.7, rattle: 1.1, roll: 0.6, bounce: 0.6, shut: 0.9, tip: 0.6 };
+export const JAW = { snap: 0.45, gulp: 0.9, drop: 0.7 };
+export const FERRY = { settle: 0.7, cross: 3.4, tip: 0.7 };
 /** Any touch firmer than this and a portrait has you. */
 const TOUCH = 1.4;
 /** A couple catches a ball this close to them. */
@@ -115,6 +117,17 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
     } else if (p.kind === "jack") {
       if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < p.size * 0.57 + r + 0.08) return sinceJack(p, ctx.time) < p.rise ? "jacked" : "chested";
+    } else if (p.kind === "newel") {
+      const h = pos.y - p.at[1];
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.72 && h > p.mouth - 0.3 && h < p.mouth + 0.6 && v.x > 0) return "jawed";
+    } else if (p.kind === "lids") {
+      // Over the crack, with no lid under it.
+      if (Math.abs(pos.x - p.x) < p.width / 2 && pos.z > p.z1 && pos.z < p.z2 && onGround && lidOut(p, lidAt(p, pos.z), ctx.time) < 0.45) return "swallowed";
+    } else if (p.kind === "ferry") {
+      const deck = p.dock[1] + 0.3;
+      if (!ctx.gravesShut && speed < p.maxSpeed && ferryAt(p, ctx.time).k === 0 && pos.y - r < deck + 0.15 && Math.abs(pos.x - p.dock[0]) < p.size[0] / 2 && Math.abs(pos.z - p.dock[2]) < p.size[1] / 2) return "ferried";
+      const [x1, z1, x2, z2] = p.water;
+      if (pos.y - r < p.dock[1] && pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) return "swept";
     } else if (p.kind === "dance") {
       if (st.kicked || pos.y - r > p.at[1] + 0.9) continue;
       const still = striking(p.strike, ctx.time);
@@ -334,6 +347,64 @@ export function hauntScript(hole: HoleDef, e: HauntEvent, pos: { x: number; y: n
         { dur: JACK.roll, view, to: cup, sound: "chime" },
       ],
       end: "cup",
+    };
+  }
+  if (e === "jawed") {
+    const p = hole.pieces.find((q) => q.kind === "newel") as NewelPiece;
+    const mouth: Vec3 = [p.at[0] + 0.05, p.at[1] + p.mouth, p.at[2]];
+    const foot: Vec3 = [cup[0] + 0.2, hole.cup[1] + r + 0.02, cup[2] - 1.7];
+    const view: Leg["view"] = { from: [p.at[0] + 0.4, p.at[1] + 1.7, p.at[2] + 3.9], look: [p.at[0], p.at[1] + p.mouth + 0.2, p.at[2]] };
+    return {
+      legs: [
+        { dur: JAW.snap, view, to: mouth, toast: "💀 Snap!", sound: "wood", shake: 0.1 },
+        { dur: JAW.gulp, view, to: mouth, sound: "soft" },
+        { dur: JAW.drop, to: foot, arc: 0.9, toast: "💀 Down the hatch", sound: "boing" },
+        { dur: 0.45, to: cup, sound: "soft" },
+      ],
+      end: "cup",
+    };
+  }
+  if (e === "swallowed") return { legs: [{ dur: 0.75, to: [here[0], here[1] - 5, here[2] + 0.6], toast: "🕳️ Nothing there!", sound: "whoosh" }], end: "lost" };
+  if (e === "ferried") {
+    const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
+    const off = here[0] - p.dock[0];
+    const deck = p.dock[1] + 0.3 + r;
+    const a: Vec3 = [p.dock[0] + off * 0.6, deck, p.dock[2] + 0.35];
+    const b: Vec3 = [p.land[0] + off * 0.6, deck, p.land[2] + 0.35];
+    const way = (u: number): Vec3 => {
+      const k = u * u * (3 - 2 * u);
+      return [a[0] + (b[0] - a[0]) * k, deck + Math.sin(u * 17) * 0.03 * Math.sin(u * Math.PI), a[2] + (b[2] - a[2]) * k];
+    };
+    const view: Leg["view"] = { from: [(a[0] + b[0]) / 2 + 3, p.dock[1] + 3.7, a[2] - 5.2], look: [(a[0] + b[0]) / 2 - 0.8, p.dock[1] + 0.8, b[2]] };
+    const legs: Leg[] = [
+      { dur: FERRY.settle, to: a, toast: "🚣 All aboard...", sound: "wood" },
+      { dur: FERRY.cross, view, to: b, path: way, sound: "splash" },
+    ];
+    if (Math.abs(off) < p.middle) return { legs: [...legs, { dur: FERRY.tip, to: cup, arc: 1.1, toast: "🪙 That's the fare paid", sound: "chime" }], end: "cup" };
+    // Off to one side it rolls out over that side of the bow.
+    const s = Math.sign(off);
+    const out: Vec3 = [p.land[0] + s * 1.5, hole.cup[1] + r + 0.02, p.land[2] + 2.3];
+    return { legs: [...legs, { dur: FERRY.tip, to: out, arc: 0.7, toast: "🚣 She tips to one side...", sound: "wood" }], end: [s * 4.2, 0.6] };
+  }
+  if (e === "swept") {
+    const p = hole.pieces.find((q) => q.kind === "ferry") as FerryPiece;
+    const wet = p.dock[1] + r * 0.3;
+    const start: Vec3 = [here[0], wet, here[2]];
+    const mid = (p.water[1] + p.water[3]) / 2;
+    const out: Vec3 = [p.ashore[0], p.ashore[1] + r + 0.02, p.ashore[2]];
+    const last: Vec3 = [p.ashore[0] + 0.6, wet, p.water[1] + 0.9];
+    const run = along([start, [here[0] + (last[0] - here[0]) * 0.25, wet, mid], [here[0] + (last[0] - here[0]) * 0.75, wet, mid - 0.6], last]);
+    const way = (u: number): Vec3 => {
+      const q = run(u);
+      return [q[0], q[1] + Math.sin(u * 26) * 0.05, q[2] + Math.sin(u * 15) * 0.18];
+    };
+    return {
+      legs: [
+        { dur: 0.25, to: start, sound: "splash" },
+        { dur: 0.6 + Math.abs(here[0] - last[0]) * 0.13, to: last, path: way, toast: "🌊 Swept downstream!", sound: "whoosh" },
+        { dur: 0.6, to: out, arc: 0.8, sound: "splash" },
+      ],
+      end: [0.4, -0.8],
     };
   }
   const k = find(hole, "knocker")[0] as KnockerPiece | undefined;

@@ -1,7 +1,7 @@
 // The clock strikes: every `period` seconds, for `on` seconds, something in the
 // house changes. All on physics time, so the game, the CPU's practice putts and
 // the drawing agree about when.
-import type { BookdoorPiece, DancePiece, JackPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
+import type { BookdoorPiece, DancePiece, FerryPiece, JackPiece, LidsPiece, Strike, TrainPiece } from "../holes/hauntedTypes";
 
 /** The clock whirrs for this long before it strikes. */
 export const WHIRR = 2;
@@ -45,4 +45,26 @@ export function carAt(p: TrainPiece, i: number, t: number) {
   const dx = -Math.sin(a) * p.rx;
   const dz = Math.cos(a) * p.rz;
   return { x: p.at[0] + Math.cos(a) * p.rx, z: p.at[2] + Math.sin(a) * p.rz, yaw: Math.atan2(dx, dz) };
+}
+
+/** How long a coffin lid takes to slide out (and back). */
+const SLIDE = 0.28;
+/** How far out lid i is: 0 on its coffin, 1 right across. */
+export function lidOut(p: LidsPiece, i: number, t: number) {
+  const s = sinceStrike(p.strike, t) - p.first - i * p.step;
+  const k = Math.max(0, Math.min(1, s / SLIDE, (p.stay - s) / SLIDE));
+  return k * k * (3 - 2 * k);
+}
+/** Which lid a ball at z is on. */
+export const lidAt = (p: LidsPiece, z: number) => Math.max(0, Math.min(p.n - 1, Math.floor(((z - p.z1) / (p.z2 - p.z1)) * p.n)));
+
+/** Where the ferry is: 0 at the jetty, 1 at the far bank; `rest` is how long it has left there (0 while it's crossing). */
+export function ferryAt(p: FerryPiece, t: number) {
+  const T = 2 * (p.wait + p.cross);
+  const u = (((t / T + (p.phase ?? 0)) % 1) + 1) % 1 * T;
+  const ease = (x: number) => x * x * (3 - 2 * x);
+  if (u < p.wait) return { k: 0, rest: p.wait - u };
+  if (u < p.wait + p.cross) return { k: ease((u - p.wait) / p.cross), rest: 0 };
+  if (u < 2 * p.wait + p.cross) return { k: 1, rest: 2 * p.wait + p.cross - u };
+  return { k: 1 - ease((u - 2 * p.wait - p.cross) / p.cross), rest: 0 };
 }

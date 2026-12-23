@@ -2021,6 +2021,11 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "hound":
           case "dish":
           case "dance":
+          case "newel":
+          case "crashpiano":
+          case "lids":
+          case "coffin":
+          case "ferry":
           case "bookcase":
           case "bookdoor":
           case "goldbook":

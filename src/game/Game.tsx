@@ -33,6 +33,7 @@ import PubRoom from "./pub/PubRoom";
 import { BeerGarden } from "./pub/areas/garden";
 import Estate from "./haunted/Estate";
 import Rooms from "./haunted/Rooms";
+import Below from "./haunted/Below";
 import { hauntLook } from "./haunted/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
@@ -216,7 +217,8 @@ export default function Game() {
         {!mine && !pub && !haunted && <SkyDome top={sky.top} horizon={sky.horizon} />}
         {!mine && !pub && !haunted && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
         {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
-        {haunted && hole.throughRoom && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.storey !== -1 && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
+        {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
