@@ -1,7 +1,7 @@
 // What the sea and the crabs are doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { PythonPiece, RiverPiece, ShellsPiece, TreasurePiece, WavePiece } from "../holes/islandTypes";
-import type { Vec2 } from "../holes/types";
+import type { JelliesPiece, PythonPiece, RiverPiece, ShellsPiece, TreasurePiece, WavePiece } from "../holes/islandTypes";
+import type { Vec2, Vec3 } from "../holes/types";
 
 const ease = (x: number) => {
   const c = Math.max(0, Math.min(1, x));
@@ -203,3 +203,37 @@ export function flowAt(p: RiverPiece, x: number, z: number, cup: Vec2): { x: num
   const l = Math.hypot(cx, cz) || 1;
   return { x: speed * (1 - pool) + (cx / l) * RIVER_FLOW.pool * pool, z: (cz / l) * RIVER_FLOW.pool * pool, pool };
 }
+
+// ------------------------------------------------------------------ the back nine
+
+const phase = (t: number, period: number) => ((t % period) + period) % period;
+
+/** The blowholes: seconds between one going off and it going again, how long till the next one along goes, and how long a ball's in the way of it. */
+export const BLOW = { period: 5, apart: 1, open: 0.4 };
+/** Seconds since blowhole i last went off. */
+export const sinceBlow = (i: number, t: number) => phase(t - i * BLOW.apart, BLOW.period);
+export const blowing = (i: number, t: number) => sinceBlow(i, t) < BLOW.open;
+
+/** The wind gets up every so often, and holds. */
+export const GUST = { period: 7, rise: 1.2, hold: 1.6, fall: 1.4 };
+/** How hard it's blowing (0 to 1). */
+export function gust(t: number) {
+  const s = phase(t, GUST.period);
+  return ease(s / GUST.rise) * (1 - ease((s - GUST.rise - GUST.hold) / GUST.fall));
+}
+
+/** Where a jellyfish is. (Only the first goes anywhere: in to the ledge and out again.) */
+export function jellyAt(p: JelliesPiece, i: number, t: number): Vec3 {
+  const [x, y, z] = p.at[i];
+  return i ? p.at[i] : [x - p.drift * (0.5 - 0.5 * Math.cos((t / 5) * Math.PI * 2)), y, z];
+}
+
+/** The rope bridge, swinging: which way it's pushing (ft/s²). */
+export const sway = (t: number) => Math.sin(t * 2.1) * 2;
+
+/** The mountain: seconds between eruptions, how long each is, and how long it grumbles first. */
+export const MOUNTAIN = { period: 14, blow: 0.5, warn: 3 };
+export const sinceErupt = (t: number) => phase(t, MOUNTAIN.period);
+export const erupting = (t: number) => sinceErupt(t) < MOUNTAIN.blow;
+/** How hard it's grumbling (0 to 1). */
+export const grumble = (t: number) => ease((sinceErupt(t) - MOUNTAIN.period + MOUNTAIN.warn) / MOUNTAIN.warn);

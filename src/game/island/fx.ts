@@ -32,7 +32,10 @@ export const islandLive: {
   /** The turn the python's awake for, and the one the crocodile's upstream for. */
   python: number;
   croc: number;
-} = { turn: 0, spot: 0, digs: [], python: -1, croc: -1 };
+  /** Tiles in the temple that have gone, and the turn the spare stones are across the path for. */
+  fallen: number[];
+  block: number;
+} = { turn: 0, spot: 0, digs: [], python: -1, croc: -1, fallen: [], block: -1 };
 /** How big a hole a ball leaves. */
 export const DIG = 0.5;
 

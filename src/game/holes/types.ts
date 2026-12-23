@@ -34,7 +34,7 @@ export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" 
 export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom" | "tombs" | "lab" | "attic" | "aisle" | "slates";
 
 /** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" is what the sea's been over, "trail" the jungle path, "mud" the river bank, "riverbed" smooth stone under ankle-deep water, "deck" a ship's planking. */
-export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck";
+export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck" | "temple" | "ledge" | "basalt" | "crust";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -68,6 +68,8 @@ export interface FloorPiece {
   thickness?: number;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
+  /** The island: what colour of rock it stands on. */
+  rock?: string;
   /** Outlines left undrawn, though a ball still rolls over them (an open grave: the hands are quicker than gravity). */
   cuts?: Vec2[][];
   /** Collision only: something else (a shared snooker table) draws the surface. The cup is still drawn. */
@@ -99,6 +101,8 @@ export interface Camber {
    * run downhill that way (beer along the back of a bar, towards the cup).
    */
   tilt?: { from: number; to: number; drop: number };
+  /** Not a crown but a round bowl: `center.y` is the bottom of it, and it climbs smoothly to `rise` at `radius` (and stays there beyond). */
+  bowl?: { at: Vec2; radius: number; rise: number };
 }
 
 
@@ -143,6 +147,8 @@ export interface PathPiece {
   widths?: number[];
   /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
   bank?: number;
+  /** Not drawn at all (something else is there to see). */
+  invisible?: boolean;
   /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
   /** "brass": a polished brass fender rail (the Pub). */
   /** "steel": a polished steel chute (the Pub cellar's barrel slide). */
@@ -616,7 +622,7 @@ export interface HoleDef {
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
   powerups?: Vec3[];
   /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
-  fixedPowerups?: { at: Vec3; kind: "spring" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean }[];
+  fixedPowerups?: { at: Vec3; kind: "spring" | "fire" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean }[];
   /**
    * Ravines and canyons cut into the desert (x, z outlines). Everywhere else
    * the desert is level with the course, and a ball that rolls off the course

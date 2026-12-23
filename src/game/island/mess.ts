@@ -1,4 +1,4 @@
-// What a real ball sets off on holes 4 to 9 besides its own ride: noises,
+// What a real ball sets off on holes 4 to 18 besides its own ride: noises,
 // messages, and what happens to everybody else's ball.
 import type { HoleDef, Vec3 } from "../holes/types";
 import { gameRefs } from "../refs";
@@ -6,6 +6,7 @@ import { play } from "../online/role";
 import { addShake } from "../sfx";
 import { useGame } from "../store";
 import { crossing } from "./clock";
+import { floodable, tileAt } from "./temple";
 import { islandFx, islandLive } from "./fx";
 import { islandScript, type IslandEvent, type IslandKnock } from "./rules";
 
@@ -67,6 +68,74 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     toast("Dinner time! Here he comes");
     play("wood", 0.8);
     play("splash", 0.5);
+  } else if (e === "plated") {
+    toast("Click. Uh oh... run!");
+    play("stone", 1);
+    addShake(0.1);
+    const p = hole.pieces.find((q) => q.kind === "boulder");
+    if (p?.kind === "boulder")
+      for (const o of others) if (o.p.x > p.hall[0] && o.p.x < p.hall[2] - 1.4 && o.p.z > p.hall[1] && o.p.z < p.hall[3]) grab(hole, o.i, "bouldered");
+  } else if (e === "sluiced") {
+    toast("The gate's open! Here comes the river");
+    play("wood", 1);
+    play("splash", 0.9);
+    for (const o of others) if (floodable(hole, o.p.x, o.p.z)) grab(hole, o.i, "flooded");
+  } else if (e === "clunked") {
+    play("stone", 0.8);
+  } else if (e === "vaned") {
+    toast("Squeak! The wind gets up");
+    play("whoosh", 1);
+    const p = hole.pieces.find((q) => q.kind === "tradewind");
+    if (p?.kind === "tradewind") for (const o of others) if (p.ledges.some(([x1, z1, x2, z2]) => o.p.x > x1 && o.p.x < x2 && o.p.z > z1 && o.p.z < z2)) grab(hole, o.i, "gusted");
+  } else if (e === "singed") {
+    toast("The rope's alight!");
+    play("whoosh", 0.9);
+  } else if (e === "twanged") {
+    toast("Twang!");
+    play("boing", 0.9);
+    const p = hole.pieces.find((q) => q.kind === "logbridge");
+    if (p?.kind === "logbridge") {
+      const { from, to, width } = p.rope;
+      for (const o of others) if (Math.abs(o.p.x - from[0]) < width / 2 + 0.2 && o.p.z < from[2] + 0.3 && o.p.z > to[2] - 0.3) grab(hole, o.i, "bucked");
+    }
+  } else if (e === "toppled") {
+    toast("Down they go! After them!");
+    play("stone", 1);
+    addShake(0.12);
+  } else if (e === "spared") {
+    islandLive.block = g.turnId + 1;
+    toast("CRASH! Mind the path");
+    play("stone", 1);
+    addShake(0.1);
+  } else if (e === "vented") {
+    play("bang", 0.7);
+    addShake(0.12);
+    const lead = others.filter((o) => !g.balls[o.i]?.holed && o.p.y > -1 && Math.hypot(o.p.x - hole.tee[0], o.p.z - hole.tee[2]) > 3).sort((a, b) => Math.hypot(a.p.x - hole.cup[0], a.p.z - hole.cup[2]) - Math.hypot(b.p.x - hole.cup[0], b.p.z - hole.cup[2]))[0];
+    if (lead) grab(hole, lead.i, "bombed");
+    else toast("Fire in the hole!");
+  }
+}
+
+/** A real ball's been carried off: what that does to anybody else's. */
+export function islandCarry(e: IslandEvent, hole: HoleDef, player: number, at: Vec3) {
+  const near = (test: (x: number, z: number) => boolean, with_: IslandEvent) => {
+    for (const [i, o] of gameRefs.balls) {
+      const q = i !== player && o.body?.isEnabled() ? o.body.translation() : undefined;
+      if (q && test(q.x, q.z)) grab(hole, i, with_);
+    }
+  };
+  for (const p of hole.pieces) {
+    if (p.kind === "tiles" && e === "tiled") {
+      const i = tileAt(p, at[0], at[2]);
+      if (!islandLive.fallen.includes(i)) islandLive.fallen = [...islandLive.fallen, i];
+      // (Somebody was standing on that.)
+      near((x, z) => tileAt(p, x, z) === i, "tiled");
+    } else if (p.kind === "blowholes" && e === "blown") near((x, z) => p.at.some((q) => Math.hypot(x - q[0], z - q[2]) < 2.2), "puffed");
+    else if (p.kind === "jellies" && (e === "jellied" || e === "sunk") && useGame.getState().effects[player]?.charged) {
+      const [x1, z1, x2, z2] = p.pool;
+      const edge = (x: number, z: number) => Math.hypot(Math.max(x1 - x, 0, x - x2), Math.max(z1 - z, 0, z - z2));
+      near((x, z) => edge(x, z) > 0 && edge(x, z) < 3, "shocked");
+    } else if (p.kind === "crater" && e === "erupted") addShake(0.3);
   }
 }
 

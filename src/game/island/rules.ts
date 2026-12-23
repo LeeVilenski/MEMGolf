@@ -7,16 +7,19 @@ import { COAST } from "../holes/island/plan";
 import type { HauntScript, Leg } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { COVE_CARRIED, coveScript, stepCove } from "./cove";
+import { CLIFF_CARRIED, cliffScript, stepCliffs } from "./cliffs";
+import { MOUNTAIN_CARRIED, mountainScript, stepMountain } from "./mountain";
+import { TEMPLE_CARRIED, stepTemple, templeScript } from "./temple";
 import { JUNGLE_CARRIED, jungleScript, stepJungle } from "./jungle";
 import { alongLine } from "./lines";
 import { SEA, shellsAt, waterAt, waveAt } from "./clock";
 
 /** What can take the ball away (islandScript says where to)... */
-const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED] as const;
+const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED, ...TEMPLE_CARRIED, ...CLIFF_CARRIED, ...MOUNTAIN_CARRIED] as const;
 export type IslandEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: a skip off the water, the buoy, and a wave. */
-export type IslandKnock = "skimmed" | "buoyed" | "waved" | "boarded_loose" | "tolled" | "shaken" | "bananaed" | "rattled" | "woken" | "snaked" | "bucketed";
-const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed"] as const;
+const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed", "plated", "sluiced", "clunked", "vaned", "singed", "twanged", "toppled", "spared", "vented"] as const;
+export type IslandKnock = "skimmed" | "buoyed" | "waved" | (typeof MESSES)[number];
 export const isIslandMess = (e: string | null): e is (typeof MESSES)[number] => MESSES.includes(e as (typeof MESSES)[number]);
 export const isIslandCarried = (e: string | null): e is IslandEvent => CARRIED.includes(e as IslandEvent);
 
@@ -48,7 +51,8 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
   const speed = Math.hypot(v.x, v.z);
   st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
   if (hole.number > 3) {
-    const e = hole.number < 7 ? stepCove(b, st, ctx, onGround, dt) : stepJungle(b, st, ctx, onGround, dt);
+    const step = [stepCove, stepJungle, stepTemple, stepCliffs, stepMountain][Math.floor((hole.number - 4) / 3)];
+    const e = step(b, st, ctx, onGround, dt);
     if (e) return e;
   }
   if (onCourse && onGround && speed < 3) st.skips = 0;
@@ -128,7 +132,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   const tee: Vec3 = [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
-  const later = coveScript(hole, e, here, r) ?? jungleScript(hole, e, here, r);
+  const later = coveScript(hole, e, here, r) ?? jungleScript(hole, e, here, r) ?? templeScript(hole, e, here, r) ?? cliffScript(hole, e, here, r) ?? mountainScript(hole, e, here, r);
   if (later) return later;
   const wave = hole.pieces.find((p) => p.kind === "wave") as WavePiece | undefined;
   if (e === "beached") return { legs: [{ dur: 1.1, to: [here[0] + 0.3, -0.35, here[2] + 2.6], sound: "splash" }], end: "lost", lost: "Out to sea!" };

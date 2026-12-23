@@ -3,7 +3,7 @@
 // banked where it reaches a floor, a ramp that doesn't meet its tier...).
 // A ball rolling over a step like that gets kicked up or stopped dead.
 //
-//   npx tsx scripts/terrain-audit.ts
+//   npx tsx scripts/terrain-audit.ts [course] [1,2,3]
 //
 // Steps bigger than STEP_MAX are treated as deliberate (tiers, kicker lips,
 // drops into a ravine) and are not reported. Exits with 1 if anything is found.
@@ -68,11 +68,35 @@ function walled(h: HoleDef, ax: number, az: number, bx: number, bz: number, owne
 }
 
 /** The top surface at (x, z) and which pieces it belongs to. */
+const boxes = new WeakMap<HoleDef, ([number, number, number, number] | null)[]>();
+/** Roughly where each piece is, so that the rest needn't be asked. */
+function boxesOf(h: HoleDef) {
+  let all = boxes.get(h);
+  if (!all)
+    boxes.set(
+      h,
+      (all = h.pieces.map((p) => {
+        if (p.kind !== "floor" && p.kind !== "strip" && p.kind !== "path") return null;
+        const pts: (readonly [number, number])[] =
+          p.kind === "floor"
+            ? [...(p.shape ?? []), [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2]]
+            : (p.kind === "strip" ? [p.from, p.to] : p.points).map((q) => [q[0], q[2]] as const);
+        // (Room for a path to swing wide between its points.)
+        const room = p.kind === "floor" ? 0.1 : p.kind === "strip" ? p.width + 1 : Math.max(p.width, ...(p.widths ?? [])) + 3;
+        const [xs, zs] = [pts.map((q) => q[0]), pts.map((q) => q[1])];
+        return [Math.min(...xs) - room, Math.max(...xs) + room, Math.min(...zs) - room, Math.max(...zs) + room];
+      })),
+    );
+  return all;
+}
+
 function top(h: HoleDef, x: number, z: number) {
   let y = -Infinity;
   let owners: number[] = [];
+  const near = boxesOf(h);
   h.pieces.forEach((p, i) => {
-    if (p.kind !== "floor" && p.kind !== "strip" && p.kind !== "path") return;
+    const box = near[i];
+    if (!box || x < box[0] || x > box[1] || z < box[2] || z > box[3]) return;
     const s = surfaceOf(p, x, z);
     if (s === null) return;
     if (s > y + 1e-4) {
@@ -98,7 +122,9 @@ const INTENDED: Record<string, string[]> = {
 };
 
 let problems = 0;
+const [, , course, numbers] = process.argv;
 for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND]) {
+  if ((course && h.course !== course) || (numbers && !numbers.split(",").includes(String(h.number)))) continue;
   const { x1, x2, z1, z2 } = bounds(h);
   const found = new Map<string, { n: number; max: number; at: string }>();
   for (let x = x1; x <= x2; x += SAMPLE)

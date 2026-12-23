@@ -300,7 +300,7 @@ const onLane = (x: number, z: number) =>
       if (p.kind === "floor" && p.shape) return inPoly(p.shape, x, z) || p.shape.some(([a, b], i) => near(x, z, a, b, ...p.shape![(i + 1) % p.shape!.length], 0.9));
       if (p.kind === "strip") return near(x, z, p.from[0], p.from[2], p.to[0], p.to[2], 3);
       if (p.kind === "python") return p.body.some(([a, b], i) => near(x, z, a, b, ...p.body[Math.min(i + 1, p.body.length - 1)], 1.2));
-      return "at" in p && Array.isArray(p.at) && p.at.length === 3 && Math.hypot(x - p.at[0], z - p.at[2]) < 1.6;
+      return "at" in p && typeof p.at[0] === "number" && p.at.length === 3 && Math.hypot(x - p.at[0], z - (p.at as Vec3)[2]) < 1.6;
     }),
   );
 const near = (x: number, z: number, ax: number, az: number, bx: number, bz: number, m: number) => {
@@ -575,7 +575,8 @@ function useFreshHole(hole: HoleDef) {
     // (Online, whoever's turn it is picks for everybody.)
     if (watching(useGame.getState())) return;
     islandLive.digs = [];
-    islandLive.python = islandLive.croc = -1;
+    islandLive.python = islandLive.croc = islandLive.block = -1;
+    islandLive.fallen = [];
     islandLive.spot = Math.floor(Math.random() * 3);
     islandFx.event = null;
     islandFx.knocks = {};

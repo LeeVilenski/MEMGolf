@@ -29,7 +29,7 @@ import type {
   Vec2,
 } from "./holes/types";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
-import { beachTexture, deckTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
+import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -235,8 +235,12 @@ function clipToBox(poly: THREE.Vector2[], x1: number, y1: number, x2: number, y2
  * mishandles a ball rolling over those: it could stop dead and sink into the
  * floor. Each hole sits in its own little grid-aligned box, triangulated round
  * it. Shape space in (x, y); out in floor-local (x, 0, -y).
+ *
+ * `ringed`: the first hole is a cup in a bowl, where a ball comes to rest
+ * against the rim from every side. Rings of near-square triangles round that
+ * one, as even the few slivers that are left let it sink.
  */
-function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3) {
+function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3, ringed?: { x: number; y: number; r: number }) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -312,7 +316,34 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3)
       if (inBox(i, j)) continue;
       add(clipToBox(outline, gx(i), gy(j), gx(i + 1), gy(j + 1)));
     }
-  for (const b of boxes) add(clipToBox(outline, gx(b.i1), gy(b.j1), gx(b.i2), gy(b.j2)), b.holes);
+  for (const b of boxes) {
+    if (!ringed || b.holes.length > 1 || b.holes[0] !== holes[0]) {
+      add(clipToBox(outline, gx(b.i1), gy(b.j1), gx(b.i2), gy(b.j2)), b.holes);
+      continue;
+    }
+    const { x, y, r } = ringed;
+    const [x1, y1, x2, y2] = [gx(b.i1) - x, gy(b.j1) - y, gx(b.i2) - x, gy(b.j2) - y];
+    const corners = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([a, c]) => Math.atan2(c, a));
+    const angles = Array.from({ length: 24 }, (_, i) => -Math.PI + ((i + 0.5) / 24) * Math.PI * 2);
+    for (const c of corners) {
+      const near = angles.reduce((best, a, i) => (Math.abs(a - c) < Math.abs(angles[best] - c) ? i : best), 0);
+      angles[near] = c;
+    }
+    const at = (a: number, k: number) => {
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const edge = Math.min(c ? (c > 0 ? x2 : x1) / c : Infinity, s ? (s > 0 ? y2 : y1) / s : Infinity);
+      const l = r * (edge / r) ** k;
+      return new THREE.Vector2(x + c * l, y + s * l);
+    };
+    const RINGS = 5;
+    for (let k = 0; k < RINGS; k++)
+      angles.forEach((a, i) => {
+        const n = angles[(i + 1) % angles.length];
+        const [p, q, u, v] = [at(a, k / RINGS), at(a, (k + 1) / RINGS), at(n, (k + 1) / RINGS), at(n, k / RINGS)];
+        add([p, q, u]);
+        add([p, u, v]);
+      });
+  }
   return { vertices: Float32Array.from(vs), indices: Uint32Array.from(is) };
 }
 
@@ -334,7 +365,8 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
           : null,
     [piece.surface, cy],
   );
-  const side = pubSide ?? panelled;
+  const rock = useMemo(() => (piece.rock ? toonMap(repeated(cragTexture(), 0.2, 0.2), piece.rock) : null), [piece.rock]);
+  const side = pubSide ?? rock ?? panelled;
   const hasCup = containsCup(piece, cup);
   const outline = useMemo(() => floorOutline(piece), [piece]);
   const surface = piece.surface ?? "felt";
@@ -366,7 +398,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
     // Always a surface mesh, never a box: where two boxes meet, the corner of
     // the next one catches a rolling ball and kicks it up.
-    top = gridTop(outlines[0], outlines[1]);
+    top = gridTop(outlines[0], outlines[1], 0.3, hasCup && piece.camber?.bowl ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined);
     // A cambered top: drop the grid (collider and drawn top alike) and the top
     // edge of the sides to follow the warp.
     let topGeom: THREE.BufferGeometry | null = null;
@@ -425,6 +457,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "trail") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(trailTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "mud") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mudTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "riverbed") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(riverbedTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "temple") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(templeTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "ledge") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(cliffTexture(), 0.5, 0.5), 0.5), color: piece.color, gradientMap });
+    else if (surface === "basalt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(basaltTexture(), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "crust") topMat = new THREE.MeshBasicMaterial({ map: worldAligned(repeated(lavaTexture(true), 0.5, 0.5), 0.5) });
     else if (surface === "deck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(deckTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
@@ -714,12 +750,14 @@ export function Path({ piece }: { piece: PathPiece }) {
             collisionGroups={OBSTACLE_GROUPS}
           />
         )}
-        <mesh geometry={visual} material={mat} castShadow receiveShadow />
-        <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? fretMat : steel ? steelMat : lipMat} castShadow receiveShadow />
-        {rails.map((g, i) => (
-          <mesh key={i} geometry={g} material={surfaceMaterial("pub:brass", brassTexture)} castShadow />
-        ))}
-        {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
+        <group visible={!piece.invisible}>
+          <mesh geometry={visual} material={mat} castShadow receiveShadow />
+          <mesh geometry={skirt} material={piece.style === "rock" ? rockMat : piece.style === "brass" ? fretMat : steel ? steelMat : lipMat} castShadow receiveShadow />
+          {rails.map((g, i) => (
+            <mesh key={i} geometry={g} material={surfaceMaterial("pub:brass", brassTexture)} castShadow />
+          ))}
+          {lips && <mesh geometry={lips.geom} material={steel ? steelMat : lipMat} castShadow />}
+        </group>
       </RigidBody>
       {legs.map((p, i) => {
         if (piece.style === "banister")

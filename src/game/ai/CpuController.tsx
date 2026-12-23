@@ -53,7 +53,7 @@ export default function CpuController() {
   useEffect(() => {
     const w = window as unknown as { __memgolf?: Record<string, unknown> };
     w.__memgolf = w.__memgolf ?? {};
-    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number]; crossed?: boolean; others?: [number, number, number][]; jumpZ?: number; jumpX?: number } = {}) => {
+    w.__memgolf.sim = (dx: number, dz: number, power: number, opts: { trace?: boolean; lead?: number; from?: [number, number, number]; crossed?: boolean; others?: [number, number, number][]; jumpZ?: number; jumpX?: number; charged?: boolean; fire?: boolean } = {}) => {
       const g = useGame.getState();
       const rb = gameRefs.balls.get(g.current)?.body;
       if (!rb) return null;
@@ -70,6 +70,8 @@ export default function CpuController() {
         time0: gameRefs.physTime,
         burnt: [...gameRefs.websBurnt],
         ghost: !!g.effects[g.current]?.ghost,
+        charged: opts.charged ?? !!g.effects[g.current]?.charged,
+        fire: opts.fire ?? !!g.effects[g.current]?.fire,
         gravesShut: (g.balls[g.current]?.strokes ?? 0) > 0,
         crates: [],
         trace,

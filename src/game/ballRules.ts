@@ -83,8 +83,8 @@ export interface RuleState {
   skips?: number;
   /** ...and the last wave to catch it. */
   wave?: number;
-  /** ...and this putt, on the later holes: seconds in the fish crate, when the coconut lands, how much bamboo it's rattled, and when it last set something off. */
-  isle?: { held?: number; nut?: number; rattles?: number; tapped?: number };
+  /** ...and this putt, on the later holes: seconds in the fish crate, when the coconut lands, how much bamboo it's rattled, when it last set something off, when it lit the fuse on the big thing here, the last tile it was on, and how far round the crater it's been. */
+  isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -118,6 +118,8 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   wetsand: 1,
   mud: 1.15,
   deck: 0.9,
+  basalt: 1.05,
+  crust: 0.95,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -289,12 +291,18 @@ export function stripRise(p: StripPiece, t: number) {
   return m * (b / 2 + t - b);
 }
 
+/** How far out a bowl is level, round the cup. */
+const BOWL_LEVEL = 0.7;
 /** How far a cambered surface has fallen below its crown height at (x, z). */
 export function camberDrop(c: Camber, x: number, z: number) {
   let tilt = 0;
   if (c.tilt) {
     const { from, to, drop } = c.tilt;
     tilt = drop * Math.min(1, Math.max(0, (x - from) / (to - from)));
+  }
+  if (c.bowl) {
+    const u = Math.min(1, Math.max(0, Math.hypot(x - c.bowl.at[0], z - c.bowl.at[1]) - BOWL_LEVEL) / (c.bowl.radius - BOWL_LEVEL));
+    tilt -= c.bowl.rise * u * u * (3 - 2 * u);
   }
   return tilt + crownDrop(c, x, z);
 }
@@ -661,6 +669,8 @@ export interface RuleCtx {
   onWall?: (speed: number) => void;
   /** Lightning-charged this shot: burns through cobwebs. */
   charged?: boolean;
+  /** On fire this shot. */
+  fire?: boolean;
   /** Not this player's first putt: the open graves have been filled in. */
   gravesShut?: boolean;
   /** A computer player's practice putt, which mustn't find out what a player couldn't know (which shell it is). */
@@ -1088,7 +1098,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   if (hole.course === "island" && !ctx.riding) {
     const e = stepIslandRules(b, st, ctx, onCourse(hole, pos.x, pos.z), onGround, dt);
     if (e) {
-      if (e === "skimmed" || e === "snaked") clearImpact(st);
+      if (e === "skimmed" || e === "snaked" || e === "clunked" || e === "toppled") clearImpact(st);
       return e;
     }
   }

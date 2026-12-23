@@ -36,7 +36,7 @@ import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
 import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
 import { islandFx, splashAt } from "./island/fx";
-import { islandKnock, islandPutt } from "./island/mess";
+import { islandCarry, islandKnock, islandPutt } from "./island/mess";
 import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
@@ -570,6 +570,7 @@ export default function Ball({ player }: { player: number }) {
         kegReady: gameRefs.physTime - gameRefs.kegBlown > KEG_GONE,
         gravesShut: (g.balls[player]?.strokes ?? 0) > 1,
         charged: !!g.effects[player]?.charged,
+        fire: !!g.effects[player]?.fire,
         ghost: !!g.effects[player]?.ghost,
         burnt: gameRefs.websBurnt,
         burn: (i) => void gameRefs.websBurnt.add(i),
@@ -656,6 +657,7 @@ export default function Ball({ player }: { player: number }) {
       islandFx.at = gameRefs.physTime;
       islandFx.from = [t.x, t.y, t.z];
       if (event === "sunk" || event === "beached") splashAt(t.x, t.z, gameRefs.physTime, true);
+      islandCarry(event, hole, player, [t.x, t.y, t.z]);
       rt.haunt = { script: islandScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }

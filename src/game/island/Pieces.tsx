@@ -20,6 +20,9 @@ import { Bit, Blob, Crab, Fern, Grass, Log, Palm, Rock, Tube, driftwood } from "
 import { BOARD, CLAW, PIPE, crabWay } from "./rules";
 import { CoveProp, LooseBoard, Pelican, ShipDeck, Treasure } from "./CovePieces";
 import { Bananas, JungleProp, Python, River, Seesaw } from "./JunglePieces";
+import { Blowholes, Caves, Cliffs, Grotto, Jellies, TradeWind } from "./CliffPieces";
+import { Crater, CraterSide, Dominoes, Gorge, Lake, LogBridge } from "./MountainPieces";
+import { Boulder, Court, Falls, Halls, Sluice, Tiles } from "./TemplePieces";
 import { boardTexture, duneTexture } from "./textures";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -54,6 +57,37 @@ function BankDressing({ look, s }: { look: IslandBankLook; s: number }) {
           ))}
         </group>
         <Grass at={[0, 0, -s * 0.17]} />
+      </>
+    );
+  if (look === "carved")
+    return (
+      <>
+        {/* A stone jaguar, and a jar either side of him. */}
+        <Bit at={[0, 0.12, -0.1]} size={[1.5, 0.24, 0.8]} c="#c99a5e" />
+        <Bit at={[0, 0.55, -0.15]} size={[0.8, 0.66, 0.6]} c="#e3c48e" />
+        <Bit at={[0, 0.98, 0.06]} size={[0.74, 0.5, 0.6]} c="#edd3a2" />
+        {[-1, 1].map((k) => (
+          <group key={k}>
+            <Bit at={[k * 0.28, 1.3, 0]} size={[0.18, 0.2, 0.16]} c="#c99a5e" />
+            <Bit at={[k * 0.18, 1.06, 0.37]} size={[0.16, 0.12, 0.04]} c="#2f8f6a" />
+            <Bit at={[k * 0.26, 0.32, 0.26]} size={[0.24, 0.2, 0.5]} c="#edd3a2" />
+            <Tube at={[k * s * 0.32, 0.3, 0]} r={0.24} r2={0.16} h={0.6} c={k > 0 ? "#3f9d86" : "#d8653f"} n={12} />
+            <Tube at={[k * s * 0.32, 0.64, 0]} r={0.17} h={0.1} c="#edd3a2" n={12} />
+          </group>
+        ))}
+        <Bit at={[0, 0.88, 0.38]} size={[0.3, 0.1, 0.05]} c="#7a4a2c" />
+      </>
+    );
+  if (look === "lava")
+    return (
+      <>
+        <Rock at={[-s * 0.16, 0.1, -0.1]} r={0.52} c="#5f4c58" />
+        <Rock at={[s * 0.15, 0.06, 0]} r={0.42} c="#6e5a66" turn={1} />
+        <Rock at={[s * 0.02, 0.05, 0.2]} r={0.28} c="#5f4c58" turn={2} />
+        {/* Still hot in the cracks. */}
+        {[[-0.05, 0.18], [0.07, -0.05], [-0.26, 0.24], [0.26, 0.2]].map(([x, z], i) => (
+          <Blob key={i} at={[x * s, 0.06, z]} r={0.15} c={i % 2 ? "#ffb43a" : "#ff6a1f"} scale={[1.5, 0.5, 0.8]} />
+        ))}
       </>
     );
   if (look === "castle")
@@ -668,6 +702,8 @@ function Prop({ piece }: { piece: IslandPropPiece }) {
   );
 }
 
+const SETS = { court: Court, halls: Halls, falls: Falls, caves: Caves, cliffs: Cliffs, grotto: Grotto, gorge: Gorge, lake: Lake, crater: CraterSide };
+
 export function IslandPieceView({ piece }: { piece: IslandPiece }) {
   switch (piece.kind) {
     case "wave":
@@ -696,6 +732,32 @@ export function IslandPieceView({ piece }: { piece: IslandPiece }) {
       return <Python piece={piece} />;
     case "river":
       return <River piece={piece} />;
+    case "tiles":
+      return <Tiles piece={piece} />;
+    case "boulder":
+      return <Boulder piece={piece} />;
+    case "sluice":
+      return <Sluice piece={piece} />;
+    case "blowholes":
+      return <Blowholes piece={piece} />;
+    case "tradewind":
+      return <TradeWind piece={piece} />;
+    case "jellies":
+      return <Jellies piece={piece} />;
+    case "logbridge":
+      return <LogBridge piece={piece} />;
+    case "dominoes":
+      return <Dominoes piece={piece} />;
+    case "crater":
+      return <Crater piece={piece} />;
+    case "isleset": {
+      const Set = SETS[piece.set];
+      return (
+        <group position={piece.at}>
+          <Set />
+        </group>
+      );
+    }
     case "lagoon":
       // (Its water's the same as the sea's: see Island.tsx.)
       return null;

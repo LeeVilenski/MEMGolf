@@ -5,8 +5,8 @@
 import * as THREE from "three";
 import type { Vec3 } from "../holes/types";
 import { toon, toonMap } from "../materials";
-import { logEndTexture } from "../textures";
-import { driftwoodTexture } from "./textures";
+import { logEndTexture, repeated } from "../textures";
+import { blocksTexture, driftwoodTexture, cragTexture } from "./textures";
 
 type Mat = string | THREE.Material | THREE.Material[];
 const mat = (c: Mat) => (typeof c === "string" ? toon(c) : c);
@@ -149,3 +149,19 @@ export function Crab({ scale = 1, c = "#f0563f", holding }: { scale?: number; c?
     </group>
   );
 }
+
+// ------------------------------------------------------------------ rock and masonry
+
+const cut = new Map<string, THREE.Material>();
+/** (Only so many sizes of each, so that they melt down together.) */
+const near = (n: number) => 2 ** Math.round(Math.log2(Math.max(0.25, n)));
+const cached = (tex: () => THREE.Texture, name: string, u: number, v: number, c: string) => {
+  const key = `${name}:${near(u)}:${near(v)}:${c}`;
+  let m = cut.get(key);
+  if (!m) cut.set(key, (m = toonMap(repeated(tex(), near(u), near(v)), c)));
+  return m;
+};
+/** The temple's carved blocks. */
+export const blocks = (u: number, v: number, c = "#ffffff") => cached(blocksTexture, "blocks", u, v, c);
+/** Weathered rock. */
+export const stone = (c: string, u = 2, v = 1) => cached(cragTexture, "stone", u, v, c);

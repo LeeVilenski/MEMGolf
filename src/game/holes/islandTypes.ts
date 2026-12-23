@@ -60,7 +60,7 @@ export interface SurfboardPiece {
   bay: Vec3;
 }
 
-export type IslandBankLook = "driftwood" | "castle" | "reef" | "nest" | "nets" | "ferns";
+export type IslandBankLook = "driftwood" | "castle" | "reef" | "nest" | "nets" | "ferns" | "carved" | "lava";
 export type Landmark = "skull" | "palm" | "anchor" | "cannon" | "ribs" | "totem" | "keg";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
@@ -176,4 +176,119 @@ export interface RiverPiece {
   bucket: Vec3;
 }
 
-export type IslandPiece = WavePiece | BuoyPiece | ShellsPiece | LagoonPiece | SurfboardPiece | IslandPropPiece | PelicanPiece | LooseBoardPiece | TreasurePiece | ShipDeckPiece | SeesawPiece | BananaPiece | PythonPiece | RiverPiece;
+/** A floor of loose tiles. Only the ones with this round's sign on them hold a ball; the rest fall away. */
+export interface TilesPiece {
+  kind: "tiles";
+  /** Its north-west corner, how many there are each way, and how big they are. */
+  at: Vec2;
+  n: number;
+  size: number;
+  /** What's on each, row by row: 0 sun, 1 moon, 2 star, 4 both a sun and a star; 3 is solid stone. */
+  marks: number[];
+  /** The door they lead to: x, z, and half its width. */
+  door: [number, number, number];
+  mural: Vec3;
+  /** The stone face that spits a ball out. */
+  face: Vec3;
+}
+
+/** A plate in the floor that lets go a boulder and starts a door coming down. */
+export interface BoulderPiece {
+  kind: "boulder";
+  plate: Vec3;
+  radius: number;
+  /** The hall (x1, z1, x2, z2), the door across the west end of it (x), and where the boulder waits (x). */
+  hall: [number, number, number, number];
+  door: number;
+  from: number;
+  /** Seconds after the plate that the door's too low for a ball. */
+  shut: number;
+  /** Where the boulder leaves whatever it's hit. */
+  corner: Vec3;
+}
+
+/** A sluice wheel: hit its paddle hard and the river comes down the channel. */
+export interface SluicePiece {
+  kind: "sluice";
+  paddle: { from: Vec2; to: Vec2 };
+  min: number;
+  channel: Vec3[];
+  width: number;
+  /** What it floods (x1, z1, x2, z2), and where that leaves a ball. */
+  floods: [number, number, number, number];
+  leaves: Vec3;
+}
+
+/** Blowholes that go off one after another. Each throws a ball to the next, and the last to the cup. */
+export interface BlowholesPiece {
+  kind: "blowholes";
+  at: Vec3[];
+  radius: number;
+}
+
+/** The wind off the sea: it blows a rolling ball off the ledges, and carries one that's in the air along `way`. */
+export interface TradeWindPiece {
+  kind: "tradewind";
+  way: Vec3[];
+  /** Ledges it blows along (x1, z1, x2, z2). */
+  ledges: [number, number, number, number][];
+  vane: Vec3;
+  sock: Vec3;
+}
+
+/** Jellyfish: one bounces a charged ball on to the next, and the last to the cup. The first drifts to and fro. */
+export interface JelliesPiece {
+  kind: "jellies";
+  at: Vec3[];
+  radius: number;
+  drift: number;
+  pool: [number, number, number, number];
+}
+
+/** A log tied up on end by a rope. Burn the rope and it comes down across the gorge, and scoops up what's coming. */
+export interface LogBridgePiece {
+  kind: "logbridge";
+  stake: Vec3;
+  /** Where its hollow end lands (x1, z1, x2, z2), and the way through it. */
+  mouth: [number, number, number, number];
+  way: Vec3[];
+  /** The rope bridge: its two ends, how wide it is, and its posts. */
+  rope: { from: Vec3; to: Vec3; width: number };
+}
+
+/** Standing stones in a row across the lava: tip the first and they go down one after another, and make a road. */
+export interface DominoesPiece {
+  kind: "dominoes";
+  /** The line they make. */
+  way: Vec3[];
+  count: number;
+  /** How hard the first has to be hit. */
+  min: number;
+  /** Lava (x1, z1, x2, z2). */
+  lava: [number, number, number, number];
+  /** Crust that only holds a ball that keeps moving. */
+  crust: [number, number, number, number];
+  /** Three spare stones by the path, and where they lie once they've been knocked over (x1, x2, z). */
+  spare: Vec3;
+  across: [number, number, number];
+}
+
+/** The crater: a ball goes round and round in it, and out of the top if it's still going when the mountain blows. */
+export interface CraterPiece {
+  kind: "crater";
+  at: Vec3;
+  radius: number;
+  throat: number;
+  /** Roll over one of these and it throws a bomb. */
+  vents: Vec3[];
+}
+
+/** What's round a hole that's only there for that hole. */
+export interface IslandSetPiece {
+  kind: "isleset";
+  set: "court" | "halls" | "falls" | "caves" | "cliffs" | "grotto" | "gorge" | "lake" | "crater";
+  at: Vec3;
+}
+
+export type LatePiece = TilesPiece | BoulderPiece | SluicePiece | BlowholesPiece | TradeWindPiece | JelliesPiece | LogBridgePiece | DominoesPiece | CraterPiece | IslandSetPiece;
+export type IslandPiece = WavePiece | BuoyPiece | ShellsPiece | LagoonPiece | SurfboardPiece | IslandPropPiece | PelicanPiece | LooseBoardPiece | TreasurePiece | ShipDeckPiece | SeesawPiece | BananaPiece | PythonPiece | RiverPiece | LatePiece;

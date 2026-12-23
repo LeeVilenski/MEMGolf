@@ -74,7 +74,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) are playable, and so are the first three holes of Mulligan's Island.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -169,7 +169,7 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 
 ## Mulligan's Island
 
-The fourth course, half built (the front nine so far). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+The fourth course, and the hardest (par 80). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
 2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
@@ -180,9 +180,18 @@ The fourth course, half built (the front nine so far). Like the mansion's ground
 7. **Monkey Business:** up to the treehouse by the ramps, or knock the leaning palm and be on the low end of the see-saw when its coconut lands on the other. First putt only.
 8. **Let Sleeping Snakes Lie:** through the bamboo, or off the mossy log and into the python's mouth while he's yawning. Touch any bamboo on the way and he won't open it.
 9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
+10. **Follow the Sun:** round the temple court, or across a floor of signs to the altar door. Only the sign over the door (sun, moon or star, a different one each round) will hold a ball, and the way over takes in a bank or two. Anything else drops away and the stone face spits the ball back.
+11. **The Stone Door:** a plate in the hall sets off a boulder and shuts the door at the end. Get under it with just a little to spare and the round room behind swings the ball down into the cup; too hard and it's out of the window.
+12. **Floodgate:** up the terraces and round the pool, or hit the red paddle: the wheel turns, the gate opens, and the flood takes the ball up its channel to the falls.
+13. **Thar She Blows:** three blowholes go off in turn. Be over the first as it goes and it throws the ball to the second, that one to the third, and the third to the cup.
+14. **Trade Winds:** down four ledges. Hop the rail with a Spring when the windsock's standing straight out and the wind carries the ball round the sea stack to the bottom.
+15. **The Glow:** round a pool in a grotto. A ball charged with Lightning wakes the jellyfish, and they bounce it one to the next to the island in the middle.
+16. **Burning Bridges:** over a gorge by a rope bridge that bucks if it's taken too fast. A ball on fire burns through the rope on the stake, and the hollow log it's holding up comes down for the ball to run through.
+17. **The Giants' Dominoes:** round a lake of lava, or knock down the first of nine stone giants and follow them over before they sink.
+18. **Last Boat Out:** down the mountain to the raft; or keep the ball going round the crater till it blows, and be thrown there.
 
-- **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), and a python and a crocodile who can be set on whoever's next (8 and 9). See `island/mess.ts`.
-- **Clockwork:** the waves, the shells, the pelican, the ship and the python run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, or where the treasure is.
+- **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), a python and a crocodile who can be set on whoever's next (8 and 9), tiles that stay gone (10), a boulder that sweeps the hall (11), a weathervane that turns the wind on everyone else (14), jellyfish that sting whoever's near (15), a bridge that throws off whoever's on it (16, knock one of its posts), three loose stones to block the way with (17) and vents that throw a bomb at whoever's nearest the boat (18). See `island/mess.ts`.
+- **Clockwork:** the waves, the shells, the pelican, the ship, the python, the blowholes, the wind, the jellyfish and the volcano run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, or where the treasure is. Everything from the tenth on is in `island/temple.ts`, `cliffs.ts` and `mountain.ts`.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
 ## Online

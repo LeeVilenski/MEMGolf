@@ -220,3 +220,221 @@ export function pythonTexture() {
     }
   });
 }
+
+// ------------------------------------------------------------------ the back nine
+
+/** The temple's floor: big worn blocks of sandstone, chequered, with a carved line round each. */
+export function templeTexture() {
+  return canvasTexture("isle:temple", 256, 256, (ctx) => {
+    const r = rng(101);
+    for (const [x, y, c] of [[0, 0, "#ecd3a2"], [128, 128, "#ecd3a2"], [128, 0, "#dfc18b"], [0, 128, "#dfc18b"]] as const) {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, 128, 128);
+      ctx.strokeStyle = "rgba(150,108,66,0.55)";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, y + 2, 124, 124);
+      ctx.strokeStyle = "rgba(255,244,214,0.5)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 14, y + 14, 100, 100);
+    }
+    specks(ctx, r, 320, ["rgba(160,116,70,0.3)", "rgba(255,250,230,0.4)"], 0.8, 2.2);
+  });
+}
+
+/** Tops of the ledges: pale rock with cracks in it, still chequered. */
+export function cliffTexture() {
+  return canvasTexture("isle:ledge", 256, 256, (ctx) => {
+    const r = rng(103);
+    for (const [x, y, c] of [[0, 0, "#f1ddbd"], [128, 128, "#f1ddbd"], [128, 0, "#e2c9a2"], [0, 128, "#e2c9a2"]] as const) {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, 128, 128);
+    }
+    ctx.lineCap = "round";
+    for (let i = 0; i < 14; i++) {
+      ctx.strokeStyle = "rgba(150,116,84,0.35)";
+      ctx.lineWidth = 1.5 + r() * 1.5;
+      let [x, y] = [r() * 256, r() * 256];
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) ctx.lineTo((x += (r() - 0.5) * 50), (y += (r() - 0.5) * 50));
+      ctx.stroke();
+    }
+    specks(ctx, r, 260, ["rgba(170,130,92,0.35)", "rgba(255,252,240,0.5)"], 0.8, 2);
+  });
+}
+
+/** Black rock, set in six-sided blocks. */
+export function basaltTexture() {
+  return canvasTexture("isle:basalt", 256, 256, (ctx) => {
+    ctx.fillStyle = "#4b4656";
+    ctx.fillRect(0, 0, 256, 256);
+    // (Four by four: they meet up again at the edges.)
+    const w = 64;
+    const h = 64;
+    for (let j = -1; j < 5; j++)
+      for (let i = -1; i < 5; i++) {
+        const cx = i * w + (j % 2 ? w / 2 : 0) + w / 2;
+        const cy = j * h + h / 2;
+        ctx.fillStyle = ["#857e94", "#777086", "#8d8699", "#7d768c"][(((i + 4) % 4) * 2 + ((j + 4) % 4) * 3) % 4];
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3 + Math.PI / 6;
+          ctx.lineTo(cx + Math.cos(a) * 35, cy + Math.sin(a) * 40);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#4b4656";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+  });
+}
+
+/** Lava: plates of skin with it glowing between them. `thin`: more skin than glow. */
+export function lavaTexture(thin = false) {
+  return canvasTexture(thin ? "isle:crust" : "isle:lava", 256, 256, (ctx) => {
+    const r = rng(107);
+    const N = 5;
+    const S = 256 / N;
+    // A jittered grid of points, that meets up with itself at the edges.
+    const pts = Array.from({ length: N * N }, (_, i) => [((i % N) + 0.15 + r() * 0.7) * S, (Math.floor(i / N) + 0.15 + r() * 0.7) * S]);
+    const img = ctx.createImageData(256, 256);
+    const ramp: [number, number[]][] = thin
+      ? [[0, [255, 196, 70]], [2, [255, 120, 30]], [5, [120, 52, 58]], [11, [92, 56, 72]], [60, [104, 66, 82]]]
+      : [[0, [255, 226, 110]], [3, [255, 176, 48]], [8, [248, 104, 28]], [17, [206, 58, 28]], [60, [158, 38, 34]]];
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        const wx = x + Math.sin((y / 256) * 6.283 * 3) * 4;
+        const wy = y + Math.sin((x / 256) * 6.283 * 2) * 4;
+        let [d1, d2] = [1e9, 1e9];
+        for (const [px, py] of pts) {
+          const dx = ((((wx - px) % 256) + 384) % 256) - 128;
+          const dy = ((((wy - py) % 256) + 384) % 256) - 128;
+          const d = Math.hypot(dx, dy);
+          if (d < d1) [d1, d2] = [d, d1];
+          else if (d < d2) d2 = d;
+        }
+        const e = d2 - d1;
+        let k = 1;
+        while (k < ramp.length - 1 && ramp[k][0] < e) k++;
+        const [e0, c0] = ramp[k - 1];
+        const [e1, c1] = ramp[k];
+        const u = Math.min(1, Math.max(0, (e - e0) / (e1 - e0)));
+        const o = (y * 256 + x) * 4;
+        for (let c = 0; c < 3; c++) img.data[o + c] = c0[c] + (c1[c] - c0[c]) * u;
+        img.data[o + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+  });
+}
+
+/** Pale rock in soft layers, to be tinted. */
+export function cragTexture() {
+  return canvasTexture("isle:crag", 256, 256, (ctx) => {
+    const r = rng(113);
+    ctx.fillStyle = "#e6e0da";
+    ctx.fillRect(0, 0, 256, 256);
+    let y = 0;
+    for (const [h, c] of [[46, "#f2ede7"], [30, "#d9d1ca"], [52, "#e9e3dd"], [26, "#cfc6bf"], [58, "#f0ebe5"], [44, "#ddd6cf"]] as const) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= 256; x += 8) ctx.lineTo(x, y + Math.sin((x / 256) * 6.283 * 2 + y) * 5);
+      ctx.lineTo(256, y + h + 6);
+      ctx.lineTo(0, y + h + 6);
+      ctx.fill();
+      y += h;
+    }
+    ctx.lineCap = "round";
+    for (let i = 0; i < 12; i++) {
+      ctx.strokeStyle = "rgba(110,96,92,0.3)";
+      ctx.lineWidth = 2;
+      let [x, z] = [20 + r() * 216, 20 + r() * 200];
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      for (let k = 0; k < 3; k++) ctx.lineTo((x += (r() - 0.5) * 24), (z += r() * 18));
+      ctx.stroke();
+    }
+    specks(ctx, r, 120, ["rgba(120,104,98,0.25)", "rgba(255,255,255,0.5)"], 1, 3);
+  });
+}
+
+/** What's carved on the temple's tiles, and on the mural: 0 sun, 1 moon, 2 star, 4 a sun and a star. */
+export function signTexture(sign: number, big = false) {
+  return canvasTexture(`isle:sign${sign}${big}`, 256, 256, (ctx) => {
+    ctx.fillStyle = big ? "#c99a5e" : ["#ffe2a0", "#d4def2", "#f6cbb8", "#ecd3a2", "#ffdcaa"][sign];
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "#8a5f38";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(9, 9, 238, 238);
+    const sun = (x: number, y: number, k: number) => {
+      ctx.fillStyle = "#f08a1c";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * 6.283;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * 88 * k, y + Math.sin(a) * 88 * k);
+        ctx.lineTo(x + Math.cos(a + 0.2) * 56 * k, y + Math.sin(a + 0.2) * 56 * k);
+        ctx.lineTo(x + Math.cos(a - 0.2) * 56 * k, y + Math.sin(a - 0.2) * 56 * k);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ffc62e";
+      ctx.beginPath();
+      ctx.arc(x, y, 50 * k, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = "#a85a12";
+      ctx.lineWidth = 6 * k;
+      ctx.stroke();
+    };
+    const star = (x: number, y: number, k: number) => {
+      ctx.fillStyle = "#d8452f";
+      ctx.strokeStyle = "#7a1f1c";
+      ctx.lineWidth = 6 * k;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * 6.283 - Math.PI / 2;
+        const l = (i % 2 ? 38 : 90) * k;
+        ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    if (sign === 0) sun(128, 128, 1);
+    if (sign === 2) star(128, 132, 1);
+    if (sign === 4) {
+      sun(88, 88, 0.68);
+      star(172, 174, 0.68);
+    }
+    if (sign === 1) {
+      ctx.fillStyle = "#3c66b8";
+      ctx.beginPath();
+      ctx.arc(128, 128, 82, 0.75, 5.53);
+      ctx.arc(162, 128, 62, 5.2, 1.08, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#1f3a78";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+  });
+}
+
+/** Carved blocks, for the temple's walls. */
+export function blocksTexture() {
+  return canvasTexture("isle:blocks", 256, 256, (ctx) => {
+    const r = rng(109);
+    ctx.fillStyle = "#b98f5c";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let j = 0; j < 4; j++)
+      for (let i = -1; i < 3; i++) {
+        const x = i * 128 + (j % 2 ? 64 : 0);
+        ctx.fillStyle = ["#d9b57e", "#cfa86f", "#e0be8a"][(i + 1 + j) % 3];
+        ctx.fillRect(x + 3, j * 64 + 3, 122, 58);
+        ctx.strokeStyle = "rgba(130,90,52,0.5)";
+        ctx.lineWidth = 4;
+        // A little key pattern on every other one.
+        if ((i + j) % 2 === 0) ctx.strokeRect(x + 46, j * 64 + 18, 36, 28);
+      }
+    specks(ctx, r, 200, ["rgba(120,84,50,0.3)", "rgba(110,140,80,0.35)"], 1, 4);
+  });
+}
