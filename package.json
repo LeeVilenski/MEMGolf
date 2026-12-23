@@ -13,6 +13,7 @@
     "audit:online": "node scripts/online-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
     "typecheck": "tsc --noEmit",
+    "audit:powerups": "npx --yes tsx scripts/powerup-audit.ts",
     "audit:oob": "npx --yes tsx scripts/oob-audit.ts"
   },
   "dependencies": {

@@ -81,5 +81,5 @@ export const DESERT_SIZE = 420;
 /** The desert around the course: just below the felt, so the course is set into the ground. */
 export const GROUND_Y = -0.07;
 
-/** Frozen balls are stuck in ice: their next putt can't go above this power. */
-export const FREEZE_CAP = 0.35;
+/** Frozen: the power meter for their next putt climbs and falls this many times faster. */
+export const FREEZE_RUSH = 3;

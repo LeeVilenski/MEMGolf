@@ -476,6 +476,8 @@ export class ShotPlanner {
     private kin: KinSnap[] = [],
     private lead = 0,
     private extras: SimExtras = { others: [], radius: BALL_RADIUS, time0: 0, crates: [] },
+    /** How many times worse than usual it judges the power (when it's frozen). */
+    private shaky = 1,
   ) {
     this.snapshot = world.takeSnapshot();
     this.startCost = nav.distAt(from[0], from[2]);
@@ -616,7 +618,7 @@ export class ShotPlanner {
   private jitter(c: Candidate, k = 1): Candidate {
     const [sa, sp] = NOISE[this.level];
     const ang = Math.atan2(c.dx, c.dz) + gauss() * sa * k;
-    const power = Math.max(0.05, Math.min(this.maxPower, c.power * (1 + gauss() * sp * k)));
+    const power = Math.max(0.05, Math.min(this.maxPower, c.power * (1 + gauss() * sp * this.shaky * k)));
     return { dx: Math.sin(ang), dz: Math.cos(ang), power };
   }
 

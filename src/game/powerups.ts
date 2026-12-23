@@ -41,7 +41,7 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
     needsTarget: false,
     weight: 18,
   },
-  freeze: { id: "freeze", name: "Freeze", icon: "🧊", blurb: "Freeze an opponent's ball in ice: next putt max 35% power", attack: true, needsTarget: true, weight: 8 },
+  freeze: { id: "freeze", name: "Freeze", icon: "🧊", blurb: "Freeze an opponent's ball in ice: their next power meter races up and down", attack: true, needsTarget: true, weight: 8 },
   fog: { id: "fog", name: "Fog", icon: "🌫️", blurb: "Opponent is lost in thick fog (no aim line) next turn", attack: true, needsTarget: true, weight: 8 },
   swap: { id: "swap", name: "Swap", icon: "🔄", blurb: "Swap places with a ball close by", attack: true, needsTarget: true, weight: 6 },
   shield: { id: "shield", name: "Shield", icon: "🛡️", blurb: "Block attacks until your next turn", attack: false, needsTarget: false, weight: 4 },
@@ -80,13 +80,22 @@ export function crateKind(kind: PowerUpId, solo: boolean, keep = false): PowerUp
   return (solo && !keep && SOLO_SWAP[kind]) || kind;
 }
 
-/** A fixed power-up for crate `i` of a hole: the same every time you play it. */
+/**
+ * Where each course starts dealing from, so the same hole number differs from
+ * course to course. (Picked so that no hole has two crates alike.)
+ */
+const DEAL_FROM: Record<HoleDef["course"], number> = { "wild-west": 0.33, pub: 0.81, haunted: 0.57, island: 0.96 };
+
+/**
+ * A fixed power-up for crate `i` of a hole: the same every time you play it.
+ * The picks step evenly through the weights (an R2 sequence) rather than being
+ * drawn at random, so every course gets close to its fair share of each kind
+ * and a hole's crates hold different things. `npm run audit:powerups` counts them.
+ */
 function fixedKind(hole: HoleDef, i: number): PowerUpId {
   const pool = Object.values(POWER_UPS);
   const total = pool.reduce((a, p) => a + p.weight, 0);
-  let seed = (hole.number * 92821 + i * 7177 + 11) % 2147483647;
-  for (let k = 0; k < 3; k++) seed = (seed * 16807) % 2147483647;
-  let r = (seed / 2147483647) * total;
+  let r = ((DEAL_FROM[hole.course] + hole.number * 0.7548776662 + i * 0.5698402910) % 1) * total;
   for (const p of pool) {
     r -= p.weight;
     if (r <= 0) return p.id;
