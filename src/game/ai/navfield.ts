@@ -81,7 +81,8 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
             if ((p.style === "plank" || p.style === "brass" || p.style === "stick") && !onFloor(x, z)) plankCell = true;
           }
         } else if (p.kind === "path") {
-          if (surfaceOf(p, x, z) !== null) {
+          // (Not one that's only there now and then.)
+          if (!p.invisible && surfaceOf(p, x, z) !== null) {
             ok = true;
             if (!p.lip && !onFloor(x, z)) plankCell = true;
           }

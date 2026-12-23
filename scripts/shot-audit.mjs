@@ -52,7 +52,8 @@ async function audit(id) {
         if (!b) return { name: hole.name, par: hole.par, putts, holed: false };
         putts.push(b.outcome);
         if (b.outcome === "holed") return { name: hole.name, par: hole.par, putts, holed: true };
-        if (b.outcome === "rest") at = b.end;
+        // (Still rolling when the practice putt ran out of time: carry on from where it had got to.)
+        if (b.outcome === "rest" || b.outcome === "timeout") at = b.end;
         await new Promise((r) => setTimeout(r, 30));
       }
       return { name: hole.name, par: hole.par, putts, holed: false };

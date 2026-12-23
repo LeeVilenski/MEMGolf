@@ -147,7 +147,7 @@ export interface PathPiece {
   widths?: number[];
   /** Tilt across the ribbon in radians (positive = right-hand edge higher). */
   bank?: number;
-  /** Not drawn at all (something else is there to see). */
+  /** Not drawn (something else is there to see), and only there to roll on some of the time. */
   invisible?: boolean;
   /** "rock": a natural sandstone fin rising out of the ravine floor, instead of a timber walk on legs. */
   /** "brass": a polished brass fender rail (the Pub). */

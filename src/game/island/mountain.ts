@@ -92,6 +92,8 @@ export function stepMountain(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround:
         }
         continue;
       }
+      // (Computer players won't trust themselves to the stones, unless they stumble on it.)
+      if (ctx.blind) return "melted";
       const since = time - me.lit;
       const i = Math.max(0, Math.min(p.count - 1, Math.floor(at)));
       if (since > i * TUMBLE.each + TUMBLE.down + TUMBLE.last) return "melted";
@@ -109,7 +111,8 @@ export function stepMountain(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround:
       if (d < p.radius - 0.5) {
         // How far round it's been, whichever way it's going.
         me.turned = (me.turned ?? 0) + (((dx * v.z - dz * v.x) / (d * d || 1)) * dt) / (Math.PI * 2);
-        if (erupting(time)) return Math.abs(me.turned) >= ORBIT ? "erupted" : "spewed";
+        // (Computer players don't get to work out in advance when it'll go.)
+        if (erupting(time)) return Math.abs(me.turned) >= ORBIT && !ctx.blind ? "erupted" : "spewed";
         if (d < p.throat) return "engulfed";
       }
       const i = p.vents.findIndex((q) => Math.hypot(pos.x - q[0], pos.z - q[2]) < 0.6 && Math.abs(pos.y - r - q[1]) < 0.4);
