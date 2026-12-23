@@ -4,7 +4,7 @@
 // is decoration only: the holes give it walls where it needs collision.
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Vec2, Vec3 } from "../holes/types";
 import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
@@ -202,11 +202,19 @@ function RoomWall({ len, h, y, t, kind }: { len: number; h: number; y: number; t
   );
 }
 
-/** Heavy oak joists under the ceiling (the bar's floor above). */
+const JOIST_AT = new THREE.Vector3();
+
+/** Heavy oak joists under the ceiling (the bar's floor above). Hidden when the camera rises among them (the overview). */
 function Joists({ w, d, h }: { w: number; d: number; h: number }) {
   const n = Math.max(3, Math.floor(d / 4));
+  const group = useRef<THREE.Group>(null);
+  const camera = useThree((s) => s.camera);
+  useFrame(() => {
+    const g = group.current;
+    if (g) g.visible = camera.position.y < g.getWorldPosition(JOIST_AT).y + h - 1.4;
+  });
   return (
-    <group>
+    <group ref={group}>
       {Array.from({ length: n }, (_, i) => (
         <mesh key={i} position={[0, h - 0.4, -d / 2 + ((i + 0.5) * d) / n]} material={toon("#4a3220")}>
           <boxGeometry args={[w, 0.8, 0.7]} />

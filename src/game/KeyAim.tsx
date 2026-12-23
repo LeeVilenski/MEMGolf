@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
 import { gameRefs } from "./refs";
+import { handsOff } from "./online/role";
 
 /** Turning (radians a second): gentle at first, to line a putt up, then quicker while the key's held. */
 const TURN_SLOW = 0.22;
@@ -86,7 +87,7 @@ export function KeyAim() {
   useFrame((_, dtRaw) => {
     const g = useGame.getState();
     const h = held.current;
-    const can = h.size > 0 && controls && !g.overview && !g.flyover && !g.players[g.current]?.cpu && (g.phase === "ready" || g.phase === "aiming");
+    const can = h.size > 0 && controls && !g.overview && !g.flyover && !handsOff(g) && (g.phase === "ready" || g.phase === "aiming");
     if (!can) {
       if (turning.current) controls?.dispatchEvent({ type: "end" });
       turning.current = false;

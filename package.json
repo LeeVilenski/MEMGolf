@@ -10,6 +10,7 @@
     "audit:shots": "node scripts/shot-audit.mjs",
     "audit:stress": "node scripts/stress-audit.mjs",
     "audit:cpu": "node scripts/cpu-audit.mjs",
+    "audit:online": "node scripts/online-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
     "typecheck": "tsc --noEmit",
     "audit:oob": "npx --yes tsx scripts/oob-audit.ts"
@@ -19,6 +20,7 @@
     "@react-three/fiber": "^9.8.2",
     "@react-three/rapier": "^2.2.0",
     "next": "^16.5.1",
+    "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",

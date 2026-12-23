@@ -191,8 +191,8 @@ export function Cobweb({ piece, index }: { piece: CobwebPiece; index: number }) 
 export function Slick({ piece }: { piece: SlickPiece }) {
   const look = piece.look ?? "water";
   const mat = useMemo(() => {
-    const colour = look === "beer" ? "#c98a1e" : look === "oil" ? "#d8b65a" : "#6aa0c8";
-    return new THREE.MeshStandardMaterial({ color: colour, transparent: true, opacity: look === "oil" ? 0.35 : 0.6, roughness: 0.05, metalness: 0.2, depthWrite: false });
+    const colour = look === "beer" ? "#e09a1c" : look === "oil" ? "#d8b65a" : "#6aa0c8";
+    return new THREE.MeshStandardMaterial({ color: colour, transparent: true, opacity: look === "oil" ? 0.35 : look === "beer" ? 0.72 : 0.6, roughness: 0.05, metalness: 0.2, depthWrite: false });
   }, [look]);
   const [rx, rz] = piece.radii;
   return (

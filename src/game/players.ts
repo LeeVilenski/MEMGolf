@@ -4,7 +4,7 @@ import type { StyleId } from "./avatar/styles";
 
 /** Outfits and ball designs unlocked with stars (challenges.ts). */
 export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion";
-export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold";
+export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold" | "poncho" | "pint";
 
 export interface GolferLook {
   skin: string;
@@ -32,6 +32,8 @@ export interface Player {
   /** An unlocked design for the ball (plain in their colour by default). */
   ball?: BallDesign;
   look: GolferLook;
+  /** Online: has left the game, and is being played on without. */
+  gone?: boolean;
 }
 
 export const PLAYER_COLOURS = ["#e23b3b", "#2f7fd6", "#f2b81f", "#8e44c9"];

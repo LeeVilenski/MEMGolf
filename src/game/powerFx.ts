@@ -1,7 +1,8 @@
 // Physical side of the power-ups (moving balls about). Kept free of React so the
 // store can call it directly.
 import { ballInCart, gameRefs, runtime } from "./refs";
-import { buzz, play } from "./sfx";
+import { buzz } from "./sfx";
+import { play, watching } from "./online/role";
 import { BALL_RADIUS, GRAVITY_SCALE } from "./constants";
 import { clearImpact } from "./ballRules";
 import { BOMB_RANGE, LIGHTNING_RANGE, SWAP_RANGE, type PowerUpId } from "./powerups";
@@ -194,7 +195,8 @@ export const trails: TrailPatch[] = [];
 const lastDrop = new Map<string, { x: number; y: number; z: number }>();
 /** Balls already blasted this turn (once each, or one could bounce along a trail for ever). */
 const scorched = new Set<number>();
-let scorchedTurn = -1;
+/** The turn when trails were last stepped, and whose it was. */
+let turn: { id: number; of: number } | null = null;
 const stuckToast = new Set<number>();
 
 export function clearTrails() {
@@ -202,12 +204,33 @@ export function clearTrails() {
   lastDrop.clear();
   scorched.clear();
   stuckToast.clear();
+  turn = null;
 }
 
-/** This player's turn has come round again: their fire goes out and their glue dries up. */
-export function clearTrailsOf(owner: number) {
+/**
+ * A new turn: whoever's has come round has their fire go out and their glue dry
+ * up, and so does anyone passed over on the way (they've finished the hole).
+ * (Worked out from the turn changing, not by the store as it ends one, so that
+ * it happens on every device in an online game.)
+ */
+function newTurn(order: number[], was: number, now: number) {
   const dies = gameRefs.physTime + TRAIL_FADE;
-  for (const q of trails) if (q.owner === owner) q.dies = Math.min(q.dies, dies);
+  const at = order.indexOf(was);
+  for (let k = 1; k <= order.length; k++) {
+    const p = order[(at + k) % order.length];
+    for (const q of trails) if (q.owner === p) q.dies = Math.min(q.dies, dies);
+    if (p === now) break;
+  }
+  scorched.clear();
+}
+
+type SavedPatch = Omit<TrailPatch, "dies">;
+/** What's on the ground now, to give to another device... */
+export const packTrails = (): SavedPatch[] => trails.filter((q) => q.dies === Infinity).map(({ dies: _, ...q }) => q);
+/** ...and put down there. */
+export function unpackTrails(from: SavedPatch[]) {
+  clearTrails();
+  for (const q of from) trails.push({ ...q, dies: Infinity });
 }
 
 /**
@@ -223,10 +246,8 @@ export function stepTrails(dt: number, onGround: (b: RapierRigidBody, radius: nu
   let kept = 0;
   for (const q of trails) if (q.dies > now) trails[kept++] = q;
   trails.length = kept;
-  if (scorchedTurn !== g.turnId) {
-    scorchedTurn = g.turnId;
-    scorched.clear();
-  }
+  if (turn && turn.id !== g.turnId) newTurn(g.order, turn.of, g.current);
+  turn = { id: g.turnId, of: g.current };
 
   // Lay new patches.
   for (const [p, rt] of gameRefs.balls) {
@@ -275,7 +296,8 @@ export function stepTrails(dt: number, onGround: (b: RapierRigidBody, radius: nu
     }
   }
   if (trails.length > MAX_PATCHES) trails.splice(0, trails.length - MAX_PATCHES);
-  if (!trails.length) return;
+  // (Somebody else's turn online: their device sees to who gets burnt or stuck.)
+  if (!trails.length || watching(g)) return;
 
   // Anyone touching someone else's trail?
   for (const [p, rt] of gameRefs.balls) {

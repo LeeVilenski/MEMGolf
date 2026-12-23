@@ -6,7 +6,7 @@
 // Chunky toon models like the rest of the game. Anything that's in the way
 // of the ball has a collider; the rest is set dressing.
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { BallCollider, CuboidCollider, CylinderCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
@@ -16,6 +16,9 @@ import { LOOSE_GROUPS, OBSTACLE_GROUPS } from "../groups";
 import { PHYSICS_STEP } from "../constants";
 import { CUE_ZONE, CUE_ZONE_AHEAD, cueAt } from "./rules";
 import { gameRefs } from "../refs";
+import { role } from "../online/role";
+import { benchable } from "../benched";
+import { useMirror } from "../online/useMirror";
 import { useKinematicTrack } from "../kinematics";
 import { useGame } from "../store";
 
@@ -92,11 +95,35 @@ export function PoolBall({ piece }: { piece: PoolBallPiece }) {
     // A loose ball knocked off the table is gone (potted, or on the floor): park it out of the way.
     const b = body.current;
     if (piece.loose && b && b.isEnabled() && b.translation().y < y - 1.2) {
-      b.setLinvel({ x: 0, y: 0, z: 0 }, false);
       b.setEnabled(false);
       mesh.current.visible = false;
     }
   });
+  useEffect(() => {
+    if (piece.loose && body.current) benchable(body.current, [x, -70, z]);
+  }, [piece.loose, x, z]);
+  // (Online: a loose one ends up in the same place for everybody.)
+  useMirror<number[] | null>(
+    `poolball ${piece.at}`,
+    () => {
+      const b = body.current;
+      if (!piece.loose || !b) return null;
+      if (!b.isEnabled()) return [];
+      const t = b.translation();
+      return [t.x, t.y, t.z].map((v) => Math.round(v * 1000) / 1000);
+    },
+    (at) => {
+      const b = body.current;
+      if (!at || !b) return;
+      const on = at.length > 0;
+      if (mesh.current) mesh.current.visible = on;
+      if (b.isEnabled() !== on) b.setEnabled(on);
+      if (!on) return;
+      b.setTranslation({ x: at[0], y: at[1], z: at[2] }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    },
+  );
   const shiny = useMemo(
     () => new THREE.MeshToonMaterial({ color: piece.stripe ? "#f6f1e4" : piece.colour, gradientMap: toon("#fff").gradientMap }),
     [piece.colour, piece.stripe],
@@ -285,7 +312,8 @@ export function Cue({ piece }: { piece: CuePiece }) {
   const H = (f: number, l: number, h: number) => v(bx + ux * f + side[0] * l, sy + h, bz + uz * f + side[1] * l);
   const handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, yaw, 0, "YXZ"));
   return (
-    <group>
+    // (He turns see-through while he's between you and where you're aiming.)
+    <group userData={{ fadeAhead: true }}>
       {/* legs, standing on the pub floor */}
       <Limb a={v(fx + side[0] * 0.55, fy, fz + side[1] * 0.55)} b={hip.clone().add(v(side[0] * 0.5, 0, side[1] * 0.5))} r={0.55} r2={0.65} mat={trousers} />
       <Limb a={v(fx - side[0] * 0.55, fy, fz - side[1] * 0.55)} b={hip.clone().add(v(-side[0] * 0.5, 0, -side[1] * 0.5))} r={0.55} r2={0.65} mat={trousers} />
@@ -446,7 +474,7 @@ export function Dog({ piece }: { piece: DogPiece }) {
   };
   useBeforePhysicsStep(() => {
     if (!tail.current) return;
-    time.current += PHYSICS_STEP;
+    time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     e.set(0, angleAt(time.current), 0);
     q.setFromEuler(e);
     tail.current.setNextKinematicRotation(q);
@@ -459,10 +487,22 @@ export function Dog({ piece }: { piece: DogPiece }) {
   const dark = toon("#8a5f35");
   const holed = useGame((g) => g.balls[g.current]?.holed);
   const blink = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const head = useRef<THREE.Group>(null);
+  const up = useRef(0);
+  useFrame(({ clock }, dt) => {
     if (!blink.current) return;
     // Breathing.
     blink.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.4) * 0.03;
+    // One ear on the game: the head comes up as a ball rolls by, and goes back down with a sigh.
+    const b = gameRefs.ball?.isEnabled() ? gameRefs.ball : null;
+    const p = b?.translation();
+    const v = b?.linvel();
+    const near = p && v && Math.hypot(v.x, v.z) > 0.4 && Math.abs(p.y - y) < 1 && Math.hypot(p.x - x, p.z - z) < 4.5 * Math.max(1, s * 1.4);
+    up.current += ((near ? 1 : 0) - up.current) * Math.min(1, dt * (near ? 6 : 1.5));
+    if (head.current) {
+      head.current.position.y = (0.85 + up.current * 0.55) * s;
+      head.current.rotation.x = up.current * 0.25;
+    }
   });
   return (
     <group>
@@ -487,7 +527,7 @@ export function Dog({ piece }: { piece: DogPiece }) {
             </mesh>
           ))}
           {/* head resting on the paws */}
-          <group position={[0, 0.85 * s, -3.0 * s]}>
+          <group ref={head} position={[0, 0.85 * s, -3.0 * s]}>
             <mesh scale={[0.8 * s, 0.7 * s, 0.9 * s]} material={coat} castShadow>
               <sphereGeometry args={[1, 14, 10]} />
             </mesh>

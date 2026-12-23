@@ -4,7 +4,7 @@
 // the best round, not practice.
 import type { HoleDef } from "./holes/types";
 import { ALL_HOLES } from "./holes/courses";
-import { REWARDS, countStars, holeStars, type Reward } from "./challenges";
+import { ACE_REWARDS, REWARDS, countStars, hasAce, holeStars, type Reward } from "./challenges";
 
 export interface HoleRecord {
   best: number;
@@ -20,6 +20,10 @@ export interface RecordNews {
   beat?: number;
   best: number;
   aces: number;
+  /** An ace just now, with a Magnet's help: a one on the card, but not one for the collection. */
+  assisted?: boolean;
+  /** The first proper ace on this hole, and how many of the course's holes that makes. */
+  firstAce?: { have: number; of: number };
   /** The hole's challenges (challenges.ts): done by now, and done for the first time with this score. */
   stars: boolean[];
   fresh: boolean[];
@@ -38,13 +42,13 @@ export function loadRecords(): HoleRecords {
   }
 }
 
-export function recordHole(hole: HoleDef, strokes: number, clean: boolean): RecordNews {
+export function recordHole(hole: HoleDef, strokes: number, clean: boolean, assisted = false): RecordNews {
   const all = loadRecords();
   const id = hole.id;
   const old = all[id];
   const had = holeStars(old, hole);
   const before = countStars(all, ALL_HOLES);
-  const now: HoleRecord = { best: Math.min(old?.best ?? strokes, strokes), aces: (old?.aces ?? 0) + (strokes === 1 ? 1 : 0), clean: !!old?.clean || clean };
+  const now: HoleRecord = { best: Math.min(old?.best ?? strokes, strokes), aces: (old?.aces ?? 0) + (strokes === 1 && !assisted ? 1 : 0), clean: !!old?.clean || clean };
   all[id] = now;
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
@@ -53,15 +57,23 @@ export function recordHole(hole: HoleDef, strokes: number, clean: boolean): Reco
   }
   const stars = holeStars(now, hole);
   const after = countStars(all, ALL_HOLES);
+  const first = now.aces === 1 && !old?.aces;
+  const mates = ALL_HOLES.filter((h) => h.course === hole.course);
+  const have = holesAced(all, mates);
   return {
     best: now.best,
     aces: now.aces,
     beat: old && strokes < old.best ? old.best : undefined,
     stars,
+    assisted: strokes === 1 && assisted,
+    firstAce: first ? { have, of: mates.length } : undefined,
     fresh: stars.map((s, i) => s && !had[i]),
-    unlocked: REWARDS.filter((r) => r.stars > before && r.stars <= after),
+    unlocked: [
+      ...REWARDS.filter((r) => r.stars > before && r.stars <= after),
+      ...(first && have === mates.length ? ACE_REWARDS.filter((r) => r.aces === hole.course) : []),
+    ],
   };
 }
 
 /** How many of these holes have been aced at least once. */
-export const holesAced = (records: HoleRecords, holes: HoleDef[]) => holes.filter((h) => records[h.id]?.aces).length;
+export const holesAced = (records: HoleRecords, holes: HoleDef[]) => holes.filter((h) => hasAce(records[h.id])).length;

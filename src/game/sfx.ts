@@ -37,6 +37,7 @@ export type Sfx =
   | "parp"
   | "organ"
   | "fanfarette"
+  | "gasp"
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
@@ -272,6 +273,11 @@ export function play(s: Sfx, k = 1, note = 220) {
     case "chime":
       // A hole-in-one / good score jingle.
       [784, 988, 1175, 1568].forEach((f, i) => tone("triangle", f, f, t + i * 0.09, 0.25, 0.16));
+      break;
+    case "gasp":
+      // Everyone watching: "ohhh..."
+      [196, 233, 262, 311].forEach((f, i) => tone("triangle", f * 1.18, f * 0.8, t + i * 0.015, 0.75, 0.05 * k, 0.12));
+      noise(t, 0.55, 0.09 * k, "bandpass", 900, 420, 2, 0.12);
       break;
     case "tick":
       // A clock winding itself up to strike.

@@ -258,6 +258,34 @@ body {
   pointer-events: auto;
 }
 
+/* The result goes up on the course's own board: planks, a chalkboard, a coffin lid. */
+.banner[class*="board-"] {
+  padding: 16px 26px 18px;
+  border-radius: 12px;
+  max-width: 94vw;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.banner.board-wild-west {
+  background: repeating-linear-gradient(0deg, rgba(94, 56, 26, 0.93) 0 34px, rgba(82, 48, 22, 0.93) 34px 36px);
+  border: 5px solid #3b200d;
+}
+
+.banner.board-pub {
+  background: rgba(27, 42, 36, 0.94);
+  border: 6px solid #7a4a22;
+}
+
+.banner.board-haunted {
+  background: rgba(30, 16, 44, 0.93);
+  border: 5px solid #4d3a63;
+}
+
+.banner.board-island {
+  background: rgba(12, 62, 70, 0.94);
+  border: 6px solid #c79a5b;
+}
+
 .banner .title {
   font-size: 38px;
   font-weight: 900;
@@ -2143,4 +2171,151 @@ kbd {
   .for-keys {
     display: none !important;
   }
+}
+
+/* ---------- Online ---------- */
+
+.online-code-box {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.online-code {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 8px;
+  color: #ffd27a;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.online-code-in {
+  letter-spacing: 6px;
+  text-transform: uppercase;
+}
+
+.online-name {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mchoice-opt.online-course {
+  flex: 1 1 40%;
+}
+
+.online-wait {
+  padding: 10px 0;
+}
+
+.online-notice {
+  background: rgba(240, 65, 47, 0.25);
+  border: 2px solid rgba(240, 65, 47, 0.7);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mgo:disabled,
+.mmini:disabled {
+  opacity: 0.5;
+}
+
+.online-status {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 560px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(43, 26, 14, 0.92);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.online-status .btn {
+  flex: none;
+}
+
+.chip-away {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #ff9a8a;
+}
+
+.summary-wait {
+  font-size: 15px;
+  font-weight: 700;
+  align-self: center;
+}
+
+/* The score, on a board: painted planks out West, a chalkboard down the Pub, a coffin lid at the mansion. */
+.callout.score {
+  top: 17%;
+  padding: 14px 30px 16px;
+  border-radius: 10px;
+  font-size: clamp(30px, 8vw, 54px);
+  animation-duration: 3s;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+}
+
+.callout.score.ace-board {
+  font-size: clamp(36px, 10vw, 72px);
+}
+
+.callout.score.lettering-wild-west {
+  --ink: #fff0c4;
+  background: repeating-linear-gradient(178deg, rgba(40, 16, 4, 0.55) 0 2px, transparent 2px 31px), linear-gradient(#93592c, #6d3d1b);
+  border: 5px solid #45230f;
+}
+
+.callout.score.lettering-pub {
+  --ink: #f7f4e6;
+  --edge: #1d2a24;
+  background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.09), transparent 60%), #25332c;
+  border: 8px solid #8a5a2c;
+}
+
+.callout.score.lettering-haunted {
+  background: linear-gradient(#33204a, #1b1029);
+  border: 5px solid #0e0718;
+}
+
+.callout.score.lettering-island {
+  background: linear-gradient(#17707a, #0c4650);
+  border: 6px solid #c79a5b;
+}
+
+/* (Its letters are twice as wide.) */
+.callout.score.lettering-island.ace-board {
+  font-size: clamp(24px, 7vw, 56px);
+}
+
+.callout.score .words {
+  white-space: nowrap;
+}
+
+.callout.score .tally {
+  margin-top: 6px;
+  font: 800 16px/1.2 var(--font-menu), system-ui, sans-serif;
+  color: #fff4dc;
+}
+
+/* Aced: a gold ring round the hole's number. */
+.mhole-n.aced {
+  box-shadow: 0 0 0 3px #ffc62b, 0 0 10px rgba(255, 198, 43, 0.8);
 }

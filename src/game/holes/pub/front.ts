@@ -1,7 +1,7 @@
 // Pub holes 1 to 3: the front door and the snug, at a quiet lunchtime.
 // Short holes that teach the course's rules: watch the thing that moves, mind
 // your pace, and the furniture is the course.
-import type { CatFlapPiece, FloorPiece, HoleDef, Piece, PopperPiece, PostPiece, Vec2, Vec3 } from "../types";
+import type { StripPiece, CatFlapPiece, FloorPiece, HoleDef, Piece, PopperPiece, PostPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, floor, path, polyFloor, ramp, rampWalls, wall, walls } from "../build";
 
 const course = "pub" as const;
@@ -36,9 +36,11 @@ export function armchairLegs(cx: number, cz: number, rotation: number, scale: nu
 // ---------------------------------------------------------------- 1
 /** Where the pub's front wall (with the street door) stands behind hole 1's tee. */
 export const FRONT_WALL_Z = 8.8;
+/** The free end of hole 1's open inner door (it hangs from (2.1, 0)). */
+export const DOOR_END: Vec2 = [1.68, -3.27];
 /** Armchairs and stands on hole 1 to 3, for the dressing (kept with the holes so they never drift apart). */
 export const FRONT_PROPS = {
-  hole1: { umbrella: [-3.6, 0, 3.0] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
+  hole1: { umbrella: [-3.75, 0, 1.35] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
   hole2: {
     chairs: [
       { at: [-3.75, 0, 1.4] as Vec3, rotation: 0, scale: 0.9 },
@@ -68,7 +70,7 @@ function wipeYourFeet(): HoleDef {
     // the room is pinned to it, with the street door open behind you.
     room: { cx: 0, cz: FRONT_WALL_Z - 74, doorway: { x: 0, w: 18.8, h: 14 } },
     shortcutHint: "The cat flap is dead in line with the cup: wait for the draught to blow it open, then putt firmly",
-    parSign: { at: [-4, 0, 7.2], rotation: 0.35 },
+    parSign: { at: [-5.6, 0, 4.6], rotation: 0.35 },
     // The front step drops away to the lane: off the back of it is out of bounds.
     pits: [
       [
@@ -105,7 +107,8 @@ function wipeYourFeet(): HoleDef {
       ...wall([-0.75, 0], [2.1, 0]),
       flap,
       // The open door leaf, swung back against the coat hooks.
-      ...wall([2.1, 0], [2.1, -3.3], { thickness: 0.2 }),
+      // It's drifted part-shut, which spoils the double bounce through the doorway to the cup.
+      ...wall([2.1, 0], DOOR_END, { thickness: 0.2 }),
       hiddenPost(umbrella[0], umbrella[2], 0.95, 3.5),
       hiddenPost(coatStand[0], coatStand[2], 0.32, 4),
     ],
@@ -113,7 +116,7 @@ function wipeYourFeet(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 2
-const BANK = 0.19;
+const BANK = 0.16;
 function theInglenook(): HoleDef {
   const tee: Vec3 = [-3.75, 0, 7.3];
   const cup: Vec3 = [4.45, 0, -6.85];
@@ -213,15 +216,18 @@ function theSettle(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [2.7, SEAT, -5.6];
   // The footstool at the left end: a ramp up onto the seat.
-  const stool = ramp([-3.45, 0, 1.5], [-3.45, SEAT, -1.65], 1.7);
+  const stool: StripPiece = { ...ramp([-3.45, 0, 1.5], [-3.45, SEAT, -1.65], 1.7), cover: "cushion" };
   // The black cat sat by the right-hand skirting: roll it into her paws
   // firmly and she bats it up and back onto the seat.
   const brass: PopperPiece = {
     kind: "popper",
     at: [5.0, 0, 2.4],
-    radius: 0.34,
+    radius: 0.5,
     facing: [-0.74, 0.67],
-    out: [-0.2, -0.98],
+    // At the cup, more or less: she's got a good eye.
+    out: [-0.25, -0.97],
+    spin: 0.3,
+    steady: [11, 0.6],
     gain: 0.88,
     loft: 0.72,
     minSpeed: 2.2,
@@ -233,7 +239,7 @@ function theSettle(): HoleDef {
     course,
     number: 3,
     name: "The Settle",
-    par: 2,
+    par: 3,
     tee,
     cup,
     teeAim: [-2, 0, -3],

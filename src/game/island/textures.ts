@@ -127,3 +127,96 @@ export function driftwoodTexture() {
     }
   });
 }
+
+/** The jungle path: trodden grass in a chequer. */
+export function trailTexture() {
+  return canvasTexture("isle:trail", 256, 256, (ctx) => {
+    const r = rng(61);
+    for (const [x, y, c] of [[0, 0, "#8cc65a"], [128, 128, "#8cc65a"], [128, 0, "#79b54e"], [0, 128, "#79b54e"]] as const) {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, 128, 128);
+    }
+    for (let i = 0; i < 1500; i++) {
+      ctx.fillStyle = r() < 0.5 ? "rgba(62,120,48,0.28)" : "rgba(208,238,140,0.3)";
+      ctx.fillRect(r() * 256, r() * 256, 1.5, 3 + r() * 4);
+    }
+  });
+}
+
+/** The river bank: brown earth, in the same chequer. */
+export function mudTexture() {
+  return canvasTexture("isle:mud", 256, 256, (ctx) => {
+    const r = rng(67);
+    for (const [x, y, c] of [[0, 0, "#c99a68"], [128, 128, "#c99a68"], [128, 0, "#b98957"], [0, 128, "#b98957"]] as const) {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, 128, 128);
+    }
+    specks(ctx, r, 420, ["rgba(120,78,44,0.35)", "rgba(240,208,160,0.4)"], 0.8, 2.2);
+  });
+}
+
+/** Smooth stones on the bed of the river. */
+export function riverbedTexture() {
+  return canvasTexture("isle:bed", 256, 256, (ctx) => {
+    const r = rng(71);
+    ctx.fillStyle = "#8f7f63";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 120; i++) {
+      const x = r() * 256;
+      const y = r() * 256;
+      const w = 8 + r() * 15;
+      ctx.fillStyle = ["#a99a7c", "#b7aa8d", "#7f745f", "#998a72"][i % 4];
+      for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y + oy, w, w * 0.65, i, 0, 7);
+        ctx.fill();
+      }
+    }
+  });
+}
+
+/** Scrubbed planking, for the jetty and the ship. */
+export function deckTexture() {
+  return canvasTexture("isle:deck", 256, 256, (ctx) => {
+    const r = rng(73);
+    const tones = ["#dcb27a", "#d2a56b", "#e2bb86", "#cc9f66"];
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = tones[(i * 3) % 4];
+      ctx.fillRect(0, i * 32, 256, 32);
+      ctx.strokeStyle = "rgba(140,92,52,0.35)";
+      ctx.lineWidth = 1.5;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        const y = i * 32 + 6 + r() * 20;
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(80, y + 3, 160, y - 3, 256, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#7d5230";
+      ctx.fillRect(0, i * 32 + 29, 256, 3);
+      const x = (i * 97) % 256;
+      ctx.fillRect(x, i * 32, 3, 30);
+      ctx.fillRect(x - 7, i * 32 + 8, 3, 3);
+      ctx.fillRect(x + 8, i * 32 + 8, 3, 3);
+    }
+  });
+}
+
+/** The python's back: diamonds, and a pale belly. */
+export function pythonTexture() {
+  return canvasTexture("isle:python", 128, 256, (ctx) => {
+    ctx.fillStyle = "#6fb04a";
+    ctx.fillRect(0, 0, 128, 256);
+    for (const y of [-64, 64, 192, 320]) {
+      for (const [k, c] of [[1, "#3f7a34"], [0.7, "#ffd34d"], [0.4, "#c9622e"]] as const) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(64 - 56 * k, y);
+        ctx.lineTo(64, y - 46 * k);
+        ctx.lineTo(64 + 56 * k, y);
+        ctx.lineTo(64, y + 46 * k);
+        ctx.fill();
+      }
+    }
+  });
+}

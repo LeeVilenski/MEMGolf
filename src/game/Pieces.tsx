@@ -3,7 +3,7 @@
 // Course pieces added for the Wild West rework: grounded floors (any outline),
 // curved/banked paths, sand bunkers, jump pads, dust devils, swinging doors,
 // western buildings, and extra decor.
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -29,7 +29,7 @@ import type {
   Vec2,
 } from "./holes/types";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
-import { beachTexture, duneTexture, wetSandTexture } from "./island/textures";
+import { beachTexture, deckTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -56,8 +56,9 @@ import { mapleTexture } from "./pub/corner/textures";
 import { cellarWallTexture, cupboardTexture, steelTexture } from "./pub/cellarTextures";
 import { CUP_DEPTH, CUP_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
-import { camberDrop, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
+import { camberDrop, inLipGap, devilAt, pathSamples, pointInPoly, sandDepth, stripRise, surfaceOf } from "./ballRules";
 import { gameRefs } from "./refs";
+import { role } from "./online/role";
 import { washerTexture } from "./pub/gardenPieces";
 import { lawnTexture } from "./pub/gardenTextures";
 import { useKinematicTrack } from "./kinematics";
@@ -421,6 +422,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "drive") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(driveTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "beach") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(beachTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "wetsand") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(wetSandTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "trail") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(trailTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "mud") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mudTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "riverbed") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(riverbedTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "deck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(deckTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
@@ -571,6 +576,8 @@ export function Path({ piece }: { piece: PathPiece }) {
         const base = lv.length / 3;
         for (let i = 0; i < n; i++) lv.push(edge[i].x, edge[i].y - 0.02, edge[i].z, edge[i].x, edge[i].y + lip, edge[i].z);
         for (let i = 0; i + 1 < n; i++) {
+          // (R is the right-hand edge.)
+          if (inLipGap(piece, (i + 0.5) / (n - 1), edge === R)) continue;
           const a = base + i * 2;
           li.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
         }
@@ -733,6 +740,40 @@ export function Path({ piece }: { piece: PathPiece }) {
 }
 
 /** Sand bunker: a raked sand ellipse with a darker lip. */
+let spillMat: THREE.MeshBasicMaterial | null = null;
+const spillMaterial = () =>
+  (spillMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+
+/** A ragged ring of sand round a bunker, from solid at its rim to nothing on the felt. */
+function sandSpill(b: SandPiece) {
+  const n = 72;
+  const v: number[] = [];
+  const c: number[] = [];
+  const idx: number[] = [];
+  const col = new THREE.Color("#dcbb7c");
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const [cs, sn] = [Math.cos(a), Math.sin(a)];
+    const ragged = 0.1 + 0.05 * Math.sin(a * 7 + b.at[0]) + 0.04 * Math.sin(a * 13 + b.at[2] * 2);
+    [-0.05, ragged * 0.45, ragged].forEach((out, k) => {
+      v.push(cs * (b.radii[0] + out), 0, sn * (b.radii[1] + out));
+      c.push(col.r, col.g, col.b, [0.95, 0.6, 0][k]);
+    });
+    for (let k = 0; k < 2; k++) {
+      const [p, q] = [i * 3 + k, ((i + 1) % n) * 3 + k];
+      idx.push(p, q, p + 1, q, q + 1, p + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4));
+  g.setIndex(idx);
+  // Whichever way round that wound it, face it up.
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) g.setIndex(idx.flatMap((_, i) => (i % 3 ? [] : [idx[i], idx[i + 2], idx[i + 1]])));
+  return g;
+}
+
 export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   const mat = useMemo(
     () =>
@@ -743,13 +784,19 @@ export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
       }),
     [piece.radii],
   );
-  const rim = useMemo(() => new THREE.MeshBasicMaterial({ color: "#b98b4e", polygonOffset: true, polygonOffsetFactor: -1 }), []);
-  if (dug) return null;
+  const spill = useMemo(() => (piece.look === "glasswasher" ? null : sandSpill(piece)), [piece]);
+  useEffect(() => () => void spill?.dispose(), [spill]);
+  // Sand kicked out over the edge, thinning into the felt, so it isn't a sticker with a hard outline.
+  const edge = spill && <mesh geometry={spill} material={spillMaterial()} renderOrder={1} />;
+  if (dug)
+    return (
+      <group position={[piece.at[0], piece.at[1] + 0.005, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+        {edge}
+      </group>
+    );
   return (
     <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[piece.radii[0] + 0.06, piece.radii[1] + 0.06, 1]} material={rim}>
-        <circleGeometry args={[1, 40]} />
-      </mesh>
+      {edge}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[piece.radii[0], piece.radii[1], 1]} material={mat} receiveShadow>
         <circleGeometry args={[1, 40]} />
       </mesh>
@@ -938,7 +985,7 @@ export function Door({ piece }: { piece: DoorPiece }) {
   const leaf = useRef<RapierCollider>(null);
   useBeforePhysicsStep(() => {
     if (!body.current) return;
-    time.current += PHYSICS_STEP;
+    time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     if (iron && leaf.current && leaf.current.isEnabled() !== solidAt(time.current)) leaf.current.setEnabled(solidAt(time.current));
     e.set(0, yaw0 + angleAt(time.current), 0);
     q.setFromEuler(e);
@@ -1089,6 +1136,19 @@ function SmashedPanel({ x0, x1, h, z, win, wall }: { x0: number; x1: number; h: 
   );
 }
 
+/** The front of a building you play through: out of the way once the ball's in there and you're looking in from outside (or from above). */
+function Facade({ d, h, x, z, children }: { d: number; h: number; x: number; z: number; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    if (!g.current) return;
+    const b = gameRefs.ball?.isValid() ? gameRefs.ball.translation() : null;
+    const front = z + d / 2;
+    const inside = !!b && Math.abs(b.x - x) < 20 && b.z < front && b.z > z - d / 2;
+    g.current.visible = !(inside && camera.position.z > front - 0.4) && camera.position.y < h + 2.5;
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 export function Building({ piece }: { piece: BuildingPiece }) {
   const [w, h, d] = piece.size;
   const colour = piece.colour ?? BUILDING_COLOURS[Math.abs(Math.round(piece.at[0] * 7 + piece.at[2] * 3)) % BUILDING_COLOURS.length];
@@ -1116,6 +1176,7 @@ export function Building({ piece }: { piece: BuildingPiece }) {
     const side = (w - doorW) / 2;
     return (
       <group position={[piece.at[0], base, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
+        <Facade d={d} h={facadeH} x={piece.at[0]} z={piece.at[2]}>
         {/* facade with doorway, at the +z end */}
         {[-1, 1].map((s) => {
           const cx = s * (doorW / 2 + side / 2);
@@ -1140,6 +1201,7 @@ export function Building({ piece }: { piece: BuildingPiece }) {
             <boxGeometry args={[Math.min(w * 0.8, 3.2), 0.6, 0.06]} />
           </mesh>
         )}
+        </Facade>
         {/* back wall with doorway */}
         {[-1, 1].map((s) => (
           <mesh key={`b${s}`} position={[s * (doorW / 2 + side / 2), h / 2, -d / 2]} material={wall} castShadow>

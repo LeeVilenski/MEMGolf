@@ -1,16 +1,17 @@
 // Background sound: what each place sounds like when nobody's putting. The
-// desert's wind, with birds in the morning and crickets at dusk; the murmur of
-// the pub, with a fire crackling; dripping cellars and the mine. Like the sound
+// desert's wind, with birds in the morning and crickets at dusk; the pub's fire,
+// with pints being pulled and a quiet murmur (pub/sounds.ts); dripping cellars and the mine. Like the sound
 // effects (sfx.ts) it's all synthesised, so there's nothing to download.
 //
 // A scene is a few "beds" that run all the time (wind, chatter, a hum) and some
 // "events" that turn up now and then (a chirp, a chink of glasses, a drip).
 import type { HoleDef } from "./holes/types";
 import { bumps, music, type Kit } from "./haunted/score";
+import { crackle, murmur, pubSound, roomEcho } from "./pub/sounds";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
@@ -22,8 +23,9 @@ export function sceneFor(hole: HoleDef): Scene {
     case "front":
       return "fireside";
     case "games":
-    case "corner":
       return "games";
+    case "corner":
+      return "corner";
     case "cellar":
       return hole.number === 15 ? "kitchen" : "cellar";
     case "garden":
@@ -61,13 +63,13 @@ function buffer(ctx: BaseAudioContext, name: string, seconds: number, rate: numb
 }
 
 /** A sound that's played once through, not looped (so there's nothing to join up). */
-function recording(ctx: BaseAudioContext, name: string, seconds: number, fill: (d: Float32Array, rate: number) => void) {
+function recording(ctx: BaseAudioContext, name: string, seconds: number, fill: (d: Float32Array, rate: number) => void, rate = 22050) {
   let all = buffers.get(ctx);
   if (!all) buffers.set(ctx, (all = new Map()));
   let b = all.get(name);
   if (!b) {
-    b = ctx.createBuffer(1, Math.floor(seconds * 22050), 22050);
-    fill(b.getChannelData(0), 22050);
+    b = ctx.createBuffer(1, Math.floor(seconds * rate), rate);
+    fill(b.getChannelData(0), rate);
     all.set(name, b);
   }
   return b;
@@ -88,59 +90,9 @@ const white = (ctx: BaseAudioContext) =>
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   });
 
-/**
- * A roomful of people talking, too far off to make out: several voices, each
- * a buzz through two "vowel" filters that change with every syllable, with
- * gaps where they stop to listen (or drink).
- */
-const chatter = (ctx: BaseAudioContext) =>
-  buffer(ctx, "chatter", 11, 11025, (d, rate) => {
-    for (let voice = 0; voice < 7; voice++) {
-      const pitch = voice % 3 === 2 ? rnd(170, 215) : rnd(88, 135);
-      let phase = 0;
-      let left = 0; // samples to go in this syllable
-      let len = 1;
-      let loud = 0;
-      let tune = 1;
-      let talking = Math.random() < 0.6;
-      let words = Math.floor(rnd(4, 16));
-      const f = [
-        { c: 0, a: 0, y1: 0, y2: 0 },
-        { c: 0, a: 0, y1: 0, y2: 0 },
-      ];
-      const level = rnd(0.5, 1);
-      for (let i = 0; i < d.length; i++) {
-        if (left <= 0) {
-          if (--words <= 0) {
-            talking = !talking;
-            words = Math.floor(talking ? rnd(6, 20) : rnd(2, 8));
-          }
-          len = left = Math.floor(rate * rnd(0.11, 0.26));
-          loud = talking && Math.random() < 0.88 ? rnd(0.5, 1) : 0;
-          tune = rnd(0.88, 1.18);
-          const vowel = [rnd(300, 750), rnd(900, 2100)];
-          f.forEach((r, k) => {
-            const q = 0.965 - k * 0.03;
-            r.a = -q * q;
-            r.c = 2 * q * Math.cos((2 * Math.PI * vowel[k]) / rate);
-          });
-        }
-        left--;
-        phase += (pitch * tune) / rate;
-        if (phase > 1) phase -= 1;
-        const shape = Math.sin(Math.PI * (1 - left / len));
-        const x = (phase * 2 - 1) * loud * shape * level;
-        let out = 0;
-        f.forEach((r, k) => {
-          const y = x * 0.06 + r.c * r.y1 + r.a * r.y2;
-          r.y2 = r.y1;
-          r.y1 = y;
-          out += y * (k ? 1.5 : 1);
-        });
-        d[i] += out * 0.35;
-      }
-    }
-  });
+/** A quiet bit of conversation across the room (pub/sounds.ts). */
+const chatter = (ctx: BaseAudioContext) => buffer(ctx, "chatter", 29, 11025, murmur);
+const logs = (ctx: BaseAudioContext) => buffer(ctx, "logs", 19, 22050, crackle);
 
 // ---------------------------------------------------------------- a scene, playing
 
@@ -161,12 +113,13 @@ const TRIM: Record<Scene, number> = {
   sunset: 0.75,
   mine: 1.9,
   fireside: 0.95,
-  bar: 0.7,
-  games: 0.75,
+  bar: 1.15,
+  games: 1.4,
+  corner: 1.35,
   cellar: 1.8,
   kitchen: 1.6,
   garden: 0.9,
-  lastOrders: 1.4,
+  lastOrders: 1.1,
   gates: 1.01,
   graveyard: 1.08,
   porch: 1.08,
@@ -196,11 +149,14 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
   trim.gain.value = TRIM[scene];
   const out = ctx.createGain();
   floor.connect(trim).connect(out).connect(dest);
+  // The passing sounds go in here, so a room can echo them.
+  const passing = ctx.createGain();
+  passing.connect(floor);
   const running: AudioScheduledSourceNode[] = [];
   const events: Event[] = [];
 
   /** Something that plays all the time, through a filter, swelling and dying away if `sway` is given. */
-  const bed = (buf: AudioBuffer, vol: number, type: BiquadFilterType, freq: number, opts: { q?: number; sway?: number; period?: number; sweep?: number; rate?: number } = {}) => {
+  const bed = (buf: AudioBuffer, vol: number, type: BiquadFilterType, freq: number, opts: { q?: number; sway?: number; period?: number; sweep?: number; rate?: number; into?: AudioNode } = {}) => {
     const s = ctx.createBufferSource();
     s.buffer = buf;
     s.loop = true;
@@ -211,7 +167,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
     bq.Q.value = opts.q ?? 0.7;
     const g = ctx.createGain();
     g.gain.value = vol;
-    s.connect(bq).connect(g).connect(floor);
+    s.connect(bq).connect(g).connect(opts.into ?? floor);
     s.start(ctx.currentTime, Math.random() * buf.duration);
     running.push(s);
     // Two slow waves out of step, so it never settles into a pattern.
@@ -280,12 +236,12 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
   const spots = new Map<number, AudioNode>();
   function place(pan: number): AudioNode {
     const k = Math.round(pan * 4) / 4;
-    if (!k || !ctx.createStereoPanner) return floor;
+    if (!k || !ctx.createStereoPanner) return passing;
     let p = spots.get(k);
     if (!p) {
       const s = ctx.createStereoPanner();
       s.pan.value = k;
-      s.connect(floor);
+      s.connect(passing);
       spots.set(k, (p = s));
     }
     return p;
@@ -330,24 +286,24 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       note(t, "sine", 2520, 1500, 1.1, 0.014, 0, 0.08);
     });
   const cicada = () => bed(white(ctx), 0.012, "bandpass", 5200, { q: 9, sway: 1, period: 5 });
-  const talk = (vol: number) => {
-    bed(chatter(ctx), vol, "lowpass", 2300, { sway: 0.25, period: 13 });
-    bed(chatter(ctx), vol * 0.7, "lowpass", 900, { sway: 0.3, period: 17, rate: 0.93 });
-    bed(brown(ctx), vol * 0.35, "lowpass", 260);
+  /** Indoors at the pub: everything that goes on sounds as if it's across the room. */
+  const room = (vol: number) => {
+    const echo = ctx.createConvolver();
+    echo.buffer = recording(ctx, "room", 0.6, roomEcho, ctx.sampleRate);
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    passing.connect(echo).connect(g).connect(floor);
   };
-  const glasses = (every: [number, number]) =>
-    often(every, (t) => {
-      const pan = side();
-      const f = rnd(2100, 2900);
-      [0, rnd(0.05, 0.13)].slice(0, Math.random() < 0.5 ? 1 : 2).forEach((d) => {
-        note(t + d, "sine", f, f * 0.995, 0.4, 0.014, pan, 0.002);
-        note(t + d, "sine", f * 1.67, f * 1.66, 0.22, 0.008, pan, 0.002);
-      });
-    });
+  /** Company: a murmur that comes and goes, never in front. */
+  const talk = (vol: number, cut = 800) => bed(chatter(ctx), vol, "lowpass", cut, { sway: 0.5, period: 23, into: passing });
   const fire = (vol: number) => {
     bed(brown(ctx), vol * 0.7, "lowpass", 320, { sway: 0.5, period: 4 });
-    often([0.05, 0.42], (t) => puff(t, "bandpass", rnd(1100, 4200), rnd(0.008, 0.03), vol * rnd(0.1, 0.55), 0.5, 0.001, 1.5));
-    often([5, 14], (t) => puff(t, "bandpass", 700, 0.09, vol * 1.1, 0.5, 0.001, 1.2));
+    bed(logs(ctx), vol, "lowpass", 5000, { into: place(0.5) });
+    // A log settling.
+    often([14, 34], (t) => {
+      puff(t, "lowpass", 420, 0.12, vol * 0.5, 0.5, 0.004);
+      puff(t + 0.05, "bandpass", 1600, 0.5, vol * 0.05, 0.5, 0.05);
+    });
   };
   /** The piano nobody's playing: a slow waltz in A minor, a bar at a time, a little out of tune. */
   const waltz = (vol: number) => {
@@ -395,12 +351,6 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       const f = rnd(850, 1500);
       // The drop, and its echo off the walls.
       [1, 0.4, 0.16].forEach((k, i) => note(t + i * 0.21, "sine", f, f * 1.5, 0.09, 0.035 * k, i % 2 ? -pan : pan, 0.003));
-    });
-  const balls = () =>
-    often([7, 18], (t) => {
-      const pan = side();
-      note(t, "triangle", 1900, 1600, 0.04, 0.03, pan, 0.001);
-      if (Math.random() < 0.6) note(t + rnd(0.2, 0.5), "triangle", 1750, 1500, 0.04, 0.016, pan, 0.001);
     });
   const creak = (every: [number, number]) =>
     often(every, (t) => {
@@ -572,24 +522,44 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       drips([2, 6]);
       creak([12, 28]);
       break;
+    // The pub. The fire's the main thing, near or far; the rest happens one at a time.
     case "fireside":
-      talk(0.16);
-      fire(0.24);
-      glasses([7, 18]);
+      room(0.5);
+      fire(0.3);
+      talk(0.1);
+      pubSound(kit, "putDown", [14, 32], 0.12);
+      pubSound(kit, "pint", [35, 70], 0.09, -0.75);
       break;
     case "bar":
-      talk(0.4);
-      glasses([1.8, 6]);
+      room(0.5);
+      fire(0.16);
+      talk(0.16);
+      pubSound(kit, "pint", [16, 34], 0.22, -0.25);
+      pubSound(kit, "cheers", [15, 35], 0.07);
+      pubSound(kit, "putDown", [9, 22], 0.16);
+      pubSound(kit, "shot", [30, 65], 0.08, 0.75);
       break;
     case "games":
-      talk(0.27);
-      glasses([6, 15]);
-      balls();
+      room(0.5);
+      fire(0.14);
+      talk(0.09);
+      pubSound(kit, "shot", [9, 21], 0.24);
+      pubSound(kit, "putDown", [20, 45], 0.1);
+      pubSound(kit, "pint", [40, 80], 0.08, -0.75);
+      break;
+    case "corner":
+      room(0.5);
+      fire(0.14);
+      talk(0.12);
+      pubSound(kit, "darts", [14, 30], 0.2, 0.25);
+      pubSound(kit, "shot", [22, 48], 0.1, -0.75);
+      pubSound(kit, "pint", [32, 65], 0.1, 0.75);
+      pubSound(kit, "cheers", [25, 55], 0.05);
       break;
     case "cellar":
       hum(58, 0.035);
       hum(116.4, 0.012);
-      bed(chatter(ctx), 0.1, "lowpass", 240);
+      talk(0.1, 300); // through the floorboards
       drips([2, 7]);
       creak([10, 24]);
       break;
@@ -602,18 +572,23 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
         const f = rnd(1300, 1900);
         note(t, "triangle", f, f * 0.99, 0.3, 0.014, side(), 0.001);
       });
-      bed(chatter(ctx), 0.08, "lowpass", 600);
+      talk(0.05, 500);
       break;
     case "garden":
       wind(0.18, 500);
       crickets(0.008);
       birds([9, 20], 0.01);
-      bed(chatter(ctx), 0.14, "lowpass", 800, { sway: 0.4, period: 12 });
-      glasses([10, 24]);
+      talk(0.08);
+      pubSound(kit, "cheers", [18, 40], 0.05);
+      pubSound(kit, "putDown", [18, 40], 0.1);
       break;
     case "lastOrders":
-      talk(0.09);
-      fire(0.16);
+      // Rain on the windows.
+      bed(white(ctx), 0.009, "bandpass", 3200, { q: 0.4, sway: 0.3, period: 9 });
+      room(0.5);
+      fire(0.24);
+      talk(0.04);
+      pubSound(kit, "putDown", [25, 55], 0.1);
       creak([14, 30]);
       // The clock behind the bar.
       {

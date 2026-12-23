@@ -58,13 +58,13 @@ function doubleTop(): HoleDef {
   const R = 7.4;
   const wireH = 0.12;
   const wires: DartWire[] = [
-    { radius: BOARD.double[0] * R, gaps: [[74 * deg, 0.13], [90 * deg, 0.09], [106 * deg, 0.13]] },
+    { radius: BOARD.double[0] * R, gaps: [[74 * deg, 0.13], [90 * deg, 0.115], [106 * deg, 0.13]] },
     { radius: BOARD.treble[0] * R, gaps: [[45 * deg, 0.22], [135 * deg, 0.22]] },
     { radius: BOARD.outerBull * R, gaps: [[200 * deg, 0.6], [340 * deg, 0.6]] },
   ];
   // The shortcut: a dart stuck in at a shallow angle near the front makes a
   // ramp. Firm and dead straight flies you over the treble wire into the bull.
-  const dart: StripPiece = { ...kicker([0, B, 2.9], [0, B + 0.55, 0.6], 0.34), hidden: true };
+  const dart: StripPiece = { ...kicker([0, B, 2.9], [0, B + 0.55, 0.6], 0.44), hidden: true };
   const pitch = Math.atan2(0.55, 2.3);
   const board = polyFloor(arcPoints(cx, cz, R, 0, Math.PI * 2, 72), B);
   board.color = "#1c1a17";
@@ -87,7 +87,7 @@ function doubleTop(): HoleDef {
     pieces: [
       runway,
       board,
-      { kind: "dartboard", at: [cx, B, cz], radius: R, wires, wireHeight: wireH },
+      { kind: "dartboard", at: [cx, B, cz], radius: R, wires, wireHeight: wireH, soft: 1.15 },
       ...wires.flatMap((w) => wireWalls(cx, cz, B, w, wireH)),
       dart,
       // Under the dart's raised end: no sneaking out through the wire beneath it.
@@ -146,7 +146,7 @@ function oneArmedBandit(): HoleDef {
   ];
   const skirting = { style: "oak" as const, height: 0.45, thickness: 0.3 };
   const fm: Vec3 = [-6, 0, -8.4];
-  const coinRamp: StripPiece = { ...ramp([-6, 0, -3.0], [-6, 1.0, -6.5], 0.9), style: "rail", flat: 0.2 };
+  const coinRamp: StripPiece = { ...ramp([-6, 0, -3.0], [-6, 1.0, -6.5], 0.62), style: "rail", flat: 0.2 };
   const juke: Vec3 = [0, 0, 0.6];
   const speakers = [30, 90, 150, 210, 270, 330].map((a) => polar(juke[0], juke[2], 0, 3.4, a));
   return {
@@ -169,15 +169,15 @@ function oneArmedBandit(): HoleDef {
       ...wall(outline[2], outline[3], skirting),
       ...wall(outline[3], outline[0], skirting),
       coinRamp,
-      ...w1([-6.47, -3.0], [-6.47, -6.5], { y: 0, y2: 1.0, height: 0.18, thickness: 0.06, style: "iron" }),
-      ...w1([-5.53, -3.0], [-5.53, -6.5], { y: 0, y2: 1.0, height: 0.18, thickness: 0.06, style: "iron" }),
+      ...w1([-6.33, -3.0], [-6.33, -6.5], { y: 0, y2: 1.0, height: 0.18, thickness: 0.06, style: "iron" }),
+      ...w1([-5.67, -3.0], [-5.67, -6.5], { y: 0, y2: 1.0, height: 0.18, thickness: 0.06, style: "iron" }),
       {
         kind: "fruitmachine",
         at: fm,
         facing: [0, 1],
         size: [4.8, 12, 3.6],
         slot: [-6, 1.0, -6.5],
-        step: 0.9,
+        step: 0.4,
         lemons: { at: [-3.1, 0, -7.4], dir: [0.6, 0.8], speed: 2.4 },
         tray: [7.7, 0, -9.3],
         bin: [-10.6, 0, -4.6],
@@ -208,12 +208,12 @@ function skittleAlley(): HoleDef {
   // gutter, which brings you out on the side step past the skittles.
   const g = -0.14;
   const pitY = -0.7;
-  const cup: Vec3 = [0.45, 0, -7.7];
+  const cup: Vec3 = [0.55, 0, -7.7];
   const s = 0.8 / Math.SQRT2;
   const spots: Vec3[] = [];
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) spots.push([(i - j) * s, 0, -5 + (i + j) * s]);
   const cushion = { style: "oak" as const, height: 0.45, thickness: 0.3 };
-  const climb: StripPiece = { ...ramp([3.3, pitY, -11.3], [3.3, 0, -8.6], 1.5), flat: 0.15 };
+
   return {
     id: "pub-12",
     course,
@@ -255,9 +255,7 @@ function skittleAlley(): HoleDef {
       { ...floor(2.8, -3.4, 4, 11.1, g), surface: "oak" },
       { ...ramp([-3.4, g, -3.4], [-3.4, 0, -5.0], 1.2), flat: 0.1, style: "plank" },
       { ...ramp([3.4, g, -3.4], [3.4, 0, -5.0], 1.2), flat: 0.1, style: "plank" },
-      // The padded skittle pit behind the cup: a run-off, not out of bounds.
-      { ...floor(-4, -11.6, 4, -8.6, pitY), surface: "carpet" },
-      climb,
+      // (The padded pit behind the cup is out of bounds: the sticker-up throws your ball back, and it costs you.)
       // Cushions round the outside.
       ...wall([-4, 12.4], [4, 12.4], cushion),
       ...wall([-4, 12.4], [-4, -5], cushion),
@@ -267,15 +265,11 @@ function skittleAlley(): HoleDef {
       ...wall([-6, -5], [-6, -8.6], cushion),
       ...wall([6, -5], [6, -8.6], cushion),
       ...wall([-6, -8.6], [-4, -8.6], cushion),
-      ...wall([4.05, -8.6], [6, -8.6], cushion),
+      ...wall([4, -8.6], [6, -8.6], cushion),
       // The pit's sides.
       ...wall([-4, -8.6], [-4, -11.6], { y: pitY, height: 1.8, thickness: 0.3, style: "oak" }),
-      ...wall([-4, -11.6], [4.1, -11.6], { y: pitY, height: 1.8, thickness: 0.3, style: "oak" }),
-      ...wall([4.1, -11.6], [4.1, -8.6], { y: pitY, height: 1.8, thickness: 0.3, style: "oak" }),
-      // The pit's front face, under the lip of the deck.
-      ...w1([-4, -8.68], [2.5, -8.68], { y: pitY, height: -pitY - 0.01, thickness: 0.16, hidden: true }),
-      // The ramp's inner edge.
-      ...w1([2.5, -11.3], [2.5, -8.75], { y: pitY, y2: -0.02, height: 0.25, thickness: 0.1, style: "iron" }),
+      ...wall([-4, -11.6], [4, -11.6], { y: pitY, height: 1.8, thickness: 0.3, style: "oak" }),
+      ...wall([4, -11.6], [4, -8.6], { y: pitY, height: 1.8, thickness: 0.3, style: "oak" }),
       { kind: "skittles", spots, radius: 0.11, height: 0.75 },
       { kind: "skittlebowl", from: [0, 0, -3.0], to: [0, 0, 8.8], radius: 0.42, period: 7, roll: 2.1, knock: 5, phase: 0.3 },
       prop("bowlreturn", 0, 0, -3.0),

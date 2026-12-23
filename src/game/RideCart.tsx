@@ -9,9 +9,11 @@ import type { RideCartPiece } from "./holes/types";
 import { PALETTE, toon } from "./materials";
 import { gameRefs, runtime } from "./refs";
 import { useKinematicTrack } from "./kinematics";
+import { useMirror } from "./online/useMirror";
 import { BALL_RADIUS, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { cartRelease, cartSize, keepEntry } from "./ballRules";
 import { Barmaid, TrayMesh } from "./pub/BarPieces";
+import { HideInOverview } from "./pub/Props";
 /** A little tip of the cart as it lets the ball go (the ball itself is released with its own momentum). */
 const TIP_ANGLE = 0.55;
 const TIP_TIME = 0.8;
@@ -51,6 +53,14 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
   const entry = useRef(new Map<number, { x: number; z: number }>());
   // Shuttle clock (paused while tipping) so CPU practice runs can predict where the cart will be.
   const cycle = useRef(0);
+  useMirror<[Stage, number, boolean, boolean, number]>(
+    `cart ${piece.from}`,
+    () => [state.current.stage, state.current.t, state.current.carrying, state.current.released, cycle.current],
+    ([stage, t, carrying, released, at]) => {
+      state.current = { stage, t, carrying, released };
+      cycle.current = at;
+    },
+  );
   useKinematicTrack(body, cycle, (t) => {
     const P = 2 * (wait + piece.travel);
     const m = ((t % P) + P) % P;
@@ -202,7 +212,9 @@ export default function RideCart({ piece }: { piece: RideCartPiece }) {
   if (tray)
     return (
       <>
-        <Barmaid body={body} yaw={geo.yaw} side={geo.side} stand={piece.stand} stride={piece.stride} mid={geo.a.clone().add(geo.b).multiplyScalar(0.5)} />
+        <HideInOverview>
+          <Barmaid body={body} yaw={geo.yaw} side={geo.side} stand={piece.stand} stride={piece.stride} mid={geo.a.clone().add(geo.b).multiplyScalar(0.5)} />
+        </HideInOverview>
         <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.from} quaternion={geo.qYaw} friction={0.9} restitution={0.1}>
           <CuboidCollider args={[L / 2, 0.02, W / 2]} position={[0, -H + 0.02, 0]} />
           <CuboidCollider args={[L / 2, H / 2, T / 2]} position={[0, -H / 2, W / 2 - T / 2]} />

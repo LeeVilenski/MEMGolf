@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "./store";
+import { watching } from "./online/role";
+import { remote } from "./online/sync";
 import { gameRefs } from "./refs";
 import { BALL_RADIUS } from "./constants";
 import { buildGolfer } from "./avatar/golfer";
@@ -30,6 +32,9 @@ export const DEFAULT_LOOK: GolferLook = DEFAULT_PLAYERS[0].look;
 const SCALE = 1.75;
 /** How much of the swing angle (the old golfer's pendulum, −1 to +1) the putter swings (rad). */
 const SWING = 0.6;
+
+/** How solid the golfer is while you take aim. */
+const AIM_FADE = 0.38;
 
 function easeOutBack(t: number) {
   const c1 = 1.70158;
@@ -108,7 +113,22 @@ export function useToonGolfer(look: GolferLook) {
     // Materials made here (the toon copies and the putter's), freed with the golfer.
     const own = [...swapped.values()];
     putter.traverse((o) => (o as THREE.Mesh).isMesh && own.push((o as THREE.Mesh).material as THREE.Material));
-    return { ...g, dispose: () => own.forEach((m) => m.dispose()) };
+    // See-through while you take aim, so the golfer never stands in the way of the line.
+    const clothed = own.map((m) => ({ m, transparent: m.transparent, opacity: m.opacity }));
+    let faded = 1;
+    const fade = (k: number) => {
+      if (Math.abs(k - faded) < 0.004) return;
+      const was = faded < 0.999;
+      faded = k;
+      for (const c of clothed) {
+        c.m.opacity = c.opacity * k;
+        if (was !== k < 0.999) {
+          c.m.transparent = c.transparent || k < 0.999;
+          c.m.needsUpdate = true;
+        }
+      }
+    };
+    return { ...g, fade, dispose: () => own.forEach((m) => m.dispose()) };
   }, [look]);
   useEffect(
     () => () => {
@@ -142,6 +162,7 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     appear: 1,
     celebratedId: -1,
     routine: "salute" as CelebrationName,
+    fade: 1,
   });
 
   // Let the aim controls hand shots to the golfer, who swings and *then* hits.
@@ -216,7 +237,19 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     a.appear = visible ? popIn : 0;
     root.current.scale.setScalar(SCALE * (0.6 + 0.4 * easeOutBack(a.appear)));
 
+    // Fades back as you draw the club, and is solid again for the hit.
+    const aiming = a.mode === "address" && (g.phase === "aiming" || (g.phase === "ready" && !!gameRefs.aim));
+    a.fade += ((aiming ? AIM_FADE : 1) - a.fade) * (1 - Math.exp(-dt * 9));
+    if (!aiming && a.fade > 0.99) a.fade = 1;
+    golfer.fade(a.fade);
+
     // --- Swing ---
+    // Somebody else's putt online: the same swing, but the ball's theirs to hit.
+    if (a.mode === "address" && g.phase === "swinging" && watching(g)) {
+      a.shot = { ...gameRefs.aimDir, power: remote.shot };
+      a.fired = true;
+      a.mode = "downswing";
+    }
     let target = a.angle;
     let rate = 12;
     if (a.mode === "address") {

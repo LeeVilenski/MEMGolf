@@ -14,10 +14,21 @@ export async function openHole(browser, url, tool, loadTime = LOAD_TIME) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message.split("\n")[0]));
     try {
+      // Nobody's watching: don't draw, from the very first frame (drawing in software
+      // while the big rooms load can take longer than the wait for them).
+      await page.addInitScript(() => {
+        let made;
+        Object.defineProperty(window, "__memgolfGl", {
+          configurable: true,
+          get: () => made,
+          set: (m) => {
+            m.gl.render = () => {};
+            made = m;
+          },
+        });
+      });
       await page.goto(url, { timeout: loadTime });
       await page.waitForFunction((t) => window.__memgolfGl && window.__memgolf?.refs.ball?.isEnabled() && window.__memgolf[t], tool, { timeout: loadTime });
-      // Nobody's watching: don't draw.
-      await page.evaluate(() => void (window.__memgolfGl.gl.render = () => {}));
       return page;
     } catch (e) {
       await page.close();

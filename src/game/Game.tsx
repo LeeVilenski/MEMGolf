@@ -23,13 +23,15 @@ import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
-import { ReplayBalls, ReplayRecorder } from "./Replay";
+import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
+import { watching } from "./online/role";
 import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
 import PubRoom from "./pub/PubRoom";
+import PubExtras from "./pub/Extras";
 import { BeerGarden } from "./pub/areas/garden";
 import Estate from "./haunted/Estate";
 import Rooms from "./haunted/Rooms";
@@ -38,7 +40,9 @@ import Hidden from "./haunted/Hidden";
 import { dawn } from "./haunted/fx";
 import High from "./haunted/High";
 import { hauntLook } from "./haunted/look";
+import { Heel } from "./island/Heel";
 import Island from "./island/Island";
+import { islandLive } from "./island/fx";
 import { islandLook } from "./island/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES, isCourseId } from "./holes/courses";
@@ -107,7 +111,7 @@ function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: stri
     if (!fog) return;
     const g = useGame.getState();
     const clear = g.hole.setting === "mine" ? mine : open;
-    const want = g.effects[g.current]?.fogged && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
+    const want = g.effects[g.current]?.fogged && !watching(g) && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
     k.current += (want - k.current) * (1 - Math.exp(-dt * 3));
     const e = k.current;
     // Interpolate in log space so the wall of fog closes in smoothly.
@@ -186,6 +190,8 @@ export default function Game() {
   const course = useGame((s) => s.course);
   const around = useMemo(() => (course[holeIndex]?.id === hole.id ? neighbourLayout(course, holeIndex) : []), [course, holeIndex, hole]);
   const mine = hole.setting === "mine";
+  // (Aboard ship it's everything else that rolls.)
+  const afloat = hole.pieces.some((p) => p.kind === "shipdeck");
 
   const playerCount = useGame((s) => s.players.length);
   const look = useGame((s) => s.players[s.current]?.look);
@@ -205,7 +211,7 @@ export default function Game() {
       useGame.getState().startGame(link.players);
       if (link.hole) useGame.getState().goToHole(link.hole - 1);
     }
-    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame };
+    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive };
   }, []);
 
   return (
@@ -224,15 +230,24 @@ export default function Game() {
         <color attach="background" args={[mine ? MINE_DARK : sky.fog]} />
         <fog attach="fog" args={[sky.fog, 70, 220]} />
         <SceneFog colour={sky.fog} indoor={pub} near={haunted?.fogNear} far={haunted?.fogFar} sunrise={haunted?.dawn?.fog} />
-        {!mine && !pub && !haunted && <SkyDome top={sky.top} horizon={sky.horizon} />}
+        {!mine && !pub && !haunted && (
+          <Heel on={afloat}>
+            <SkyDome top={sky.top} horizon={sky.horizon} />
+          </Heel>
+        )}
         {!mine && !pub && !haunted && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
         {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number < 10 && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 12 && hole.number < 16 && <Hidden key={`hidden-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number > 15 && <High key={`high-${hole.id}`} hole={hole} />}
-        {island && <Island hole={hole} look={island} />}
+        {island && (
+          <Heel on={afloat}>
+            <Island hole={hole} look={island} />
+          </Heel>
+        )}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
+        {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
           key={mine ? "mine" : haunted || island ? `sun-${hole.id}` : sky.time}
@@ -253,7 +268,9 @@ export default function Game() {
             <CpuController />
             <PowerFx />
           </Physics>
-          <NeighbourHoles key={hole.id} around={around} />
+          <Heel key={`heel-${hole.id}`} on={afloat}>
+            <NeighbourHoles key={hole.id} around={around} />
+          </Heel>
         </Suspense>
 
         <Golfer look={look} />
@@ -261,6 +278,7 @@ export default function Game() {
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />
+        <LastLine />
         <OrbitControls
           makeDefault
           enablePan={false}

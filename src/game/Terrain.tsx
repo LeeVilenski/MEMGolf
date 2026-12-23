@@ -19,6 +19,7 @@ import { CUP_RADIUS } from "./constants";
 import type { Neighbour } from "./neighbours";
 import { flagstoneTexture, oakTexture, pubFloorTexture } from "./pub/textures";
 import { ebonyTexture, wildGrassTexture } from "./haunted/textures";
+import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
 import { roughTexture } from "./pub/gardenTextures";
@@ -57,7 +58,8 @@ function gradientOf() {
  * Slow drifts of lighter and redder sand, tens of units across, so the tiles of the
  * texture don't show as a grid from high up.
  */
-function vary(m: THREE.MeshToonMaterial) {
+/** `green`: the island's, which goes from beach to jungle floor as you go inland. */
+function vary(m: THREE.MeshToonMaterial, green = false) {
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
@@ -70,10 +72,11 @@ function vary(m: THREE.MeshToonMaterial) {
         float drift = sin(p.x * 0.11 + sin(p.y * 0.07) * 1.9) * sin(p.y * 0.13 + sin(p.x * 0.05) * 2.3);
         drift += 0.5 * sin(p.x * 0.29 + p.y * 0.17 + 1.3) * sin(p.y * 0.31 - p.x * 0.12);
         diffuseColor.rgb *= mix(vec3(0.93, 0.88, 0.84), vec3(1.07, 1.06, 1.03), smoothstep(-1.1, 1.1, drift));
+        ${green ? "float inland = smoothstep(-6.0, -20.0, p.y + drift * 3.0);\n        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.42, 0.10) * (0.5 + 0.6 * diffuseColor.r), inland);" : ""}
       }`,
     );
   };
-  m.customProgramCacheKey = () => "desert-drift";
+  m.customProgramCacheKey = () => (green ? "island-drift" : "desert-drift");
 }
 
 /** Inward-facing rock walls round a ravine, from the desert down to its floor. */
@@ -243,7 +246,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     }
     if (island) {
       const dune = new THREE.MeshToonMaterial({ map: repeated(duneTexture(), 1 / 5, 1 / 5), gradientMap: gm });
-      vary(dune);
+      vary(dune, true);
       return { sand: dune, bed: dune, rock: dune };
     }
     if (haunted) {
@@ -292,7 +295,9 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       {/* The desert, level with the course. */}
       <RigidBody type="fixed" colliders={false} friction={1} restitution={0.1}>
         <TrimeshCollider args={[arrays.vertices, arrays.indices] as [Float32Array, Uint32Array]} collisionGroups={SURFACE_GROUPS} />
-        <mesh geometry={geom} material={mats.sand} receiveShadow />
+        <Heel on={!!island && hole.pieces.some((p) => p.kind === "shipdeck")}>
+          <mesh geometry={geom} material={mats.sand} receiveShadow />
+        </Heel>
       </RigidBody>
       {walls.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.rock} receiveShadow />
