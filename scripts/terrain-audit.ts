@@ -88,7 +88,7 @@ const INTENDED: Record<string, string[]> = {
   "pub 9": ["floor/strip"],
   // The alley's gutters: rolling off the edge into them is the point.
   // The side of the banister where it comes down to the floor.
-  "haunted 4": ["floor/path"],
+  "haunted 10": ["floor/path"],
   "pub 12": ["floor/floor", "floor/strip"],
 };
 

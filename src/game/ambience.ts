@@ -9,11 +9,11 @@ import type { HoleDef } from "./holes/types";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
-  if (hole.course === "haunted") return hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
+  if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -156,6 +156,8 @@ const TRIM: Record<Scene, number> = {
   graveyard: 0.8,
   porch: 0.8,
   manor: 1.3,
+  ballroom: 1.1,
+  nursery: 1.1,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -322,6 +324,46 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
     often([0.05, 0.42], (t) => puff(t, "bandpass", rnd(1100, 4200), rnd(0.008, 0.03), vol * rnd(0.1, 0.55), 0.5, 0.001, 1.5));
     often([5, 14], (t) => puff(t, "bandpass", 700, 0.09, vol * 1.1, 0.5, 0.001, 1.2));
   };
+  /** The piano nobody's playing: a slow waltz in A minor, a bar at a time, a little out of tune. */
+  const waltz = (vol: number) => {
+    const hz = (n: number) => 440 * 2 ** (n / 12);
+    // Each bar: the bass note, the chord on two and three, and the tune over it (beat, note).
+    const bars: [number, number[], [number, number][]][] = [
+      [-24, [-9, -5], [[0, 7], [2, 8]]],
+      [-24, [-9, -5], [[0, 7], [2, 3]]],
+      [-19, [-7, -4], [[0, 5], [2, 7]]],
+      [-19, [-7, -4], [[0, 5]]],
+      [-17, [-10, -5], [[0, 2], [1, 5], [2, 8]]],
+      [-17, [-10, -5], [[0, 7], [2, 5]]],
+      [-24, [-9, -5], [[0, 3], [2, 2]]],
+      [-24, [-9, -5], [[0, 0]]],
+    ];
+    const beat = 0.62;
+    let n = 0;
+    const key = (t: number, k: number, v: number, dur: number) => {
+      note(t, "triangle", hz(k), hz(k) * 0.999, dur, v, -0.25, 0.004);
+      note(t, "sine", hz(k + 12) * 1.004, hz(k + 12), dur * 0.5, v * 0.3, -0.25, 0.003);
+    };
+    often([beat * 3, beat * 3], (t) => {
+      const [bass, chord, tune] = bars[n++ % bars.length];
+      key(t, bass + 12, vol * 0.8, 1.3);
+      for (const b of [1, 2]) for (const c of chord) key(t + b * beat, c, vol * 0.4, 0.5);
+      for (const [b, k] of tune) key(t + b * beat + 0.02, k, vol, 1.4);
+    });
+  };
+  /** A music box. It slows down as it goes, and never quite gets to the last note. */
+  const musicBox = (vol: number) => {
+    const tune: [number, number][] = [[0, 7], [1, 12], [2, 12], [3, 14], [4, 14], [5, 16], [5.7, 19], [6.3, 16], [7, 12], [8, 7], [9, 12], [10, 12], [11, 14], [12, 17], [13.5, 16]];
+    often([15, 21], (t) => {
+      for (const [b, k] of tune) {
+        const f = 440 * 2 ** ((k + 3) / 12);
+        // (The spring's running down.)
+        const at = t + b * 0.3 + b * b * 0.022;
+        note(at, "sine", f, f * 0.998, 1.5, vol, 0.3, 0.002);
+        note(at, "sine", f * 3.01, f * 3, 0.35, vol * 0.22, 0.3, 0.001);
+      }
+    });
+  };
   const drips = (every: [number, number]) =>
     often(every, (t) => {
       const pan = side();
@@ -409,6 +451,17 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       bed(brown(ctx), 0.12, "lowpass", 240, { sway: 0.5, period: 12 });
       clock(0.02);
       creak([4, 12]);
+      break;
+    case "nursery":
+      moan(0.4, 300);
+      bed(brown(ctx), 0.07, "lowpass", 240, { sway: 0.5, period: 12 });
+      creak([9, 22]);
+      musicBox(0.03);
+      break;
+    case "ballroom":
+      moan(0.4, 300);
+      bed(brown(ctx), 0.08, "lowpass", 240, { sway: 0.5, period: 12 });
+      waltz(0.03);
       break;
     case "morning":
       wind(0.3);

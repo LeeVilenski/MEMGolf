@@ -28,7 +28,7 @@ import { addShake, buzz, play } from "./sfx";
 import { impactSound, landingSound } from "./impact";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
-import { hauntScript } from "./haunted/rules";
+import { hauntScript, isCarried } from "./haunted/rules";
 import { hauntFx } from "./haunted/fx";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
@@ -104,15 +104,21 @@ function rideHaunt(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   }
   if (leg) {
     h.t += dt;
-    const at = (k: number) => ({
+    const at = (k: number) => {
+      if (!leg.path) return straight(k);
+      const [x, y, z] = leg.path(k);
+      return { x, y, z };
+    };
+    const straight = (k: number) => ({
       x: h.from.x + (leg.to[0] - h.from.x) * k,
       y: h.from.y + (leg.to[1] - h.from.y) * k + (leg.arc ?? 0) * 4 * k * (1 - k),
       z: h.from.z + (leg.to[2] - h.from.z) * k,
     });
     const u = Math.min(1, h.t / leg.dur);
     const p = at(u);
-    const q = at(Math.min(1, u + 0.01));
-    const k = 1 / (0.01 * leg.dur);
+    const w = Math.min(1, u + 0.01);
+    const q = at(w);
+    const k = 1 / (Math.max(1e-3, w - u) * leg.dur);
     b.setTranslation(p, true);
     b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
     if (u < 1) return null;
@@ -128,7 +134,7 @@ function rideHaunt(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
     b.setTranslation({ x: hole.cup[0], y: hole.cup[1] - radius * 1.2, z: hole.cup[2] }, true);
     b.setLinvel({ x: 0, y: -1.5, z: 0 }, true);
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  } else if (end !== "tee") {
+  } else if (end !== "tee" && end !== "lost") {
     b.setLinvel({ x: end[0], y: 0, z: end[1] }, true);
     b.setAngvel({ x: end[1] / radius, y: 0, z: -end[0] / radius }, true);
   }
@@ -491,6 +497,7 @@ export default function Ball({ player }: { player: number }) {
       const end = rideHaunt(b, rt, hole, radius, delta);
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
+      if (end === "lost") sendBack("Through the trapdoor!");
       if (end === "tee") {
         // Back where you started, but nothing to pay: the putt itself was the price.
         placeAt(b, hole.tee, radius);
@@ -536,7 +543,13 @@ export default function Ball({ player }: { player: number }) {
       },
       delta,
     );
-    if (event === "dug" || event === "handed" || event === "shoved" || event === "rung" || event === "spat" || event === "grumbled") {
+    if (event === "kicked") {
+      g.showToast("👻 Mind the dancers!");
+      play("soft", 1);
+      play("whoosh", 0.5);
+      buzz(20);
+    }
+    if (isCarried(event)) {
       const t = b.translation();
       hauntFx.event = event;
       hauntFx.at = gameRefs.physTime;

@@ -27,7 +27,7 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
-import { driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture } from "./haunted/textures";
+import { driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -420,6 +420,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "flags") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagsTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "cloth") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(clothTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "study") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(true), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "playroom") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(playroomTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "parquet") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(parquetTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });

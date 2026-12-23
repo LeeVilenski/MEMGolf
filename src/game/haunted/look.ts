@@ -92,4 +92,21 @@ const LOOKS: HauntLook[] = [
 /** Indoors: lamplight, and the dark beyond it. */
 const INDOORS: HauntLook = { ...LOOKS[2], top: "#17132a", horizon: "#17132a", glow: "#17132a", fog: "#17132a", hemiSky: "#ffe0b8", hemiGround: "#6a5068", hemiIntensity: 1.5, sun: "#ffd9a0", sunIntensity: 1.7, lightning: 0 };
 
-export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];
+const DARK = (c: string) => ({ top: c, horizon: c, glow: c, fog: c });
+/** Holes 4 to 9, room by room. */
+const ROOM_LOOKS: Record<number, HauntLook> = {
+  // Half past nine: torches, and cold stone.
+  4: { ...INDOORS, ...DARK("#191428"), fogNear: 30, fogFar: 95, hemiSky: "#ffd9b8", hemiGround: "#5c5072", hemiIntensity: 1.35, sun: "#cddaff", sunIntensity: 1.35, sunOffset: [-13, 22, 9], hour: 9.5 },
+  // Ten: candles, and that green fire.
+  5: { ...INDOORS, ...DARK("#16162a"), fogNear: 30, fogFar: 95, hemiSky: "#ffe2bd", hemiGround: "#5a5a68", hemiIntensity: 1.45, sun: "#ffdcae", sunIntensity: 1.5, sunOffset: [8, 22, 8], hour: 10 },
+  // Eleven: nothing but the moon.
+  6: { ...INDOORS, ...DARK("#111634"), fogNear: 30, fogFar: 95, hemiSky: "#b3c4ff", hemiGround: "#4a4270", hemiIntensity: 1.3, sun: "#d3e0ff", sunIntensity: 1.7, sunOffset: [-12, 22, 7], hour: 11 },
+  // Half past eleven: green reading lamps, and leather.
+  7: { ...INDOORS, ...DARK("#13201f"), fogNear: 30, fogFar: 95, hemiSky: "#ffe6bd", hemiGround: "#4c5c58", hemiIntensity: 1.35, sun: "#ffe0b0", sunIntensity: 1.5, sunOffset: [-9, 22, 9], hour: 11.5 },
+  // Midnight: candles, all the way along.
+  8: { ...INDOORS, ...DARK("#1d1226"), fogNear: 30, fogFar: 95, hemiSky: "#ffd6b4", hemiGround: "#5f4a68", hemiIntensity: 1.35, sun: "#ffd2a0", sunIntensity: 1.45, sunOffset: [-7, 22, 9], hour: 12 },
+  // One in the morning: moonlight, through bars.
+  9: { ...INDOORS, ...DARK("#141736"), fogNear: 30, fogFar: 95, hemiSky: "#c3ccff", hemiGround: "#5a4a78", hemiIntensity: 1.35, sun: "#dce4ff", sunIntensity: 1.6, sunOffset: [-11, 22, 8], hour: 1 },
+};
+
+export const hauntLook = (hole: HoleDef): HauntLook => hole.setting === "manor" ? (hole.throughRoom && ROOM_LOOKS[hole.number]) || INDOORS : LOOKS[Math.min(LOOKS.length, Math.max(1, hole.number)) - 1];

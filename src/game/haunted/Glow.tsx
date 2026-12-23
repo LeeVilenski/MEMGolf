@@ -3,7 +3,7 @@
 // Light without lights. Real point lights cost a phone dearly, so nearly every
 // lamp in the grounds is a bright bit of glass, a halo that always faces you and
 // a pool of warm colour painted on the floor under it.
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { glowTexture } from "./textures";
@@ -71,4 +71,23 @@ export function Flame({ at, size = 0.16, colour = "#ffd36b" }: { at: Vec3; size?
       </group>
     </group>
   );
+}
+
+const flameGeometry = new THREE.OctahedronGeometry(0.62, 1).scale(0.36, 1, 0.36).translate(0, 0.55, 0);
+const _f = new THREE.Matrix4();
+/** Several flames on one candlestick or chandelier, all drawn at once. */
+export function Flames({ at, size = 0.16, colour = "#ffd36b" }: { at: Vec3[]; size?: number; colour?: string }) {
+  const m = useRef<THREE.InstancedMesh>(null);
+  const flicker = (time: number) => {
+    if (!m.current) return;
+    at.forEach(([x, y, z], i) => {
+      const t = time * 9 + x * 7 + z * 3 + i;
+      const k = 1 + Math.sin(t) * 0.1 + Math.sin(t * 2.3) * 0.09;
+      m.current!.setMatrixAt(i, _f.makeScale(size * (1.1 - k * 0.1), size * k, size * (1.1 - k * 0.1)).setPosition(x, y, z));
+    });
+    m.current.instanceMatrix.needsUpdate = true;
+  };
+  useLayoutEffect(() => flicker(0));
+  useFrame(({ clock }) => flicker(clock.elapsedTime));
+  return <instancedMesh ref={m} args={[flameGeometry, shining(colour), at.length]} frustumCulled={false} />;
 }

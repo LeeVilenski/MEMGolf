@@ -27,8 +27,8 @@ export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden"
 /** "bar": polished mahogany (a touch quicker than felt); "driptray": a steel grille; "towel": a bar towel (slow). */
 export type PubSurface = "carpet" | "rug" | "cushion" | "mat" | "stone" | "oak" | "slick" | "bar" | "driptray" | "towel" | "baize" | "maple" | "steel" | "lawn";
 
-/** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) and "hall" (a red patterned carpet). They all roll like felt. */
-export type HauntedSurface = "drive" | "moss" | "porch" | "hall";
+/** The mansion's: "drive" (raked gravel), "moss" (the churchyard's clipped grass), "porch" (worn boards) "hall" (a red patterned carpet), "flags" (the great hall's stone), "cloth" (a tablecloth), "study" (the library's green carpet), "playroom" (the nursery's) and "parquet" (the ballroom floor). They all roll like felt. */
+export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cloth" | "parquet" | "study" | "playroom";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -239,8 +239,8 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony";
-/** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. */
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield";
+/** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. "shield": a suit of armour's, which gives back nearly all a ball brings. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
@@ -566,6 +566,10 @@ export interface HoleDef {
   noScenery?: boolean;
   /** Surroundings: open desert (default), an open-pit mine, or a dark room of the mansion. */
   setting?: "desert" | "mine" | "manor";
+  /** The mansion: one of the rooms that open into each other (see haunted/plan.ts), so the ones next to it are seen through the doors. */
+  throughRoom?: boolean;
+  /** The mansion: which floor it's on (0: ground). Rooms are only seen from their own. */
+  storey?: number;
   /** Short description of the risky hole-in-one shortcut (for the README / designers; never shown in game). */
   shortcutHint?: string;
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */

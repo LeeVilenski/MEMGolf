@@ -1,6 +1,6 @@
 // CPU shot planning: copy the physics world, try lots of putts in the copy, and
 // keep the one that leaves the ball closest to the cup (by the walkable route).
-import { hauntScript } from "../haunted/rules";
+import { hauntScript, isCarried } from "../haunted/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -14,6 +14,7 @@ export interface KinSnap {
 }
 import {
   BALL_RADIUS,
+  GRAVITY_SCALE,
   MAX_SHOT_SPEED,
   PHYSICS_STEP,
   POWER_CURVE,
@@ -66,8 +67,11 @@ function strokesLeft(d: number) {
 }
 
 const MAX_SIM_TIME = 8;
-/** (It takes a while to bounce down two flights of stairs.) */
+/** (It takes a while to bounce down two flights of stairs, or all the way up the great hall.) */
 const MAX_STAIRS_TIME = 17;
+
+/** The upward kick a Spring gives (as springJump does). */
+const SPRING_LIFT = 9.2 * Math.sqrt(GRAVITY_SCALE);
 
 /** Extra things a practice putt needs to know about the world. */
 export interface SimExtras {
@@ -97,6 +101,8 @@ export interface SimExtras {
   crossed?: Crossing[];
   /** Testing aid: the fastest the ball went (once the rules had had their say). */
   topSpeed?: number;
+  /** Testing aid: use a Spring as the ball passes this z, going north. */
+  jumpZ?: number;
   /** Testing aid: how many times it bounced off a wall or anything else (what spoils a "no walls" challenge). */
   walls?: number;
 }
@@ -225,7 +231,7 @@ export function simulate(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
@@ -237,6 +243,12 @@ export function simulate(
         for (const cr of extras.crates)
           if (Math.hypot(pos.x - cr[0], pos.z - cr[2]) < 0.42 && Math.abs(pos.y - cr[1]) < 0.6) crate = true;
 
+      if (extras.jumpZ !== undefined && pos.z < extras.jumpZ) {
+        extras.jumpZ = undefined;
+        const q = b.linvel();
+        b.setLinvel({ x: q.x, y: Math.max(q.y, 0) + SPRING_LIFT, z: q.z }, true);
+        st.air = 2;
+      }
       const nearBall = others.some((o) => {
         const q = o.translation();
         return Math.hypot(q.x - pos.x, q.y - pos.y, q.z - pos.z) < (extras.radius + BALL_RADIUS) * 1.8 + 0.05;
@@ -268,9 +280,10 @@ export function simulate(
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // Carried off by something in the mansion.
-      if (ev === "dug" || ev === "handed" || ev === "shoved" || ev === "rung" || ev === "spat" || ev === "grumbled") {
+      if (isCarried(ev)) {
         const s = hauntScript(hole, ev, pos, extras.radius);
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
+        if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };
         const [x, y, z] = s.legs[s.legs.length - 1].to;
         b.setTranslation({ x, y, z }, true);

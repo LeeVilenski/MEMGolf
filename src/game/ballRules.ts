@@ -3,7 +3,7 @@
 // flowing water, mine shafts, jump pads, dust devils, cup suck, and the guard
 // that stops the ball hopping into the air for no reason.
 import { stairClock, stairsSurface } from "./haunted/stairs";
-import { stepHauntedRules, type HauntEvent } from "./haunted/rules";
+import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
@@ -66,6 +66,10 @@ export interface RuleState {
   inWeb?: boolean;
   /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
+  /** Seconds before a ghost can kick it again. */
+  kicked?: number;
+  /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
+  rung?: { n: number; z: number; t: number };
 }
 
 /** How much more rolling resistance bare dirt has than felt. */
@@ -522,6 +526,10 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
   return false;
 }
 
+/** A knight's shield: rings like a bell and gives nearly all of it back. */
+const SHIELD_RESTITUTION = 0.95;
+/** Ring three on the trot and the third knight tilts his shield, and bats it at the cup this fast. */
+const SHIELD_BAT = { from: 9, to: 12 };
 /** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
 export const SPRING_KICK = 1.8;
 
@@ -531,7 +539,7 @@ export const CUSHION_KICK = 0.35;
 export const CUSHION_RESTITUTION = 0.86;
 
 /** Up against a springy rubber rail (or, with `style`, a pool table cushion)? */
-export function onSpringWall(hole: HoleDef, x: number, z: number, r: number, style: "spring" | "cushion" = "spring") {
+export function onSpringWall(hole: HoleDef, x: number, z: number, r: number, style: "spring" | "cushion" | "shield" = "spring") {
   for (const p of hole.pieces) {
     if (p.kind !== "wall" || p.style !== style) continue;
     const [x1, z1] = p.from;
@@ -634,7 +642,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | null;
+export type RuleEvent = "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -784,23 +792,40 @@ function bounceOff(b: RuleBody, st: RuleState, ctx: RuleCtx, pv: { x: number; y:
   const e = lipped ? 0.3 : WALL_RESTITUTION;
   // A springy rubber rail fires it back out harder than it came in.
   const spring = !lipped && onSpringWall(ctx.hole, p.x, p.z, ctx.radius);
+  const shield = !lipped && !spring && onSpringWall(ctx.hole, p.x, p.z, ctx.radius, "shield");
   const cushion = !lipped && !spring && onSpringWall(ctx.hole, p.x, p.z, ctx.radius, "cushion");
   const out = spring
     ? Math.max(outNow, -vn * 1.05 + SPRING_KICK)
     : cushion
       ? Math.max(outNow, -vn * CUSHION_RESTITUTION + CUSHION_KICK)
-      : outNow > -vn * 1.05
+      : shield
+        ? -vn * SHIELD_RESTITUTION
+        : outNow > -vn * 1.05
         ? outNow
         : -vn * e;
-  const keep = lipped ? 1 : WALL_GLANCE_KEEP;
-  const ox = tx * keep + nx * out;
-  const oz = tz * keep + nz * out;
+  const keep = lipped || shield ? 1 : WALL_GLANCE_KEEP;
+  let ox = tx * keep + nx * out;
+  let oz = tz * keep + nz * out;
+  if (shield) {
+    const last = st.rung;
+    const on = last && ctx.time - last.t < 3 && last.z - p.z > 4;
+    // (Rattling about on the same one doesn't count.)
+    if (!last || on || ctx.time - last.t > 0.3) st.rung = { n: on ? last.n + 1 : 1, z: p.z, t: ctx.time };
+    if (on && st.rung!.n === 3) {
+      const cx = ctx.hole.cup[0] - p.x;
+      const cz = ctx.hole.cup[2] - p.z;
+      const l = Math.hypot(cx, cz) || 1;
+      const speed = Math.max(SHIELD_BAT.from, Math.min(SHIELD_BAT.to, Math.hypot(ox, oz)));
+      ox = (cx / l) * speed;
+      oz = (cz / l) * speed;
+    }
+  }
   // The wall decides the hop, not the spin scraping up it: a really hard hit
   // pops the ball up a little, anything else stays on the ground.
   let oy = Math.min(v.y, Math.max(pv.y, 0));
   const smack = -vn - WALL_POP_SPEED;
   // (Not off the low lips of a plank: that would pop it straight out.)
-  if (smack > 0 && !lipped) {
+  if (smack > 0 && !lipped && !shield) {
     oy = Math.max(oy, Math.min(1.6, 0.6 + smack * 0.1));
     st.air = Math.max(st.air, 0.3);
   }
@@ -974,7 +999,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   }
 
   if (hole.course === "haunted" && !ctx.riding) {
-    const e = stepHauntedRules(b, st, ctx, onGround);
+    const e = stepHauntedRules(b, st, ctx, onGround, dt);
     if (e) return e;
   }
 

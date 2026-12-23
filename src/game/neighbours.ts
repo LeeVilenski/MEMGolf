@@ -41,6 +41,12 @@ const showable = (h: HoleDef | undefined): h is HoleDef =>
 
 export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const here = course[index];
+  // Indoors at the mansion the rooms open one into the next: you see the one ahead, and the one you came from.
+  if (here?.throughRoom) {
+    return [course[index + 1], course[index - 1]]
+      .filter((h) => h?.throughRoom && (h.storey ?? 0) === (here.storey ?? 0))
+      .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: [] }));
+  }
   // Underground there's nothing to see.
   if (!showable(here)) return [];
   const box = fullBox(here);

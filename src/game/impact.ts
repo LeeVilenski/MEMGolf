@@ -24,6 +24,7 @@ const WALLS: Record<WallStyle, Sfx> = {
   hedge: "soft",
   graveyard: "stone",
   ebony: "wood",
+  shield: "metal",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;
@@ -85,6 +86,14 @@ function hitOn(q: Piece, hole: HoleDef, p: P3): [number, Sfx] | null {
     }
     case "post":
       return level(q.at[1], q.height) ? [round(q.at, q.radius), POSTS[q.style ?? "cactus"]] : null;
+    case "axe":
+      return level(q.at[1], 1) ? [toLine(p, q.at[0] - 3, q.at[2], q.at[0] + 3, q.at[2]) - 0.1, "metal"] : null;
+    case "bookdoor":
+      return [round(q.hinge, q.length), "wood"];
+    case "train":
+      return [round(q.at, q.rx) , "metal"];
+    case "hauntmover":
+      return [toLine(p, q.from[0], q.from[2], q.to[0], q.to[2]) - 0.42, q.item === "plates" ? "glass" : "wood"];
     case "poolball":
       return level(q.at[1] - q.radius, q.radius * 2) ? [round(q.at, q.radius), "knock"] : null;
     case "popper":
@@ -118,7 +127,7 @@ function hitOn(q: Piece, hole: HoleDef, p: P3): [number, Sfx] | null {
 }
 
 /** Things that only might be there (they move, or their reach is a rough circle). */
-const ROUGH = new Set<Piece["kind"]>(["mover", "ridecart", "dog", "door", "spinner", "fruitmachine", "jukebox"]);
+const ROUGH = new Set<Piece["kind"]>(["mover", "ridecart", "dog", "door", "spinner", "hauntmover", "axe", "bookdoor", "train", "fruitmachine", "jukebox"]);
 
 /** The sound of a ball of radius r at p bouncing off whatever it's against. */
 export function impactSound(hole: HoleDef, p: P3, r: number): Sfx {
@@ -155,9 +164,11 @@ export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
       case "bar":
       case "maple":
       case "porch":
+      case "parquet":
         return "wood";
       case "stone":
       case "drive":
+      case "flags":
         return "stone";
       case "steel":
       case "driptray":
