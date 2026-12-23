@@ -13,7 +13,6 @@ import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obsta
 import {
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
-  FREEZE_CAP,
   MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
   POWER_CURVE,
@@ -265,9 +264,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   if (!rt || !b || !b.isEnabled() || g.phase === "rolling" || g.phase === "holeDone") return;
   const t = b.translation();
   g.setPrevShot(g.current, [t.x, t.y - BALL_RADIUS, t.z]);
-  // Frozen: the ball is stuck in a block of ice, so it can barely be moved.
   const fx = g.effects[g.current];
-  const p = Math.min(power, fx?.frozen ? FREEZE_CAP : 1, fx?.spiked ? SPIKED_CAP : 1);
+  const p = Math.min(power, fx?.spiked ? SPIKED_CAP : 1);
   const speed = Math.pow(p, POWER_CURVE) * MAX_SHOT_SPEED;
   b.wakeUp();
   b.setLinvel({ x: dx * speed, y: 0, z: dz * speed }, true);

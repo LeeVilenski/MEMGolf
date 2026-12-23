@@ -9,7 +9,7 @@ import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate,
 import { layoutOf, type SavedRound } from "./savedRound";
 import { gameRefs, replayState } from "./refs";
 import { watching } from "./online/role";
-import { FREEZE_CAP, MAGNET_PULL } from "./constants";
+import { MAGNET_PULL } from "./constants";
 import { applyRewind, applySwap, bombVictims, canTarget, clearTrails, resetCharge, sendToTee, springJump, zapInRange } from "./powerFx";
 
 /**
@@ -742,7 +742,7 @@ export const useGame = create<GameState>((set, get) => {
             effects,
             toast: toast(
               kind === "freeze"
-                ? `${name(target!)} is frozen solid — next putt max ${Math.round(FREEZE_CAP * 100)}% power!`
+                ? `${name(target!)} is frozen — their next power meter will race!`
                 : `${name(target!)} is fogged in — they won't see a thing next turn!`,
             ),
             fx: { id: ++fxCounter, kind, from: me, targets: [target!] },

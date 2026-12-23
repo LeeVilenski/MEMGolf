@@ -23,13 +23,13 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and
 
 ## Power-ups
 
-Roll over a crate to collect what's painted on it (carry up to 2, kept between holes; a collected crate comes back after the next shot). Every crate always holds the same power-up, so you can plan for it. Use them from the tray by the dial — **both in the same turn** if you like — before you putt, or **while your ball is still rolling**.
+Roll over a crate to collect what's painted on it (carry up to 2, kept between holes; a collected crate comes back after the next shot). Every crate always holds the same power-up, so you can plan for it. Bombs and Lightning are the commonest and Shields the rarest (`npm run audit:powerups` counts them, course by course). Use them from the tray by the dial — **both in the same turn** if you like — before you putt, or **while your ball is still rolling**.
 
 | | Power-up | What it does |
 |---|---|---|
 | 💣 | Bomb | Arm it, and it goes off where your shot stops: any ball caught in the small blast is blown all the way back to the tee |
 | ⚡ | Lightning | Charges your ball for the rest of the shot: any ball it gets near is zapped and hurled away |
-| 🧊 | Freeze | Opponent's ball is frozen in a block of ice: their next putt is capped at 35% power |
+| 🧊 | Freeze | Opponent's ball is frozen in a block of ice: for their next putt the power meter races up and down three times as fast |
 | 🌫️ | Fog | Thick fog rolls over the opponent's next turn: no aim arrow and they can barely see the course |
 | 🔄 | Swap | Swap places with an opponent's ball, if it's within 5 units of yours |
 | 🔥 | Fire | Your ball leaves a trail of flames that burns until your next turn: any other ball that rolls into it is blasted into the air (once a turn; a putt is safe for its first few hand-widths) |

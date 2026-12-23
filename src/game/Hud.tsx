@@ -11,7 +11,7 @@ import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
-import { FREEZE_CAP } from "./constants";
+import { FREEZE_RUSH } from "./constants";
 import { SPIKED_CAP } from "./west/rules";
 import { keysBusy, tabbedTo } from "./KeyAim";
 import { handsOff, role, watching } from "./online/role";
@@ -639,9 +639,9 @@ const POWER_RISE = 1.3;
 /**
  * The one shot control: the dial shows strokes in the middle and power round
  * the rim. Hold it and the power climbs to full, falls back and climbs again;
- * let go to putt at whatever it shows. Slide off and let go to cancel (or Esc).
+ * let go to putt at whatever it shows (frozen, it races). Slide off and let go to cancel (or Esc).
  */
-function PowerDial({ cap }: { cap: number }) {
+function PowerDial({ cap, frozen }: { cap: number; frozen: boolean }) {
   const phase = useGame((s) => s.phase);
   const away = useGame(handsOff);
   const overview = useGame((s) => s.overview);
@@ -674,13 +674,16 @@ function PowerDial({ cap }: { cap: number }) {
   const canHoldNow = useRef(canHold);
   canHoldNow.current = canHold;
   const aiming = phase === "aiming";
+  // (Read as it runs: the key listeners below keep the first render's functions.)
+  const meter = useRef({ cap, rush: 1 });
+  meter.current = { cap, rush: frozen ? FREEZE_RUSH : 1 };
 
   /** The meter while held: up to full, back down, up again... */
   const tick = () => {
     if (active.current === null) return;
-    const t = (performance.now() - started.current) / 1000 / POWER_RISE;
+    const t = ((performance.now() - started.current) / 1000 / POWER_RISE) * meter.current.rush;
     const wave = t % 2 < 1 ? t % 2 : 2 - (t % 2);
-    const p = Math.max(0.02, wave) * cap;
+    const p = Math.max(0.02, wave) * meter.current.cap;
     const d = gameRefs.aimDir;
     gameRefs.aim = { x: d.x, z: d.z, power: cancelRef.current ? 0 : p };
     useGame.getState().setPower(cancelRef.current ? 0 : p);
@@ -1022,10 +1025,10 @@ export default function Hud() {
       )}
       {frozen && !theirs && (phase === "ready" || phase === "aiming") && (
         <div className="frost-overlay">
-          <span>Frozen — max {Math.round(FREEZE_CAP * 100)}% power</span>
+          <span>Frozen — the power meter races!</span>
         </div>
       )}
-      {!flyover && <PowerDial cap={Math.min(frozen ? FREEZE_CAP : 1, spiked ? SPIKED_CAP : 1)} />}
+      {!flyover && <PowerDial cap={spiked ? SPIKED_CAP : 1} frozen={frozen} />}
       <PlayerStrip />
       {solo && (
         <div className="solo-badges">
