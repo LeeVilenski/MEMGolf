@@ -6,6 +6,7 @@
 // A scene is a few "beds" that run all the time (wind, chatter, a hum) and some
 // "events" that turn up now and then (a chirp, a chink of glasses, a drip).
 import type { HoleDef } from "./holes/types";
+import { bumps, music, type Kit } from "./haunted/score";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
@@ -53,6 +54,19 @@ function buffer(ctx: BaseAudioContext, name: string, seconds: number, rate: numb
       const k = i / lap;
       d[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k);
     }
+    all.set(name, b);
+  }
+  return b;
+}
+
+/** A sound that's played once through, not looped (so there's nothing to join up). */
+function recording(ctx: BaseAudioContext, name: string, seconds: number, fill: (d: Float32Array, rate: number) => void) {
+  let all = buffers.get(ctx);
+  if (!all) buffers.set(ctx, (all = new Map()));
+  let b = all.get(name);
+  if (!b) {
+    b = ctx.createBuffer(1, Math.floor(seconds * 22050), 22050);
+    fill(b.getChannelData(0), 22050);
     all.set(name, b);
   }
   return b;
@@ -152,20 +166,20 @@ const TRIM: Record<Scene, number> = {
   kitchen: 1.6,
   garden: 0.9,
   lastOrders: 1.4,
-  gates: 0.75,
-  graveyard: 0.8,
-  porch: 0.8,
-  manor: 1.3,
-  ballroom: 1.1,
-  nursery: 1.1,
-  crypt: 1.3,
-  river: 1,
-  lab: 1.1,
-  attic: 1.2,
-  chapel: 1.2,
-  belfry: 1.1,
-  clock: 1.1,
-  daybreak: 1,
+  gates: 1.01,
+  graveyard: 1.08,
+  porch: 1.08,
+  manor: 1.76,
+  ballroom: 1.49,
+  nursery: 1.49,
+  crypt: 1.76,
+  river: 1.35,
+  lab: 1.49,
+  attic: 1.62,
+  chapel: 1.62,
+  belfry: 1.49,
+  clock: 1.49,
+  daybreak: 1.35,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -248,6 +262,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
   const puff = (t: number, type: BiquadFilterType, freq: number, dur: number, vol: number, pan = 0, attack = 0.002, q = 1) => {
     const s = ctx.createBufferSource();
     s.buffer = white(ctx);
+    s.loop = true; // (a roll of thunder is longer than the recording)
     const bq = ctx.createBiquadFilter();
     bq.type = type;
     bq.frequency.value = freq;
@@ -415,93 +430,93 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
     often(every, (t) => {
       for (const [k, v, l] of [[1, 1, 4.5], [2.02, 0.6, 3], [2.4, 0.4, 2.2], [3.01, 0.25, 1.4], [5.1, 0.1, 0.5]]) note(t, "sine", 196 * k, 195.4 * k, l, vol * v, 0.25, 0.006);
     });
-  const thunder = (every: [number, number]) =>
-    often(every, (t) => {
-      const pan = side();
-      puff(t, "lowpass", 210, 3.6, 0.16, pan, 0.5);
-      puff(t + rnd(0.5, 1), "lowpass", 160, 2.6, 0.18, -pan, 0.25);
-    });
   /** Wind finding its way round a chimney: a hollow note that wanders. */
   const moan = (vol: number, f: number) => bed(brown(ctx), vol, "bandpass", f, { q: 14, sway: 1, period: 8, sweep: f * 0.35 });
-  const clock = (vol: number) => {
-    let tock = false;
-    often([1, 1], (t) => {
-      tock = !tock;
-      note(t, "triangle", tock ? 760 : 610, tock ? 660 : 540, 0.045, vol, -0.5, 0.001);
-    });
-  };
+
+  const kit: Kit = { ctx, place, often, note, puff, record: (name, seconds, fill) => recording(ctx, name, seconds, fill) };
 
   switch (scene) {
     case "gates":
-      wind(0.26, 380);
-      moan(0.5, 330);
-      crickets(0.008);
-      owl([9, 20]);
-      crow([12, 30]);
-      creak([8, 19]);
+      wind(0.14, 380);
+      moan(0.24, 330);
+      crickets(0.006);
+      owl([11, 24]);
+      music(kit, "outside");
+      bumps(kit, [7, 14], ["thunder", "ghost", "cackle", "bats", "boards"], 0.8);
       break;
     case "graveyard":
-      wind(0.22, 320);
-      moan(0.7, 290);
-      crickets(0.004);
-      owl([7, 17]);
-      toll([24, 48], 0.022);
+      wind(0.12, 320);
+      moan(0.32, 290);
+      crickets(0.003);
+      owl([12, 26]);
+      crow([16, 34]);
+      toll([30, 55], 0.02);
+      music(kit, "outside");
+      bumps(kit, [6, 13], ["chuckle", "ghost", "bats", "whispers", "chains"]);
       break;
     case "porch":
-      wind(0.36, 460);
-      moan(0.8, 360);
-      thunder([10, 22]);
-      creak([5, 13]);
-      toll([35, 60], 0.022);
+      wind(0.15, 460);
+      moan(0.27, 360);
+      toll([35, 60], 0.02);
+      music(kit, "outside");
+      bumps(kit, [5, 11], ["thunder", "boards", "thunder", "cackle", "door", "steps"]);
       break;
     case "manor":
-      moan(0.6, 300);
-      bed(brown(ctx), 0.12, "lowpass", 240, { sway: 0.5, period: 12 });
-      clock(0.02);
-      creak([4, 12]);
+      moan(0.28, 300);
+      bed(brown(ctx), 0.052, "lowpass", 240, { sway: 0.5, period: 12 });
+      music(kit, "tiptoe");
+      bumps(kit, [5, 11], ["boards", "steps", "cackle", "door", "thunder", "chuckle", "boards", "ghost", "whispers"]);
       break;
     case "nursery":
-      moan(0.4, 300);
-      bed(brown(ctx), 0.07, "lowpass", 240, { sway: 0.5, period: 12 });
-      creak([9, 22]);
+      moan(0.35, 300);
+      bed(brown(ctx), 0.05, "lowpass", 240, { sway: 0.5, period: 12 });
       musicBox(0.03);
+      bumps(kit, [6, 12], ["boards", "whispers", "cackle", "steps", "ghost"], 0.9);
       break;
     case "crypt":
-      moan(0.7, 220);
-      bed(brown(ctx), 0.16, "lowpass", 200, { sway: 0.6, period: 14 });
+      moan(0.33, 220);
+      bed(brown(ctx), 0.055, "lowpass", 200, { sway: 0.6, period: 14 });
       drips([2, 6]);
-      creak([5, 14]);
+      music(kit, "deep");
+      bumps(kit, [6, 13], ["chains", "chuckle", "whispers", "bats", "ghost", "door"]);
       break;
     case "river":
       // The fall at the far end, and the river going by.
-      bed(brown(ctx), 0.5, "bandpass", 420, { q: 0.5, sway: 0.2, period: 7 });
-      bed(white(ctx), 0.05, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
-      moan(0.4, 260);
+      bed(brown(ctx), 0.17, "bandpass", 420, { q: 0.5, sway: 0.2, period: 7 });
+      bed(white(ctx), 0.016, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
+      moan(0.2, 260);
       drips([3, 8]);
+      music(kit, "deep", 1.15);
+      bumps(kit, [7, 14], ["ghost", "bats", "chains", "whispers"], 1.1);
       break;
     case "lab":
       // Mains hum, something on the boil, and drips.
-      bed(brown(ctx), 0.4, "bandpass", 100, { q: 12, sway: 0.3, period: 5 });
-      bed(brown(ctx), 0.2, "bandpass", 520, { q: 3, sway: 0.7, period: 3, sweep: 180 });
-      drips([1.5, 5]);
+      bed(brown(ctx), 0.26, "bandpass", 100, { q: 12, sway: 0.3, period: 5 });
+      bed(brown(ctx), 0.15, "bandpass", 520, { q: 3, sway: 0.7, period: 3, sweep: 180 });
+      drips([2, 6]);
+      music(kit, "bubbling");
+      bumps(kit, [6, 13], ["thunder", "cackle", "chains", "thunder", "chuckle"]);
       break;
     case "attic":
-      wind(0.16, 420);
-      moan(0.6, 340);
-      creak([3, 9]);
+      wind(0.07, 420);
+      moan(0.27, 340);
+      music(kit, "dusty");
+      bumps(kit, [4, 10], ["boards", "bats", "whispers", "boards", "ghost", "cackle", "steps"]);
       break;
     case "belfry":
-      wind(0.24, 460);
-      moan(0.6, 380);
-      creak([2, 6]);
+      wind(0.11, 460);
+      moan(0.24, 380);
+      music(kit, "bells");
+      bumps(kit, [5, 11], ["bats", "boards", "ghost", "bats", "thunder", "cackle"]);
       break;
     case "clock":
-      clock(0.05);
-      bed(brown(ctx), 0.16, "bandpass", 240, { q: 2, sway: 0.4, period: 4 });
-      creak([4, 10]);
+      bed(brown(ctx), 0.12, "bandpass", 240, { q: 2, sway: 0.4, period: 4 });
+      music(kit, "works");
+      bumps(kit, [6, 13], ["chains", "boards", "steps", "chuckle", "door"]);
       break;
     case "daybreak":
-      wind(0.14, 420);
+      wind(0.11, 420);
+      music(kit, "dawn");
       // The first birds.
       often([1.2, 4], (t) => {
         const f = rnd(2100, 3200);
@@ -510,18 +525,19 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       });
       break;
     case "chapel":
-      moan(0.5, 260);
-      bed(brown(ctx), 0.1, "lowpass", 220, { sway: 0.5, period: 12 });
-      creak([10, 24]);
+      moan(0.41, 260);
+      bed(brown(ctx), 0.07, "lowpass", 220, { sway: 0.5, period: 12 });
+      bumps(kit, [7, 14], ["ghost", "boards", "whispers", "chuckle", "door"]);
       // The organist, trying something over to himself.
       often([9, 15], (t) => {
-        [[0, 146.8], [0.9, 174.6], [1.8, 164.8], [2.7, 138.6], [3.6, 146.8]].forEach(([d, f]) => [1, 2, 3].forEach((h) => note(t + d, "sine", f * h, f * h, 1.1, 0.016 / h, 0.2, 0.06)));
+        [[0, 146.8], [0.9, 174.6], [1.8, 164.8], [2.7, 138.6], [3.6, 146.8]].forEach(([d, f]) => [1, 2, 3].forEach((h) => note(t + d, "sine", f * h, f * h, 1.1, 0.045 / h, 0.2, 0.06)));
       });
       break;
     case "ballroom":
-      moan(0.4, 300);
-      bed(brown(ctx), 0.08, "lowpass", 240, { sway: 0.5, period: 12 });
-      waltz(0.03);
+      moan(0.35, 300);
+      bed(brown(ctx), 0.06, "lowpass", 240, { sway: 0.5, period: 12 });
+      waltz(0.034);
+      bumps(kit, [7, 14], ["ghost", "whispers", "chuckle", "boards"], 0.8);
       break;
     case "morning":
       wind(0.3);
