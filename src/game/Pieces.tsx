@@ -28,6 +28,8 @@ import type {
   StripPiece,
   Vec2,
 } from "./holes/types";
+import type { LieOfLand } from "./holes/types";
+import { landRise } from "./holes/contours";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
 import { IronGate } from "./haunted/IronGate";
@@ -115,8 +117,20 @@ export function floorOutline(p: FloorPiece): Vec2[] {
   ];
 }
 
+/** Is the cup at this floor's height (there, if it slopes)? */
+const cupLevel = (f: FloorPiece, cup: [number, number, number]) => Math.abs(cup[1] - f.center[1] - landRise(f.land, cup[0], cup[2])) < 0.01;
+
+/** The outline with points every so often along its sides, for a floor that bends. */
+function bendable(o: Vec2[]): Vec2[] {
+  return o.flatMap((a, i) => {
+    const b = o[(i + 1) % o.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3));
+    return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as Vec2);
+  });
+}
+
 function containsCup(piece: FloorPiece, cup: [number, number, number]) {
-  if (Math.abs(cup[1] - piece.center[1]) > 0.01) return false;
+  if (!cupLevel(piece, cup)) return false;
   if (piece.shape) return pointInPoly(piece.shape, cup[0], cup[2]);
   const [cx, , cz] = piece.center;
   const [w, d] = piece.size;
@@ -144,7 +158,7 @@ export function bunkerOnFloor(b: SandPiece, f: FloorPiece, cup: [number, number,
   const o = floorOutline(f);
   const rim = bunkerRim(b);
   if (!rim.every(([x, z]) => pointInPoly(o, x, z))) return false;
-  if (Math.abs(cup[1] - f.center[1]) < 0.01) {
+  if (cupLevel(f, cup)) {
     const c = Math.cos(-(b.rotation ?? 0));
     const s2 = Math.sin(-(b.rotation ?? 0));
     const lx = (cup[0] - b.at[0]) * c - (cup[2] - b.at[2]) * s2;
@@ -162,6 +176,14 @@ export function bunkerOnFloor(b: SandPiece, f: FloorPiece, cup: [number, number,
  * for ever.
  */
 const BUNKER_LAP = 0.06;
+
+/** Lift a mesh's points on to sloping ground (points relative to world x, z of `ox`, `oz`, turned by `rot`). */
+function lay(v: number[], land: LieOfLand | undefined, ox: number, oz: number, rot = 0) {
+  if (!land) return;
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  for (let i = 0; i < v.length; i += 3) v[i + 1] += landRise(land, ox + v[i] * c + v[i + 2] * s, oz - v[i] * s + v[i + 2] * c);
+}
 
 /** A bunker's bowl (in floor-local coordinates: origin at the floor centre top), with a level rim this wide (for the collider). */
 function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number, lap = 0) {
@@ -198,6 +220,7 @@ function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number, lap = 0) {
       const d = ring(r + 1, i + 1);
       idx.push(a, b2, d, a, d, c2);
     }
+  lay(v, b.land, cx, cz);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -249,8 +272,11 @@ function clipToBox(poly: THREE.Vector2[], x1: number, y1: number, x2: number, y2
  * `ringed`: the first hole is a cup in a bowl, where a ball comes to rest
  * against the rim from every side. Rings of near-square triangles round that
  * one, as even the few slivers that are left let it sink.
+ *
+ * `bends`: the top will be moved up and down to follow slopes, so the boxes
+ * share every point along their edges with the cells next to them (or it cracks open there).
  */
-function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3, ringed?: { x: number; y: number; r: number }) {
+function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3, ringed?: { x: number; y: number; r: number }, bends = false) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -326,9 +352,24 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
       if (inBox(i, j)) continue;
       add(clipToBox(outline, gx(i), gy(j), gx(i + 1), gy(j + 1)));
     }
+  /** A box's outline with the grid's points put in along its sides. */
+  const gridded = (poly: THREE.Vector2[], b: Box) => {
+    if (!bends) return poly;
+    const near = (p: number, q: number) => Math.abs(p - q) < 1e-6;
+    return poly.flatMap((p, k) => {
+      const q = poly[(k + 1) % poly.length];
+      const mid: THREE.Vector2[] = [];
+      if (near(p.x, q.x) && (near(p.x, gx(b.i1)) || near(p.x, gx(b.i2)))) {
+        for (let j = b.j1; j <= b.j2; j++) if ((gy(j) - p.y) * (q.y - gy(j)) > 1e-9) mid.push(new THREE.Vector2(p.x, gy(j)));
+      } else if (near(p.y, q.y) && (near(p.y, gy(b.j1)) || near(p.y, gy(b.j2)))) {
+        for (let i = b.i1; i <= b.i2; i++) if ((gx(i) - p.x) * (q.x - gx(i)) > 1e-9) mid.push(new THREE.Vector2(gx(i), p.y));
+      }
+      return [p, ...mid.sort((m, n) => m.distanceToSquared(p) - n.distanceToSquared(p))];
+    });
+  };
   for (const b of boxes) {
     if (!ringed || b.holes.length > 1 || b.holes[0] !== holes[0]) {
-      add(clipToBox(outline, gx(b.i1), gy(b.j1), gx(b.i2), gy(b.j2)), b.holes);
+      add(gridded(clipToBox(outline, gx(b.i1), gy(b.j1), gx(b.i2), gy(b.j2)), b), b.holes);
       continue;
     }
     const { x, y, r } = ringed;
@@ -346,6 +387,29 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
       return new THREE.Vector2(x + c * l, y + s * l);
     };
     const RINGS = 5;
+    if (bends) {
+      // Out to the grid's own points round the box, with twice as many round the rings inside.
+      const rim = gridded([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([a, c]) => new THREE.Vector2(x + a, y + c)), b);
+      const way = rim.map((p) => Math.atan2(p.y - y, p.x - x));
+      const spokes = way.flatMap((a, i) => {
+        const turn = way[(i + 1) % way.length] - a;
+        return [a, a + (turn < 0 ? turn + Math.PI * 2 : turn) / 2];
+      });
+      const ring = (i: number, k: number) => at(spokes[i % spokes.length], k / RINGS);
+      for (let i = 0; i < spokes.length; i++)
+        for (let k = 0; k < RINGS - 1; k++) {
+          add([ring(i, k), ring(i, k + 1), ring(i + 1, k + 1)]);
+          add([ring(i, k), ring(i + 1, k + 1), ring(i + 1, k)]);
+        }
+      rim.forEach((p, i) => {
+        const q = rim[(i + 1) % rim.length];
+        const [u, m, v] = [ring(2 * i, RINGS - 1), ring(2 * i + 1, RINGS - 1), ring(2 * i + 2, RINGS - 1)];
+        add([u, p, m]);
+        add([m, p, q]);
+        add([m, q, v]);
+      });
+      continue;
+    }
     for (let k = 0; k < RINGS; k++)
       angles.forEach((a, i) => {
         const n = angles[(i + 1) % angles.length];
@@ -378,11 +442,12 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
   const rock = useMemo(() => (piece.rock ? toonMap(repeated(cragTexture(), 0.2, 0.2), piece.rock) : null), [piece.rock]);
   const side = pubSide ?? rock ?? panelled;
   const hasCup = containsCup(piece, cup);
-  const outline = useMemo(() => floorOutline(piece), [piece]);
+  const outline = useMemo(() => (piece.land ? bendable(floorOutline(piece)) : floorOutline(piece)), [piece]);
   const surface = piece.surface ?? "felt";
   // Shape space: x = world x - cx, y = -(world z - cz).
   const hx = cup[0] - cx;
   const hz = cup[2] - cz;
+  const hy = cup[1] - cy;
 
   const { geom, top, topGeom, wall, bowls, bowlMeshes } = useMemo(() => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))));
@@ -408,16 +473,18 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
     // Always a surface mesh, never a box: where two boxes meet, the corner of
     // the next one catches a rolling ball and kicks it up.
-    top = gridTop(outlines[0], outlines[1], 0.3, hasCup && piece.camber?.bowl ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined);
-    // A cambered top: drop the grid (collider and drawn top alike) and the top
+    top = gridTop(outlines[0], outlines[1], 0.3, hasCup && (piece.camber?.bowl || piece.land) ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined, !!piece.land);
+    // A cambered or sloping top: move the grid (collider and drawn top alike) and the top
     // edge of the sides to follow the warp.
     let topGeom: THREE.BufferGeometry | null = null;
     const cam = piece.camber;
-    if (cam) {
+    const land = piece.land;
+    if (cam || land) {
+      const drop = (x: number, z: number) => (cam ? camberDrop(cam, x, z) : 0) - landRise(land, x, z);
       const v = top.vertices;
-      for (let i = 0; i < v.length; i += 3) v[i + 1] -= camberDrop(cam, v[i] + cx, v[i + 2] + cz);
+      for (let i = 0; i < v.length; i += 3) v[i + 1] -= drop(v[i] + cx, v[i + 2] + cz);
       const pa = geom.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > -0.001) pa.setY(i, pa.getY(i) - camberDrop(cam, pa.getX(i) + cx, pa.getZ(i) + cz));
+      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > -0.001) pa.setY(i, pa.getY(i) - drop(pa.getX(i) + cx, pa.getZ(i) + cz));
       pa.needsUpdate = true;
       geom.computeVertexNormals();
       topGeom = new THREE.BufferGeometry();
@@ -430,12 +497,12 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     }
     if (hasCup) {
       const cyl = new THREE.CylinderGeometry(CUP_RADIUS, CUP_RADIUS, CUP_DEPTH, 48, 1, true);
-      cyl.translate(hx, -CUP_DEPTH / 2, hz);
+      cyl.translate(hx, hy - CUP_DEPTH / 2, hz);
       wall = meshArrays(cyl);
     }
     const bowlMeshes = bunkers.map((b) => meshArrays(bunkerBowl(b, cx, cy, cz, BUNKER_LAP)));
     return { geom, top, topGeom, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hz, piece.shape, piece.camber, piece.holes, piece.cuts, piece.thickness, bunkers]);
+  }, [outline, cx, cy, cz, hasCup, hx, hy, hz, piece.shape, piece.camber, piece.land, piece.holes, piece.cuts, piece.thickness, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;
@@ -527,7 +594,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       {wall && (
         <>
           <TrimeshCollider args={[wall.vertices, wall.indices] as [Float32Array, Uint32Array]} restitution={0.1} friction={0.4} collisionGroups={SURFACE_GROUPS} />
-          <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, -CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
+          <CylinderCollider args={[0.05, CUP_RADIUS]} position={[hx, hy - CUP_DEPTH - 0.05, hz]} restitution={0.02} collisionGroups={SURFACE_GROUPS} />
         </>
       )}
       {piece.invisible ? null : topGeom ? (
@@ -543,10 +610,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       ))}
       {hasCup && (
         <>
-          <mesh position={[hx, -CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
+          <mesh position={[hx, hy - CUP_DEPTH / 2 - 0.002, hz]} material={liner} receiveShadow>
             <cylinderGeometry args={[CUP_RADIUS - 0.004, CUP_RADIUS - 0.004, CUP_DEPTH, 48, 1, true]} />
           </mesh>
-          <mesh position={[hx, -CUP_DEPTH + 0.002, hz]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3a3a3a")} receiveShadow>
+          <mesh position={[hx, hy - CUP_DEPTH + 0.002, hz]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3a3a3a")} receiveShadow>
             <circleGeometry args={[CUP_RADIUS, 48]} />
           </mesh>
         </>
@@ -812,6 +879,7 @@ function sandSpill(b: SandPiece) {
       idx.push(p, q, p + 1, q, q + 1, p + 1);
     }
   }
+  lay(v, b.land, b.at[0], b.at[2], b.rotation);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4));
@@ -832,6 +900,19 @@ export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
       }),
     [piece.radii],
   );
+  // A flat patch, in rings so that it can lie on a slope.
+  const patch = useMemo(() => {
+    if (dug) return null;
+    const g = piece.land ? new THREE.RingGeometry(0, 1, 40, 6) : new THREE.CircleGeometry(1, 40);
+    g.rotateX(-Math.PI / 2);
+    g.scale(piece.radii[0], 1, piece.radii[1]);
+    const pos = g.getAttribute("position");
+    const v = Array.from(pos.array);
+    lay(v, piece.land, piece.at[0], piece.at[2], piece.rotation);
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    return g;
+  }, [piece, dug]);
+  useEffect(() => () => void patch?.dispose(), [patch]);
   const spill = useMemo(() => (piece.look === "glasswasher" ? null : sandSpill(piece)), [piece]);
   useEffect(() => () => void spill?.dispose(), [spill]);
   // Sand kicked out over the edge, thinning into the felt, so it isn't a sticker with a hard outline.
@@ -845,9 +926,7 @@ export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   return (
     <group position={[piece.at[0], piece.at[1] + 0.004, piece.at[2]]} rotation={[0, piece.rotation ?? 0, 0]}>
       {edge}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[piece.radii[0], piece.radii[1], 1]} material={mat} receiveShadow>
-        <circleGeometry args={[1, 40]} />
-      </mesh>
+      {patch && <mesh geometry={patch} position={[0, 0.002, 0]} material={mat} receiveShadow />}
     </group>
   );
 }

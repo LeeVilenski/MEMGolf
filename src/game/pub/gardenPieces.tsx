@@ -16,6 +16,7 @@ import { play, watching } from "../online/role";
 import { useMirror } from "../online/useMirror";
 import { useGame } from "../store";
 import { dimAt, shutterDown, shutterWarning } from "./clock";
+import { landRise } from "../holes/contours";
 import { chaserAt, noseBall, stepChaser, type ChaserState, type Chased } from "./chaser";
 
 const BUMPER = { friction: 0.1, restitution: 0.6 };
@@ -52,7 +53,7 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
         play("knock", 0.5);
       }
     stride.current += (Math.hypot(vel.x, vel.z) * dt * 9) / DOG_SCALE;
-    b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + DOG_LIFT, z: pos.z });
+    b.setNextKinematicTranslation({ x: pos.x, y: piece.home[1] + landRise(piece.land, pos.x, pos.z) + DOG_LIFT, z: pos.z });
     b.setNextKinematicRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dog.yaw, 0)));
   });
   useMirror<ChaserState>(
@@ -85,7 +86,7 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
   const dark = toon("#5b3a22");
   const pale = toon("#e8d2b0");
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + DOG_LIFT, pos.z]}>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + landRise(piece.land, pos.x, pos.z) + DOG_LIFT, pos.z]}>
       <group ref={look} position={[0, -DOG_LIFT, 0]} scale={DOG_SCALE}>
         {/* body */}
         <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>

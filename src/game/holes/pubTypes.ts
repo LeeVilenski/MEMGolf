@@ -2,7 +2,7 @@
 // Course draws them through pub/Pieces.tsx and their ball rules live in
 // pub/rules.ts, so each new Pub mechanic is one entry here, one in each of
 // those two files, and nothing else to touch.
-import type { Vec2, Vec3 } from "./types";
+import type { LieOfLand, Vec2, Vec3 } from "./types";
 import type { CornerPiece } from "./pubCornerTypes";
 
 /**
@@ -75,6 +75,8 @@ export interface ChaserPiece {
   /** Top running speed (units/s). Default 2.2. */
   speed?: number;
   style?: "dog";
+  /** The slopes of the ground he runs on (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /**
