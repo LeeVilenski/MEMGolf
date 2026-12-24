@@ -495,7 +495,7 @@ export default function Menu() {
   };
 
   return (
-    <div className={`mmenu lettering-${courseId}`}>
+    <div className="mmenu">
       <HolePreview />
       <div className="mcol">
         <div className="mbrand">

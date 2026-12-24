@@ -1,7 +1,7 @@
 import type { HoleDef } from "./holes/types";
 
 // Each course's lettering for text painted onto things (signs, flags). The
-// same faces dress the HUD and menus through the .lettering-* classes in globals.css.
+// same faces dress the HUD through the .lettering-* classes in globals.css.
 
 type Theme = HoleDef["course"];
 

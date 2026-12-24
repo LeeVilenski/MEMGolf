@@ -860,6 +860,9 @@ body {
 
 .mmenu {
   --navy: #1d2a44;
+  /* The menu's own lettering (--font-menu), not any one course's. */
+  --weight: 800;
+  --ink: #f5bd1f;
   --navy-d: #121b2e;
   position: absolute;
   inset: 0;
@@ -993,7 +996,9 @@ body {
   background: rgba(10, 18, 40, 0.55);
 }
 
+/* (Each course's name is in its own lettering.) */
 .mcourse-btn {
+  --weight: 400;
   appearance: none;
   border: 0;
   font: inherit;
@@ -2526,7 +2531,7 @@ kbd {
 /* Everything to read: the course's plainer hand. */
 .hud,
 .mmenu {
-  font-family: var(--text), var(--font-menu), system-ui, sans-serif;
+  font-family: var(--text, var(--font-menu)), var(--font-menu), system-ui, sans-serif;
   font-size-adjust: var(--adjust, none);
   font-variant-numeric: lining-nums;
 }
@@ -2571,8 +2576,8 @@ kbd {
 .mstars b,
 .mhole-chip b,
 .mhole-num {
-  font-family: var(--face), var(--font-menu), system-ui, sans-serif;
-  font-weight: 400;
+  font-family: var(--face, var(--font-menu)), var(--font-menu), system-ui, sans-serif;
+  font-weight: var(--weight, 400);
   font-size-adjust: none;
 }
 
