@@ -1560,8 +1560,8 @@ function ghostTown(): HoleDef {
     fixedPowerups: [
       { at: [-3.8, 0, 3.0], kind: "ghost", keep: true },
       { at: [-6.2, 0, 6.5], kind: "bomb" },
-      { at: [2.4, 0, -0.97], kind: "rewind" },
-      { at: [5.84, 0, 0.58], kind: "magnet" },
+      { at: [2.4, 0, -1.4], kind: "rewind" },
+      { at: [5.9, 0, -1.5], kind: "magnet" },
     ],
     powerups: [],
     pits: [

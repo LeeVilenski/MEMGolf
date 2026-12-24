@@ -3,6 +3,7 @@
 import { landRise } from "./holes/contours";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { useFrame } from "@react-three/fiber";
 import {
   BallCollider,
@@ -831,6 +832,15 @@ function Mover({ piece }: { piece: MoverPiece }) {
   );
 }
 
+let wheelGeometry: THREE.BufferGeometry | null = null;
+/** A spoked cart wheel, 1 in radius, standing up and facing along z, with a stub of its axle reaching in behind. */
+function cartWheel() {
+  if (wheelGeometry) return wheelGeometry;
+  const parts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(0.9, 0.1, 6, 22), new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10).rotateX(Math.PI / 2), new THREE.CylinderGeometry(0.08, 0.08, 0.9, 6).rotateX(Math.PI / 2)];
+  for (let i = 0; i < 4; i++) parts.push(new THREE.BoxGeometry(0.1, 1.8, 0.1).rotateZ((i / 4) * Math.PI));
+  return (wheelGeometry = mergeGeometries(parts)!);
+}
+
 /** A stagecoach and its horse (local +x = the way it's heading). */
 function StagecoachMesh({ w, h }: { w: number; h: number }) {
   const body = toon("#7a2e22");
@@ -860,9 +870,7 @@ function StagecoachMesh({ w, h }: { w: number; h: number }) {
             <boxGeometry args={[1.4, 0.06, 0.02]} />
           </mesh>
           {[cx - 0.5, cx + 0.5].map((x, i) => (
-            <mesh key={x} position={[x, base + (i ? 0.3 : 0.38), s * 0.6]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
-              <torusGeometry args={[i ? 0.28 : 0.36, 0.04, 5, 14]} />
-            </mesh>
+            <mesh key={x} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
           ))}
         </group>
       ))}
@@ -925,9 +933,7 @@ function HearseMesh({ w, h }: { w: number; h: number }) {
       )}
       {[-1, 1].map((s) =>
         [cx - 0.5, cx + 0.5].map((x, i) => (
-          <mesh key={`w${s}${x}`} position={[x, base + (i ? 0.3 : 0.38), s * 0.56]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
-            <torusGeometry args={[i ? 0.28 : 0.36, 0.045, 5, 14]} />
-          </mesh>
+          <mesh key={`w${s}${x}`} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
         )),
       )}
       <mesh position={[cx + 0.85, base + 1.05, 0]} material={body}>
