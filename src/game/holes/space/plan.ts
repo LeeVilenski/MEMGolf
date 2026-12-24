@@ -1,11 +1,12 @@
 // Where everything is on Eagle Station. All the holes share one set of
 // coordinates (x east, z south, in feet), so what you can see of one from
 // another is where it really is.
-import type { Piece, Vec2, Vec3 } from "../types";
-import type { SpaceBankLook } from "../spaceTypes";
+import type { FloorPiece, Piece, Vec2, Vec3 } from "../types";
+import type { SpaceBankLook, SpacePropPiece } from "../spaceTypes";
+import { polyFloor } from "../build";
 
 /** Where each hole's own 0, 0 is. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [18, -6], 3: [39, -13] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [18, -6], 3: [39, -13], 4: [86, -8], 5: [112, -9], 6: [140, -9], 7: [88, 34], 8: [118, 34], 9: [146, 31] };
 
 export const flat = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
 export const spot = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
@@ -13,6 +14,22 @@ export const place = (hole: number, pts: Vec2[]) => pts.map(([x, z]) => flat(hol
 
 /** The floor of the arrivals hall. Everything outside it is space. */
 export const DECK: Vec2[] = [[-9, -11], [-3, -17], [56, -21], [66, -21], [70, -16], [70, 11], [64, 17], [-3, 21], [-9, 15]];
+
+/** The ring: the canteen, the farm and the freezer. */
+export const RING: Vec2[] = [[78, -14], [82, -18], [164, -18], [168, -14], [168, 14], [164, 18], [82, 18], [78, 14]];
+/** Outside, on top of the hull. There's nothing round the edge of this one. */
+export const HULL: Vec2[] = [[82, 32], [86, 28], [174, 28], [178, 32], [178, 63], [174, 67], [86, 67], [82, 63]];
+export const DECKS = [DECK, RING, HULL];
+
+export const as = (hole: number, pts: Vec2[], surface: FloorPiece["surface"]): FloorPiece => ({ ...polyFloor(place(hole, pts)), surface });
+export const box = (x1: number, z1: number, x2: number, z2: number): Vec2[] => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+export const solid = (hole: number, x: number, z: number, radius: number, height: number): Piece => ({ kind: "post", at: spot(hole, x, z), radius, height, style: "pump", hidden: true });
+
+/** A trough of plants (or whatever they've got round here) across a lane, to go round. */
+export const planter = (hole: number, a: Vec2, b: Vec2, item: SpacePropPiece["item"] = "planter"): Piece[] => [
+  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y: 0, height: 0.7, thickness: 0.5, hidden: true },
+  { kind: "spaceprop", item, at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
+];
 
 /** The Moon: a long way down, and in line with the shaft on the third. */
 export const MOON = { at: [44, -118, -150] as Vec3, r: 84 };

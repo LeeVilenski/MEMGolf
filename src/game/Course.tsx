@@ -2284,7 +2284,15 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "gravity":
           case "button":
           case "spaceprop":
-            return <SpacePieceView key={i} piece={p as SpacePiece} />;
+          case "gate":
+          case "bubble":
+          case "crops":
+          case "pod":
+          case "mirrors":
+          case "tether":
+          case "radar":
+          case "spill":
+            return <SpacePieceView key={i} piece={p as SpacePiece} cup={hole.cup} />;
           case "slab":
           case "grave":
           case "knocker":

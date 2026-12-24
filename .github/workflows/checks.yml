@@ -51,8 +51,10 @@ jobs:
           - { name: stress theatre stage, audit: stress, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
           - { name: shots theatre front, audit: shots, holes: "theatre:1,theatre:2,theatre:3,theatre:4,theatre:5" }
           - { name: shots theatre stage, audit: shots, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
-          - { name: stress space, audit: stress, holes: "space:1,space:2,space:3" }
-          - { name: shots space, audit: shots, holes: "space:1,space:2,space:3" }
+          - { name: stress space, audit: stress, holes: "space:1,space:2,space:3,space:4,space:5" }
+          - { name: stress space hull, audit: stress, holes: "space:6,space:7,space:8,space:9" }
+          - { name: shots space, audit: shots, holes: "space:1,space:2,space:3,space:4,space:5" }
+          - { name: shots space hull, audit: shots, holes: "space:6,space:7,space:8,space:9" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

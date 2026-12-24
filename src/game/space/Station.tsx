@@ -6,16 +6,17 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { DECK, MOON, flat } from "../holes/space/plan";
-import type { HoleDef, Vec3 } from "../holes/types";
+import { DECK, HULL, MOON, RING, flat, spot } from "../holes/space/plan";
+import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { toon, toonGradient, toonMap } from "../materials";
 import { watching } from "../online/role";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { CASES, sinceTest } from "./clock";
+import { CASES, sinceDawn, sinceTest } from "./clock";
 import { sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
+import { Astronaut } from "./HullPieces";
 import { Bit, Blob, Case, Plant, Seats, Shuttle, Tube } from "./parts";
 import { earthTexture, hazardTexture, moonTexture, panelTexture, platingTexture, unlit, windowsTexture } from "./textures";
 
@@ -152,13 +153,13 @@ function Traffic() {
 
 // ------------------------------------------------------------------ the hall
 
-/** The deck's edge: what holds it up, and a handrail to stop you falling off it. */
-function Edge() {
+/** A deck's edge: what holds it up, and a handrail to stop you falling off it. (Nobody's put one round the hull.) */
+function Edge({ deck, rail = true }: { deck: Vec2[]; rail?: boolean }) {
   const skirt = useMemo(() => {
     const v: number[] = [];
     const ix: number[] = [];
-    DECK.forEach((a, i) => {
-      const b = DECK[(i + 1) % DECK.length];
+    deck.forEach((a, i) => {
+      const b = deck[(i + 1) % deck.length];
       const n = v.length / 3;
       v.push(a[0], GROUND_Y, a[1], b[0], GROUND_Y, b[1], b[0], GROUND_Y - 2.4, b[1], a[0], GROUND_Y - 2.4, a[1]);
       ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
@@ -168,13 +169,13 @@ function Edge() {
     g.setIndex(ix);
     g.computeVertexNormals();
     return g;
-  }, []);
+  }, [deck]);
   const side = useMemo(() => new THREE.MeshToonMaterial({ color: "#8d99bd", gradientMap: toonGradient(), side: THREE.DoubleSide }), []);
   const glass = useMemo(() => new THREE.MeshBasicMaterial({ color: "#9fd8ff", transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }), []);
-  const runs = DECK.map((a, i) => {
-    const b = DECK[(i + 1) % DECK.length];
+  const runs = deck.map((a, i) => {
+    const b = deck[(i + 1) % deck.length];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return { a, b, l, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), n: Math.max(1, Math.round(l / 4)) };
+    return { a, b, l, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), n: Math.max(1, Math.round(l / (rail ? 4 : 8))) };
   });
   return (
     <group userData={still}>
@@ -183,33 +184,37 @@ function Edge() {
         {runs.map(({ a, b, l, yaw, n }, i) => (
           <group key={i}>
             <group position={[(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]} rotation={[0, yaw, 0]}>
-              <Bit at={[0, 1.25, 0]} size={[0.16, 0.12, l]} c="#ff8a3d" />
+              {rail && <Bit at={[0, 1.25, 0]} size={[0.16, 0.12, l]} c="#ff8a3d" />}
               <Bit at={[0, 0.05, 0]} size={[0.3, 0.24, l]} c="#eef2fb" />
             </group>
-            {Array.from({ length: n }, (_, k) => (
-              <Bit key={k} at={[a[0] + ((b[0] - a[0]) * k) / n, 0.6, a[1] + ((b[1] - a[1]) * k) / n]} size={[0.18, 1.3, 0.18]} c="#eef2fb" />
-            ))}
+            {Array.from({ length: n }, (_, k) => {
+              const at: Vec3 = [a[0] + ((b[0] - a[0]) * k) / n, rail ? 0.6 : 0.2, a[1] + ((b[1] - a[1]) * k) / n];
+              // (Just lamps, outside.)
+              return rail ? <Bit key={k} at={at} size={[0.18, 1.3, 0.18]} c="#eef2fb" /> : <Blob key={k} at={at} r={0.2} c={k % 2 ? "#ff4a5e" : "#ffc23d"} />;
+            })}
           </group>
         ))}
       </Static>
-      {runs.map(({ a, b, l, yaw }, i) => (
-        <mesh key={i} position={[(a[0] + b[0]) / 2, 0.68, (a[1] + b[1]) / 2]} rotation={[0, yaw + Math.PI / 2, 0]} material={glass}>
-          <planeGeometry args={[l, 1.05]} />
-        </mesh>
-      ))}
+      {rail &&
+        runs.map(({ a, b, l, yaw }, i) => (
+          <mesh key={i} position={[(a[0] + b[0]) / 2, 0.68, (a[1] + b[1]) / 2]} rotation={[0, yaw + Math.PI / 2, 0]} material={glass}>
+            <planeGeometry args={[l, 1.05]} />
+          </mesh>
+        ))}
     </group>
   );
 }
 
-/** Ribs over the hall. The glass between them is very clean. (One right in front of the camera fades away.) */
+/** Ribs over the halls. The glass between them is very clean. (One right in front of the camera fades away.) */
+const RIBS = [...[-4, 15.8, 36.8, 62].map((x) => [x, 20] as const), ...[81, 109, 137, 165].map((x) => [x, 17.6] as const)];
 function Ribs() {
   const ribs = useMemo(
     () =>
-      [-4, 15.8, 36.8, 62].map((x) => {
+      RIBS.map(([x, w]) => {
         const pts: THREE.Vector3[] = [];
         for (let i = 0; i <= 18; i++) {
           const a = (i / 18) * Math.PI;
-          pts.push(new THREE.Vector3(x, Math.sin(a) ** 0.7 * 15 - 0.4, -Math.cos(a) * 20));
+          pts.push(new THREE.Vector3(x, Math.sin(a) ** 0.7 * 15 - 0.4, -Math.cos(a) * w));
         }
         const m = new THREE.MeshToonMaterial({ color: "#eef2fb", gradientMap: toonGradient(), transparent: true });
         return { pts, g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.32, 8), m };
@@ -410,14 +415,153 @@ function Docked() {
       <Static>
         <Shuttle at={[20, 1.4, -27]} turn={Math.PI} s={1.5} />
         <Shuttle at={[46, 1.4, -30]} turn={Math.PI} s={1.5} c="#8d63d6" />
-        <Shuttle at={[79, 1.4, -4]} turn={Math.PI / 2} s={1.5} c="#46b983" />
         {([[20, -20], [46, -22.5]] as const).map(([x, z]) => (
           <Bit key={x} at={[x, 0.2, z]} size={[2.2, 0.3, 5]} c={toonMap(repeated(platingTexture(), 1, 2))} />
         ))}
-        <Bit at={[72.6, 0.2, -4]} size={[5, 0.3, 2.2]} c={toonMap(repeated(platingTexture(), 1, 2))} />
+        {/* Through to the ring, and out of the airlock at the end of that. */}
+        <Bit at={[74, GROUND_Y - 0.13, 0]} size={[8.2, 0.3, 5]} c={toonMap(repeated(platingTexture(), 2, 1))} />
+        <Bit at={[123, GROUND_Y - 0.13, 23]} size={[5, 0.3, 10.2]} c={toonMap(repeated(platingTexture(), 1, 2))} />
+        {[70.4, 77.6].map((x) => (
+          <group key={x}>
+            {[-2.8, 2.8].map((z) => (
+              <Bit key={z} at={[x, 1.6, z]} size={[0.5, 3.6, 0.6]} c="#eef2fb" />
+            ))}
+            <Bit at={[x, 3.5, 0]} size={[0.6, 0.5, 6.4]} c="#ff8a3d" />
+          </group>
+        ))}
       </Static>
     </group>
   );
+}
+
+const menu = () => panelTexture("menu", 768, 512, [{ text: "TODAY'S MENU", size: 74, colour: "#ffc23d" }, { text: "Sausages (loose)", size: 52 }, { text: "Peas (very loose)", size: 52 }, { text: "Soup: stand well back", size: 52, colour: "#ff6b7a" }]);
+const corn = () => panelTexture("corn", 768, 320, [{ text: "HYDROPONICS", size: 84, colour: "#4dff9a" }, { text: "Days since crop circle: 0", size: 50 }]);
+const cold = () => panelTexture("cold", 768, 320, [{ text: "CRYO BAY", size: 88, colour: "#8dfff0" }, { text: "Quiet please. 412 asleep", size: 50 }]);
+const outside = () => panelTexture("outside", 768, 256, [{ text: "MIND THE STEP", size: 88, colour: "#ffc23d" }, { text: "It is quite a big one", size: 50 }]);
+
+/** Tables, tanks and sleepers: round the ring. */
+function Ring() {
+  const nap = useMemo(() => new THREE.MeshBasicMaterial({ color: "#8fe3ff", transparent: true, opacity: 0.45, depthWrite: false }), []);
+  const g = GROUND_Y;
+  const sleepers: Vec3[] = [spot(6, 10.4, 0.6, g), spot(6, 13.4, 0.6, g), spot(6, 16.4, 0.6, g), spot(6, 8.6, 21.5, g), spot(6, 11.6, 21.5, g), spot(6, 14.6, 21.5, g), spot(6, 22.6, 3, g), spot(6, 22.6, 8, g), spot(6, 22.6, 13, g)];
+  return (
+    <group userData={still}>
+      <Static>
+        {/* The canteen's tables, south and north of it. */}
+        {[[3, 20.4], [9, 20.8], [15, 20.4], [6, -4], [13, -4]].map(([x, z], i) => (
+          <group key={i} position={spot(4, x, z, g)}>
+            <Tube at={[0, 0.5, 0]} r={0.14} h={1} c="#c3ccdf" n={10} />
+            <Tube at={[0, 1.02, 0]} r={1.15} h={0.1} c={["#ff8a3d", "#fff3dc", "#46b983"][i % 3]} n={24} />
+            {[0, 1, 2, 3].map((k) => (
+              <Tube key={k} at={[Math.cos(k * 1.57 + 0.4) * 1.6, 0.3, Math.sin(k * 1.57 + 0.4) * 1.6]} r={0.34} r2={0.2} h={0.6} c="#ff6b5e" n={14} />
+            ))}
+            <Tube at={[0.3, 1.16, 0.2]} r={0.1} h={0.2} c="#ffffff" n={10} />
+            <Tube at={[-0.35, 1.1, -0.2]} r={0.3} h={0.04} c="#ffffff" n={16} />
+          </group>
+        ))}
+        <Plant at={spot(4, -3.6, 4, g)} s={1.8} />
+        <Plant at={spot(4, 22.6, 6, g)} s={2} />
+        {/* The farm's tanks. */}
+        {[0, 1, 2, 3].map((i) => (
+          <group key={i} position={spot(5, 19.4 + (i % 2) * 2.2, 18.2 + Math.floor(i / 2) * 2.6, g)}>
+            <Tube at={[0, 1.1, 0]} r={0.85} h={2.2} c={i % 2 ? "#8fe3ff" : "#a4dc7c"} n={20} />
+            <Tube at={[0, 2.25, 0]} r={0.92} h={0.16} c="#eef2fb" n={20} />
+          </group>
+        ))}
+        {[2, 6, 10, 14, 18].map((x) => (
+          <group key={x} position={spot(5, x, -4.4, g)}>
+            <Bit at={[0, 0.6, 0]} size={[3, 0.5, 1.2]} c="#eef2fb" />
+            {[-1, -0.33, 0.33, 1].map((k) => (
+              <Blob key={k} at={[k, 1.08, 0]} r={0.36} c={x % 4 ? "#ff6b5e" : "#6fcf5a"} />
+            ))}
+          </group>
+        ))}
+        {/* Sleepers. */}
+        {sleepers.map((at, i) => (
+          <group key={i} position={at}>
+            <Tube at={[0, 0.2, 0]} r={1} h={0.4} c="#eef2fb" n={20} />
+            <Tube at={[0, 3, 0]} r={1} h={0.3} c="#eef2fb" n={20} />
+            <Tube at={[0, 1.2, 0]} r={0.42} r2={0.3} h={1.7} c={["#ff8a3d", "#8d63d6", "#46b983"][i % 3]} n={12} />
+            <Blob at={[0, 2.3, 0]} r={0.36} c={["#f2c6a0", "#9a6644", "#e0a878"][i % 3]} />
+            <Tube at={[0, 2.62, 0]} r={0.05} r2={0.34} h={0.5} c={i % 2 ? "#ff6b5e" : "#3fa7e0"} n={12} />
+          </group>
+        ))}
+      </Static>
+      {sleepers.map((at, i) => (
+        <mesh key={i} position={[at[0], at[1] + 1.6, at[2]]} material={nap}>
+          <cylinderGeometry args={[0.92, 0.92, 2.6, 20, 1, true]} />
+        </mesh>
+      ))}
+      <Panel at={spot(4, 9.5, -1.6, 3)} turn={0} size={[3.6, 2.4]} tex={menu()} />
+      <Panel at={spot(5, 11, -2, 3)} turn={0} size={[4.4, 1.83]} tex={corn()} />
+      <Panel at={spot(6, 13.4, 2.6, 2.6)} turn={0} size={[3.8, 1.58]} tex={cold()} />
+    </group>
+  );
+}
+
+/** What's bolted to the outside, and who's out there bolting it. */
+function Outside() {
+  const sun = useRef<THREE.Group>(null);
+  const man = useRef<THREE.Group>(null);
+  const wave = useRef<THREE.Group>(null);
+  const [disc, halo] = useMemo(() => [new THREE.MeshBasicMaterial({ color: "#fffbe0", fog: false, toneMapped: false }), new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, opacity: 0.35, fog: false, toneMapped: false, depthWrite: false })], []);
+  useFrame(() => {
+    const t = gameRefs.physTime;
+    // (It comes up in line with the mirrors on the seventh, and goes back round.)
+    const s = sinceDawn({ period: 20 }, t);
+    const up = s < 4 ? 1 : s < 9 ? 1 - ((s - 4) / 5) ** 2 : s > 18.5 ? 1 - ((20 - s) / 1.5) ** 2 : 0;
+    if (sun.current) sun.current.position.set(-116, -40 + up * 62, -158);
+    if (man.current) man.current.rotation.set(Math.sin(t * 0.3) * 0.3, t * 0.12, Math.sin(t * 0.23) * 0.4);
+    if (wave.current) wave.current.rotation.z = Math.sin(t * 4) * 0.4;
+  });
+  const g = GROUND_Y;
+  return (
+    <group userData={still}>
+      <group ref={sun}>
+        <mesh material={disc}>
+          <sphereGeometry args={[9, 32, 20]} />
+        </mesh>
+        <mesh material={halo}>
+          <sphereGeometry args={[13, 32, 20]} />
+        </mesh>
+      </group>
+      <Static>
+        {/* Aerials, tanks and vents. */}
+        {[[100, 63], [140, 61.5], [115, 31], [143.5, 40], [174, 40]].map(([x, z], i) => (
+          <group key={i} position={[x, g, z]}>
+            <Tube at={[0, 1.6, 0]} r={0.09} h={3.2} c="#c3ccdf" n={8} />
+            {[0.9, 1.8, 2.6].map((y, k) => (
+              <Bit key={y} at={[0, y, 0]} size={[1.6 - k * 0.4, 0.08, 0.08]} rot={[0, i, 0]} c="#eef2fb" />
+            ))}
+            <Blob at={[0, 3.3, 0]} r={0.16} c="#ff4a5e" />
+          </group>
+        ))}
+        {[[91, 62], [95, 62.4], [112.4, 63.6], [131, 62.4]].map(([x, z], i) => (
+          <group key={i} position={[x, g, z]}>
+            <Blob at={[0, 1, 0]} r={1.3} c={i % 2 ? "#eef2fb" : "#ffc23d"} />
+            <Tube at={[0, 0.2, 0]} r={1.35} h={0.4} c="#c3ccdf" n={20} />
+          </group>
+        ))}
+        <Shuttle at={[186, 1, 44]} turn={Math.PI} s={1.1} c="#46b983" />
+      </Static>
+      {/* Somebody's been out here since Tuesday. */}
+      <group ref={man} position={[114.5, 4.6, 57]}>
+        <Astronaut wave={wave} />
+      </group>
+      <Panel at={[84.2, 2.6, 47]} turn={Math.PI / 2} size={[3.9, 1.3]} tex={outside()} />
+    </group>
+  );
+}
+
+/** Whatever's been left for the others is only there on their turn (and not if they've got a Shield up). */
+function Jinx() {
+  useFrame(() => {
+    const g = useGame.getState();
+    if (watching(g)) return;
+    const { by, from, to } = spaceLive.jinx;
+    spaceLive.jinxed = g.turnId > from && g.turnId <= to && g.current !== by && !g.effects[g.current]?.shield;
+  });
+  return null;
 }
 
 /** Start each hole with everything where it belongs. */
@@ -428,6 +572,9 @@ function useFreshHole(hole: HoleDef) {
     if (watching(useGame.getState())) return;
     spaceLive.empty = Math.floor(Math.random() * CASES);
     spaceLive.messed = [];
+    spaceLive.crop = Math.floor(Math.random() * 3);
+    spaceLive.jinx = { by: -1, from: 0, to: -1 };
+    spaceLive.jinxed = false;
     spaceFx.event = null;
     spaceFx.knocks = {};
   }, [hole, reset]);
@@ -435,17 +582,24 @@ function useFreshHole(hole: HoleDef) {
 
 export default function Station({ hole }: { hole: HoleDef }) {
   useFreshHole(hole);
+  // (Only the furniture near enough to see.)
+  const n = hole.number;
   return (
     <group>
       <Stars />
       <Heavens />
       <Traffic />
-      <Edge />
+      <Jinx />
+      <Edge deck={DECK} />
+      <Edge deck={RING} />
+      <Edge deck={HULL} rail={false} />
       <Ribs />
       <Docked />
-      <Furniture />
-      <Cleaner />
-      <Loose />
+      {n < 5 && <Furniture />}
+      {n < 5 && <Cleaner />}
+      {n < 5 && <Loose />}
+      {n > 2 && <Ring />}
+      {n > 3 && <Outside />}
     </group>
   );
 }

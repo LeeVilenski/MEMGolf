@@ -1,3 +1,4 @@
+import type { SpaceKnock } from "../space/rules";
 // Pieces only One Small Putt has. What they do to a ball is in space/rules.ts,
 // when they do it in space/clock.ts, and what they look like in space/Pieces.tsx.
 import type { Vec2, Vec3 } from "./types";
@@ -48,7 +49,7 @@ export interface GravityPiece {
   shaft: Vec2[];
 }
 
-/** A big button on a wall, for upsetting other players with (so it's only there if there are any). What it does depends on the hole: see space/mess.ts. */
+/** A big button on a wall, for upsetting other players with (so it's only there if there are any). For what it does, see space/mess.ts. */
 export interface ButtonPiece {
   kind: "button";
   at: Vec3;
@@ -56,21 +57,110 @@ export interface ButtonPiece {
   facing: Vec2;
   text: string;
   colour: string;
+  /** What hitting it does. */
+  does: SpaceKnock;
 }
 
-export type SpaceBankLook = "luggage" | "plants" | "crates" | "lost";
+/** A door across a short cut, open now and then. */
+export interface GatePiece {
+  kind: "gate";
+  from: Vec2;
+  to: Vec2;
+  /** Seconds from one opening to the next, and how long it's open for. */
+  period: number;
+  open: number;
+}
+
+/** A wobbling ball of water that touches the floor now and then, and takes a slow ball away with it to burst over the cup. */
+export interface BubblePiece {
+  kind: "bubble";
+  /** Where it touches down. */
+  dip: Vec2;
+  /** Seconds from one touch-down to the next, and how long it's down for. */
+  period: number;
+  down: number;
+  /** Where it drifts about in between (the galley). */
+  galley: Oblong;
+}
+
+/** A field of corn, with a way through it trodden flat: a different one each round. */
+export interface CropsPiece {
+  kind: "crops";
+  field: Oblong;
+  /** Each way through: from the tee to the cup, with something to bank off at every bend. */
+  lines: Vec2[][];
+}
+
+/** A freezer pod across a lane. A ball in it when the lid's up comes out as ice. */
+export interface PodPiece {
+  kind: "pod";
+  room: Oblong;
+  period: number;
+  open: number;
+  /** Where the heat lamp thaws it. */
+  lamp: Oblong;
+}
+
+/** Mirrors that follow the sun, and line up when it comes round. */
+export interface MirrorsPiece {
+  kind: "mirrors";
+  /** The way the light goes, backwards: tee, each mirror, cup. */
+  line: Vec2[];
+  /** Seconds from one sunrise to the next, how long they're lined up for, and how much of that the light's on for. */
+  period: number;
+  hold: number;
+  light: number;
+}
+
+/** An astronaut on a rope, going round a mast. He'll take a ball with him. */
+export interface TetherPiece {
+  kind: "tether";
+  mast: Vec2;
+  r: number;
+  /** Seconds to go round once. */
+  lap: number;
+  /** Where round the circle (radians, from +x towards +z) he meets the jetty, and where he lets go. */
+  meet: number;
+  drop: number;
+  /** How fast a ball has to be going (feet a second) for him to let go in the right place. */
+  jog: Vec2;
+  /** Where it comes down if it was too slow, or too fast. */
+  early: Vec2;
+  late: Vec2;
+}
+
+/** A radio dish on its back, swinging from side to side about its focus: which is the cup. */
+export interface RadarPiece {
+  kind: "radar";
+  at: Vec2;
+  /** From the bottom of the dish to its focus, and half its width. */
+  focal: number;
+  half: number;
+  /** How far it swings each way (radians), and seconds there and back. */
+  swing: number;
+  period: number;
+}
+
+/** Where somebody can make a mess for the others: ketchup (slippery) or water (slow). */
+export interface SpillPiece {
+  kind: "spill";
+  over: Oblong;
+  wet?: boolean;
+}
+
+export type SpaceBankLook = "luggage" | "plants" | "crates" | "lost" | "tins" | "sacks" | "frost" | "tools" | "lunch";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface SpacePropPiece {
   kind: "spaceprop";
-  item: "bank" | "trolley" | "stanchion" | "planter" | "wedge";
+  item: "bank" | "trolley" | "stanchion" | "planter" | "wedge" | "counter" | "locker";
   at: Vec3;
   rotation?: number;
-  /** A planter's length, or how far back along each wall a bank cuts, and what's on it. */
+  /** The length of a planter, or anything else across a lane; how far back along each wall a bank cuts, and what's on it. */
   size?: number;
   /** ...along the other wall, if it's not the same. */
   side?: number;
   look?: SpaceBankLook;
 }
 
-export type SpacePiece = AirlockPiece | CarouselPiece | GravityPiece | ButtonPiece | SpacePropPiece;
+export type SpacePiece = AirlockPiece | CarouselPiece | GravityPiece | ButtonPiece | GatePiece | BubblePiece | CropsPiece | PodPiece | MirrorsPiece | TetherPiece | RadarPiece | SpillPiece | SpacePropPiece;
