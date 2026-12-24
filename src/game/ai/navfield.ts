@@ -114,6 +114,8 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           const way = p.flip ? -1 : 1;
           if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + BALL_RADIUS) ok = false;
         }
+        if (p.kind === "rows" && p.rows.some((q) => Math.abs(z - q.z) < 0.35 && x > q.x1 - 0.1 && x < q.x2 + 0.1)) ok = false; // (Sat down, nearly all the time.)
+        if (p.kind === "glasses" && Math.hypot(x - p.at[0], z - p.at[2]) < 1.2) ok = false;
         if (p.kind === "boulder" && Math.abs(x - p.door) < 0.3 && z > p.hall[1] && z < p.hall[3]) ok = false; // (Shut, all but once.)
         if (p.kind === "tiles") {
           // The temple's floor: most of it drops from under a ball. The way round is the way to count on.

@@ -28,7 +28,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = [...Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 3, space: 9 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`)), "balls"];
+const all = [...Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 9, space: 9 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`)), "balls"];
 const queue = process.argv[2]?.split(",") ?? all;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let failed = false;

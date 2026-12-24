@@ -26,6 +26,8 @@ export interface Leg {
   toast?: string;
   sound?: import("../sfx").Sfx;
   shake?: number;
+  /** What size the ball's drawn by the end of it (1: its own). */
+  size?: number;
   /** Where to watch it from, and what to look at (otherwise the camera just follows the ball). */
   view?: { from: Vec3; look: Vec3; /** Go along with the ball: both are measured from it. */ along?: boolean };
 }

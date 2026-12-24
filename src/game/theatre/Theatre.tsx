@@ -3,7 +3,7 @@
 // The Royal Albatross itself: the street, the front of it, the box office and the grand
 // foyer, each where holes/theatre/plan.ts puts it, whichever hole you're on. The inside
 // walls only show from the inside (the camera's often behind them), and the front of the
-// house is only there while you're out on the pavement.
+// house is only there while you're out on the pavement. (Past the foyer it's House.tsx.)
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { HoleDef, Vec3 } from "../holes/types";
@@ -15,6 +15,7 @@ import { Static } from "../Static";
 import { boardsTexture, repeated } from "../textures";
 import { outside } from "./look";
 import { Cab, Trunk } from "./Pieces";
+import { House as Auditorium } from "./House";
 import { Stood } from "./People";
 import { boardTexture, damaskTexture, facadeTexture, marbleTexture, panelTexture } from "./textures";
 
@@ -31,7 +32,7 @@ const HIGH = 15;
 const WING = { x1: -31, x2: WEST, z1: -26.5, z2: -1.5, h: 7.5 };
 
 /** A flat bit of wall from a to b (x, z), seen only from the side on the right as you go from a to b. */
-function Wall({ a, b, y1, y2, mat, u = 3 }: { a: [number, number]; b: [number, number]; y1: number; y2: number; mat: () => THREE.Texture; u?: number }) {
+export function Wall({ a, b, y1, y2, mat, u = 3 }: { a: [number, number]; b: [number, number]; y1: number; y2: number; mat: () => THREE.Texture; u?: number }) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const m = useMemo(() => new THREE.MeshToonMaterial({ map: repeated(mat(), l / u, (y2 - y1) / (u * 1.4)), gradientMap: toonGradient() }), [mat, l, y1, y2, u]);
   return (
@@ -57,7 +58,7 @@ function Trim({ a, b, y, h }: { a: [number, number]; b: [number, number]; y: num
   );
 }
 
-function Slab({ x1, z1, x2, z2, y, tex, u = 4, tint = "#c4a9b4" }: { x1: number; z1: number; x2: number; z2: number; y: number; tex: () => THREE.Texture; u?: number; tint?: string }) {
+export function Slab({ x1, z1, x2, z2, y, tex, u = 4, tint = "#c4a9b4" }: { x1: number; z1: number; x2: number; z2: number; y: number; tex: () => THREE.Texture; u?: number; tint?: string }) {
   const m = useMemo(() => {
     const t = repeated(tex(), (x2 - x1) / u, (z2 - z1) / u);
     // (Lined up with everything else.)
@@ -72,7 +73,7 @@ function Slab({ x1, z1, x2, z2, y, tex, u = 4, tint = "#c4a9b4" }: { x1: number;
 }
 
 /** A lamp on the wall: a gilt arm and a globe. (Faces +z.) */
-const Sconce = ({ at, turn = 0 }: { at: Vec3; turn?: number }) => (
+export const Sconce = ({ at, turn = 0 }: { at: Vec3; turn?: number }) => (
   <group position={at} rotation={[0, turn, 0]}>
     <mesh position={[0, 0, 0.02]} material={toon(GOLD)}><planeGeometry args={[0.36, 0.9]} /></mesh>
     <mesh position={[0, 0.12, 0.22]} material={shining("#ffe9b8")}><sphereGeometry args={[0.2, 12, 8, 0, Math.PI, 0, Math.PI]} /></mesh>
@@ -96,7 +97,7 @@ function Doors({ at, turn = 0, label, w = 3.4, h = 3.7 }: { at: Vec3; turn?: num
   );
 }
 
-const Column = ({ at, h, r = 0.55 }: { at: Vec3; h: number; r?: number }) => (
+export const Column = ({ at, h, r = 0.55 }: { at: Vec3; h: number; r?: number }) => (
   <group position={at}>
     <Tube at={[0, 0.2, 0]} r={r * 1.4} h={0.4} c="#8e1a32" n={18} />
     <Tube at={[0, 0.48, 0]} r={r * 1.22} h={0.18} c={GOLD} n={18} />
@@ -392,6 +393,7 @@ const ThroughTheDoors = () => (
 );
 
 export default function Theatre({ hole }: { hole: HoleDef }) {
+  if (hole.number > 3) return <Auditorium hole={hole} />;
   return (
     <>
       <Foyer />

@@ -11,13 +11,13 @@ import { crackle, murmur, pubSound, roomEcho } from "./pub/sounds";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "foyer" | "street" | "station";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "foyer" | "street" | "station" | "house" | "storm";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
   if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course === "island") return "beach";
-  if (hole.course === "theatre") return hole.number === 1 ? "street" : "foyer";
+  if (hole.course === "theatre") return hole.number === 1 ? "street" : hole.number < 4 ? "foyer" : hole.number === 8 ? "storm" : "house";
   if (hole.course === "space") return "station";
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
@@ -140,6 +140,8 @@ const TRIM: Record<Scene, number> = {
   foyer: 1.2,
   street: 0.9,
   station: 1.1,
+  house: 1,
+  storm: 0.9,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -426,6 +428,20 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
         for (let i = 0; i < 12; i++) note(t + i * 0.19 + (i % 2) * 0.05, "square", i % 2 ? 520 : 640, 380, 0.05, 0.012 * Math.sin((Math.PI * (i + 1)) / 13), pan, 0.002);
       });
       tuneUp(0.004);
+      break;
+    case "house":
+      // The lights going down: whispering, sweet papers, somebody with a cough, and the band.
+      talk(0.07);
+      tuneUp(0.012);
+      often([9, 21], (t) => [0, 0.22].forEach((d) => note(t + d, "triangle", rnd(190, 260), 120, 0.12, 0.012, side(), 0.01)));
+      often([6, 14], (t) => { for (let i = 0; i < 5; i++) note(t + i * 0.07, "square", rnd(3000, 5200), 2600, 0.02, 0.002, 0.3, 0.001); });
+      break;
+    case "storm":
+      // A wind machine, dried peas in a drum, and a man with a sheet of tin.
+      wind(0.09, 520);
+      bed(white(ctx), 0.012, "bandpass", 2600, { q: 0.6, sway: 0.7, period: 5, sweep: 500 });
+      talk(0.03);
+      often([8, 17], (t) => { for (let i = 0; i < 7; i++) note(t + i * 0.09, "sawtooth", rnd(48, 80), 40, 0.22, 0.012, side(), 0.01); });
       break;
     case "station":
       // Air conditioning, and something large turning over a long way off.

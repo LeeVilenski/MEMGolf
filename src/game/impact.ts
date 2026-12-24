@@ -73,6 +73,13 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   paperboy: "soft",
   latecomer: "soft",
   carpetroll: "soft",
+  usher: "soft",
+  icecream: "wood",
+  champagne: "glass",
+  bow: "wood",
+  panto: "soft",
+  bowsprit: "wood",
+  cards: "soft",
 };
 
 type P3 = { x: number; y: number; z: number };
