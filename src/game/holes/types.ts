@@ -68,6 +68,8 @@ export interface FloorPiece {
   thickness?: number;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
+  /** The slopes laid over it (put there by contours.ts, from the hole's `contours`). */
+  land?: LieOfLand;
   /** The island: what colour of rock it stands on. */
   rock?: string;
   /** Outlines left undrawn, though a ball still rolls over them (an open grave: the hands are quicker than gravity). */
@@ -184,6 +186,8 @@ export interface SandPiece {
    * 0 = a flat patch of sand (e.g. where the grass has worn away).
    */
   depth?: number;
+  /** The slopes of the floor it's in (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /** Springboard: rolling over it launches the ball up (and on) in its direction of travel. */
@@ -592,6 +596,22 @@ export type Piece =
   | HauntedPiece
   | IslandPiece;
 
+/**
+ * One slope, hump or hollow. Near a cup keep it to 2-4 in 100 (0.02-0.04): on
+ * felt a ball never stops on more than 5, and quicker surfaces hold less.
+ */
+export type Contour =
+  /** Level before `from` and after `to` (x, z), climbing `rise` between them (falling, if it's below 0). About a third steeper in the middle than rise over length. */
+  | { shape: "bank"; from: Vec2; to: Vec2; rise: number }
+  /** A round or oval hump (a hollow, if `rise` is below 0), level again at its edge. Steepest halfway out, at 1.57 x rise / radius. */
+  | { shape: "mound"; at: Vec2; radii: Vec2; rise: number };
+
+/** What the contours come to: with the cup, which has level ground round its rim. */
+export interface LieOfLand {
+  contours: Contour[];
+  cup: Vec2;
+}
+
 export interface HoleDef {
   id: string;
   course: Theme;
@@ -601,6 +621,12 @@ export interface HoleDef {
   tee: Vec3;
   cup: Vec3;
   pieces: Piece[];
+  /**
+   * Slopes laid over every floor whose top is at `y`. They must come to nothing where such a
+   * floor meets a ramp, plank or path. The cup, bunkers, posts and critters go up and down with
+   * the ground. On a floor at ground level only go up (the desert is just underneath).
+   */
+  contours?: { y: number; shapes: Contour[] };
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
   /**

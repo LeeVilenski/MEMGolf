@@ -196,6 +196,8 @@ function beerGarden(): HoleDef {
     tee,
     cup,
     teeAim: [5.8, 0, 6.4],
+    // The lawn climbs to the far hedge, so everything on it swings round towards the pond.
+    contours: { y: 0, shapes: [{ shape: "mound", at: [7.2, -7.5], radii: [8.2, 10], rise: 0.19 }] },
     outdoors: true,
     wallStyle: "hedge",
     shortcutHint: "Pick up the Spring crate on the patio and hop the garden wall onto the picnic table, which runs straight at the cup",

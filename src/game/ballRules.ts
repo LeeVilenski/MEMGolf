@@ -9,6 +9,7 @@ import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/ru
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
 import { hoofSpot } from "./holes/build";
+import { landRise } from "./holes/contours";
 import { lipHeight } from "./holes/pubCornerTypes";
 import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
 import { SPIKE_SPEED, cannonSays, flapStops, horseSays, shaftAt, shuttle, spinesAt } from "./west/rules";
@@ -330,7 +331,7 @@ function crownDrop(c: Camber, x: number, z: number) {
 export function surfaceOf(p: Piece, x: number, z: number): number | null {
   if (p.kind === "floor") {
     if (p.holes) for (const [hx, hz, hr] of p.holes) if ((x - hx) ** 2 + (z - hz) ** 2 < hr * hr) return null;
-    const y = p.camber ? p.center[1] - camberDrop(p.camber, x, z) : p.center[1];
+    const y = p.center[1] - (p.camber ? camberDrop(p.camber, x, z) : 0) + landRise(p.land, x, z);
     if (p.shape) return pointInPoly(p.shape, x, z) ? y : null;
     if (Math.abs(x - p.center[0]) <= p.size[0] / 2 && Math.abs(z - p.center[2]) <= p.size[1] / 2) return y;
     return null;
@@ -386,7 +387,7 @@ export function courseBelow(hole: HoleDef, x: number, z: number, maxY: number): 
     let y = surfaceOf(p, x, z);
     if (y === null) continue;
     // Bunkers are dug into the floor: the ground in one is the bottom of the bowl.
-    if (p.kind === "floor") y -= bunkerAt(hole, y, x, z);
+    if (p.kind === "floor") y -= bunkerAt(hole, p.land ? p.center[1] : y, x, z);
     if (y <= maxY && (g === null || y > g)) g = y;
   }
   return g;
@@ -1066,7 +1067,9 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         damp = Math.exp(BALL_LINEAR_DAMPING * 0.85 * dt);
       }
       for (const p of hole.pieces) {
-        if (p.kind !== "sand" || ground > p.at[1] + 0.02 || ground < p.at[1] - sandDepth(p) - 0.05) continue;
+        if (p.kind !== "sand") continue;
+        const rim = p.at[1] + landRise(p.land, pos.x, pos.z);
+        if (ground > rim + 0.02 || ground < rim - sandDepth(p) - 0.05) continue;
         const c = Math.cos(-(p.rotation ?? 0));
         const s = Math.sin(-(p.rotation ?? 0));
         const lx = (pos.x - p.at[0]) * c - (pos.z - p.at[2]) * s;
