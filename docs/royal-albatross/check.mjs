@@ -1,5 +1,6 @@
 // Checks the plan: node docs/royal-albatross/check.mjs
-// The route stays on the floor and clear of walls; every bank in an ace comes off at the
+// The route stays on the floor and clear of walls, with a bank at every bend that sends a ball on down
+// the next lane and is out of the way of the ace; every bank in an ace comes off at the
 // angle it went on; the putt is within the game's power. Rolling only (constants.ts, on the
 // flat, friction from moving floors left out): the set pieces need testing in the real physics.
 import { HOLES, CYC } from "./holes.mjs";
@@ -43,8 +44,55 @@ export function putt(h) {
   return { d, v, power: (v / 26) ** (1 / 1.5) };
 }
 
+/**
+ * A bank for every bend of the usual way: across the outside of it, square to the line that
+ * halves the turn, and as far as the walls either side. So a ball down the middle of one lane
+ * comes off down the middle of the next (and one that's a foot off the middle stays a foot off).
+ * In the game that's bank() and mitre(), which allow for the size of the ball.
+ */
+export function corners(h) {
+  const solid = h.floors.filter((f) => !f.risky);
+  return h.route.slice(1, -1).map((p, i) => {
+    const a = h.route[i], b = h.route[i + 2];
+    const [lu, lw] = [dist(a, p), dist(p, b)];
+    const u = [(p[0] - a[0]) / lu, (p[1] - a[1]) / lu], w = [(b[0] - p[0]) / lw, (b[1] - p[1]) / lw];
+    const l = Math.hypot(u[0] + w[0], u[1] + w[1]);
+    const t = [(u[0] + w[0]) / l, (u[1] + w[1]) / l];
+    const run = (k) => {
+      let d = 0;
+      while (d < 9) {
+        const q = [p[0] + t[0] * k * (d + 0.02), p[1] + t[1] * k * (d + 0.02)];
+        if (!solid.some((f) => inFloor(f, q, 0)) || h.walls.some((o) => o.slice(1).some((e, j) => cross(p, q, o[j], e)))) break;
+        d += 0.02;
+      }
+      return d;
+    };
+    const [on, back] = [run(1), run(-1)];
+    return { at: p, turn: Math.acos(u[0] * w[0] + u[1] * w[1]) * 57.3, on, back, face: [p[0] + t[0] * on, p[1] + t[1] * on, p[0] - t[0] * back, p[1] - t[1] * back] };
+  });
+}
+
+/** How near a line comes to a point. */
+const near = (p, a, b) => { const d = [b[0] - a[0], b[1] - a[1]]; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t); };
+
 export function check(h) {
   const bad = [];
+  for (const { at, on, back, face: [x1, z1, x2, z2] } of corners(h)) {
+    const [p, q] = [[x1, z1], [x2, z2]];
+    // Wide enough to catch a ball either side of the middle, and held at both ends by a wall.
+    if (Math.min(on, back) < 2) bad.push(`the bank at ${at} is too short (${on.toFixed(1)} and ${back.toFixed(1)})`);
+    if (Math.max(on, back) > 6) bad.push(`the bank at ${at} doesn't reach a wall (${on.toFixed(1)} and ${back.toFixed(1)})`);
+    const shared = h.ace.some(([, pts]) => pts.some((o) => dist(o, at) < 0.05));
+    if (!shared) for (const [kind, pts] of h.ace) if (kind !== "air") pts.slice(1).forEach((b, i) => {
+      const x = cross(pts[i], b, p, q);
+      if (x && !(h.gates ?? []).some((g) => dist(g, x) < 0.35)) bad.push(`the bank at ${at} is in the ace's way`);
+    });
+    for (const [k, s] of h.set) if (s.b) {
+      const [a, b, c, d] = s.b;
+      if ([[[a, b], [c, d]], [[a, d], [c, b]]].some(([m, n]) => cross(m, n, p, q)) || (at[0] > a && at[0] < c && at[1] > b && at[1] < d)) bad.push(`${k} is on the bank at ${at}`);
+    }
+    for (const [k, s] of h.set) if (s.c && !(h.gates ?? []).some((g) => dist(g, s.c) < 0.1) && near(s.c, p, q) < s.c[2] + 0.3) bad.push(`${k} is up against the bank at ${at}`);
+  }
   const legs = (pts, what, gates = [], risky = true) => pts.slice(1).forEach((q, i) => {
     const p = pts[i];
     for (let t = 0; t <= 1; t += 0.02) {
@@ -79,7 +127,6 @@ export function check(h) {
   }
   const { power } = putt(h);
   if (power > 1) bad.push(`needs ${Math.round(power * 100)}% power`);
-  // Nothing solid (post or box) on the ace line or the middle of the route, but what's meant to be.
   return bad;
 }
 
@@ -89,8 +136,8 @@ if (process.argv[1]?.endsWith("check.mjs")) {
     const bad = check(h);
     failed ||= bad.length > 0;
     const p = putt(h);
-    console.log(`${String(h.n).padStart(2)} ${h.name.padEnd(24)} par ${h.par}  ${size(h).join(" x ").padEnd(8)} way round ${length(h.route).toFixed(0).padStart(3)}  ace putt rolls ${p.d.toFixed(0).padStart(2)} at ${(p.power * 100).toFixed(0).padStart(3)}%  ${bad.length ? "FAIL " + bad.join("; ") : "ok"}`);
+    console.log(`${String(h.n).padStart(2)} ${h.name.padEnd(24)} par ${h.par}  ${size(h).join(" x ").padEnd(8)} way round ${length(h.route).toFixed(0).padStart(3)}  ${corners(h).length} bends  ace putt rolls ${p.d.toFixed(0).padStart(2)} at ${(p.power * 100).toFixed(0).padStart(3)}%  ${bad.length ? "FAIL " + bad.join("; ") : "ok"}`);
   }
-  console.log("par", HOLES.reduce((a, h) => a + h.par, 0));
+  console.log("par", HOLES.reduce((a, h) => a + h.par, 0), "bends", HOLES.reduce((a, h) => a + corners(h).length, 0));
   process.exit(failed ? 1 : 0);
 }

@@ -1,7 +1,7 @@
 // Draws the plan: node docs/royal-albatross/build.mjs  ->  index.html beside this file.
 import { writeFileSync } from "node:fs";
 import { HOLES, PARTS } from "./holes.mjs";
-import { check, extent, length, size } from "./check.mjs";
+import { check, corners, extent, length, size } from "./check.mjs";
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const S = 18; // pixels to the foot
@@ -38,6 +38,8 @@ function draw(h, part) {
   }
   for (const w of h.walls) out.push(`<polyline points="${P(w)}" fill="none" stroke="#5a2230" stroke-width="7" stroke-linecap="round"/>`);
   for (const g of h.gates ?? []) out.push(`<circle cx="${n(g[0])}" cy="${n(g[1])}" r="9" fill="${part.colour}" stroke="#ffd83d" stroke-width="2"/>`);
+  const bends = corners(h);
+  for (const { face: [a, b, c, d] } of bends) out.push(`<path d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}" stroke="#21121f" stroke-width="11" opacity=".5"/><path d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}" stroke="#5ff0f5" stroke-width="7"/>`);
   for (const [a, b, c, d] of h.banks) out.push(`<path d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}" stroke="#ff7a2f" stroke-width="7" stroke-linecap="round"/>`);
   for (const [, s] of h.set) out.push(shape(s, 'fill="#4b3a78" stroke="#f4f0ff" stroke-width="1.5" fill-opacity=".78"'));
   for (const [kind, pts] of h.ace) {
@@ -185,14 +187,14 @@ dl{margin:0}dt{font-weight:700;color:var(--red);margin-top:10px}dd{margin:0}
 <section class="band"><div class="in"><h2>How the course works</h2><div class="rules pairs">
 <div><h4>Everything runs on cues</h4><p>In a theatre a red light means stand by and green means go. Every timed set piece has a warning like that, built into the scene: a shout, a drum, a lamp, a flag. You can always work out when, if you're watching.</p></div>
 <div><h4>Aces ask for more than one thing</h4><p>Each needs three things to go right, and most from hole 10 on need four or more. Whatever helps you only does it for a first putt, as in the mansion, and the game never says it's there.</p></div>
-<div><h4>The usual way is plain to see</h4><p>You can always see where to go next, with a corner to bank off at the bends. It gets longer, not vaguer: about ${third[0]} ft a hole on 1 to 6, ${third[1]} on 7 to 12 and ${third[2]} on 13 to 18.</p></div>
+<div><h4>The usual way is plain to see</h4><p>You can always see where to go next. All ${HOLES.reduce((a, h) => a + corners(h).length, 0)} bends have a bank across the outside corner, set so a putt down the middle of one lane comes off down the middle of the next. It gets longer, not vaguer: about ${third[0]} ft a hole on 1 to 6, ${third[1]} on 7 to 12 and ${third[2]} on 13 to 18.</p></div>
 <div><h4>Three aces need a power-up</h4><p>Ballgrow on 11, Spring on 16 and Fire on 18, from a crate on the way that always holds the same thing. Everywhere else, crates are extras.</p></div>
 </div><h4 style="margin-top:26px">Par, next to the other courses</h4><div class="bars">${pars.map(([k, v]) => `<span>${esc(k)}</span><i class="${v === par ? "me" : ""}" style="width:${Math.round((v / par) * 100)}%">${v}</i>`).join("")}</div><p style="margin-top:12px;font-size:14px">Pars as they are in the game today. Pull request 58, still open, lowers the island to 73.</p></div></section>
-${PARTS.map((p) => `<section><div class="band part" style="background:${p.colour}"><div class="in"><h2>${esc(p.name)}</h2><p class="key"><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#fff" stroke-width="3" stroke-dasharray="7 4"/></svg>Usual way</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4"/></svg>Ace, your putt</span><span><svg viewBox="0 0 34 12"><path d="M4 6H32" stroke="#ffd83d" stroke-width="5" stroke-dasharray="1 8" stroke-linecap="round"/></svg>Ace, carried</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4" stroke-dasharray="11 5"/></svg>Ace, in the air</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#ff7a2f" stroke-width="6" stroke-linecap="round"/></svg>Bank for the ace</span></p></div></div>
+${PARTS.map((p) => `<section><div class="band part" style="background:${p.colour}"><div class="in"><h2>${esc(p.name)}</h2><p class="key"><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#fff" stroke-width="3" stroke-dasharray="7 4"/></svg>Usual way</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4"/></svg>Ace, your putt</span><span><svg viewBox="0 0 34 12"><path d="M4 6H32" stroke="#ffd83d" stroke-width="5" stroke-dasharray="1 8" stroke-linecap="round"/></svg>Ace, carried</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4" stroke-dasharray="11 5"/></svg>Ace, in the air</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#ff7a2f" stroke-width="6" stroke-linecap="round"/></svg>Bank for the ace</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#5ff0f5" stroke-width="6"/></svg>Bank round a bend</span></p></div></div>
 <div class="band" style="padding-block:0"><div class="in">${p.holes.map((k) => hole(HOLES[k - 1], p)).join("")}</div></div></section>`).join("")}
 <section class="band ask" id="questions"><div class="in"><h2>Questions for you</h2><ol>${QUESTIONS.map(([q, t]) => `<li><b>${esc(q)}</b><p>${esc(t)}</p></li>`).join("")}</ol></div></section>
 <section class="band"><div class="in"><h2>Before it's built</h2><div class="rules">
-<div><h4>What's been checked</h4><p>Every usual way stays on the course and clear of its walls, every bank shot comes off at a true angle, and every opening putt is within full power, using the game's own rolling and bounce numbers. The moving set pieces haven't been tried in the real physics, so times, speeds and pars will shift in testing.</p></div>
+<div><h4>What's been checked</h4><p>Every usual way stays on the course and clear of its walls, with a bank at each bend that's out of the ace's way. Every bank shot comes off at a true angle, and every opening putt is within full power, using the game's own rolling and bounce numbers. The moving set pieces haven't been tried in the real physics, so times, speeds and pars will shift in testing.</p></div>
 <div><h4>What the game can't do yet</h4><p>A tiny ball (5), a giant ball that pops back to size (11), a floor that runs backwards (14), a light that knows you're in it (15) and points that remember the last ball (17). 14 and 15 are the riskiest, so I'd try those two first.</p></div>
 <div><h4>Closest to what you have</h4><p>16 is a Spring jump off an edge, like Trade Winds. 18 uses Fire, like Burning Bridges, but to light things in a row. If either feels too close, those are the ones to change.</p></div>
 </div></div></section>
