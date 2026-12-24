@@ -74,6 +74,8 @@ export interface RuleState {
   inWeb?: boolean;
   /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
+  /** Come off a wall (or anything else) since it left the tee: the bride only takes one rolled straight to her. */
+  banked?: boolean;
   /** When it last knocked the bust that works the door in the gallery. */
   latch?: number;
   /** Just run onto a cactus's spines (this step). */

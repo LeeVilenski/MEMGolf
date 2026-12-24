@@ -150,7 +150,7 @@ const ferry: HoleDef = {
   flyover: [[28.2, Y, 56.5], [18, Y, 56.5], [6.5, Y, 57], [6.5, Y, 67.6], [13, Y, 69]],
   parSign: { at: [25.7, Y - 0.6, 52.6], rotation: 2.6 },
   powerups: [[16.4, Y, 55.2], [8, Y, 69.8]],
-  shortcutHint: "Roll down the jetty and into the ferry while it's in. Keep to the middle of the boat and he tips the ball out into the cup on the far bank.",
+  shortcutHint: "Roll down the jetty and into the ferry while it's in. Keep right to the middle of the boat and he tips the ball out into the cup on the far bank. Too near the side and it's in the river.",
   pits: [[[R.x1, BANK.n - 0.2], [R.x2, BANK.n - 0.2], [R.x2, R.z2], [25, R.z2], [25, BANK.s + 0.2], [R.x1, BANK.s + 0.2]]],
   pieces: [
     as(polyFloor(near, Y), "tombs"),
@@ -168,7 +168,8 @@ const ferry: HoleDef = {
       cross: 3,
       phase: 0.1,
       maxSpeed: 9,
-      middle: 0.27,
+      middle: 0.18,
+      steady: 0.45,
       water: [R.x1, BANK.n, R.x2, BANK.s],
       ashore: [9.4, Y, 56.6],
     },

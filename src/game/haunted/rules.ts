@@ -293,10 +293,15 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       if (Math.abs(pos.x - p.x) < p.width / 2 && pos.z > p.z1 && pos.z < p.z2 && onGround && lidOut(p, lidAt(p, pos.z), ctx.time) < 0.45) return "swallowed";
     } else if (p.kind === "ferry") {
       const deck = p.dock[1] + 0.3;
-      if (!ctx.gravesShut && speed < p.maxSpeed && ferryAt(p, ctx.time).k === 0 && pos.y - r < deck + 0.15 && Math.abs(pos.x - p.dock[0]) < p.size[0] / 2 && Math.abs(pos.z - p.dock[2]) < p.size[1] / 2) return "ferried";
+      if (!ctx.gravesShut && speed < p.maxSpeed && ferryAt(p, ctx.time).k === 0 && pos.y - r < deck + 0.15 && Math.abs(pos.x - p.dock[0]) < p.size[0] / 2 && Math.abs(pos.z - p.dock[2]) < p.size[1] / 2) return Math.abs(pos.x - p.dock[0]) > p.steady ? "swept" : "ferried";
       const [x1, z1, x2, z2] = p.water;
       if (pos.y - r < p.dock[1] && pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) return "swept";
     } else if (p.kind === "dance") {
+      if (Math.hypot(pos.x - hole.tee[0], pos.z - hole.tee[2]) < 0.3) st.banked = false;
+      else if (st.pv) {
+        const was = Math.hypot(st.pv.x, st.pv.z);
+        if (was > 0.3 && speed > 0.1 && (st.pv.x * v.x + st.pv.z * v.z) / (was * speed) < 0.97) st.banked = true;
+      }
       if (st.kicked || pos.y - r > p.at[1] + 0.9) continue;
       const still = striking(p.strike, ctx.time);
       for (let g = 0; g < p.rings.length; g++) {
@@ -304,8 +309,13 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
           const c = dancerAt(p, g, i, ctx.time);
           if (Math.hypot(pos.x - c.x, pos.z - c.z) > DANCE_REACH) continue;
           if (g === p.bride && i === 0) {
-            if (!ctx.gravesShut && onGround && speed < p.maxSpeed) return "waltzed";
-            continue;
+            if (ctx.gravesShut) continue;
+            // (Anywhere but by the door she's already dancing, and one that's come off a wall isn't a proper
+            // invitation: those get kicked like they do by the rest.)
+            if (!st.banked && pos.z - p.at[2] > p.door) {
+              if (onGround && speed < p.maxSpeed) return "waltzed";
+              continue;
+            }
           }
           if (still) continue;
           // Booted off the floor: along the way they're going, and out towards the wall.
