@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGame, type Phase } from "./store";
 import { ballInCart, gameRefs } from "./refs";
-import { courseBelow } from "./ballRules";
+import { courseBelow, inCupHole } from "./ballRules";
 import { BALL_RADIUS, CUP_RADIUS } from "./constants";
 import { replayFocus } from "./Replay";
 import type { HoleDef } from "./holes/types";
@@ -942,6 +942,9 @@ export function SeeThrough() {
         const top = courseBelow(g.hole, ball.x, ball.z, ball.y + 1);
         if (top !== null) ball.y = Math.max(ball.y, top + BALL_RADIUS);
       }
+      // Down in the cup: look at the top of it. The cup's sides are part of the green,
+      // so looking right down at the ball would turn the whole green see-through.
+      if (inCupHole(g.hole, ball)) ball.y = Math.max(ball.y, g.hole.cup[1] + BALL_RADIUS);
       const cast = (to: THREE.Vector3, ahead = false, gently = false) => {
         dir.subVectors(to, camera.position);
         const len = dir.length();
