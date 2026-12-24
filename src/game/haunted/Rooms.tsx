@@ -306,7 +306,7 @@ function Ballroom({ live, strike }: { live: boolean; strike: DancePiece["strike"
                 </>
               )}
               {[-1, 1].map((s) => (
-                <Beam key={s} at={[(s * w) / 2, R.h / 2, 0.08]} size={[0.5, R.h, 0.34]} c="#8d86b8" />
+                <Beam key={s} at={[(s * w) / 2, R.h / 2, 0.08]} size={[0.5, R.h, 0.42]} c="#8d86b8" />
               ))}
             </Static>
             {i % 2 === 0 && <Light at={[0, 2.35, 0.1]} s={1.3} colour="#8fb4ff" flame="#cfe4ff" />}

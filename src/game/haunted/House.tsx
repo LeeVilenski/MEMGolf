@@ -157,7 +157,7 @@ function Outside() {
       <mesh geometry={wallGeometry(box(-12, 0, 12, 14.5))} position={[0, 0, D]} material={boards()} />
       {/* Its roof, sagging a bit in the middle. */}
       <MainRoof d={D} />
-      <Beam at={[0, 14.35, 0.35]} size={[24.8, 0.4, 0.8]} c={TRIM_LIT} />
+      <Beam at={[0, 14.35, 0.33]} size={[24.8, 0.4, 0.76]} c={TRIM_LIT} />
       <Beam at={[0, 7.35, 0.12]} size={[24.2, 0.34, 0.3]} c={TRIM} />
       {[-11.85, 11.85].map((x) => (
         <Beam key={x} at={[x, 7.2, 0.1]} size={[0.5, 14.4, 0.3]} c={TRIM} />
@@ -462,10 +462,10 @@ function Hall() {
           <mesh position={[0, (Y - 0.07) / 2, -HOUSE_DEPTH / 2 - 0.12]} material={toonMap(tiled(ebonyTexture(), 8, 8), "#8d7f98")} receiveShadow>
             <boxGeometry args={[23.8, Y - 0.07, HOUSE_DEPTH - 0.3]} />
           </mesh>
-          {[-11.85, 11.85].map((x) => (
+          {[-11.82, 11.82].map((x) => (
             <Beam key={x} at={[x, Y + 0.1, -HOUSE_DEPTH / 2]} size={[0.3, 0.5, HOUSE_DEPTH]} c="#4a3658" />
           ))}
-          <Beam at={[0, Y + 0.1, -HOUSE_DEPTH + 0.1]} size={[24, 0.5, 0.3]} c="#4a3658" />
+          <Beam at={[0, Y + 0.1, -HOUSE_DEPTH + 0.1]} size={[23.9, 0.48, 0.3]} c="#4a3658" />
         </Static>
       </group>
       {wall(-4, -9.65, 4.75, -9.65)}
