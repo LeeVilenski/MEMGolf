@@ -596,7 +596,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost") {
+    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost" || surface === "goo" || surface === "pasture" || (surface === "dust" && piece.roll === 8)) {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;

@@ -16,4 +16,13 @@ const FREEZER: SkyLook = { ...HALL, hemiSky: "#d8f0ff", hemiGround: "#6a84c8", s
 /** Outside there's only the Sun, and it means it. */
 const HULL: SkyLook = { ...HALL, hemiSky: "#ccd6ff", hemiGround: "#5a5a98", hemiIntensity: 1, sun: "#fff6e0", sunIntensity: 2.6, sunOffset: [-22, 22, -14] };
 
-export const spaceLook = ({ number: n }: HoleDef): SkyLook => (n < 4 ? HALL : n === 4 ? CANTEEN : n === 5 ? FARM : n === 6 ? FREEZER : HULL);
+/** No air, so hard light and a black sky, whatever time it is. */
+const MOON: SkyLook = { ...HALL, top: "#04050f", horizon: "#15162f", fog: "#1c1a30", hemiSky: "#c9c6e6", hemiGround: "#5c5878", hemiIntensity: 0.95, sun: "#fff8ea", sunIntensity: 2.7, sunOffset: [-20, 20, 12] };
+const SAUCER: SkyLook = { ...HALL, top: "#120a2c", horizon: "#3a1f6e", fog: "#2c1a58", hemiSky: "#e2d4ff", hemiGround: "#6f8fc0", sun: "#e6fff2", sunOffset: [6, 28, 10] };
+const ROCK: SkyLook = { ...MOON, hemiSky: "#ffe4cc", hemiGround: "#7a5a58", sun: "#ffeccc", sunOffset: [22, 20, -16] };
+/** Everything's lit by what's going round the hole. */
+const BRINK: SkyLook = { ...HALL, top: "#08051c", horizon: "#3a145a", fog: "#1e0f3c", hemiSky: "#d9ccff", hemiGround: "#c06a7a", sun: "#ffdcb0", sunIntensity: 2, sunOffset: [-10, 24, -12] };
+const BRIDGE: SkyLook = { ...HALL, hemiSky: "#e6f0ff", hemiGround: "#7a82a8", sunOffset: [-12, 26, 14] };
+
+const LOOKS: [upTo: number, look: SkyLook][] = [[3, HALL], [4, CANTEEN], [5, FARM], [6, FREEZER], [9, HULL], [12, MOON], [15, SAUCER], [16, ROCK], [17, BRINK], [18, BRIDGE]];
+export const spaceLook = ({ number: n }: HoleDef): SkyLook => LOOKS.find(([upTo]) => n <= upTo)![1];

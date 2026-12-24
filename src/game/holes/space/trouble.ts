@@ -22,7 +22,7 @@ const crackShot: HoleDef = {
   noScenery: true,
   wallStyle: "hull",
   flyover: [spot(16, 3.5, 3.5), spot(16, 31, 3.5), spot(16, 31, 20.6)],
-  parSign: { at: spot(16, -0.6, 28, -0.07), rotation: 0.6 },
+  parSign: { at: spot(16, 9.4, 24.6, -0.07), rotation: 0 },
   powerups: [spot(16, 4.9, 14), spot(16, 32.2, 12)],
   fixedPowerups: [{ at: spot(16, 8.6, 28.04), kind: "bomb", keep: true }],
   shortcutHint: "Pick up the Bomb on the way past, off the drilling rig and into the soft bit in the middle of the asteroid. It goes off a moment after the ball stops. If the crack's pointing at the cup, that's the way the ball comes out.",
@@ -99,7 +99,7 @@ const doNotPress: HoleDef = {
   powerups: [spot(18, 3.8, 18), spot(18, 11, 1.8)],
   shortcutHint: "The cleaner lifts the cover off the button every ten seconds. Press it, hard: the ball comes back off it and through the escape hatch before that shuts, and the pod goes once round the station and lands in the shuttle bay, with the ball in the cup.",
   pieces: [
-    as(18, [[0, 0.5], [20, 0.5], [20, 10.5], [33.5, 10.5], [33.5, 26], [28.5, 26], [28.5, 15.5], [15, 15.5], [15, 5.5], [5, 5.5], [5, 26], [11, 26], [11, 20.5], [27, 20.5], [27, 31], [0, 31]], "carpet"),
+    as(18, [[0, 0.5], [20, 0.5], [20, 10.5], [33.5, 10.5], [33.5, 26], [28.5, 26], [28.5, 15.5], [15, 15.5], [15, 5.5], [5, 5.5], [5, 26], [11, 26], [11, 20.5], [27, 20.5], [27, 31], [0, 31]], "flightdeck"),
     { ...as(18, [[5, 11.7], [15, 8.5], [15, 10.6], [5, 13.8]], "airlock"), risky: true },
     ...walls(place(18, [[17.9, 20.5], [27, 20.5], [27, 31], [0, 31], [0, 0.5], [20, 0.5], [20, 10.5], [33.5, 10.5], [33.5, 26], [28.5, 26], [28.5, 15.5], [15, 15.5], [15, 10.75]])),
     ...walls(place(18, [[15, 8.35], [15, 5.5], [5, 5.5], [5, 11.55]])),

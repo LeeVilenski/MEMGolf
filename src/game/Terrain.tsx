@@ -25,6 +25,7 @@ import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
 import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
+import { bridgeTexture, brinkTexture, moondustTexture, rockTexture, saucerFloorTexture } from "./space/farTextures";
 import { roughTexture } from "./pub/gardenTextures";
 
 /**
@@ -280,6 +281,12 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     if (space) {
       const lay = (t: THREE.Texture, k = 1 / 10) => new THREE.MeshToonMaterial({ map: repeated(t, k, k), gradientMap: gm });
       const hall = lay(stationTexture());
+      // (The last nine are on the Moon, on somebody else's ship, on a rock, on the brink and on the bridge.)
+      const n = hole.number;
+      if (n > 9) {
+        const own = n < 13 ? lay(moondustTexture(), 1 / 14) : n < 16 ? lay(saucerFloorTexture(), 1 / 9) : n === 16 ? lay(rockTexture(), 1 / 9) : n === 17 ? lay(brinkTexture(), 1 / 3) : lay(bridgeTexture(), 1 / 5);
+        return { sand: [own], bed: own, rock: new THREE.MeshToonMaterial({ color: n < 13 ? "#6f6886" : n === 16 ? "#5d4438" : "#8d99bd", gradientMap: gm, side: THREE.DoubleSide }) };
+      }
       return { sand: [hall, lay(galleyTexture()), lay(outsideTexture(), 1 / 8)], bed: hall, rock: new THREE.MeshToonMaterial({ color: "#8d99bd", gradientMap: gm, side: THREE.DoubleSide }) };
     }
     if (haunted) {
@@ -320,7 +327,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
         <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} collisionGroups={SURFACE_GROUPS} />
         {/* (Down the station's lift shaft there's only the Moon.) */}
-        {allPits.length > 0 && !space && (
+        {allPits.length > 0 && (!space || hole.number > 9) && (
           <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
             <planeGeometry args={[SIZE, SIZE]} />
           </mesh>
