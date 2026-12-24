@@ -558,6 +558,7 @@ function Jinx() {
   useFrame(() => {
     const g = useGame.getState();
     if (watching(g)) return;
+    if (g.phase !== "rolling") spaceLive.notes = 0;
     const { by, from, to } = spaceLive.jinx;
     spaceLive.jinxed = g.turnId > from && g.turnId <= to && g.current !== by && !g.effects[g.current]?.shield;
   });

@@ -23,7 +23,7 @@ import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
-import { DECKS } from "./holes/space/plan";
+import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
 import { roughTexture } from "./pub/gardenTextures";
 
@@ -232,14 +232,14 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     // (The island stops at the shore, and the sea's drawn by Island.tsx. The space station just stops.)
     const outline = (o: Vec2[]) => o.map(([x, z]) => new THREE.Vector2(x, -z));
     // (In three separate bits.)
-    const shapes = space ? DECKS.map((d) => new THREE.Shape(outline(d))) : [new THREE.Shape(island ? outline(COAST) : [
+    const shapes = space ? decksOf(hole.number).map((d) => new THREE.Shape(outline(d))) : [new THREE.Shape(island ? outline(COAST) : [
       new THREE.Vector2(cx - h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz + h)),
       new THREE.Vector2(cx - h, -(cz + h)),
     ])];
     for (const pit of [...allPits, ...sunkenHoles(hole), ...extra.sunk, ...(island ? [LAGOON] : [])]) {
-      const on = space ? DECKS.findIndex((d) => inside(d, pit[0])) : 0;
+      const on = space ? decksOf(hole.number).findIndex((d) => inside(d, pit[0])) : 0;
       shapes[Math.max(0, on)].holes.push(new THREE.Path(outline(pit)));
     }
     const g = new THREE.ShapeGeometry(shapes);

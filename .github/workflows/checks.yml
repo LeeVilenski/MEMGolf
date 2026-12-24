@@ -55,6 +55,12 @@ jobs:
           - { name: stress space hull, audit: stress, holes: "space:6,space:7,space:8,space:9" }
           - { name: shots space, audit: shots, holes: "space:1,space:2,space:3,space:4,space:5" }
           - { name: shots space hull, audit: shots, holes: "space:6,space:7,space:8,space:9" }
+          - { name: stress space moon, audit: stress, holes: "space:10,space:11,space:12" }
+          - { name: stress space saucer, audit: stress, holes: "space:13,space:14,space:15" }
+          - { name: stress space trouble, audit: stress, holes: "space:16,space:17,space:18" }
+          - { name: shots space moon, audit: shots, holes: "space:10,space:11,space:12" }
+          - { name: shots space saucer, audit: shots, holes: "space:13,space:14,space:15" }
+          - { name: shots space trouble, audit: shots, holes: "space:16,space:17,space:18" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

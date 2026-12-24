@@ -2,22 +2,24 @@
 // once a physics step for a ball on a space hole. Something taking hold of the
 // ball returns a SpaceEvent; spaceScript says where it takes it.
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
-import type { AirlockPiece, BubblePiece, CarouselPiece, TetherPiece } from "../holes/spaceTypes";
+import type { AirlockPiece, BubblePiece, CarouselPiece, SpacePiece, TetherPiece } from "../holes/spaceTypes";
 import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { BALL_LINEAR_DAMPING, GRAVITY } from "../constants";
 import { send } from "../island/late";
+import { backAlong, bounceBack, inside, offFace, turnOff } from "./bounce";
 import { CASE, FACE, TRODDEN, airlockAt, beltPoint, bubbleAt, bubbleTrip, caseAt, caseNear, chuteAt, contentsOf, facesOf, gateOpen, hatchAt, mirrorTurn, offLine, onTether, podOpen, radarCurve, radarTurn, tetherAngle, tillBlow, trodden, type Face } from "./clock";
+import { FAR_CARRIED, FAR_KNOCKS, FAR_SHOVED, farScript, isFarCarried, onWarp, stepFarRules } from "./far";
 import { spaceLive } from "./fx";
 
 /** What can take the ball away (spaceScript says where to)... */
-const CARRIED = ["aired", "packed", "flushed", "flattened", "drifted", "bubbled", "hooked", "jolted", "borrowed", "deafened"] as const;
+const CARRIED = ["aired", "packed", "flushed", "flattened", "drifted", "bubbled", "hooked", "jolted", "borrowed", "deafened", ...FAR_CARRIED] as const;
 export type SpaceEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["doored", "obstructed", "occupied", "missed", "closed", "called", "sent", "unswitched", "gated", "splashed", "clanged", "iced", "thawed", "glinted", "echoed", "ketchup", "watered", "roused", "wiped", "reeled", "retuned"] as const;
+const KNOCKS = ["doored", "obstructed", "occupied", "missed", "closed", "called", "sent", "unswitched", "gated", "splashed", "clanged", "iced", "thawed", "glinted", "echoed", "ketchup", "watered", "roused", "wiped", "reeled", "retuned", ...FAR_KNOCKS] as const;
 export type SpaceKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const SHOVED: ReadonlySet<string> = new Set(["doored", "obstructed", "occupied", "missed", "closed", "gated", "clanged", "glinted", "echoed", "splashed"]);
+export const SHOVED: ReadonlySet<string> = new Set(["doored", "obstructed", "occupied", "missed", "closed", "gated", "clanged", "glinted", "echoed", "splashed", ...FAR_SHOVED]);
 export const isSpaceCarried = (e: string | null): e is SpaceEvent => CARRIED.includes(e as SpaceEvent);
 export const isSpaceKnock = (e: string | null): e is SpaceKnock => KNOCKS.includes(e as SpaceKnock);
 
@@ -38,64 +40,20 @@ const THAW = { speed: 0.3, secs: 16, sneezed: 6 };
 /** How close to the end of the jetty the astronaut can reach a ball: this far off it, and with this far to go round. */
 const REACH = { off: 0.6, round: 1.15 };
 
-const inside = ([x1, z1, x2, z2]: readonly [number, number, number, number], x: number, z: number) => x > x1 && x < x2 && z > z1 && z < z2;
-
 /** What slows a ball down here, if it isn't just the floor: a steady drag, and a share of its pace (above 0, that gives back what the air takes). */
 export function spaceDrag(st: RuleState, hole: HoleDef, pos: { x: number; y: number; z: number }): { resist: number; back: number } | null {
   // Adrift with the gravity off, or frozen solid: nothing slows it at all.
-  if (st.space?.float || st.space?.ice) return { resist: 0, back: BALL_LINEAR_DAMPING };
+  if (st.space?.float || st.space?.ice || st.space?.leap) return { resist: 0, back: BALL_LINEAR_DAMPING };
   for (const p of hole.pieces) {
     if (p.kind === "crops") {
       if (inside(p.field, pos.x, pos.z) && offLine(trodden(p), pos.x, pos.z) > TRODDEN) return { resist: 9, back: -5 };
-    } else if (p.kind === "spill" && spaceLive.jinxed && inside(p.over, pos.x, pos.z)) return p.wet ? { resist: 6, back: 0 } : { resist: 0.1, back: BALL_LINEAR_DAMPING * 0.9 };
+    } else if (p.kind === "well") {
+      // (Nothing slows it down to start with. It can't go round all day, though.)
+      if (onWarp(hole, pos.x, pos.z)) return { resist: 0, back: (st.space?.warp ?? 0) < 9 ? BALL_LINEAR_DAMPING : -0.6 };
+    } else if (p.kind === "spill" && spaceLive.jinxed && inside(p.over, pos.x, pos.z)) return p.what === "oil" ? null : p.wet ? { resist: p.what ? 4 : 6, back: 0 } : { resist: 0.1, back: BALL_LINEAR_DAMPING * 0.9 };
   }
   return null;
 }
-
-/** Off a flat face, at a fraction of the pace. */
-function bounceBack(b: RuleBody, r: number, nx: number, nz: number, keep = 0.45) {
-  const v = b.linvel();
-  const into = v.x * nx + v.z * nz;
-  if (into >= 0) return;
-  send(b, v.x - nx * into * (1 + keep), v.z - nz * into * (1 + keep), r);
-}
-
-/** Off a face that looks along `n`, giving back this much of the pace straight on and along it. */
-function turnOff(b: RuleBody, r: number, n: Vec2, off: number, along: number, towards?: Vec2) {
-  const v = b.linvel();
-  const into = v.x * n[0] + v.z * n[1];
-  let x = along * (v.x - into * n[0]) - off * into * n[0];
-  let z = along * (v.z - into * n[1]) - off * into * n[1];
-  if (towards) {
-    // (Dished, just a little: a ball that's nearly right comes off nearer still.)
-    const l = Math.hypot(x, z);
-    const d = Math.hypot(...towards) || 1;
-    const gap = Math.atan2((x * towards[1] - z * towards[0]) / (l * d), (x * towards[0] + z * towards[1]) / (l * d));
-    if (Math.abs(gap) < 0.12) {
-      const [c, s] = [Math.cos(gap * DISHED), Math.sin(gap * DISHED)];
-      [x, z] = [x * c - z * s, x * s + z * c];
-    }
-  }
-  send(b, x, z, r);
-}
-const DISHED = 0.25;
-/** Has the ball come up against this face, `half` either side of its middle? If so it's off again. */
-function offFace(b: RuleBody, r: number, pos: { x: number; y: number; z: number }, f: Face, half: number, dt: number, keep: number, next?: Vec2, both = false) {
-  const v = b.linvel();
-  const [dx, dz] = [pos.x - f.at[0], pos.z - f.at[1]];
-  let n = f.n;
-  let d = dx * n[0] + dz * n[1];
-  // (The back of it's `BACK` behind the front, as far as the middle of a ball's concerned.)
-  if (both && d < -BACK / 2) {
-    n = [-n[0], -n[1]];
-    d = -d - BACK;
-  }
-  const into = v.x * n[0] + v.z * n[1];
-  if (into >= 0 || d < -0.25 || d + into * dt > 0 || Math.abs(dx * n[1] - dz * n[0]) > half + r) return false;
-  turnOff(b, r, n, keep, FACE.along, next && n === f.n ? [next[0] - pos.x, next[1] - pos.z] : undefined);
-  return true;
-}
-const BACK = 0.27;
 
 export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): SpaceEvent | SpaceKnock | null {
   const { hole, radius: r, time } = ctx;
@@ -170,7 +128,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       me.wait = 1;
       return p.does;
     } else if (p.kind === "gate") {
-      if (gateOpen(p, time) || pos.y - r > 1) continue;
+      if (gateOpen(p, time) || pos.y - r > 1 || me.leap) continue;
       const [dx, dz] = [p.to[0] - p.from[0], p.to[1] - p.from[1]];
       const l = Math.hypot(dx, dz);
       const off = ((pos.x - p.from[0]) * dz - (pos.z - p.from[1]) * dx) / l;
@@ -242,37 +200,12 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       if (v.x * n[0] + v.z * n[1] >= 0) continue;
       turnOff(b, r, n, 0.97, 0.99);
       return speed > 0.8 ? "echoed" : null;
+    } else {
+      const e = stepFarRules(p as SpacePiece, b, st, ctx, onGround, dt);
+      if (e) return e;
     }
   }
   return null;
-}
-
-/** Where a ball at (x, z) would be, `d` feet back the way it came. (Never past the tee.) */
-export function backAlong(hole: HoleDef, x: number, z: number, d: number, r: number): Vec3 {
-  const way = [hole.tee, ...(hole.flyover ?? []), hole.cup];
-  let at = 0;
-  let near = 0;
-  let best = Infinity;
-  const legs = way.slice(1).map((b, i) => {
-    const a = way[i];
-    const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
-    const u = Math.max(0, Math.min(l, ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / l));
-    const off = Math.hypot(x - a[0] - ((b[0] - a[0]) * u) / l, z - a[2] - ((b[2] - a[2]) * u) / l);
-    if (off < best) [best, near] = [off, at + u];
-    at += l;
-    return { a, b, l };
-  });
-  let left = Math.max(0.8, near - d);
-  for (const { a, b, l } of legs) {
-    if (left > l) {
-      left -= l;
-      continue;
-    }
-    const k = left / l;
-    // (A bit to one side, so they don't all end up on the same spot.)
-    return [a[0] + (b[0] - a[0]) * k + ((Math.abs(x) * 7) % 0.8) - 0.4, a[1] + r + 0.02, a[2] + (b[2] - a[2]) * k + ((Math.abs(z) * 7) % 0.8) - 0.4];
-  }
-  return [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
 }
 
 /** How long a bag somebody's sent takes to land on you. */
@@ -296,6 +229,7 @@ export const TIP = 0.7;
 export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: number; z: number }, r: number, time: number): HauntScript {
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
+  if (isFarCarried(e)) return farScript(hole, e, here, r, time);
   if (e === "aired") {
     const p = hole.pieces.find((q) => q.kind === "airlock") as AirlockPiece;
     const [x1, z1, x2] = p.room;

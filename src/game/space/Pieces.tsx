@@ -615,12 +615,14 @@ export function SpacePieceView({ piece, cup }: { piece: SpacePiece; cup: Vec3 })
       return <Radar piece={piece} />;
     case "spill":
       return <Spill piece={piece} />;
-    default:
+    case "spaceprop":
       if (piece.item === "counter") return <Counter piece={piece} />;
       if (piece.item === "locker") return <Locker piece={piece} />;
       if (piece.item === "bank") return <BankProp piece={piece} />;
       if (piece.item === "trolley") return <Trolley piece={piece} />;
       if (piece.item === "stanchion") return <Stanchion piece={piece} />;
       return piece.item === "wedge" ? <Wedge piece={piece} /> : <Planter piece={piece} />;
+    default:
+      return null;
   }
 }

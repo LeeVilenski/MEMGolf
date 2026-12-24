@@ -2292,6 +2292,19 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "tether":
           case "radar":
           case "spill":
+          case "leap":
+          case "lander":
+          case "deflector":
+          case "rocket":
+          case "cloak":
+          case "roamer":
+          case "abductor":
+          case "tune":
+          case "invaders":
+          case "core":
+          case "raft":
+          case "well":
+          case "alarm":
             return <SpacePieceView key={i} piece={p as SpacePiece} cup={hole.cup} />;
           case "slab":
           case "grave":

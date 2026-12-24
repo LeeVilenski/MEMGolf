@@ -1,6 +1,6 @@
 // What the station's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirlockPiece, BubblePiece, CarouselPiece, CropsPiece, GatePiece, MirrorsPiece, PodPiece, RadarPiece, TetherPiece } from "../holes/spaceTypes";
+import type { AbductorPiece, AlarmPiece, CorePiece, InvadersPiece, LanderPiece, RaftPiece, RoamerPiece, RocketPiece, WellPiece, AirlockPiece, BubblePiece, CarouselPiece, GatePiece, MirrorsPiece, PodPiece, RadarPiece, TetherPiece } from "../holes/spaceTypes";
 import type { Vec2, Vec3 } from "../holes/types";
 import { spaceLive } from "./fx";
 
@@ -80,7 +80,7 @@ export const contentsOf = (i: number) => (i - spaceLive.empty + CASES) % CASES;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** Is the hatch open? */
-export const gateOpen = (p: GatePiece, t: number) => mod(t, p.period) < p.open;
+export const gateOpen = (p: GatePiece, t: number) => mod(t - (p.phase ?? 0), p.period) < p.open;
 
 /** The bubble: 0 while it's down on the floor, and then how far through its trip round the galley it is. */
 export function bubbleTrip(p: BubblePiece, t: number) {
@@ -143,8 +143,8 @@ export function facesOf(line: Vec2[]) {
   if (!f) FACES.set(line, (f = line.slice(1, -1).map((b, i) => faceFor(line[i], b, line[i + 2]))));
   return f;
 }
-/** This round's way through the corn. */
-export const trodden = (p: CropsPiece) => p.lines[spaceLive.crop % p.lines.length];
+/** This round's version: the way through the corn, and anything else that has one of its own. */
+export const trodden = (p: { lines: Vec2[][] }) => p.lines[spaceLive.crop % p.lines.length];
 /** How wide the way through is, each side of the middle. */
 export const TRODDEN = 0.55;
 /** How far (x, z) is from a line. */
@@ -180,3 +180,80 @@ export const radarTurn = (p: RadarPiece, t: number) => {
 };
 /** How high up the dish's own axis its face is, `x` across from the middle. (Its focus is at 0, 0.) */
 export const radarCurve = (p: RadarPiece, x: number) => -p.focal + (x * x) / (4 * p.focal);
+
+// ------------------------------------------------------------------ on the Moon
+
+/** Seconds since the lander last let off steam. */
+export const sincePuff = (p: LanderPiece, t: number) => mod(t, p.period);
+/** How far round from facing the ramp the flag is. (It's blown straight, holds for a second and a bit, and flops round again.) */
+export function flagTurn(p: LanderPiece, t: number) {
+  const s = sincePuff(p, t);
+  if (s < 0.25) return 1.45 * (1 - s / 0.25);
+  if (s < 1.6) return 0;
+  return Math.min(1.45, (s - 1.6) * 1.6) + (s > 2.6 ? Math.sin((s - 2.6) * 2.2) * 0.12 : 0);
+}
+export const FLAG_ON = 0.35;
+
+/** Seconds since the count last got to nothing, and how long the engines stay lit for. */
+export const sinceZero = (p: RocketPiece, t: number) => mod(t, p.period);
+export const BURN = 0.9;
+/** The number on the board. */
+export const countOf = (p: RocketPiece, t: number) => Math.ceil(p.period - sinceZero(p, t)) % p.period;
+
+/** Where something that goes to and fro has got to. */
+export function roamerAt(p: RoamerPiece, t: number): Vec2 {
+  const u = (1 - Math.cos((t / p.period + (p.phase ?? 0)) * Math.PI * 2)) / 2;
+  return [p.from[0] + (p.to[0] - p.from[0]) * u, p.from[1] + (p.to[1] - p.from[1]) * u];
+}
+
+/** The saucer with the cloak: how far back from the flat of its hull its middle is, half that flat, and so how big it is. */
+export const CLOAK = { back: 1.35, half: 0.8, r: Math.hypot(1.35, 0.8) };
+
+// ------------------------------------------------------------------ with the visitors
+
+/** The beam: is it on the spot that matters, and where is it otherwise? (Up and down the paddock.) */
+export const beamOn = (p: AbductorPiece, t: number) => mod(t, p.period) < p.on;
+export function beamAt(p: AbductorPiece, t: number): Vec2 {
+  const s = mod(t, p.period);
+  if (s < p.on) return p.at;
+  const u = (s - p.on) / (p.period - p.on);
+  const k = Math.sin(Math.PI * u) ** 2;
+  return [p.at[0] + (p.over[2] - 3 - p.at[0]) * k, p.at[1] + Math.sin(u * Math.PI * 4) * 1.2 * Math.min(1, k * 4)];
+}
+
+/** How far over they've all stepped. They go one step a second. */
+const STEPS = [0, 0.55, 1.1, 0.55, 0, -0.55, -1.1, -0.55];
+export const marching = (t: number) => STEPS[mod(Math.floor(t), STEPS.length)];
+/** Where the red one is, if it's over the hall, and how high up it is. */
+export function saucerAt(p: InvadersPiece, t: number): number | null {
+  const s = mod(t, p.saucer.period);
+  return s < p.saucer.pass ? p.hall[0] + 0.5 + (s / p.saucer.pass) * (p.hall[2] - p.hall[0] - 1) : null;
+}
+export const SAUCER_UP = 1.5;
+
+// ------------------------------------------------------------------ in trouble
+
+/** How far round from the cup the crack's pointing. */
+export function crackTurn(p: CorePiece, t: number) {
+  const s = mod(t, p.period);
+  if (s < p.hold) return 0;
+  const u = (s - p.hold) / (p.period - p.hold);
+  return u * u * (3 - 2 * u) * Math.PI * 2;
+}
+/** The flat rock: 0 at the near side, 1 at the far one. */
+export function raftAt(p: RaftPiece, t: number) {
+  const s = mod(t, p.period);
+  const cross = p.period / 2 - p.wait;
+  const smooth = (u: number) => u * u * (3 - 2 * u);
+  if (s < p.wait) return 0;
+  if (s < p.period / 2) return smooth((s - p.wait) / cross);
+  if (s < p.period / 2 + p.wait) return 1;
+  return 1 - smooth((s - p.period / 2 - p.wait) / cross);
+}
+/** Which version of it the black hole is this round. */
+export const wellAt = (p: WellPiece) => {
+  const i = spaceLive.crop % p.at.length;
+  return { at: p.at[i], pull: p.pull[i], ghost: p.ghosts[i] };
+};
+/** Has the cleaner got the cover up? */
+export const coverUp = (p: AlarmPiece, t: number) => mod(t, p.period) < p.open;
