@@ -7,12 +7,15 @@ import { useGame, type BallState, type Effects } from "./store";
 import type { Crate } from "./powerups";
 import type { HoleDef, Vec3 } from "./holes/types";
 import type { Player } from "./players";
-import { COURSES, isCourseId, type CourseId } from "./holes/courses";
+import { COURSES, holesById, isCourseId, type CourseId } from "./holes/courses";
 
 export interface SavedRound {
   /** When the round began: tells one round from the next. */
   id: number;
-  course: CourseId;
+  /** What's being played, in order (hole ids). */
+  holes?: string[];
+  /** Rounds saved before holes could be mixed have the course instead. */
+  course?: CourseId;
   holeIndex: number;
   /** What the hole looked like: if it's been changed since, a ball can't go back where it was. */
   layout: string;
@@ -39,11 +42,18 @@ export function layoutOf(hole: HoleDef): string {
   return h.toString(36);
 }
 
+/** The holes of a saved round; none if any of them aren't there any more. */
+export function roundHoles(r: SavedRound): HoleDef[] {
+  if (!Array.isArray(r.holes)) return isCourseId(r.course) ? COURSES[r.course].holes : [];
+  const holes = holesById(r.holes);
+  return holes.length === r.holes.length ? holes : [];
+}
+
 export function loadRound(): SavedRound | null {
   try {
     const r = JSON.parse(localStorage.getItem(KEY) ?? "null") as SavedRound | null;
-    if (!r || !isCourseId(r.course)) return null;
-    const holes = COURSES[r.course].holes;
+    if (!r) return null;
+    const holes = roundHoles(r);
     const n = r.players?.length;
     const perPlayer = [r.scores, r.balls, r.order, r.inventory, r.effects, r.cupPull, r.prevShot];
     if (!(n >= 1 && n <= 4) || !perPlayer.every((a) => Array.isArray(a) && a.length === n)) return null;
@@ -81,7 +91,7 @@ export function watchRound() {
     if (savedId !== s.round && !s.balls.some((b) => b.strokes > 0) && !s.scores.some((row) => row.some((x) => x !== null))) return;
     const r: SavedRound = {
       id: s.round,
-      course: s.courseId,
+      holes: s.course.map((h) => h.id),
       holeIndex: s.holeIndex,
       layout: layoutOf(s.hole),
       players: s.players,

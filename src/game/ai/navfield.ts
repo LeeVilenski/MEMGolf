@@ -76,9 +76,12 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       let plankCell = false;
       for (const p of hole.pieces) {
         if (p.kind === "floor" || p.kind === "stairs") {
-          if (surfaceOf(p, x, z) !== null) ok = true;
+          if (surfaceOf(p, x, z) !== null) {
+            ok = true;
+            if (p.kind === "floor" && p.risky) plankCell = true;
+          }
         } else if (p.kind === "strip") {
-          if (segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {
+          if (!p.risky && segDist(x, z, p.from[0], p.from[2], p.to[0], p.to[2]) <= p.width / 2 - 0.02) {
             ok = true;
             // Narrow railless planks are risky: count them as a longer way round.
             if ((p.style === "plank" || p.style === "brass" || p.style === "stick") && !onFloor(x, z)) plankCell = true;

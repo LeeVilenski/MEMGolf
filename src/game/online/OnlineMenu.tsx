@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { COURSES, COURSE_ORDER, type CourseId } from "../holes/courses";
+import { useEffect, useState, type ReactNode } from "react";
+import { holesById, roundName } from "../holes/courses";
+import type { HoleDef } from "../holes/types";
 import type { Player } from "../players";
-import { CODE_LENGTH, MAX_PLAYERS, chooseCourse, clearNotice, hostGame, joinGame, startOnline, tidyCode, useOnline } from "./session";
+import { CODE_LENGTH, MAX_PLAYERS, chooseHoles, clearNotice, hostGame, joinGame, startOnline, tidyCode, useOnline } from "./session";
 
 /** Send the code to somebody, however this device does that. */
 async function invite(code: string) {
@@ -30,18 +31,19 @@ export default function OnlineMenu({
   invited,
   onRename,
   onReady,
-  courseId,
-  onCourse,
+  holes,
+  picker,
 }: {
   me: Player;
   /** The code from an invitation link, if that's how they got here. */
   invited: string;
   onRename: (name: string) => void;
   onReady: () => void;
-  courseId: CourseId;
-  onCourse: (id: CourseId) => void;
+  /** What's picked on this device, and what to pick it with (for the host). */
+  holes: HoleDef[];
+  picker: ReactNode;
 }) {
-  const { stage, host, me: seat, code, seats, course, lost, notice } = useOnline();
+  const { stage, host, me: seat, code, seats, holes: chosen, lost, notice } = useOnline();
   const [typed, setTyped] = useState(invited);
   const [name, setName] = useState(me.name);
   const [copied, setCopied] = useState(false);
@@ -52,6 +54,11 @@ export default function OnlineMenu({
     return () => clearTimeout(t);
   }, [copied]);
   useEffect(() => () => clearNotice(), []);
+  // Hosting: everybody's told what's picked as it changes.
+  useEffect(() => {
+    if (host && stage === "lobby") chooseHoles(holes.map((h) => h.id));
+  }, [host, stage, holes]);
+  const round = holesById(chosen);
 
   const golfer = { ...me, name: name.trim() || me.name };
   const ready = () => {
@@ -110,7 +117,7 @@ export default function OnlineMenu({
           className="mgo blue"
           onClick={() => {
             ready();
-            void hostGame(golfer, courseId);
+            void hostGame(golfer, holes.map((h) => h.id));
           }}
         >
           Host a game
@@ -151,33 +158,16 @@ export default function OnlineMenu({
         </div>
       </div>
       <div className="mfield">
-        <span className="mlabel">Course</span>
+        <span className="mlabel">Holes</span>
         {host ? (
-          <div className="mchoice" role="radiogroup" aria-label="Course">
-            {COURSE_ORDER.filter((id) => COURSES[id].holes.length).map((id) => (
-              <button
-                key={id}
-                role="radio"
-                aria-checked={id === course}
-                className={`mchoice-opt online-course ${id === course ? "on" : ""}`}
-                onClick={() => {
-                  chooseCourse(id);
-                  onCourse(id);
-                }}
-              >
-                {COURSES[id].name}
-              </button>
-            ))}
-          </div>
+          picker
         ) : (
-          <span className="mvalue">
-            {COURSES[course].name} · {COURSES[course].holes.length} holes
-          </span>
+          <span className="mvalue">{round.length ? `${roundName(round)} · ${round.length} hole${round.length === 1 ? "" : "s"}` : "Still being picked…"}</span>
         )}
       </div>
       {host ? (
-        <button className="mgo blue" disabled={seats.length < 2} onClick={startOnline}>
-          {seats.length < 2 ? "Waiting for players…" : "Tee off"}
+        <button className="mgo blue" disabled={seats.length < 2 || !holes.length} onClick={startOnline}>
+          {seats.length < 2 ? "Waiting for players…" : holes.length ? "Tee off" : "Pick a hole first"}
         </button>
       ) : (
         <div className="mhint center online-wait">{lost ? "Lost touch with the host. Trying to get back…" : `Waiting for ${seats[0]?.name ?? "the host"} to tee off…`}</div>

@@ -35,6 +35,9 @@ import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
 import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
+import { theatreFx } from "./theatre/fx";
+import { theatreKnock } from "./theatre/mess";
+import { isTheatreCarried, isTheatreKnock, theatreScript } from "./theatre/rules";
 import { islandFx, splashAt } from "./island/fx";
 import { islandCarry, islandKnock, islandPutt } from "./island/mess";
 import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
@@ -301,6 +304,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.rollTime = 0;
   rt.air = 0;
   rt.isle = undefined;
+  rt.house = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);
@@ -689,6 +693,18 @@ export default function Ball({ player }: { player: number }) {
       if (event === "sunk" || event === "beached") splashAt(t.x, t.z, gameRefs.physTime, true);
       islandCarry(event, hole, player, [t.x, t.y, t.z]);
       rt.haunt = { script: islandScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
+    if (isTheatreKnock(event)) {
+      const t = b.translation();
+      theatreKnock(event, hole, player, [t.x, t.y, t.z]);
+    }
+    if (isTheatreCarried(event)) {
+      const t = b.translation();
+      theatreFx.event = event;
+      theatreFx.at = gameRefs.physTime;
+      theatreFx.from = [t.x, t.y, t.z];
+      rt.haunt = { script: theatreScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
     if (event === "washed") {

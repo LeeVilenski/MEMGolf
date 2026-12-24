@@ -119,6 +119,14 @@ try {
   await cat.getByRole("button", { name: "Join", exact: true }).click();
   await host.getByText("Bob 2").waitFor({ timeout: 20000 });
   check(true, "two join, by link and by code");
+  await host.getByRole("radio", { name: "Pick my own" }).click();
+  await cat.getByText("Still being picked").waitFor();
+  await host.getByRole("button", { name: /Barrel Run/ }).click();
+  await host.getByRole("radio", { name: "The Pub" }).click();
+  await host.getByRole("button", { name: /The Settle/ }).click();
+  await cat.getByText("Mixed round · 2 holes").waitFor();
+  check(true, "everybody's told which holes are picked");
+  await host.getByRole("radio", { name: "Full course" }).click();
   await host.getByRole("radio", { name: "The Pub" }).click();
   await cat.getByText("The Pub · 18 holes").waitFor();
   await host.getByRole("button", { name: "Tee off" }).click();
