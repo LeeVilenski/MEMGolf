@@ -286,12 +286,12 @@ function lockIn(): HoleDef {
     powerups: [],
     pieces: [
       // The bar room.
-      surfaced(floor(-8.1, -4.4, 8.1, 12.2), "oak"),
+      { ...surfaced(floor(-8.1, -4.4, 8.1, 12.2), "oak"), painted: true },
       // The counter (top is playable), with the bar flap open at the east end.
       surfaced(floor(-8.1, -6.0, 5.6, -4.4, counterY), "oak"),
       // Behind the bar: the serving aisle, open to the room through the flap.
-      surfaced(floor(-8.1, -8.0, 8.1, -6.0), "oak"),
-      surfaced(floor(5.6, -6.0, 8.1, -4.4), "oak"),
+      { ...surfaced(floor(-8.1, -8.0, 8.1, -6.0), "oak"), painted: true },
+      { ...surfaced(floor(5.6, -6.0, 8.1, -4.4), "oak"), painted: true },
       // Counter front and back faces (drawn by the dressing).
       // (Thick, so a ball slammed into them can't squeeze through into the counter.)
       ...wall([-8.1, -4.6], [5.4, -4.6], { height: counterY, thickness: 0.4 }).map((w) => ({ ...w, hidden: true })),
@@ -363,7 +363,7 @@ function timeGentlemen(): HoleDef {
       surfaced(floor(4.6, -8.6, 7.4, -7.4, 0.6), "oak"),
       surfaced(floor(4.6, -7.4, 7.4, -6.2, 0.3), "oak"),
       // The floor of the pub.
-      surfaced(floor(-8.6, -8.6, 8.6, 9.4), "oak"),
+      { ...surfaced(floor(-8.6, -8.6, 8.6, 9.4), "oak"), painted: true },
       // The entrance flagstones and, by the door, the doormat where the round began.
       surfaced(floor(1.8, 9.4, 8.6, 10.0), "stone"),
       surfaced(floor(1.8, 10.0, 3.6, 12.6), "stone"),

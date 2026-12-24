@@ -238,8 +238,8 @@ function barrelRun(): HoleDef {
 function upTheMesa(): HoleDef {
   const tee: Vec3 = [-2.5, 0, 10];
   const cup: Vec3 = [2.5, 1.8, -9];
-  const rampA = ramp([3.3, 0, 5], [3.3, 0.9, 2], 2.6);
-  const rampB = ramp([-3.3, 0.9, -1], [-3.3, 1.8, -4], 2.6);
+  const rampA = ramp([3.1, 0, 5], [3.1, 0.9, 2], 3.2);
+  const rampB = ramp([-3.1, 0.9, -1], [-3.1, 1.8, -4], 3.2);
   // The goat trail: a lipped wooden pipe that leaves the bottom tier through a
   // gap in its east wall, swings north round the outside of the mesa and
   // climbs all the way to the top, coming out pointed just past the cup's edge.
@@ -278,7 +278,7 @@ function upTheMesa(): HoleDef {
     number: 3,
     name: "Up the Mesa",
     wallStyle: "sandstone",
-    par: 3,
+    par: 4,
     tee,
     cup,
     teeAim: [3.3, 0, 4],
@@ -323,10 +323,13 @@ function upTheMesa(): HoleDef {
       ...wall([-5, 5], [5, 5], { cut: [rampA] }),
       ...rampWalls(rampA),
       // Middle tier
-      ...wall([-5, -1], [-5, 2], { y: 0.9 }),
-      ...wall([5, -1], [5, 2], { y: 0.9 }),
-      ...wall([-5, 2], [5, 2], { y: 0.9, cut: [rampA] }),
-      ...wall([-5, -1], [5, -1], { y: 0.9, cut: [rampB] }),
+      // (Two of its corners are cut off, to bank a ball round from one ramp to the next.)
+      ...wall([-5, -1], [-5, 0.7], { y: 0.9 }),
+      ...wall([-5, 0.7], [-3.7, 2], { y: 0.9 }),
+      ...wall([5, 0.3], [5, 2], { y: 0.9 }),
+      ...wall([3.7, -1], [5, 0.3], { y: 0.9 }),
+      ...wall([-3.7, 2], [5, 2], { y: 0.9, cut: [rampA] }),
+      ...wall([-5, -1], [3.7, -1], { y: 0.9, cut: [rampB] }),
       ...rampWalls(rampB),
       // Mesa top
       ...walls(
@@ -341,9 +344,8 @@ function upTheMesa(): HoleDef {
       ...wall([-5, -4], [5, -4], { y: 1.8, cut: [rampB] }),
       cactus(-2.5, 8.2, 0, 0.3, 1.8),
       // Sand at the top of the first ramp soaks up an over-hit shot.
-      sand(2.9, -0.45, 1.1, 0.45, 0.9),
-      barrel(0.5, 0.5, 0.9),
-      rock(-1.8, 0.9, 0.9, 0.3),
+      sand(2.4, -0.45, 1.0, 0.45, 0.9),
+      barrel(0.2, -0.45, 0.9),
       sand(-1.8, -8.6, 1.3, 0.9, 1.8),
       scorpion([0.2, 1.8, -6.2], [3.0, 1.8, -6.2], 5.5),
       barrel(3.6, -11, 1.8),
@@ -1030,7 +1032,8 @@ function mineShaftHole(): HoleDef {
           [7, 9],
           [3, 9],
         ],
-        { chamfer: CH },
+        // (Big corners: a firm putt down either arm of the U banks round into the next.)
+        { chamfer: 1.75 },
       ),
       ...wall([-3, 9], [-3, -6], { cut: [chute] }),
       ...wall([-3, -6], [3, -6]),

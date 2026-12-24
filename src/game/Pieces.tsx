@@ -543,7 +543,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "cushion") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(cushionTexture(), 1.4, 1.4), 1.4), gradientMap });
     else if (surface === "mat") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(matTexture(), 0.8, 0.8), 0.8), gradientMap });
     else if (surface === "stone") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(flagstoneTexture(), 0.35, 0.35), 0.35), gradientMap });
-    else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(), 0.6, 0.6), 0.6), gradientMap });
+    else if (surface === "oak") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pubFloorTexture(piece.painted), 0.6, 0.6), 0.6), gradientMap });
     else if (surface === "maple") topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(mapleTexture(), 0.5, 0.5), 0.5), roughness: 0.25, metalness: 0.05 });
     else if (surface === "slick") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(slickTexture(), 0.7, 0.7), 0.7), gradientMap, emissive: "#3a2205" });
     else if (surface === "baize") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baizeTexture(piece.color ?? "#1e7a48"), 0.5, 0.5), 0.5), gradientMap });
@@ -586,7 +586,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
     if (piece.land) topMat.vertexColors = true;
     return [topMat, behindWalls(edge)];
-  }, [piece.land, piece.color, side, surface, cx, cz, piece.thickness]);
+  }, [piece.land, piece.color, piece.painted, side, surface, cx, cz, piece.thickness]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),

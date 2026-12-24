@@ -47,6 +47,8 @@ export interface FloorPiece {
    * (a graveyard's paths): it rolls a little slower than felt.
    */
   surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface;
+  /** Oak boards with a coat of paint on them, so they show up on a pub floor that's oak as well. */
+  painted?: boolean;
   /**
    * Rolling resistance relative to felt (1 = felt). A pool table's cloth is
    * quicker than felt (about 0.75), a snooker table's a touch slower.

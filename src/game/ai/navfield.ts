@@ -8,6 +8,8 @@ import { surfaceOf } from "../ballRules";
 const CELL = 0.25;
 /** Each unit along a bare plank "feels" this long to the CPU. */
 const PLANK_COST = 3;
+/** Any narrower than this, with no lips, and a path isn't a way to count on. */
+const LEDGE = 0.4;
 
 export interface NavField {
   /** Distance to the cup by the walkable route, or Infinity if off the course. */
@@ -84,8 +86,11 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
         } else if (p.kind === "path") {
           // (Not one that's only there now and then.)
           if (!p.invisible && surfaceOf(p, x, z) !== null) {
+            const bare = !p.lip && !onFloor(x, z);
+            // (Nor a ledge hardly wider than the ball. Count on that, and a CPU keeps lining up for it instead of going round.)
+            if (bare && p.width < LEDGE) continue;
             ok = true;
-            if (!p.lip && !onFloor(x, z)) plankCell = true;
+            if (bare) plankCell = true;
           }
         }
         if (ok && !plankCell) break;

@@ -182,7 +182,7 @@ const knocker: HoleDef = {
     ...wall(at(13, 12.4), at(26.5, 12.4), { ...up, style: "ebony", thickness: 0.3 }),
     // (The house goes on up: a ball that takes off up the steps hits the front of it.)
     hiddenWall(at(13, 12.4), at(26.5, 12.4), 4.5, 0.26, Y),
-    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.34, minRing: 1.8 },
+    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.3, minRing: 2.2 },
     { ...hiddenWall(at(15.7, 13.775), at(16.52, 13.045), 0.62, 0.12, Y), style: "iron" },
     { kind: "hauntprop", item: "scraper", at: at3(16.11, Y, 13.41), rotation: 0.7245 },
     // In at the coal hatch, along the passage and round into the hall.

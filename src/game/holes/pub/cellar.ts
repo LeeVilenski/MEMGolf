@@ -318,6 +318,8 @@ function sundayRoast(): HoleDef {
       steel(floor(-5.6, -5.0, -2.8, 7.84, top)),
       steel(floor(-5.6, -7.84, 5.6, -5.0, top)),
       steel(floor(2.8, -5.0, 5.6, 2.24, top)),
+      // The pass sticks out over the edge, to catch a ball that comes up a bit short.
+      steel(floor(2.3, -0.9, 2.8, 2.24, top)),
       steel(floor(-1.6, -1.96, 1.4, 4.4, top)),
       // The oily chopping board on the island.
       { kind: "slick", at: [-0.1, top, 1.22], radii: [1.4, 3.0], rect: true, look: "oil" },
@@ -340,8 +342,8 @@ function sundayRoast(): HoleDef {
       ...wall([-2.8, -5.0], [-1.6, -5.0], lip),
       ...wall([1.0, -5.0], [2.8, -5.0], lip),
       ...wall([2.8, -5.0], [2.8, -0.9], lip),
-      { kind: "strip", from: ladleA, to: ladleB, width: 0.55, style: "hidden", launch: true },
-      { kind: "strip", from: panA, to: panB, width: 0.45, style: "hidden", launch: true },
+      { kind: "strip", from: ladleA, to: ladleB, width: 0.8, style: "hidden", launch: true },
+      { kind: "strip", from: panA, to: panB, width: 0.8, style: "hidden", launch: true },
       // The gas rings on the hob flare up and shove a rolling ball off the front of the counter.
       {
         kind: "wind",

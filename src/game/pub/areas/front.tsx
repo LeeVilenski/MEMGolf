@@ -192,6 +192,20 @@ function HoleOne() {
       <group position={[-4.8, 0, 0]}>
         <Partition len={6.9} height={8} holes={[{ x: 3.6, w: 0.92, h: 0.62 }]} />
       </group>
+      {/* A brass lamp on it over the cat flap, which is out of the daylight. */}
+      <group position={[-1.2, 2.5, 0.15]}>
+        <mesh position={[0, 0.1, 0.16]} material={toonMap(brassTexture())}>
+          <boxGeometry args={[0.1, 0.1, 0.34]} />
+        </mesh>
+        <mesh position={[0, 0, 0.36]} material={toonMap(brassTexture())}>
+          <coneGeometry args={[0.32, 0.3, 16, 1, true]} />
+        </mesh>
+        <mesh position={[0, -0.13, 0.36]}>
+          <sphereGeometry args={[0.12, 10, 8]} />
+          <meshBasicMaterial color="#ffe6a8" />
+        </mesh>
+        <pointLight position={[0, -0.5, 1]} color="#ffcf8a" intensity={26} distance={9} decay={1.4} />
+      </group>
       {/* Lintel over the open doorway and the wall beyond it. */}
       <mesh position={[3.9, 7.5, 0]} material={toon("#2b170b")} castShadow>
         <boxGeometry args={[3.8, 1, 0.4]} />
