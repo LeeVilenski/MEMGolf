@@ -241,10 +241,10 @@ export function AimArrow() {
     </group>
     <group ref={group} visible={false} userData={{ noFade: true }}>
       <mesh ref={shaftEdge} geometry={shapes.shaftEdge} material={edgeMat} position={[0, 0, BALL_RADIUS + 0.03]} />
-      <mesh ref={shaft} geometry={shapes.shaft} material={mat} position={[0, 0.006, BALL_RADIUS + 0.03]} />
+      <mesh ref={shaft} geometry={shapes.shaft} material={mat} position={[0, 0.01, BALL_RADIUS + 0.03]} />
       <group ref={head}>
         <mesh geometry={shapes.headEdge} material={edgeMat} />
-        <mesh geometry={shapes.head} material={mat} position={[0, 0.006, 0]} />
+        <mesh geometry={shapes.head} material={mat} position={[0, 0.01, 0]} />
       </group>
     </group>
     </>
