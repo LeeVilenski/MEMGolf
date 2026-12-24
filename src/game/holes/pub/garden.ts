@@ -69,6 +69,29 @@ export const GARDEN_PROPS = (() => {
       pond: { at: [-6.7, -5.6] as Vec2, r: 3.9 },
       /** Half the width of the picnic table's top. */
       tableHalf: 0.72,
+      /**
+       * Two sunken rose beds either side of the line from the table to the cup, with a
+       * strip of lawn between them: come off the table crooked and you're in the roses.
+       */
+      beds: (() => {
+        const [z1, z2] = [-5, -3];
+        const lineX = (z: number) => on[0] + Math.tan(ang) * (on[1] - z);
+        const half = 0.5;
+        return [
+          [
+            [-1.3, z2],
+            [lineX(z2) - half, z2],
+            [lineX(z1) - half, z1],
+            [-1.3, z1],
+          ],
+          [
+            [lineX(z2) + half, z2],
+            [2.5, z2],
+            [2.5, z1],
+            [lineX(z1) + half, z1],
+          ],
+        ] as Vec2[][];
+      })(),
       /** Where the dog waits. */
       dog: [5.6, 0, -13.0] as Vec3,
       tubs: [
@@ -105,6 +128,18 @@ export const GARDEN_PROPS = (() => {
   };
 })();
 
+/** The part of an outline between two lines across it (z1 < z2). */
+function between(pts: Vec2[], z1: number, z2: number): Vec2[] {
+  const cut = (p: Vec2[], z: number, keep: 1 | -1) =>
+    p.flatMap((a, i): Vec2[] => {
+      const b = p[(i + 1) % p.length];
+      const [ia, ib] = [(a[1] - z) * keep >= 0, (b[1] - z) * keep >= 0];
+      const at: Vec2 = [a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1] || 1), z];
+      return [...(ia ? [a] : []), ...(ia !== ib ? [at] : [])];
+    });
+  return cut(cut(pts, z1, 1), z2, -1);
+}
+
 // ---------------------------------------------------------------- 16
 function beerGarden(): HoleDef {
   const P = GARDEN_PROPS.hole16;
@@ -136,6 +171,18 @@ function beerGarden(): HoleDef {
       .filter(([x]) => x >= -7.05)
       .map(([x, z]) => [Math.max(-7, x), z] as Vec2),
   ];
+  // The lawn round the rose beds: all of it north and south of them, and what's left between.
+  const [bedL, bedR] = P.beds;
+  const [bz1, bz2] = [bedL[2][1], bedL[0][1]];
+  const strip = between(lawn, bz1, bz2);
+  const lawns: Vec2[][] = [
+    between(lawn, bz2, 6.4),
+    between(lawn, -14, bz1),
+    // (West of the left-hand bed, round to the pond.)
+    [...strip.filter(([x]) => x < -1.3), [-1.3, bz2], [-1.3, bz1]],
+    [bedL[1], bedR[0], bedR[3], bedL[2]],
+    [bedR[1], [7, bz2], [7, bz1], bedR[2]],
+  ];
   const pond: Vec2[] = Array.from({ length: 28 }, (_, i) => {
     const a = (i / 28) * Math.PI * 2;
     return [pondC[0] + Math.cos(a) * pondR, pondC[1] + Math.sin(a) * pondR] as Vec2;
@@ -155,13 +202,13 @@ function beerGarden(): HoleDef {
     shortcutHint: "Pick up the Spring crate on the patio and hop the garden wall onto the picnic table, which runs straight at the cup",
     fixedPowerups: [{ at: P.crate, kind: "spring", keep: true }],
     powerups: [],
-    // The duck pond: roll in and it's out of bounds.
-    pits: [pond],
+    // The duck pond and the rose beds: roll in and it's out of bounds.
+    pits: [pond, ...P.beds],
     pieces: [
       // The patio outside the back door.
       surfaced(floor(-7, 6.4, 7, 12), "stone"),
-      // The lawn, with the pond cut out of it.
-      surfaced(polyFloor(lawn), "lawn"),
+      // The lawn, with the pond and the beds cut out of it.
+      ...lawns.map((l) => surfaced(polyFloor(l), "lawn")),
       // Pub back wall (drawn by the building) and the patio's low brick sides.
       ...wall([-7, 12], [7, 12], { height: 0.8, thickness: 0.3 }).map((w) => ({ ...w, hidden: true })),
       ...wall([-7, 6.4], [-7, 12], { height: 0.45, style: "brick" }),
@@ -189,7 +236,7 @@ function beerGarden(): HoleDef {
       ...solidBox(P.table2.at[0] - 1.1, P.table2.at[1] - 1.3, P.table2.at[0] + 1.1, P.table2.at[1] + 1.3, 0.75),
       ...P.tubs.map(([x, z, r]) => hiddenPost(x, z, r, 0.5)),
       // The pub dog, loose on the lawn: it chases whichever ball is moving.
-      { kind: "chaser", home: P.dog, yard: [-1.2, -13.2, 6.0, 3.4], speed: 2.2, style: "dog" },
+      { kind: "chaser", home: P.dog, yard: [-1.2, -13.2, 6.0, 3.4], avoid: P.beds.map((b) => [Math.min(...b.map((q) => q[0])), bz1, Math.max(...b.map((q) => q[0])), bz2]), speed: 2.2, style: "dog" },
     ],
   };
 }

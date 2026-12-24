@@ -72,6 +72,8 @@ export interface ChaserPiece {
   home: Vec3;
   /** The yard it may roam: x1, z1, x2, z2. */
   yard: [number, number, number, number];
+  /** Places in his yard he won't nose a ball into (x1, z1, x2, z2). */
+  avoid?: [number, number, number, number][];
   /** Top running speed (units/s). Default 2.2. */
   speed?: number;
   style?: "dog";

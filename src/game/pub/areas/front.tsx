@@ -184,7 +184,7 @@ function Outside() {
 }
 
 function HoleOne() {
-  const { umbrella, coatStand } = FRONT_PROPS.hole1;
+  const { umbrella, coatStand, bucket } = FRONT_PROPS.hole1;
   return (
     <group>
       <HideInOverview>
@@ -208,6 +208,18 @@ function HoleOne() {
       </HideInOverview>
       <UmbrellaStand at={umbrella} scale={0.8} />
       <CoatStand at={coatStand} scale={0.75} />
+      {/* The red fire bucket, full of sand. */}
+      <group position={bucket} scale={[0.68, 0.78, 0.68]}>
+        <mesh position={[0, 0.35, 0]} material={toon("#c8261c")} castShadow>
+          <cylinderGeometry args={[0.38, 0.28, 0.7, 16]} />
+        </mesh>
+        <mesh position={[0, 0.7, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#e8dcc8")}>
+          <torusGeometry args={[0.38, 0.03, 6, 20]} />
+        </mesh>
+        <mesh position={[0, 0.66, 0]} material={toon("#d9b56e")}>
+          <cylinderGeometry args={[0.35, 0.35, 0.06, 16]} />
+        </mesh>
+      </group>
       {/* The panelled wall at the back of the lobby, with the coat hooks on it. */}
       <HideInOverview>
         <group position={[-4.95, 0, -8.15]}>

@@ -60,7 +60,7 @@ function downTheHatch(): HoleDef {
     course,
     number: 13,
     name: "Down the Hatch",
-    par: 4,
+    par: 3,
     tee,
     cup,
     teeAim: [-0.6, 0.7, 2],

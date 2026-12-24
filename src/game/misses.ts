@@ -10,7 +10,7 @@ const LOST: Record<string, string> = {
   "pub-02": "Into the ashes!",
   "pub-12": "In the pit!",
   "pub-13": "Down the drain!",
-  "pub-16": "In the duck pond!",
+  "pub-16": "Off the lawn!",
   "island-3": "Off the sandbar!",
   "island-4": "Off the jetty!",
   "island-6": "Man overboard!",

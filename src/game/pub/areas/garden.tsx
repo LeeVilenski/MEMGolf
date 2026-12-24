@@ -453,6 +453,40 @@ function FlowerTubView({ at, r }: { at: V3; r: number }) {
   );
 }
 
+/** A sunken bed of roses: dark soil below the lawn, bushes in full flower. (Out of bounds: nothing in it is solid.) */
+function RoseBedView({ outline }: { outline: [number, number][] }) {
+  const xs = outline.map((p) => p[0]);
+  const [z1, z2] = [outline[2][1], outline[0][1]];
+  const [x1, x2] = [Math.max(outline[0][0], outline[3][0]), Math.min(outline[1][0], outline[2][0])];
+  const cols = ["#e8344a", "#ff8fb0", "#fff0e0", "#e8344a", "#ffc23a"];
+  const nx = Math.max(1, Math.round((x2 - x1) / 0.55));
+  return (
+    <group>
+      <mesh position={[(Math.min(...xs) + Math.max(...xs)) / 2, -0.32, (z1 + z2) / 2]} material={toon("#4a2c1a")} receiveShadow>
+        <boxGeometry args={[Math.max(...xs) - Math.min(...xs), 0.1, z2 - z1]} />
+      </mesh>
+      {Array.from({ length: nx * 4 }, (_, k) => {
+        const i = k % nx;
+        const j = Math.floor(k / nx);
+        const x = x1 + ((i + 0.5) * (x2 - x1)) / nx;
+        const z = z1 + ((j + 0.5) * (z2 - z1)) / 4;
+        return (
+          <group key={k} position={[x, -0.18, z]}>
+            <mesh material={toon("#2f6a2c")} castShadow>
+              <icosahedronGeometry args={[0.2, 1]} />
+            </mesh>
+            {[0, 2.1, 4.2].map((a, m) => (
+              <mesh key={a} position={[Math.cos(a + k) * 0.11, 0.15 + m * 0.02, Math.sin(a + k) * 0.11]} material={toon(cols[(k + m) % cols.length])}>
+                <icosahedronGeometry args={[0.065, 0]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 /** Trees and the garden's far hedge and wall, dark against the dusk. */
 function GardenEdge() {
   const trees = useMemo(() => {
@@ -580,6 +614,9 @@ export function BeerGarden({ hole, look }: { hole: HoleDef; look: PubLook }) {
         ))}
       </HideInOverview>
       <DuckPond at={P.pond.at} r={P.pond.r} />
+      {P.beds.map((b, i) => (
+        <RoseBed key={i} outline={b} />
+      ))}
       <PicnicTable at={P.table.at} rotation={P.table.rotation} />
       <PicnicTable at={P.table2.at} rotation={P.table2.rotation} top={0.75} parasol />
       {/* The second table's top and benches, drawn (it isn't part of the course). */}
@@ -1092,6 +1129,7 @@ export default function GardenDressing({ hole, look }: DressingProps) {
 // Furniture that never moves (see Static.tsx).
 const HangingBasket = asStatic(HangingBasketView);
 const FlowerTub = asStatic(FlowerTubView);
+const RoseBed = asStatic(RoseBedView);
 const Settle = asStatic(SettleView);
 const TippedCrate = asStatic(TippedCrateView);
 const TableChairsUp = asStatic(TableChairsUpView);

@@ -124,10 +124,10 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
     if (i < 0 || j < 0 || i >= nx || j >= nz) return -1;
     return idx(i, j);
   };
-  /** Nearest walkable cell to a point (within a small radius). */
-  const nearestWalk = (x: number, z: number) => {
+  /** Nearest walkable cell to a point (within a small radius), of the ones `among` allows. */
+  const nearestWalk = (x: number, z: number, among: (n: number) => boolean = () => true) => {
     const c = cellOf(x, z);
-    if (c >= 0 && walk[c]) return c;
+    if (c >= 0 && walk[c] && among(c)) return c;
     const i0 = Math.floor((x - x1) / CELL);
     const j0 = Math.floor((z - z1) / CELL);
     let best = -1;
@@ -136,7 +136,7 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       for (let di = -3; di <= 3; di++) {
         const i = i0 + di;
         const j = j0 + dj;
-        if (i < 0 || j < 0 || i >= nx || j >= nz || !walk[idx(i, j)]) continue;
+        if (i < 0 || j < 0 || i >= nx || j >= nz || !walk[idx(i, j)] || !among(idx(i, j))) continue;
         const d = di * di + dj * dj;
         if (d < bd) {
           bd = d;
@@ -166,7 +166,23 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
 
   // Dijkstra outwards from the cup.
   const dist = new Float32Array(nx * nz).fill(Infinity);
-  const start = nearestWalk(hole.cup[0], hole.cup[2]);
+  // (From the course's side of any wall: a cup tight up against a pool table's cushion isn't
+  // to be reached from behind it. Everywhere the tee leads to on foot is on the course.)
+  const onFoot = new Uint8Array(nx * nz);
+  const todo = [nearestWalk(hole.tee[0], hole.tee[2])];
+  for (let n; (n = todo.pop()) !== undefined; ) {
+    if (n < 0 || onFoot[n] || !walk[n]) continue;
+    onFoot[n] = 1;
+    const i = n % nx;
+    if (i > 0) todo.push(n - 1);
+    if (i < nx - 1) todo.push(n + 1);
+    if (n >= nx) todo.push(n - nx);
+    if (n < nx * (nz - 1)) todo.push(n + nx);
+  }
+  const near = nearestWalk(hole.cup[0], hole.cup[2], (n) => !!onFoot[n]);
+  const start = near >= 0 ? near : nearestWalk(hole.cup[0], hole.cup[2]);
+  // On a pool table, forget the strip behind the cushions altogether: a ball resting on one is on the cloth's side.
+  if (near >= 0 && hole.pieces.some((p) => p.kind === "realtable")) for (let n = 0; n < walk.length; n++) if (!onFoot[n]) walk[n] = 0;
   if (start >= 0) {
     dist[start] = 0;
     // Simple binary heap.

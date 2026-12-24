@@ -310,8 +310,8 @@ export function inWeb(p: CobwebPiece, x: number, y: number, z: number, r: number
   return Math.abs(lx) <= p.half[0] + r && Math.abs(lz) <= p.half[1] + r && y - r < p.at[1] + (p.height ?? 0.5) && y + r > p.at[1] - 0.05;
 }
 
-/** Cobwebs: drag (per second) and extra resistance on a ball pushing through, and the speed below which it's held fast. */
-const WEB_DRAG = 7;
+/** Cobwebs: drag (per second) and extra resistance on a ball pushing through, and the speed below which it's held fast. (Enough to stop even a full-power putt: only Lightning gets through.) */
+const WEB_DRAG = 40;
 const WEB_RESIST = 6;
 const WEB_GRAB = 1.1;
 

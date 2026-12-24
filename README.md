@@ -116,7 +116,7 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where three big dust devils fling balls about, and an open mine vent waits just past the flag |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it. The long way round waits for a corral gate. Two gunmen draw if you ace it |
 
-## The Pub (par 64)
+## The Pub (par 61)
 
 The Crooked Pheasant, from the front door at lunchtime to last orders: the front bar, the bar top, the games room, the corner with the machines, the cellar and kitchen, the garden, then the lock-in.
 
@@ -132,12 +132,12 @@ The Crooked Pheasant, from the front door at lunchtime to last orders: the front
 | 8 | Chalk and Cue | 3 | A snooker table. Stop on the chalk mark and the regular plays you up the table: watch which way his cue is swaying |
 | 9 | Under the Table | 3 | Past the pub dog and its tail. Or off the beer crate on to the table and into the far pocket, down the ball return and out into the cup |
 | 10 | Double Top | 3 | Gap to gap through the wires of a fallen dartboard, or firmly up the lips outside them to hop over. Or up a leaning dart and over the treble wire. The board is cork: a ball landing on it digs in |
-| 11 | One-Armed Bandit | 4 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
-| 12 | Skittle Alley | 4 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
-| 13 | Down the Hatch | 4 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
-| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through |
+| 11 | One-Armed Bandit | 3 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
+| 12 | Skittle Alley | 3 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
+| 13 | Down the Hatch | 3 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
+| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through (nothing else gets through a web) |
 | 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
-| 16 | The Beer Garden | 4 | Past the pond and the dog (she gets one go at each putt, and never noses it into the pond). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
+| 16 | The Beer Garden | 4 | Past the pond and the dog (she gets one go at each putt, and never noses it into the pond). Or pick up the Spring, and jump on to the picnic table and off its end at the cup, down a strip of lawn between two sunken rose beds |
 | 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
 | 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
 

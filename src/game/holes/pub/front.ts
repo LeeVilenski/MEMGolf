@@ -40,7 +40,7 @@ export const FRONT_WALL_Z = 8.8;
 export const DOOR_END: Vec2 = [1.68, -3.27];
 /** Armchairs and stands on hole 1 to 3, for the dressing (kept with the holes so they never drift apart). */
 export const FRONT_PROPS = {
-  hole1: { umbrella: [-3.75, 0, 1.35] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
+  hole1: { umbrella: [-3.75, 0, 1.35] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3, bucket: [-0.05, 0, -7.45] as Vec3 },
   hole2: {
     chairs: [
       { at: [-3.75, 0, 1.4] as Vec3, rotation: 0, scale: 0.9 },
@@ -55,7 +55,7 @@ function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
   const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
-  const { umbrella, coatStand } = FRONT_PROPS.hole1;
+  const { umbrella, coatStand, bucket } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",
     course,
@@ -111,6 +111,9 @@ function wipeYourFeet(): HoleDef {
       ...wall([2.1, 0], DOOR_END, { thickness: 0.2 }),
       hiddenPost(umbrella[0], umbrella[2], 0.95, 3.5),
       hiddenPost(coatStand[0], coatStand[2], 0.32, 4),
+      // The fire bucket against the back wall, just where a double bounce through the doorway would
+      // come off it to the cup: the cat flap is the way to an ace.
+      hiddenPost(bucket[0], bucket[2], 0.25, 0.55),
     ],
   };
 }

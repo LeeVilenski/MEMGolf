@@ -88,7 +88,7 @@ const NOSE_ROLL = 3;
 /**
  * If he's got the ball, he noses it off its line and takes most of its pace (a
  * nudge, not a wallop). One go a putt, always away from him, and never out of
- * his yard, so he can't put it in the pond. True if he did.
+ * his yard or into anything he's to `avoid`, so he can't put it in the pond or the roses. True if he did.
  *
  * (He isn't solid: a fast ball would bounce off his flank before he got a nose
  * to it, and he'd shove a slow one along in front of him.)
@@ -110,10 +110,18 @@ export function noseBall(piece: ChaserPiece, s: ChaserState, b: RuleBody, st: Ru
   const fits = (a: number) => {
     const x = p.x + Math.sin(a) * roll;
     const z = p.z + Math.cos(a) * roll;
-    return Math.cos(a - away) > 0.2 && x > x1 && x < x2 && z > z1 && z < z2;
+    if (x < x1 || x > x2 || z < z1 || z > z2) return false;
+    // (A few looks along the way it would roll, and a little beyond.)
+    return !piece.avoid?.some(([ax1, az1, ax2, az2]) =>
+      [0.25, 0.5, 0.75, 1, 1.15].some((k) => {
+        const [qx, qz] = [p.x + (x - p.x) * k, p.z + (z - p.z) * k];
+        return qx > ax1 - r && qx < ax2 + r && qz > az1 - r && qz < az2 + r;
+      }),
+    );
   };
+  const awayFromHim = (a: number) => Math.cos(a - away) > 0.2 && fits(a);
   // To one side of its line, or the other; or back off him; or towards the middle of the yard.
-  const way = [line + turn, line - turn, away + turn, away - turn, away].find(fits) ?? Math.atan2((x1 + x2) / 2 - p.x, (z1 + z2) / 2 - p.z);
+  const way = [line + turn, line - turn, away + turn, away - turn, away].find(awayFromHim) ?? Array.from({ length: 16 }, (_, i) => away + (i * Math.PI) / 8).find(fits) ?? Math.atan2((x1 + x2) / 2 - p.x, (z1 + z2) / 2 - p.z);
   const vx = Math.sin(way) * speed;
   const vz = Math.cos(way) * speed;
   b.setLinvel({ x: vx, y: Math.min(0, v.y), z: vz }, true);
