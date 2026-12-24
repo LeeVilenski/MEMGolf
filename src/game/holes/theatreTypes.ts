@@ -40,10 +40,10 @@ export interface TillPiece {
   delay: number;
 }
 
-/** A chandelier on a winch: down among the feet for a while to have its candles lit, then up it goes, and anything inside the ring with it. */
+/** A chandelier on a winch, with the lamplighter's platform slung under it: flush with the floor for a while as the candles are lit, then up it goes, and any ball that's stopped on the platform with it. */
 export interface ChandelierPiece {
   kind: "chandelier";
-  /** Where it comes down, and how far from the middle a ball can be. */
+  /** Where the platform comes down, and its radius. */
   at: Vec3;
   radius: number;
   /** Where it tips a ball off (on the floor above). */
@@ -51,7 +51,7 @@ export interface ChandelierPiece {
   period: number;
   /** Seconds it's down for. */
   down: number;
-  /** Faster than this and a ball rolls straight out from under it. */
+  /** Faster than this and a ball rolls straight across it. */
   gentle: number;
   /** The winch handle: knock it and it comes down early. */
   handle: Vec3;

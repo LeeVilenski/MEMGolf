@@ -47,7 +47,8 @@ const redCarpet: HoleDef = {
     // The playbill, leaning on its easel across the way up.
     { kind: "wall", from: [10.542, 14.994], to: [11.458, 13.806], y: 0, height: 0.9, thickness: 0.16, hidden: true, style: "shield" },
     { kind: "houseprop", item: "playbill", at: [CARPET, 0, 14.4], rotation: Math.atan2(11.458 - 10.542, 13.806 - 14.994) },
-    { kind: "mover", from: [15.3, 0, 21.8], to: [15.3, 0, 17.3], period: 9, dwell: 2.2, style: "cab", size: [3.3, 1.5, 1.5] },
+    // A porter, with somebody's trunks: from the cab at the kerb to the foot of the luggage ramp, and back for more.
+    { kind: "mover", from: [14.6, 0, 17.6], to: [18, 0, 12.6], period: 9, dwell: 1.1, style: "porter", size: [2.1, 1.3, 0.9] },
     { kind: "mover", from: [18, 0.5, 9.5], to: [20, 0.5, 9.5], period: 4.4, style: "paperboy", size: [0.6, 1.3, 0.6] },
     { kind: "post", at: [15, Y, 5.4], radius: 0.4, height: 1, style: "post", hidden: true },
     { kind: "tripod", at: [15, Y, 5.4], radius: 0.4 },
@@ -125,7 +126,7 @@ const chandelier: HoleDef = {
   lostBelow: Y - 0.1,
   powerups: [at3(3, 6.4, 12, Y), at3(3, 17, 22.4, Y), at3(3, 20.6, 5, CIRCLE)],
   parSign: { at: at3(3, 15.4, 23, Y), rotation: -0.4 },
-  shortcutHint: "First putt only: off the brass kick plate on the right and stop on the mosaic while the chandelier's down",
+  shortcutHint: "Off the brass kick plate on the right, and stop on the chandelier's platform while it's down",
   pieces: [
     lay(3, 5, 10, 19, 24, Y, "marble"),
     lay(3, 1, FOOT, 5, 24, Y, "marble"),

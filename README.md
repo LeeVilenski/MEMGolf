@@ -202,11 +202,12 @@ The fifth course, being built three holes at a time: one evening at a theatre, f
 
 1. **The Red Carpet:** along the pavement and up the luggage ramp to the doors. The three steps stop a ball dead, unless the red carpet's down: every 8 seconds two page boys unroll it and roll it up again, and a ball off the leaning theatre bill can go up behind the roll.
 2. **Ka-Ching!:** round the box office on the carpet. The No Sale key's on an arm at the end of the first lane. Hit it, and 3.2 seconds later the drawer flies out and fires whatever's in front of it along the counter to the cup. Off centre, and it's over the counter.
-3. **The Chandelier:** up either of the grand stairs and along the landing. For 3 seconds in every 9 the chandelier's down on its mosaic to have its candles lit. A first putt that dies inside the ring rides up with it.
+3. **The Chandelier:** up either of the grand stairs and along the landing. For 3 seconds in every 9 the chandelier's down on its mosaic to have its candles lit. A ball that stops on the platform slung under it rides up and is tipped off by the cup. While it's up, nothing can come to rest underneath.
 
-- **Each other:** the carpet rolls over a ball lying on its line, a flash from the photographer hides the next player's aim (1), the drawer clears out any ball in front of it, whoever rang it (2), and a knock on the winch drops the chandelier on whoever's underneath (3). See `theatre/mess.ts`.
+- **Each other:** a flash from the photographer hides the next player's aim (1), the drawer clears out any ball in front of it, whoever rang it (2), and a knock on the winch drops the chandelier on whoever's underneath (3). See `theatre/mess.ts`.
 - **Clockwork:** the carpet, the drawer and the chandelier run on physics time (`theatre/clock.ts`), so the game, the computer players' practice putts and the drawing agree.
 - **Banks:** small ones, tucked into the corner (`bank()` in `plan.ts`), so there's a choice of using one or going past it.
+- **Nobody loses their place to the scenery:** the carpet never moves a ball at rest, and up at the doors it's lifted over one that's all but stopped (`carpetSpares` in `theatre/rules.ts`).
 
 ## One Small Putt
 

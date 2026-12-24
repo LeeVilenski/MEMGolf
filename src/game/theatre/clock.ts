@@ -63,11 +63,11 @@ export function drawerAt(since: number) {
 // ------------------------------------------------------------------ the chandelier
 
 export const WINCH = { lower: 1.1, raise: 1.7, high: 8.5 };
-/** Is it down, and how high its ring is off the floor. */
-export function ringAt(p: Pick<ChandelierPiece, "period" | "down">, time: number): { down: boolean; h: number; left: number } {
+/** Is it down, and how high its platform is off the floor. */
+export function ringAt(p: Pick<ChandelierPiece, "period" | "down">, time: number): { down: boolean; h: number; left: number; /** On its way down. */ coming?: boolean } {
   const t = wrap(time, p.period);
   if (t < p.down) return { down: true, h: 0, left: p.down - t };
   if (t < p.down + WINCH.raise) return { down: false, h: WINCH.high * smooth((t - p.down) / WINCH.raise), left: 0 };
-  if (t > p.period - WINCH.lower) return { down: false, h: WINCH.high * (1 - smooth((t - p.period + WINCH.lower) / WINCH.lower)), left: 0 };
+  if (t > p.period - WINCH.lower) return { down: false, h: WINCH.high * (1 - smooth((t - p.period + WINCH.lower) / WINCH.lower)), left: 0, coming: true };
   return { down: false, h: WINCH.high, left: 0 };
 }

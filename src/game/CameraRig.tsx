@@ -420,7 +420,11 @@ export default function CameraRig() {
     if (view) {
       goalTarget.set(...view.look);
       goalCam.set(...view.from);
-      rate = 5;
+      if (view.along) {
+        goalTarget.add(ballPos);
+        goalCam.add(ballPos);
+      }
+      rate = view.along ? 9 : 5;
     } else if (sh.kind === "ride") {
       // High up behind, swinging round behind the way it's going.
       let yaw = Math.atan2(off.x, off.z);

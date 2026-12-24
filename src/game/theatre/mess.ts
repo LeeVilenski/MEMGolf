@@ -1,12 +1,10 @@
 // What a real ball sets off in the theatre besides its own ride: noises, messages,
 // and what happens to everybody else's ball.
 import type { HoleDef, Vec3 } from "../holes/types";
-import type { CarpetPiece } from "../holes/theatreTypes";
 import { gameRefs } from "../refs";
 import { play } from "../online/role";
 import { addShake } from "../sfx";
 import { useGame } from "../store";
-import { carpetAt, rollRadius } from "./clock";
 import { theatreFx } from "./fx";
 import { atDrawer, findPiece, theatreScript, type TheatreKnock } from "./rules";
 
@@ -34,6 +32,9 @@ export function theatreKnock(e: TheatreKnock, hole: HoleDef, player: number, at:
   } else if (e === "rang") {
     toast("Ding! No sale");
     play("bell", 0.7, 880);
+  } else if (e === "clipped") {
+    toast("Mind your ball! Wait till it's down");
+    play("wood", 0.7);
   } else if (e === "cranked") {
     toast("Look out below!");
     play("whirr", 0.9);
@@ -67,20 +68,5 @@ export function openDrawer(hole: HoleDef) {
     o.haunt = { script: theatreScript(hole, "spilled", t, o.radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
     o.moving = true;
     o.restTimer = o.rollTime = 0;
-  }
-}
-
-/** A ball lying still where the carpet runs is rolled over like any other. (Once a physics step.) */
-export function bundleAsleep(p: CarpetPiece) {
-  const c = carpetAt(p, gameRefs.physTime);
-  if (c.phase !== "unroll" && c.phase !== "roll") return;
-  for (const [, o] of others(-1)) {
-    if (o.moving) continue;
-    const t = o.body!.translation();
-    if (Math.abs(t.x - p.x) > p.width / 2 || Math.abs(t.z - c.at) > rollRadius(c) + o.radius || t.y > p.high + 0.5) continue;
-    o.body!.setLinvel({ x: (t.x >= p.x ? 1 : -1) * 3.4, y: 1.4, z: -1 }, true);
-    o.moving = true;
-    o.restTimer = o.rollTime = 0;
-    play("soft", 0.8);
   }
 }
