@@ -29,6 +29,7 @@ import type {
   WallPiece,
   WallStyle,
 } from "./holes/types";
+type Vec2 = [number, number];
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonGradient, toonMap } from "./materials";
 import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
@@ -279,7 +280,7 @@ function Strip({ piece }: { piece: StripPiece }) {
     m.side = THREE.DoubleSide;
     // Its ends butt up flush against floors and other slopes: let those win, or the two flicker.
     m.polygonOffset = true;
-    m.polygonOffsetFactor = 1;
+    m.polygonOffsetFactor = 0.25;
     m.polygonOffsetUnits = 4;
     return m;
   }, []);
@@ -359,7 +360,37 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   hull: hullTexture,
 };
 
-function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
+/** How far apart two straight lines on the ground come (0 where they cross). */
+function wallGap(a: WallPiece, b: WallPiece) {
+  const side = (p: Vec2, q: Vec2, r: Vec2) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  if (side(a.from, a.to, b.from) * side(a.from, a.to, b.to) < 0 && side(b.from, b.to, a.from) * side(b.from, b.to, a.to) < 0) return 0;
+  const off = ([x, z]: Vec2, w: WallPiece) => {
+    const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
+    const t = THREE.MathUtils.clamp(((x - w.from[0]) * dx + (z - w.from[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(x - w.from[0] - dx * t, z - w.from[1] - dz * t);
+  };
+  return Math.min(off(a.from, b), off(a.to, b), off(b.from, a), off(b.to, a));
+}
+
+/**
+ * Where two walls meet, their tops and faces would lie in exactly the same plane and flicker through
+ * each other: so each is drawn a few millimetres off every other it touches. By piece, how many steps off.
+ */
+function wallShims(pieces: Piece[]) {
+  const out = new Map<Piece, number>();
+  const done: WallPiece[] = [];
+  for (const p of pieces) {
+    if (p.kind !== "wall" || p.hidden) continue;
+    const taken = new Set(done.filter((q) => wallGap(p, q) < ((p.thickness ?? 0.34) + (q.thickness ?? 0.34)) / 2 + 0.1).map((q) => out.get(q)));
+    let k = 0;
+    while (taken.has(k)) k++;
+    out.set(p, k);
+    done.push(p);
+  }
+  return out;
+}
+
+function Wall({ piece, style: holeStyle, shim = 0 }: { piece: WallPiece; style?: WallStyle; shim?: number }) {
   const style = piece.style ?? holeStyle ?? "sandstone";
   const height = piece.height ?? 0.45;
   const thickness = piece.thickness ?? 0.34;
@@ -374,9 +405,6 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
-  // Where two walls meet, their tops and faces would lie in exactly the same plane and flicker through
-  // each other: each is drawn a few millimetres off the next.
-  const shim = Math.abs(Math.round(x1 * 7.3 + z1 * 11.9 + x2 * 17.7 + z2 * 5.1)) % 5;
   const sand = useSandstone();
   const mat = useMemo(() => {
     if (style === "sandstone") return sand;
@@ -451,7 +479,7 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       restitution={piece.bounce ?? BUMPER.restitution}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
-      <group position={[0, shim * 0.0035, 0]} scale={[1 + (shim * 0.006) / thickness, 1, 1]}>
+      <group position={[0, shim * 0.0035, 0]} scale={[1 + (shim * 0.006) / thickness, 1, 1 + (shim * 0.006 + 0.003) / len]}>
         {visual}
       </group>
     </RigidBody>
@@ -2346,6 +2374,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
     }
     return { bunkersOn, dug };
   }, [hole]);
+  const shims = useMemo(() => wallShims(hole.pieces), [hole]);
   return (
     <ShowcaseContext.Provider value={showcase}>
     <ThemeContext.Provider value={hole.course}>
@@ -2359,7 +2388,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "strip":
             return <Strip key={i} piece={p} />;
           case "wall":
-            return <Wall key={i} piece={p} style={hole.wallStyle} />;
+            return <Wall key={i} piece={p} style={hole.wallStyle} shim={shims.get(p)} />;
           case "post":
             return <Post key={i} piece={p} />;
           case "spinner":
@@ -2462,6 +2491,19 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "tether":
           case "radar":
           case "spill":
+          case "leap":
+          case "lander":
+          case "deflector":
+          case "rocket":
+          case "cloak":
+          case "roamer":
+          case "abductor":
+          case "tune":
+          case "invaders":
+          case "core":
+          case "raft":
+          case "well":
+          case "alarm":
             return <SpacePieceView key={i} piece={p as SpacePiece} cup={hole.cup} />;
           case "slab":
           case "grave":

@@ -102,7 +102,7 @@ function Auditorium({ gods: withGods }: { gods: boolean }) {
       <Wall a={[29, STALLS_END]} b={[-7, STALLS_END]} y1={-0.1} y2={STALLS} mat={panelTexture} u={1.4} />
       <Wall a={[-7, STALLS_END]} b={[-7, FRONT]} y1={-0.1} y2={STALLS} mat={panelTexture} u={1.4} />
       <Wall a={[29, FRONT]} b={[29, STALLS_END]} y1={-0.1} y2={STALLS} mat={panelTexture} u={1.4} />
-      <Wall a={[-7, FRONT]} b={[29, FRONT]} y1={-0.1} y2={STAGE} mat={panelTexture} u={1.4} />
+      <Wall a={[-7, FRONT + 0.03]} b={[29, FRONT + 0.03]} y1={-0.1} y2={STAGE} mat={panelTexture} u={1.4} />
       <Slab x1={WEST} z1={FRONT} x2={-7} z2={STALLS_END} y={STALLS - 0.05} tex={plushTexture} u={2.5} />
       <Slab x1={29} z1={FRONT} x2={EAST} z2={STALLS_END} y={STALLS - 0.05} tex={plushTexture} u={2.5} />
       <Static>

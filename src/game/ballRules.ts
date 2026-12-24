@@ -94,7 +94,7 @@ export interface RuleState {
   /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
   house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
-  space?: { float?: number; wait?: number; out?: boolean; ice?: number; rolled?: number };
+  space?: { float?: number; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -139,6 +139,10 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   blackglass: 0.8,
   shopfloor: 0.3,
   treadmill: 0.6,
+  regolith: 1.1,
+  dust: 3.2,
+  pasture: 1.2,
+  goo: 7,
   matting: 9,
   compost: 9,
 };
@@ -699,6 +703,8 @@ export interface RuleCtx {
   charged?: boolean;
   /** On fire this shot. */
   fire?: boolean;
+  /** Carrying a Bomb that's about to go off. */
+  bomb?: boolean;
   /** Not this player's first putt: the open graves have been filled in. */
   gravesShut?: boolean;
   /** A computer player's practice putt, which mustn't find out what a player couldn't know (which shell it is). */

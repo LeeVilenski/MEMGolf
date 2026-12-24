@@ -610,6 +610,7 @@ export default function Ball({ player }: { player: number }) {
         gravesShut: (g.balls[player]?.strokes ?? 0) > 1,
         charged: !!g.effects[player]?.charged,
         fire: !!g.effects[player]?.fire,
+        bomb: !!g.effects[player]?.bomb,
         ghost: !!g.effects[player]?.ghost,
         burnt: gameRefs.websBurnt,
         burn: (i) => void gameRefs.websBurnt.add(i),
@@ -721,6 +722,8 @@ export default function Ball({ player }: { player: number }) {
       spaceFx.at = gameRefs.physTime;
       spaceFx.from = [t.x, t.y, t.z];
       rt.space = undefined;
+      // (That's the bomb gone off.)
+      if (event === "cracked") g.setEffect(player, { bomb: false });
       rt.haunt = { script: spaceScript(hole, event, t, radius, gameRefs.physTime), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }

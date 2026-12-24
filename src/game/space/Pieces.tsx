@@ -16,6 +16,10 @@ import { firstPutt } from "./first";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, ease, glow } from "./bits";
 import { Mirrors, Radar, Tether } from "./HullPieces";
+import { Across, BankTop, Buffer, FarGate, FarSpill } from "./FarProps";
+import { Cloak, Deflector, Lander, Leap, Roamer, Rocket } from "./MoonPieces";
+import { Alarm, Core, Raft, Well } from "./TroublePieces";
+import { Abductor, Invaders, Tune } from "./VisitorPieces";
 import { Bubble, Crops, Gate, Pod, Spill } from "./RingPieces";
 import { sinceSpace, sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Case, Plant, Tube } from "./parts";
@@ -172,8 +176,9 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
       m.map!.offset.x = (caseAt(piece, 0, t) - xrayAt(piece)) / gap / CASES;
     }
   });
+  // (They cross at the corners: one pair lies a hair over the other.)
   const side = (k: number, x: number, z: number, l: number, yaw: number) => (
-    <mesh key={`${x},${z}`} position={[x, 0.085, z]} rotation={[-Math.PI / 2, 0, yaw]} material={belts[k].m} receiveShadow>
+    <mesh key={`${x},${z}`} position={[x, 0.085 + k * 0.006, z]} rotation={[-Math.PI / 2, 0, yaw]} material={belts[k].m} receiveShadow>
       <planeGeometry args={[BELT_W, l + BELT_W]} />
     </mesh>
   );
@@ -189,7 +194,7 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
         {[-1, 1].map((s) => (
           <Bit key={s} at={[at.at[0], 0.6, at.at[1] + s * 0.62]} size={[1.9, 1.2, 0.2]} c="#eef2fb" />
         ))}
-        <Bit at={[at.at[0], 1.25, at.at[1]]} size={[1.9, 0.22, 1.44]} c="#ff8a3d" />
+        <Bit at={[at.at[0], 1.25, at.at[1]]} size={[1.98, 0.22, 1.52]} c="#ff8a3d" />
         <Bit at={[at.at[0], 1.43, at.at[1]]} size={[1.2, 0.14, 0.9]} c="#eef2fb" />
         {/* The drop at the end of it, down to the cup. */}
         <Bit at={[chute[0] + 0.72, 0.42, chute[1]]} size={[0.7, 0.08, 0.8]} rot={[0, 0, -0.3]} c={toonMap(hazardTexture())} />
@@ -370,6 +375,7 @@ function BankProp({ piece }: { piece: SpacePropPiece }) {
           <Bit at={[0, 0, 0]} size={[0.2, 0.5, l]} c={toonMap(repeated(hazardTexture(), 1, 1))} />
           <Bit at={[0, 0.27, 0]} size={[0.26, 0.06, l]} c="#eef2fb" />
         </group>
+        {(piece.look === "rocks" || piece.look === "aliens" || piece.look === "bridge") && <BankTop look={piece.look} on={on} />}
         {piece.look === "luggage" && (
           <>
             <Case at={on(0.12, 0.42)} c="#3fa7e0" turn={0.3} />
@@ -600,7 +606,7 @@ export function SpacePieceView({ piece, cup }: { piece: SpacePiece; cup: Vec3 })
     case "button":
       return <Button piece={piece} />;
     case "gate":
-      return <Gate piece={piece} />;
+      return piece.look ? <FarGate piece={{ ...piece, look: piece.look }} /> : <Gate piece={piece} />;
     case "bubble":
       return <Bubble piece={piece} cup={cup} />;
     case "crops":
@@ -614,8 +620,36 @@ export function SpacePieceView({ piece, cup }: { piece: SpacePiece; cup: Vec3 })
     case "radar":
       return <Radar piece={piece} />;
     case "spill":
-      return <Spill piece={piece} />;
-    default:
+      return piece.what ? <FarSpill piece={{ ...piece, what: piece.what }} /> : <Spill piece={piece} />;
+    case "leap":
+      return <Leap piece={piece} />;
+    case "lander":
+      return <Lander piece={piece} />;
+    case "deflector":
+      return <Deflector piece={piece} />;
+    case "rocket":
+      return <Rocket piece={piece} cup={cup} />;
+    case "cloak":
+      return <Cloak piece={piece} cup={cup} />;
+    case "roamer":
+      return <Roamer piece={piece} />;
+    case "abductor":
+      return <Abductor piece={piece} />;
+    case "tune":
+      return <Tune piece={piece} />;
+    case "invaders":
+      return <Invaders piece={piece} />;
+    case "core":
+      return <Core piece={piece} cup={cup} />;
+    case "raft":
+      return <Raft piece={piece} />;
+    case "well":
+      return <Well piece={piece} />;
+    case "alarm":
+      return <Alarm piece={piece} />;
+    case "spaceprop":
+      if (piece.item === "buffer") return <Buffer piece={piece} />;
+      if (piece.item === "boulders" || piece.item === "probe" || piece.item === "console") return <Across piece={piece} />;
       if (piece.item === "counter") return <Counter piece={piece} />;
       if (piece.item === "locker") return <Locker piece={piece} />;
       if (piece.item === "bank") return <BankProp piece={piece} />;

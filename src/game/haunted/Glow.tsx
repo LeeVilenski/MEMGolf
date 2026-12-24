@@ -47,7 +47,7 @@ export function Halo({ at, size = 2, colour = "#ffb65c", strength = 0.55 }: { at
 /** A pool of light on the ground (at height y). */
 export function LightPool({ at, size = 5, colour = "#ff9a3c", strength = 0.4 }: { at: Vec3; size?: number | [number, number]; colour?: string; strength?: number }) {
   const [w, d] = typeof size === "number" ? [size, size] : size;
-  return <mesh geometry={disc} position={[at[0], at[1] + 0.012, at[2]]} scale={[w, 1, d]} material={pool(colour, strength)} userData={{ noCam: true, noFade: true }} renderOrder={1} />;
+  return <mesh geometry={disc} position={[at[0], at[1] + 0.018, at[2]]} scale={[w, 1, d]} material={pool(colour, strength)} userData={{ noCam: true, noFade: true }} renderOrder={1} />;
 }
 
 /** A flame that gutters: candle or lantern. */

@@ -119,6 +119,8 @@ export interface SimExtras {
   /** It's charged with Lightning, or on fire. */
   charged?: boolean;
   fire?: boolean;
+  /** ...or carrying a Bomb. */
+  bomb?: boolean;
   /** The ball is a Ghost (slips through the cat flap). */
   ghost?: boolean;
   /** Testing aid: if given, the ball's path is written here (every 20 ms). */
@@ -291,7 +293,7 @@ function play(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance" || p.kind === "thunder" || p.kind === "chariots" || p.kind === "pod") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity" || p.kind === "traps" || p.kind === "farce" || p.kind === "trapeze") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance" || p.kind === "pod" || p.kind === "tune" || p.kind === "well" || p.kind === "thunder" || p.kind === "chariots") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity" || p.kind === "leap" || p.kind === "rocket" || p.kind === "cloak" || p.kind === "abductor" || p.kind === "invaders" || p.kind === "core" || p.kind === "alarm" || p.kind === "traps" || p.kind === "farce" || p.kind === "trapeze") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
@@ -320,7 +322,7 @@ function play(
       const ev = stepBallRules(
         b,
         st,
-        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, charged: extras.charged, fire: extras.fire, gravesShut: extras.gravesShut, blind: extras.blind, onWall },
+        { hole, radius: extras.radius, cupPull, riding: false, time: extras.time0 + lead + simT, nearObstacle, obstacleAhead: ahead, nearBall, burnt, ghost: extras.ghost, charged: extras.charged, fire: extras.fire, bomb: extras.bomb, gravesShut: extras.gravesShut, blind: extras.blind, onWall },
         PHYSICS_STEP,
       );
       if (extras.crossed) {

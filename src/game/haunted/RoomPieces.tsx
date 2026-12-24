@@ -580,7 +580,7 @@ export function Hound({ piece }: { piece: HoundPiece }) {
           <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#c9973f")} receiveShadow>
             <planeGeometry args={piece.size} />
           </mesh>
-          <mesh position={[0, 0.007, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(tiled(hallTexture(), 5, 2.4), "#8f8fd0")} receiveShadow>
+          <mesh position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(tiled(hallTexture(), 5, 2.4), "#8f8fd0")} receiveShadow>
             <planeGeometry args={[piece.size[0] - 0.3, piece.size[1] - 0.3]} />
           </mesh>
           {/* What's left of the last one. */}

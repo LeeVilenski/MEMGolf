@@ -42,7 +42,7 @@ export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" |
 export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter" | "circle" | "pitboards" | "stage" | "forest" | "quay" | "stars" | "corridor" | "lino" | "shopfloor" | "cellar" | "coir" | "arena" | "treadmill" | "blackglass" | "catwalk" | "wetblue" | "wetred";
 
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
-export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar";
+export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar" | "regolith" | "dust" | "pasture" | "saucer" | "disco" | "arcade" | "goo" | "asteroid" | "walkway" | "warp" | "flightdeck";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {

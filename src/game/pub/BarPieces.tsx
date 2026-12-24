@@ -460,6 +460,17 @@ export interface Look {
   skirt?: boolean;
 }
 
+const aprons = new Map<string, THREE.Material>();
+/** Seen from both sides: it's a thin curved sheet. */
+function apronMaterial(c: string) {
+  if (!aprons.has(c)) {
+    const m = toon(c).clone();
+    m.side = THREE.DoubleSide;
+    aprons.set(c, m);
+  }
+  return aprons.get(c)!;
+}
+
 /**
  * A giant (to the ball) person: about ten units tall, built from simple
  * rounded shapes in the course's chunky toon style. Arms are drawn by the
@@ -491,8 +502,9 @@ export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) 
         <cylinderGeometry args={[1.35, 1.25, 3.4, 24]} />
       </mesh>
       {look.apron && (
-        <mesh position={[0, 5.5, 1.2]} material={toon(look.apron)} castShadow>
-          <boxGeometry args={[2.0, 3.2, 0.12]} />
+        // (Wrapped round the front of the shirt: a flat one had the shirt poking through it.)
+        <mesh position={[0, 5.5, 0]} material={apronMaterial(look.apron)} castShadow>
+          <cylinderGeometry args={[1.42, look.skirt ? 1.72 : 1.4, 3.2, 14, 1, true, -0.85, 1.7]} />
         </mesh>
       )}
       {/* Shoulders: a dome sunk a little into the top of the shirt, so there's no gap at the chest. */}

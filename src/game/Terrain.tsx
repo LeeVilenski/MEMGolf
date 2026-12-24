@@ -23,8 +23,9 @@ import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
-import { DECKS } from "./holes/space/plan";
+import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
+import { bridgeTexture, brinkTexture, moondustTexture, rockTexture, saucerFloorTexture } from "./space/farTextures";
 import { roughTexture } from "./pub/gardenTextures";
 
 /**
@@ -232,14 +233,14 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     // (The island stops at the shore, and the sea's drawn by Island.tsx. The space station just stops.)
     const outline = (o: Vec2[]) => o.map(([x, z]) => new THREE.Vector2(x, -z));
     // (In three separate bits.)
-    const shapes = space ? DECKS.map((d) => new THREE.Shape(outline(d))) : [new THREE.Shape(island ? outline(COAST) : [
+    const shapes = space ? decksOf(hole.number).map((d) => new THREE.Shape(outline(d))) : [new THREE.Shape(island ? outline(COAST) : [
       new THREE.Vector2(cx - h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz + h)),
       new THREE.Vector2(cx - h, -(cz + h)),
     ])];
     for (const pit of [...allPits, ...sunkenHoles(hole), ...extra.sunk, ...(island ? [LAGOON] : [])]) {
-      const on = space ? DECKS.findIndex((d) => inside(d, pit[0])) : 0;
+      const on = space ? decksOf(hole.number).findIndex((d) => inside(d, pit[0])) : 0;
       shapes[Math.max(0, on)].holes.push(new THREE.Path(outline(pit)));
     }
     const g = new THREE.ShapeGeometry(shapes);
@@ -280,6 +281,12 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     if (space) {
       const lay = (t: THREE.Texture, k = 1 / 10) => new THREE.MeshToonMaterial({ map: repeated(t, k, k), gradientMap: gm });
       const hall = lay(stationTexture());
+      // (The last nine are on the Moon, on somebody else's ship, on a rock, on the brink and on the bridge.)
+      const n = hole.number;
+      if (n > 9) {
+        const own = n < 13 ? lay(moondustTexture(), 1 / 14) : n < 16 ? lay(saucerFloorTexture(), 1 / 9) : n === 16 ? lay(rockTexture(), 1 / 9) : n === 17 ? lay(brinkTexture(), 1 / 3) : lay(bridgeTexture(), 1 / 5);
+        return { sand: [own], bed: own, rock: new THREE.MeshToonMaterial({ color: n < 13 ? "#6f6886" : n === 16 ? "#5d4438" : "#8d99bd", gradientMap: gm, side: THREE.DoubleSide }) };
+      }
       return { sand: [hall, lay(galleyTexture()), lay(outsideTexture(), 1 / 8)], bed: hall, rock: new THREE.MeshToonMaterial({ color: "#8d99bd", gradientMap: gm, side: THREE.DoubleSide }) };
     }
     if (haunted) {
@@ -320,7 +327,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
         <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} collisionGroups={SURFACE_GROUPS} />
         {/* (Down the station's lift shaft there's only the Moon.) */}
-        {allPits.length > 0 && !space && (
+        {allPits.length > 0 && (!space || hole.number > 9) && (
           <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
             <planeGeometry args={[SIZE, SIZE]} />
           </mesh>

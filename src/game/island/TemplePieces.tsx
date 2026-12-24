@@ -307,7 +307,7 @@ export function Sluice({ piece }: { piece: SluicePiece }) {
             <Static>
               {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                 <group key={i} rotation={[0, 0, (i * Math.PI) / 4 + 0.39]}>
-                  <Bit at={[0, 1, 0]} size={[0.12, 1.7, 0.14]} c="#8a5a34" />
+                  <Bit at={[0, 1, 0]} size={[0.12, 1.7, 0.1]} c="#8a5a34" />
                   <Bit at={[0, 1.72, 0]} size={[0.9, 0.1, 0.62]} c={toonMap(plankTexture(), "#ffd9a0")} />
                 </group>
               ))}
@@ -409,7 +409,7 @@ export function Halls() {
       <group userData={fades}>
         <Static>
           {/* The far walls, with painted panels. */}
-          <Bit at={[17, 2.6, -3.2]} size={[42, 5.3, 0.8]} c={blocks(10, 1.4, "#c9b2b4")} />
+          <Bit at={[17, 2.6, -3.2]} size={[41.9, 5.36, 0.8]} c={blocks(10, 1.4, "#c9b2b4")} />
           <Bit at={[-3.6, 2.6, 6]} size={[0.8, 5.3, 18]} c={blocks(4.5, 1.4, "#b9a2a8")} />
           <Bit at={[37.4, 2.6, 9]} size={[0.8, 5.3, 24]} c={blocks(6, 1.4, "#b9a2a8")} />
           {[3, 10, 17, 24, 31].map((x, i) => (

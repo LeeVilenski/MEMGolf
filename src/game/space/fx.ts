@@ -28,7 +28,9 @@ export const spaceLive: {
   jinxed: boolean;
   /** How fast the ball the astronaut's got was going. */
   pace: number;
-} = { empty: 0, messed: [], crop: 0, jinx: { by: -1, from: 0, to: -1 }, jinxed: false, pace: 0 };
+  /** How many notes of the tune this putt's got right so far. */
+  notes: number;
+} = { empty: 0, messed: [], crop: 0, jinx: { by: -1, from: 0, to: -1 }, jinxed: false, pace: 0, notes: 0 };
 
 export const sinceSpace = (e: SpaceEvent, now: number) => (spaceFx.event === e ? now - spaceFx.at : 1e6);
 export const sinceSpaceKnock = (k: SpaceKnock, now: number) => now - (spaceFx.knocks[k] ?? -1e6);

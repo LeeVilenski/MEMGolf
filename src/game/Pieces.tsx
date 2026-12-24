@@ -609,7 +609,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost") {
+    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost" || surface === "goo" || surface === "pasture" || (surface === "dust" && piece.roll === 8)) {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;
@@ -824,7 +824,14 @@ export function Path({ piece }: { piece: PathPiece }) {
       top: { vertices: Float32Array.from(tv), indices: Uint32Array.from(ti) },
       lips: lip > 0 ? { vertices: Float32Array.from(lv), indices: Uint32Array.from(li), geom: (() => {
         const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.Float32BufferAttribute(lv, 3));
+        // (Drawn a few millimetres out from the edge, or the boards show through it in a dotted line.)
+        const out = lv.map((v, k) => {
+          const e = Math.floor(k / 3);
+          const i = Math.floor(e / 2) % n;
+          const s = e < n * 2 ? -0.006 : 0.006;
+          return k % 3 === 0 ? v + right[i].x * s : k % 3 === 2 ? v + right[i].y * s : v;
+        });
+        g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
         g.setIndex(li);
         g.computeVertexNormals();
         return g;
@@ -857,7 +864,7 @@ export function Path({ piece }: { piece: PathPiece }) {
     m.side = THREE.DoubleSide;
     // Its ends butt up flush against floors and other slopes: let those win, or the two flicker.
     m.polygonOffset = true;
-    m.polygonOffsetFactor = 1;
+    m.polygonOffsetFactor = 0.25;
     m.polygonOffsetUnits = 4;
     return m;
   }, []);

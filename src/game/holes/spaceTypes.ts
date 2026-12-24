@@ -69,6 +69,10 @@ export interface GatePiece {
   /** Seconds from one opening to the next, and how long it's open for. */
   period: number;
   open: number;
+  /** Seconds into the period it opens (0 if it's not given). */
+  phase?: number;
+  /** The canteen's hatch, if it's not given. */
+  look?: "gantry" | "cattle" | "fan";
 }
 
 /** A wobbling ball of water that touches the floor now and then, and takes a slow ball away with it to burst over the cup. */
@@ -146,14 +150,163 @@ export interface SpillPiece {
   kind: "spill";
   over: Oblong;
   wet?: boolean;
+  /** ...or Moon dust, slime (both slow), or oil, which gets a ball mistaken for a cow. */
+  what?: "dust" | "goo" | "oil";
 }
 
-export type SpaceBankLook = "luggage" | "plants" | "crates" | "lost" | "tins" | "sacks" | "frost" | "tools" | "lunch";
+// ------------------------------------------------------------------ the Moon
+
+/** A ramp on the Moon. A ball off the end of it comes down in its own time. */
+export interface LeapPiece {
+  kind: "leap";
+  /** The lip, and which way it points (length 1). */
+  at: Vec2;
+  dir: Vec2;
+  half: number;
+  /** How far back the ramp goes. */
+  run: number;
+  /** The flag at the other end, if there is one, over the cup. Facing the ramp, it stops a ball dead. */
+  flag?: { at: Vec2; half: number; low: number; high: number };
+}
+/** The lander, which lets off steam now and then and turns the flag round. */
+export interface LanderPiece {
+  kind: "lander";
+  at: Vec2;
+  period: number;
+}
+
+/** A plate or a drum to come off, set to send a ball that comes from the first point off on its way to the last. */
+export interface DeflectorPiece {
+  kind: "deflector";
+  line: Vec2[];
+  half: number;
+  look: "drum" | "trough" | "rig";
+}
+
+/** A rocket that's always just about to go. */
+export interface RocketPiece {
+  kind: "rocket";
+  pad: Vec2;
+  r: number;
+  /** Counting down from this many seconds, over and over. */
+  period: number;
+  /** Where the exhaust comes out, and where the crew kick a ball that's in the way. */
+  vent: Vec2;
+  out: Vec2;
+}
+
+/** A flying saucer with its cloak on. It's in one of a few places. */
+export interface CloakPiece {
+  kind: "cloak";
+  /** For each of them: the tee, the flat of its hull, and the cup. */
+  lines: Vec2[][];
+}
+
+/** Something that goes to and fro across a lane, or just stands in it. */
+export interface RoamerPiece {
+  kind: "roamer";
+  item: "buggy" | "cow" | "rock";
+  from: Vec2;
+  to: Vec2;
+  period: number;
+  phase?: number;
+  r: number;
+}
+
+// ------------------------------------------------------------------ the visitors
+
+/** A tractor beam that's only after cows, and something to make a ball look like one. */
+export interface AbductorPiece {
+  kind: "abductor";
+  oil: [number, number, number, number];
+  at: Vec2;
+  r: number;
+  period: number;
+  on: number;
+  /** The paddock it sweeps. */
+  over: Oblong;
+}
+
+/** Three bumpers to play a tune on, and a door that knows it. */
+export interface TunePiece {
+  kind: "tune";
+  /** For each version: the tee, the three notes, and the cup. */
+  lines: Vec2[][];
+  door: [Vec2, Vec2];
+  hall: Vec2[];
+  /** Where they show you out to. */
+  out: Vec2;
+}
+
+/** They come in rows. */
+export interface InvadersPiece {
+  kind: "invaders";
+  cols: number[];
+  rows: number[];
+  hall: Oblong;
+  /** The red one, going over: how far up the hall, how often, and how long it takes. */
+  saucer: { z: number; period: number; pass: number };
+  /** Where they hand your ball back. */
+  out: Vec2;
+}
+
+// ------------------------------------------------------------------ deep trouble
+
+/** The soft middle of an asteroid with a crack in it. */
+export interface CorePiece {
+  kind: "core";
+  at: Vec2;
+  r: number;
+  /** Seconds for the crack to go round once, and how long it stays lined up with the cup. */
+  period: number;
+  hold: number;
+  /** Where a ball ends up if it isn't. */
+  wild: Vec2;
+}
+/** A flat rock that goes across now and then. */
+export interface RaftPiece {
+  kind: "raft";
+  from: Vec2;
+  to: Vec2;
+  period: number;
+  wait: number;
+}
+/** A black hole. */
+export interface WellPiece {
+  kind: "well";
+  /** Where it is, and how hard it pulls, in each version. */
+  at: Vec2[];
+  pull: number[];
+  /** Too close. */
+  r: number;
+  /** The flat bit of space it's in the middle of. */
+  disc: Vec2;
+  rim: number;
+  /** What somebody's about to have done, each version (a point every so many seconds). */
+  ghosts: Vec2[][];
+  every: number;
+  period: number;
+}
+/** The button. */
+export interface AlarmPiece {
+  kind: "alarm";
+  /** From the tee, to the button, to the hatch. */
+  line: Vec2[];
+  /** Seconds from one time the cover's up to the next, and how long for. */
+  period: number;
+  open: number;
+  /** How hard it has to be hit. */
+  push: number;
+  /** The hatch: along z, from one x to another. It's open this long. */
+  hatch: { z: number; x1: number; x2: number; secs: number };
+}
+
+export type SpaceBankLook = "luggage" | "plants" | "crates" | "lost" | "tins" | "sacks" | "frost" | "tools" | "lunch" | "rocks" | "aliens" | "bridge";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface SpacePropPiece {
   kind: "spaceprop";
-  item: "bank" | "trolley" | "stanchion" | "planter" | "wedge" | "counter" | "locker";
+  item: "bank" | "trolley" | "stanchion" | "planter" | "wedge" | "counter" | "locker" | "buffer" | "boulders" | "probe" | "console";
   at: Vec3;
   rotation?: number;
   /** The length of a planter, or anything else across a lane; how far back along each wall a bank cuts, and what's on it. */
@@ -163,4 +316,5 @@ export interface SpacePropPiece {
   look?: SpaceBankLook;
 }
 
-export type SpacePiece = AirlockPiece | CarouselPiece | GravityPiece | ButtonPiece | GatePiece | BubblePiece | CropsPiece | PodPiece | MirrorsPiece | TetherPiece | RadarPiece | SpillPiece | SpacePropPiece;
+export type SpacePiece = AirlockPiece | CarouselPiece | GravityPiece | ButtonPiece | GatePiece | BubblePiece | CropsPiece | PodPiece | MirrorsPiece | TetherPiece | RadarPiece | SpillPiece | SpacePropPiece
+  | LeapPiece | LanderPiece | DeflectorPiece | RocketPiece | CloakPiece | RoamerPiece | AbductorPiece | TunePiece | InvadersPiece | CorePiece | RaftPiece | WellPiece | AlarmPiece;
