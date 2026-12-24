@@ -3,6 +3,7 @@
 // (See plan.ts for where they stand. These holes go south: +z.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, WallPiece } from "../types";
 import { floor, path, polyFloor, walls } from "../build";
+import { hill } from "../contours";
 import { bank } from "./bank";
 import { BELOW, FLOOR_Y as Y, TOP } from "./plan";
 
@@ -93,6 +94,15 @@ const crypt: HoleDef = {
   course: "haunted",
   number: 11,
   name: "The Crypt",
+  // The floor has heaved up in places, and sunk in between.
+  contours: {
+    y: Y,
+    shapes: [
+      hill([32.2, 41.9], [1.9, 1.5], 0.3),
+      hill([35.8, 40.6], [1.9, 1.6], -0.24),
+      hill([27.3, 42.2], [1.3, 1.4], 0.18),
+    ],
+  },
   par: 4,
   tee: [OVER, Y, 19.6],
   cup: [OVER, Y, 41],

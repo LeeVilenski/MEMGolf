@@ -10,6 +10,7 @@
 
 import type { HoleDef, Piece, PoolBallPiece, Vec2, Vec3, WallPiece } from "../types";
 import { wall } from "../build";
+import { hill } from "../contours";
 import { realBallReturn, realCupInCorner, realPocketAt, realSpot, realTable } from "./realTable";
 
 const course = "pub" as const;
@@ -219,6 +220,15 @@ function underTheTable(): HoleDef {
     course,
     number: 9,
     name: "Under the Table",
+    // The old boards have warped: up in a hump each side of the cup, and another down the left aisle.
+    contours: {
+      y: y,
+      shapes: [
+        hill([-1, -7.5], [1.9, 1.3], 0.22),
+        hill([3.6, -7.6], [1.8, 1.2], 0.22),
+        hill([-4, -2.5], [1.9, 2.4], 0.24),
+      ],
+    },
     par: 3,
     tee,
     cup,

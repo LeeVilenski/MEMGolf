@@ -5,6 +5,7 @@
 import type { HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import type { CellarSpec } from "../../pub/CellarProps";
 import { barrel, current, floor, path, wall, walls } from "../build";
+import { hill } from "../contours";
 
 const course = "pub" as const;
 
@@ -217,6 +218,14 @@ function cobwebs(): HoleDef {
     course,
     number: 14,
     name: "Cobwebs",
+    // The flagstones have heaved up in two humps, before the cup and beside it.
+    contours: {
+      y: 0,
+      shapes: [
+        hill([1.9, -7], [1.7, 1.7], 0.27),
+        hill([5, -4.4], [1.4, 1.4], 0.22),
+      ],
+    },
     par: 4,
     tee,
     cup,

@@ -288,6 +288,8 @@ export interface MoverPiece {
    * practice putts see it too.
    */
   sting?: number;
+  /** The slopes of the ground it goes over (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /**

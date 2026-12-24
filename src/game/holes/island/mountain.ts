@@ -2,6 +2,7 @@
 // before it goes. (See plan.ts for how they fit together.)
 import type { FloorPiece, HoleDef, StripPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, extend, polyFloor, rampWalls, walls } from "../build";
+import { hill } from "../contours";
 import { flat, lane, place, rails, spot, bank, mitre } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], extra: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...extra });
@@ -53,6 +54,15 @@ const giantsDominoes: HoleDef = {
   course: "island",
   number: 17,
   name: "The Giants' Dominoes",
+  // A saddle: a hump before the cup and another behind it, with a hollow on the way.
+  contours: {
+    y: SHORE,
+    shapes: [
+      hill(flat(17, 23.4, 3.2), [2, 1.8], 0.3),
+      hill(flat(17, 28.9, 2.8), [1.6, 1.6], 0.24),
+      hill(flat(17, 19.6, 4.6), [1.7, 1.6], -0.21),
+    ],
+  },
   par: 6,
   tee: spot(17, 34, 35.2, SHORE),
   cup: spot(17, 26.4, 3.8, SHORE),

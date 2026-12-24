@@ -1,6 +1,6 @@
 // Pieces only Mulligan's Island has. What they do to a ball is in island/rules.ts,
 // when they do it in island/clock.ts, and what they look like in island/Pieces.tsx.
-import type { Vec2, Vec3 } from "./types";
+import type { LieOfLand, Vec2, Vec3 } from "./types";
 
 /** Waves running up a strip of sloping wet sand. The water really moves: it pushes a rolling ball in and along, then sucks it out. */
 export interface WavePiece {
@@ -14,6 +14,8 @@ export interface WavePiece {
   soak: [number, number, number, number];
   /** Where balls dragged off by it are left. */
   drag: Vec2;
+  /** The slopes of the beach it runs up (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /** A beached buoy: hit it and a big wave comes in at once, for everyone else's ball. */

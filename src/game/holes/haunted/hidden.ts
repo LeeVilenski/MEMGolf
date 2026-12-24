@@ -2,6 +2,7 @@
 // chapel with its organ. Each is a room of its own. (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, channel, floor, polyFloor, walls } from "../build";
+import { hill } from "../contours";
 import { bank } from "./bank";
 import { FLOOR_Y as Y } from "./plan";
 
@@ -73,6 +74,15 @@ const mirrors: HoleDef = {
   id: "haunted-14",
   number: 14,
   name: "The Hall of Mirrors",
+  // The attic floor's bowed up over the beams, and sagged beyond them.
+  contours: {
+    y: Y,
+    shapes: [
+      hill([19.6, 7], [2, 2], 0.3),
+      hill([22.9, 7.8], [1.8, 2], -0.22),
+      hill([16.3, 10], [1.5, 1.3], 0.21),
+    ],
+  },
   par: 4,
   tee: at3(...T14),
   cup: at3(...CUP14),

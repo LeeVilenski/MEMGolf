@@ -23,7 +23,6 @@ import Hud from "./Hud";
 import Golfer from "./Golfer";
 import { Clouds, SkyDome } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
-import { SlopeDots } from "./SlopeDots";
 import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { watching } from "./online/role";
@@ -277,7 +276,6 @@ export default function Game() {
         <Golfer look={look} />
         <Confetti />
         <AimArrow />
-        <SlopeDots />
         <ReplayRecorder />
         <ReplayBalls />
         <LastLine />

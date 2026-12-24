@@ -1,5 +1,6 @@
 "use client";
 
+import { landRise } from "./holes/contours";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -551,6 +552,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   useKinematicTrack(body, time, (tt) => {
     const { k, forward } = ease(tt);
     const p = from.clone().lerp(to, k);
+    p.y += landRise(piece.land, p.x, p.z);
     const q = isCritter && !isBoot ? facing(forward) : null;
     return { p: { x: p.x, y: p.y + lift, z: p.z }, ...(q ? { q: { x: q.x, y: q.y, z: q.z, w: q.w } } : {}) };
   });
@@ -564,6 +566,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     else time.current = role.on ? gameRefs.physTime : time.current + PHYSICS_STEP;
     const { k, forward } = ease(time.current);
     tmp.copy(from).lerp(to, k);
+    tmp.y += landRise(piece.land, tmp.x, tmp.z);
     tmp.y += lift;
     body.current.setNextKinematicTranslation(tmp);
     if (isCritter && !isBoot) {
