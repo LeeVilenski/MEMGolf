@@ -120,6 +120,9 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           const i = tileAt(p, x, z);
           if (i >= 0 && p.marks[i] !== 3) ok = false;
         }
+        // (The station's airlock and baggage hatch: open for a first putt, and no way to count on.)
+        if (p.kind === "airlock" && x > p.room[0] && x < p.room[2] && z > p.room[1] && z < p.room[3]) ok = false;
+        if (p.kind === "carousel" && x > p.edge && x < p.hatch[0] + 1 && Math.abs(z - p.hatch[1]) < p.width / 2) ok = false;
         if (!ok) break;
       }
       if (ok) walk[idx(i, j)] = plankCell ? 3 : 1;

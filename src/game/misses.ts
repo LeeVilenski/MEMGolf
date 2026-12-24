@@ -19,6 +19,7 @@ const LOST: Record<string, string> = {
   "island-16": "Into the gorge!",
   "island-18": "Down the mountain!",
   "theatre-2": "Over the counter!",
+  "space-3": "Lost in space!",
   "haunted-10": "Over the banisters!",
   "haunted-16": "Down the tower!",
   "haunted-17": "Into the works!",

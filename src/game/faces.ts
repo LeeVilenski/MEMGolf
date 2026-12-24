@@ -11,6 +11,7 @@ const VARS: Record<Theme, string> = {
   haunted: "--font-haunted",
   island: "--font-island",
   theatre: "--font-theatre",
+  space: "--font-space",
 };
 
 /** A course's lettering, as a font family for a canvas. */

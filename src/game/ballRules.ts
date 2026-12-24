@@ -6,6 +6,7 @@ import { FLOOR_Y } from "./holes/haunted/plan";
 import { stairClock, stairsSurface } from "./haunted/stairs";
 import { stepTheatreRules, type TheatreEvent, type TheatreKnock } from "./theatre/rules";
 import { stepIslandRules, type IslandEvent, type IslandKnock } from "./island/rules";
+import { floating, stepSpaceRules, type SpaceEvent, type SpaceKnock } from "./space/rules";
 import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
@@ -92,6 +93,8 @@ export interface RuleState {
   isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number; stirs?: number; frayed?: boolean };
   /** The theatre, this putt: when it rang the till, and when it last set something off. */
   house?: { rung?: number; tapped?: number };
+  /** The space station: seconds of floating left, and before it can set the same thing off again. */
+  space?: { float?: number; wait?: number; out?: boolean };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -129,6 +132,7 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   crust: 0.95,
   paving: 1.05,
   counter: 0.85,
+  grip: 9,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -699,7 +703,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | null;
+export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | SpaceEvent | SpaceKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -1085,6 +1089,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
         }
       }
     }
+    // Adrift with the gravity off: nothing slows it at all.
+    if (floating(st)) {
+      resist = 0;
+      damp = Math.exp(BALL_LINEAR_DAMPING * dt);
+    }
     const newH = grabbed ? 0 : Math.max(0, hSpeed * damp - resist * dt);
     const k = newH / hSpeed;
     b.setLinvel({ x: v.x * k, y: grabbed ? Math.min(v.y, 0) : v.y, z: v.z * k }, true);
@@ -1125,6 +1134,14 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     // (Shoved about by something: not a bad bounce to be put right.)
     if (Math.hypot(after.x - before.x, after.z - before.z) > 0.5) clearImpact(st);
     if (e) return e;
+  }
+
+  if (hole.course === "space" && !ctx.riding) {
+    const e = stepSpaceRules(b, st, ctx, onGround, dt);
+    if (e) {
+      if (e === "doored" || e === "obstructed" || e === "occupied" || e === "missed" || e === "closed") clearImpact(st);
+      return e;
+    }
   }
 
   for (const p of hole.pieces) {

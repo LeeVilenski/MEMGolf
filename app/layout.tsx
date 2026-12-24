@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Arvo, Chango, Creepster, Grandstander, Limelight, Josefin_Sans, Grenze, Lobster, Merienda, Nunito, Rye } from "next/font/google";
+import { Arvo, Chango, Creepster, Exo_2, Grandstander, Limelight, Josefin_Sans, Grenze, Lobster, Merienda, Nunito, Righteous, Rye } from "next/font/google";
 import "./globals.css";
 
 /** Rounded, chunky face for the menus (matches the other MEM games). */
@@ -9,6 +9,7 @@ const menuFont = Nunito({ subsets: ["latin"], variable: "--font-menu", display: 
 const hauntedFont = Creepster({ subsets: ["latin"], weight: "400", variable: "--font-haunted", display: "swap", preload: false });
 const islandFont = Chango({ subsets: ["latin"], weight: "400", variable: "--font-island", display: "swap", preload: false });
 const theatreFont = Limelight({ subsets: ["latin"], weight: "400", variable: "--font-theatre", display: "swap", preload: false });
+const spaceFont = Righteous({ subsets: ["latin"], weight: "400", variable: "--font-space", display: "swap", preload: false });
 const westFont = Rye({ subsets: ["latin"], weight: "400", variable: "--font-west", display: "swap", preload: false });
 const pubFont = Lobster({ subsets: ["latin"], weight: "400", variable: "--font-pub", display: "swap", preload: false });
 
@@ -16,10 +17,11 @@ const pubFont = Lobster({ subsets: ["latin"], weight: "400", variable: "--font-p
 const hauntedText = Grenze({ subsets: ["latin"], weight: "700", variable: "--font-haunted-text", display: "swap", preload: false });
 const islandText = Grandstander({ subsets: ["latin"], variable: "--font-island-text", display: "swap", preload: false });
 const theatreText = Josefin_Sans({ subsets: ["latin"], weight: "700", variable: "--font-theatre-text", display: "swap", preload: false });
+const spaceText = Exo_2({ subsets: ["latin"], variable: "--font-space-text", display: "swap", preload: false });
 const westText = Arvo({ subsets: ["latin"], weight: "700", variable: "--font-west-text", display: "swap", preload: false });
 const pubText = Merienda({ subsets: ["latin"], variable: "--font-pub-text", display: "swap", preload: false });
 
-const FONTS = [menuFont, hauntedFont, westFont, pubFont, islandFont, hauntedText, westText, pubText, islandText, theatreFont, theatreText];
+const FONTS = [menuFont, hauntedFont, westFont, pubFont, islandFont, hauntedText, westText, pubText, islandText, theatreFont, theatreText, spaceFont, spaceText];
 
 export const metadata: Metadata = {
   title: "MEM Mini-Golf",

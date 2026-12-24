@@ -5,6 +5,7 @@ import { hauntScript, isCarried } from "../haunted/rules";
 import { letOut } from "../west/rules";
 import { isTheatreCarried, theatreScript } from "../theatre/rules";
 import { islandScript, isIslandCarried } from "../island/rules";
+import { isSpaceCarried, spaceScript } from "../space/rules";
 import type { World } from "@dimforge/rapier3d-compat";
 import type { HoleDef } from "../holes/types";
 import type { NavField } from "./navfield";
@@ -288,7 +289,7 @@ function play(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;
@@ -351,9 +352,9 @@ function play(
         rest = 0;
       }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
-      // Carried off by something in the mansion, on the island or in the theatre.
-      if (isCarried(ev) || isIslandCarried(ev) || isTheatreCarried(ev)) {
-        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : isIslandCarried(ev) ? islandScript(hole, ev, pos, extras.radius) : theatreScript(hole, ev, pos, extras.radius);
+      // Carried off by something in the mansion, on the island, in the theatre or up at the station.
+      if (isCarried(ev) || isIslandCarried(ev) || isTheatreCarried(ev) || isSpaceCarried(ev)) {
+        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : isIslandCarried(ev) ? islandScript(hole, ev, pos, extras.radius) : isTheatreCarried(ev) ? theatreScript(hole, ev, pos, extras.radius) : spaceScript(hole, ev, pos, extras.radius, extras.time0 + lead + simT);
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
         if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };

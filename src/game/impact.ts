@@ -27,6 +27,7 @@ const WALLS: Record<WallStyle, Sfx> = {
   shield: "metal",
   driftwood: "wood",
   gilt: "wood",
+  hull: "metal",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;
@@ -179,6 +180,8 @@ export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
       case "porch":
       case "parquet":
         return "wood";
+      case "airlock":
+        return "metal";
       case "stone":
       case "drive":
       case "flags":

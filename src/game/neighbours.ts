@@ -56,8 +56,8 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   const box = fullBox(here);
   if (!Number.isFinite(box.x1)) return [];
   const out: Neighbour[] = [];
-  // The mansion's grounds are one place (and so is the island), and every hole in them is already drawn where it really is.
-  if (here.course === "haunted" || here.course === "island") {
+  // The mansion's grounds are one place (and so are the island and the space station), and every hole in them is already drawn where it really is.
+  if (here.course === "haunted" || here.course === "island" || here.course === "space") {
     // (The island's big: only what's near enough to make out, and the ship and the jetty, which you can see for miles.)
     const near = (h: HoleDef) => {
       if (h.course !== "island" || h.number === 4 || h.number === 6) return true;

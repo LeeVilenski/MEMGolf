@@ -47,6 +47,9 @@ import { islandLook } from "./island/look";
 import Theatre from "./theatre/Theatre";
 import { theatreFx } from "./theatre/fx";
 import { outside, theatreLook } from "./theatre/look";
+import Station from "./space/Station";
+import { spaceLive } from "./space/fx";
+import { spaceLook } from "./space/look";
 import { pubLook, type PubLook } from "./pub/time";
 import { COURSES } from "./holes/courses";
 
@@ -204,7 +207,8 @@ export default function Game() {
   const haunted = hole.course === "haunted" ? hauntLook(hole) : null;
   const island = hole.course === "island" ? islandLook(hole) : null;
   const theatre = hole.course === "theatre" ? theatreLook(hole) : null;
-  const sky: SkyLook = theatre ?? island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
+  const space = hole.course === "space" ? spaceLook(hole) : null;
+  const sky: SkyLook = theatre ?? space ?? island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
   useEffect(() => setPlace(sceneFor(hole)), [hole]);
@@ -217,7 +221,7 @@ export default function Game() {
       useGame.getState().startGame(link.players);
       if (link.hole) useGame.getState().goToHole(link.hole - 1);
     }
-    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive, house: theatreFx };
+    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive, house: theatreFx, space: spaceLive };
   }, []);
 
   return (
@@ -241,7 +245,7 @@ export default function Game() {
             <SkyDome top={sky.top} horizon={sky.horizon} />
           </Heel>
         )}
-        {!mine && !pub && !haunted && (!theatre || outside(hole)) && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
+        {!mine && !pub && !haunted && (!theatre || outside(hole)) && !space && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
         {haunted && hole.setting !== "manor" && <Estate key={`estate-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.number < 10 && <Rooms key={`rooms-${hole.id}`} hole={hole} />}
         {haunted && hole.throughRoom && hole.storey === -1 && <Below key={`below-${hole.id}`} hole={hole} />}
@@ -253,11 +257,12 @@ export default function Game() {
           </Heel>
         )}
         {theatre && <Theatre key={`theatre-${hole.id}`} hole={hole} />}
+        {space && <Station hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
-          key={mine ? "mine" : haunted || island || theatre ? `sun-${hole.id}` : sky.time}
+          key={mine ? "mine" : haunted || island || theatre || space ? `sun-${hole.id}` : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
         />
         <SunLight dim={mine} look={sky} />

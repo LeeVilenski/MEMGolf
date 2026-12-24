@@ -32,6 +32,7 @@ import type { LieOfLand } from "./holes/types";
 import { landRise } from "./holes/contours";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
+import { baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -102,7 +103,7 @@ function behindWalls(m: THREE.Material) {
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -578,12 +579,17 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "study") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(true), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "playroom") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(playroomTexture(), 0.25, 0.25), 0.25), gradientMap });
     else if (surface === "parquet") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(parquetTexture(), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "lounge") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(loungeTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "baggage") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baggageTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "gravdeck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gravdeckTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "airlock") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(platingTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "grip") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gripTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat") {
+    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip") {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;
