@@ -263,6 +263,8 @@ function play(
     const b = w.getRigidBody(handle);
     if (!b) return { outcome: "timeout", end: [0, 0, 0], crate: false };
     b.setGravityScale(1, true);
+    // (Asked about a size it isn't yet: scripts trying out a Ballgrow.)
+    if (Math.abs(((b.collider(0) as { radius?: () => number }).radius?.() ?? extras.radius) - extras.radius) > 1e-4) (b.collider(0) as unknown as { setRadius(r: number): void }).setRadius(extras.radius);
     if (extras.from) b.setTranslation({ x: extras.from[0], y: extras.from[1], z: extras.from[2] }, true);
     extras.placed?.forEach((q, i) => {
       const o = w.getRigidBody(extras.others[i]);
@@ -289,7 +291,7 @@ function play(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance" || p.kind === "thunder" || p.kind === "chariots") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity" || p.kind === "traps" || p.kind === "farce" || p.kind === "trapeze") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;

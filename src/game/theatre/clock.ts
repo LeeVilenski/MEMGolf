@@ -1,6 +1,6 @@
 // When things happen in the theatre, as plain functions of physics time: the
 // game, the computer players' practice putts and the drawing all go by these.
-import type { BaronPiece, BoatPiece, CarpetPiece, ChandelierPiece, GlassesPiece, RowsPiece, SawboxPiece, SlidePiece } from "../holes/theatreTypes";
+import type { BaronPiece, BoatPiece, CarpetPiece, ChandelierPiece, ChariotsPiece, FarcePiece, GlassesPiece, LimelightPiece, RowsPiece, SawboxPiece, SlidePiece, ThunderPiece, TrapezePiece, TrapsPiece } from "../holes/theatreTypes";
 
 const wrap = (t: number, period: number) => ((t % period) + period) % period;
 const smooth = (u: number) => u * u * (3 - 2 * u);
@@ -155,4 +155,147 @@ export function feetAt(p: Pick<SawboxPiece, "stops">, time: number): { a: number
     t -= s.move;
   }
   return { a: p.stops[0].a, stopped: true };
+}
+
+// ------------------------------------------------------------------ something different every time round
+
+/** One of `of`, for the nth time round: the same for everybody, and in no order anyone can learn. */
+export function dealt(n: number, of: number) {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) % of;
+}
+
+// ------------------------------------------------------------------ the butler
+
+/** How long a door takes to swing. */
+const SWING = 0.16;
+export interface ButlerNow {
+  /** Which way through he's using this time, and the vicar's wrong door. */
+  way: number;
+  wrong: number;
+  /** Seconds into it. */
+  t: number;
+}
+export function butlerAt(p: Pick<FarcePiece, "period" | "ways">, time: number): ButlerNow {
+  const n = Math.floor(time / p.period);
+  const way = dealt(n, p.ways.length);
+  return { way, wrong: (way + 1) % p.ways.length, t: time - n * p.period };
+}
+/** How far open the door used at `at` is, for how long (0 to 1). */
+const ajar = (t: number, at: number, open: number) => smooth(Math.max(0, Math.min(1, (t - at + SWING) / SWING, (at + open + SWING - t) / SWING)));
+/** How far open is door `i` of a row: "a" the way in, "b" the way out, "c" the top row? */
+export function doorAt(p: FarcePiece, row: "a" | "b" | "c", i: number, time: number): number {
+  const b = butlerAt(p, time);
+  if (row === "a" && i === b.wrong) return ajar(b.t, p.vicar, 1);
+  if (i !== b.way) return 0;
+  return row === "c" ? ajar(b.t, p.second, p.open) : ajar(b.t, p.first + (row === "b" ? 0.4 : 0), p.open);
+}
+
+// ------------------------------------------------------------------ the star traps
+
+const ORDERS = [[0, 2, 1, 3], [3, 1, 0, 2], [1, 3, 2, 0], [2, 0, 3, 1], [0, 3, 1, 2], [2, 1, 3, 0]];
+/** The next trap to go, how long till it does, and the one that's just been (and how long ago). */
+export function trapsAt(p: Pick<TrapsPiece, "every" | "standby">, time: number): { next: number; left: number; red: boolean; last: number; since: number } {
+  const n = Math.floor(time / p.every);
+  const which = (k: number) => ORDERS[dealt(Math.floor(k / 4), ORDERS.length)][((k % 4) + 4) % 4];
+  const since = time - n * p.every;
+  return { next: which(n), left: p.every - since, red: p.every - since <= p.standby, last: which(n - 1), since };
+}
+
+// ------------------------------------------------------------------ the chariots
+
+const RACE = { wait: 0.11, surge: 0.54, lead: 0.62 };
+/** The back of the middle chariot (z), and how fast it's going. It drops back, waits, then surges to the front. */
+export function chariotAt(p: Pick<ChariotsPiece, "middle" | "period">, time: number): { z: number; v: number; waiting: boolean; toFront: number } {
+  const at = (t: number) => {
+    const u = wrap(t, p.period) / p.period;
+    const { back, front } = p.middle;
+    if (u < RACE.wait) return back;
+    if (u < RACE.surge) return back + (front - back) * smooth((u - RACE.wait) / (RACE.surge - RACE.wait));
+    if (u < RACE.lead) return front;
+    return front + (back - front) * smooth((u - RACE.lead) / (1 - RACE.lead));
+  };
+  const u = wrap(time, p.period) / p.period;
+  const z = at(time);
+  return { z, v: (at(time + 0.02) - z) / 0.02, waiting: u < RACE.wait, toFront: (RACE.surge - u) * p.period };
+}
+/** The other two, nose to tail with nobody. */
+export const outriderAt = (z: number, i: number, time: number) => z + 1.1 * Math.sin(time * (0.7 + i * 0.23) + i * 2);
+
+// ------------------------------------------------------------------ the follow spot
+
+/** How a rolling ball slows on the black glass, for the spot to do the same. */
+const [DRAG, FELT] = [0.4, 0.8 * 0.8];
+/** What the mirrored panel leaves it. */
+const OFF_GLASS = 0.95;
+const run = (v: number, t: number) => ((v + FELT / DRAG) / DRAG) * (1 - Math.exp(-DRAG * t)) - (FELT / DRAG) * t;
+const until = (v: number, d: number) => {
+  let [lo, hi] = [0, Math.log(1 + (v * DRAG) / FELT) / DRAG];
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (run(v, m) < d) lo = m;
+    else hi = m;
+  }
+  return lo;
+};
+/** How long the spot waits on the tee before setting off. */
+export const READY = 1.2;
+export interface SpotNow {
+  x: number;
+  z: number;
+  /** Seconds since it set off (less than none: it's about to), and whether it's got to the cup. */
+  t: number;
+  home: boolean;
+}
+export function spotAt(p: Pick<LimelightPiece, "way" | "speed" | "period">, time: number): SpotNow {
+  // (It sits on the tee for the last moment of each go, for anybody who's ready.)
+  const t = wrap(time + READY, p.period) - READY;
+  const [a, b, c] = p.way;
+  if (t < 0) return { x: a[0], z: a[2], t, home: false };
+  const [l1, l2] = [Math.hypot(b[0] - a[0], b[2] - a[2]), Math.hypot(c[0] - b[0], c[2] - b[2])];
+  const t1 = until(p.speed, l1);
+  if (t < t1) {
+    const u = run(p.speed, t) / l1;
+    return { x: a[0] + (b[0] - a[0]) * u, z: a[2] + (b[2] - a[2]) * u, t, home: false };
+  }
+  const v = ((p.speed + FELT / DRAG) * Math.exp(-DRAG * t1) - FELT / DRAG) * OFF_GLASS;
+  const t2 = until(v, l2);
+  const u = t - t1 < t2 ? Math.min(1, run(v, t - t1) / l2) : 1;
+  return { x: b[0] + (c[0] - b[0]) * u, z: b[2] + (c[2] - b[2]) * u, t, home: u >= 1 };
+}
+
+// ------------------------------------------------------------------ the trapezes
+
+/** When the brother's nearest: just once in four of her swings, he's there as she's furthest out. */
+const BROTHER = 2.5;
+const swing = (a: number[], b: number[], k: number): [number, number, number] => {
+  // (Down through the bottom of the swing in the middle.)
+  const sag = 0.7 * 4 * k * (1 - k);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag, a[2] + (b[2] - a[2]) * k];
+};
+/** How far out they are (0: nearest, 1: furthest), and where their hands are. */
+export function flyerAt(p: Pick<TrapezePiece, "first" | "second">, who: "first" | "second", time: number): { k: number; at: [number, number, number] } {
+  const q = p[who];
+  const k = (1 - Math.cos((2 * Math.PI * (time - (who === "second" ? BROTHER : 0))) / q.period)) / 2;
+  return { k, at: swing(q.near, q.far, k) };
+}
+
+// ------------------------------------------------------------------ the thunder run
+
+/** Where the nth thing down it goes: 0 all the way, 1 into the net, 2 into the bucket. (Each set of points flips as it's gone over, and only what gets by the first set reaches the second.) */
+export const turning = (n: number) => [0, 1, 2, 1][((n % 4) + 4) % 4];
+/** Which cannonball went in last, and how long ago. */
+export function cannonballAt(p: Pick<ThunderPiece, "every">, time: number) {
+  const n = Math.floor(time / p.every);
+  return { n, since: time - n * p.every };
+}
+/** How far along its lengths a ball is, `u` of the way through its ride: which length, and how far down that. */
+export function downRun(p: Pick<ThunderPiece, "way" | "net" | "bucket">, where: number, u: number): [number, number, number] {
+  const way = where === 1 ? [p.way[0], p.way[1], p.net] : where === 2 ? [p.way[0], p.way[1], p.way[2], p.bucket] : p.way;
+  const s = Math.min(way.length - 1.0001, u * (p.way.length - 1));
+  const i = Math.floor(s);
+  const k = s - i;
+  return [0, 1, 2].map((j) => way[i][j] + (way[i + 1][j] - way[i][j]) * k) as [number, number, number];
 }

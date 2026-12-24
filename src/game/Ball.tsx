@@ -36,7 +36,7 @@ import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
 import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
 import { theatreFx } from "./theatre/fx";
-import { theatreKnock } from "./theatre/mess";
+import { theatreCarry, theatreKnock } from "./theatre/mess";
 import { isTheatreCarried, isTheatreKnock, theatreScript } from "./theatre/rules";
 import { islandFx, splashAt } from "./island/fx";
 import { islandCarry, islandKnock, islandPutt } from "./island/mess";
@@ -711,6 +711,7 @@ export default function Ball({ player }: { player: number }) {
       theatreFx.from = [t.x, t.y, t.z];
       theatreFx.v = Math.hypot(b.linvel().x, b.linvel().z);
       rt.haunt = { script: theatreScript(hole, event, t, radius, { t: gameRefs.physTime, v: theatreFx.v }), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      theatreCarry(event);
       return;
     }
     if (isSpaceKnock(event)) spaceKnock(event, hole, player);

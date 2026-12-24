@@ -67,7 +67,7 @@ export interface TripodPiece {
 /** Everything that's only there to be looked at. A "bank" is drawn for a corner whose walls run off along -x and -z. */
 export interface HousePropPiece {
   kind: "houseprop";
-  item: "bank" | "playbill" | "kickplate" | "bollard" | "popcorn" | "bust" | "tricycle" | "stairs" | "tallhat" | "footstool" | "cherub" | "drum" | "conductor" | "log" | "plytree" | "toadstool" | "lighthouse" | "pots" | "tophat" | "boxdoor" | "couch" | "desks";
+  item: "bank" | "playbill" | "kickplate" | "bollard" | "popcorn" | "bust" | "tricycle" | "stairs" | "tallhat" | "footstool" | "cherub" | "drum" | "conductor" | "log" | "plytree" | "toadstool" | "lighthouse" | "pots" | "tophat" | "boxdoor" | "couch" | "desks" | BackstageProp;
   at: Vec3;
   rotation?: number;
   size?: number;
@@ -163,11 +163,151 @@ export interface SawboxPiece {
 /** Something to knock that sets the house on everybody else (a post does the bouncing). */
 export interface PromptPiece {
   kind: "prompt";
-  does: "encore" | "pelted" | "cymbals" | "booted" | "gale" | "wand";
+  does: "encore" | "pelted" | "cymbals" | "booted" | "gale" | "wand" | "locked" | "pinned" | "spilt" | "levered" | "whipped" | "dialled" | "sandbagged" | "rumbled" | "curtained";
   at: Vec3;
   radius: number;
   /** The wand: where it conjures a ball to. */
   to?: Vec3;
 }
 
-export type TheatrePiece = CarpetPiece | TillPiece | ChandelierPiece | TripodPiece | HousePropPiece | RowsPiece | GlassesPiece | SlidePiece | BaronPiece | BoatPiece | SawboxPiece | PromptPiece;
+/** What stands about backstage, under the stage and up above it (holes 10 to 18). */
+export type BackstageProp = "firebucket" | "trunk" | "pincushion" | "reel" | "paintpot" | "timber" | "smoke" | "column" | "laurels" | "fan" | "coupe" | "pinrail" | "coil" | "bouquet" | "mirrorglass";
+
+/**
+ * The dressing rooms between three corridors, and the butler. Every time round he goes in at one of the lower doors, comes
+ * out of the one that goes with it, crosses the corridor and goes through a top one. A door's open for a moment as he uses
+ * it, and a ball that follows him comes out where he does, going the way it was. (Which way he goes: butlerAt in theatre/clock.ts.)
+ */
+export interface FarcePiece {
+  kind: "farce";
+  /** His three ways through (x): in at `a`, out at `b`, and straight through `c`. */
+  ways: { a: number; b: number; c: number }[];
+  /** The two walls: the z of each one's south and north face. */
+  lower: [number, number];
+  upper: [number, number];
+  y: number;
+  /** Half a doorway. */
+  half: number;
+  period: number;
+  /** When (into the period) he opens the first door, when he opens the second, how long each stays open, and when the vicar comes out of the wrong one. */
+  first: number;
+  second: number;
+  open: number;
+  vicar: number;
+}
+
+/** Two brass clothes rails over the stairwell, too far apart for a ball: only a giant one rides them, down to the pincushion at the end. */
+export interface RailsPiece {
+  kind: "rails";
+  /** The middle of the pair, from the ironing board to the pincushion. */
+  way: Vec3[];
+  /** How far apart they are. */
+  gap: number;
+  /** Slower than the first of these and it tips off at the first bend; faster than the second and it jumps them. */
+  pace: [number, number];
+}
+
+/** Bridges over a gap. All but one are paint on canvas, and which one isn't changes every round (theatreFx.deal). Only the real one's shadow swings with the lamp. */
+export interface BridgesPiece {
+  kind: "bridges";
+  /** Each one's south and north end (its middle line). */
+  ways: { from: Vec3; to: Vec3 }[];
+  width: number;
+  /** The lamp over the gap. */
+  lamp: Vec3;
+  /** Where a kicked-over bucket's paint goes (x1, z1, x2, z2). */
+  spill: [number, number, number, number];
+}
+
+/** Star traps under the stage. The cue board says which goes next: red to stand by, green and up it goes, with whatever's stopped on it. */
+export interface TrapsPiece {
+  kind: "traps";
+  /** The middle of each platform, and half its width and depth. */
+  at: Vec3[];
+  half: Vec2;
+  /** Seconds from one going up to the next, and how many of those the lamp's red for. */
+  every: number;
+  standby: number;
+  board: Vec3;
+}
+
+/** A Roman arena: two treadmills running back towards the tee, and three chariots galloping on them. The middle one drops back, then surges to the front. */
+export interface ChariotsPiece {
+  kind: "chariots";
+  belt: { x1: number; z1: number; x2: number; z2: number; y: number };
+  /** How fast the floor's running, and how quickly it takes a ball with it. */
+  speed: number;
+  /** The middle one: its x, how far back (z, the tail of it) and how far forward it goes, and how long that takes. */
+  middle: { x: number; back: number; front: number };
+  period: number;
+  /** The other two: x, and the z they gallop at. */
+  sides: Vec2[];
+  /** No faster than this past the tailboard, and no further than this off its middle. */
+  gentle: number;
+  true: number;
+}
+
+/** The follow spot: it sets off from the tee, goes off the mirrored panel as a ball would, and stops on the cup. The chorus line only parts for a ball that's in it. */
+export interface LimelightPiece {
+  kind: "limelight";
+  /** Tee, mirror, cup. */
+  way: Vec3[];
+  /** How fast it sets off. */
+  speed: number;
+  radius: number;
+  period: number;
+  /** The chorus line: along x between these, at z. */
+  line: { x1: number; x2: number; z: number };
+}
+
+/** A family of trapeze artists. The first catches a ball at the top of a hop off the end of the springboard, and only lets go of it if her brother's there. */
+export interface TrapezePiece {
+  kind: "trapeze";
+  /** Where the hands of each are as she's nearest (first) and furthest, and how long each takes there and back. */
+  first: { near: Vec3; far: Vec3; period: number };
+  second: { near: Vec3; far: Vec3; period: number };
+  /** Where a ball's put back if there's nobody to throw it to. */
+  back: Vec3;
+}
+
+/** A plank that isn't nailed down. A ball that stops on it goes over the side with it. */
+export interface TipplankPiece {
+  kind: "tipplank";
+  at: Vec3;
+  size: Vec2;
+}
+
+/** The thunder runs: a cannonball every so often, and two sets of points that flip each time something's gone over them. */
+export interface ThunderPiece {
+  kind: "thunder";
+  /** The main run, from its mouth; the points are at the ends of its first and second lengths. */
+  way: Vec3[];
+  /** Wrong turnings: into the net, and into the fire bucket. */
+  net: Vec3;
+  bucket: Vec3;
+  every: number;
+  /** How long a ball takes to run right down it. */
+  ride: number;
+  mouth: number;
+  /** Faster than this into it and a ball runs into the cannonball in front. */
+  gentle: number;
+}
+
+/** Twelve footlights and, asleep on her nest at the end of them, the Royal Albatross with a rocket under her. */
+export interface FinalePiece {
+  kind: "finale";
+  /** The footlights: along x between these, at z; and how far off (z) a burning ball still lights one. */
+  lights: { x1: number; x2: number; z: number; y: number; count: number };
+  /** The line a ball has to keep to, and how far off it. */
+  line: number;
+  reach: number;
+  nest: Vec3;
+  /** No faster than this on to the nest. */
+  gentle: number;
+  /** Her lap of the auditorium. */
+  lap: Vec3[];
+}
+
+export type BackstagePiece = FarcePiece | RailsPiece | BridgesPiece | TrapsPiece | ChariotsPiece | LimelightPiece | TrapezePiece | TipplankPiece | ThunderPiece | FinalePiece;
+
+export type TheatrePiece = CarpetPiece | TillPiece | ChandelierPiece | TripodPiece | HousePropPiece | RowsPiece | GlassesPiece | SlidePiece | BaronPiece | BoatPiece | SawboxPiece | PromptPiece | BackstagePiece;

@@ -115,6 +115,11 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + BALL_RADIUS) ok = false;
         }
         if (p.kind === "rows" && p.rows.some((q) => Math.abs(z - q.z) < 0.35 && x > q.x1 - 0.1 && x < q.x2 + 0.1)) ok = false; // (Sat down, nearly all the time.)
+        if (p.kind === "limelight" && Math.abs(z - p.line.z) < 0.4 && x > p.line.x1 && x < p.line.x2) ok = false; // (They only part for a star.)
+        if (p.kind === "bridges" && p.ways.some((q) => z < q.from[2] + 0.2 && z > q.to[2] - 0.2 && Math.abs(x - q.from[0] - ((q.to[0] - q.from[0]) * (z - q.from[2])) / (q.to[2] - q.from[2])) < p.width)) ok = false; // (Two in three are painted.)
+        // (The treadmills only go one way, and it isn't this one.)
+        if (p.kind === "chariots" && x > p.belt.x1 && x < p.belt.x2 && z > p.belt.z1 && z < p.belt.z2) ok = false;
+        if (p.kind === "traps" && p.at.some((q) => Math.abs(x - q[0]) < p.half[0] + 0.2 && Math.abs(z - q[2]) < p.half[1] + 0.15)) ok = false;
         if (p.kind === "glasses" && Math.hypot(x - p.at[0], z - p.at[2]) < 1.2) ok = false;
         if (p.kind === "boulder" && Math.abs(x - p.door) < 0.3 && z > p.hall[1] && z < p.hall[3]) ok = false; // (Shut, all but once.)
         if (p.kind === "tiles") {

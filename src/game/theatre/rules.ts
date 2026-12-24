@@ -6,13 +6,14 @@ import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import type { CarpetPiece, TheatrePiece } from "../holes/theatreTypes";
 import { ACT_CARRIED, ACT_KNOCKS, actScript, stepAct, type ActEvent, type How } from "./acts";
+import { LATE_CARRIED, LATE_KNOCKS, isLate, lateScript, stepLate, type LateEvent } from "./late";
 import { carpetAt, ringAt, rollRadius, type CarpetNow } from "./clock";
 
 /** What can take the ball away (theatreScript says where to)... */
-const CARRIED = ["drawn", "spilled", "winched", ...ACT_CARRIED] as const;
+const CARRIED = ["drawn", "spilled", "winched", ...ACT_CARRIED, ...LATE_CARRIED] as const;
 export type TheatreEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or that it only sets off. */
-const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked", "clipped", ...ACT_KNOCKS] as const;
+const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked", "clipped", ...ACT_KNOCKS, ...LATE_KNOCKS] as const;
 export type TheatreKnock = (typeof KNOCKS)[number];
 export const isTheatreCarried = (e: string | null): e is TheatreEvent => CARRIED.includes(e as TheatreEvent);
 export const isTheatreKnock = (e: string | null): e is TheatreKnock => KNOCKS.includes(e as TheatreKnock);
@@ -43,7 +44,7 @@ export function atDrawer(p: Extract<Piece, { kind: "till" }>, pos: { x: number; 
   return off < p.true ? "true" : "wide";
 }
 
-/** The auditorium's and the stage's (theatre/acts.ts). */
+/** The auditorium's and the stage's (theatre/acts.ts; from the stage door on, it's theatre/late.ts). */
 const ACTS = new Set<Piece["kind"]>(["rows", "glasses", "slide", "baron", "boat", "sawbox", "prompt"]);
 
 export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): TheatreEvent | TheatreKnock | null {
@@ -148,6 +149,9 @@ export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
     } else if (ACTS.has(p.kind)) {
       const e = stepAct(p as TheatrePiece, b, st, ctx, onGround, dt);
       if (e) return e;
+    } else if (isLate(p)) {
+      const e = stepLate(p, b, st, ctx, onGround, dt);
+      if (e) return e;
     }
   }
   return null;
@@ -166,6 +170,7 @@ export function rideAt(p: Extract<Piece, { kind: "chandelier" }>, t: number): Ve
 export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; y: number; z: number }, r: number, how: How): HauntScript {
   const here: Vec3 = [pos.x, pos.y, pos.z];
   if (ACT_CARRIED.includes(e as ActEvent)) return actScript(hole, e as ActEvent, here, r, how);
+  if (LATE_CARRIED.includes(e as LateEvent)) return lateScript(hole, e as LateEvent, here, r, how);
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   if (e === "winched") {
     const p = findPiece(hole, "chandelier")!;

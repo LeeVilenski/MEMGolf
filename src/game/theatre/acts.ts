@@ -2,7 +2,7 @@
 // their pieces once a physics step, and actScript says where a ball goes once something's taken hold of it.
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import type { HauntScript } from "../haunted/rules";
-import type { TheatrePiece } from "../holes/theatreTypes";
+import type { PromptPiece, TheatrePiece } from "../holes/theatreTypes";
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
 import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, swell } from "./clock";
 
@@ -38,7 +38,7 @@ export function inShadow(p: Extract<TheatrePiece, { kind: "baron" }>, x: number,
   });
 }
 
-export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): ActEvent | ActKnock | null {
+export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): ActEvent | ActKnock | PromptPiece["does"] | null {
   const { radius: r, time } = ctx;
   const pos = b.translation();
   const v = b.linvel();

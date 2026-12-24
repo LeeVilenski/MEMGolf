@@ -516,7 +516,26 @@ const HOUSE_TOASTS: Record<string, string> = {
   panto: "Moo! (Both ends of it)",
   bowsprit: "Mind the bowsprit!",
   cards: "Shuffled!",
+  bishop: "Bless you! Sorry! Wrong room!",
+  barrelman: "Nothing on but a barrel!",
+  costumes: "Swished aside by the frocks!",
+  press: "Hissss! Pressed!",
+  painter: "Mind the wet paint!",
+  sandbags: "Counterweights coming through!",
+  net: "Caught in the gladiator's net!",
+  mirrorball: "Dazzled by the mirror ball!",
+  lightstairs: "Mind the stairs!",
+  sandbag: "Swung at by a sandbag!",
+  flown: "Look out! Scenery!",
+  rainbox: "Rained off!",
+  cradle: "Rattled!",
+  weight: "One tonne! (It's painted on)",
+  company: "Take a bow!",
+  waves: "Splash! (Plywood)",
+  curtain: "Swept up in the curtain!",
 };
+/** Those of them that don't turn round to go back: things on rails, wires and castors. */
+const HOUSE_BACKS_UP = new Set(["carpetroll", "bow", "bowsprit", "cards", "costumes", "press", "sandbags", "mirrorball", "lightstairs", "sandbag", "flown", "rainbox", "cradle", "weight", "waves", "curtain"]);
 
 /**
  * Something that shuttles back and forth: a minecart, a tumbleweed, a
@@ -536,7 +555,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isGlass = style === "whiskey";
   // The theatre's: the ones on foot turn round at each end, the carpet rolls back.
   const isHouse = style in HOUSE_TOASTS;
-  const backsUp = isBoot || style === "carpetroll" || style === "bow" || style === "bowsprit" || style === "cards";
+  const backsUp = isBoot || HOUSE_BACKS_UP.has(style);
   const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "sweeper" || style === "clapper" || isCloth || isHouse;
   const [w, h, d] =
     piece.size ??
@@ -1409,7 +1428,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   const e = useMemo(() => new THREE.Euler(), []);
   const armLen = piece.radius;
   const armH = 0.32;
-  const tickets = piece.look === "tickets" || piece.look === "rings";
+  const tickets = piece.look !== undefined;
 
   const time = useRef(0);
   useBeforePhysicsStep(() => {
@@ -2253,6 +2272,16 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "boat":
           case "sawbox":
           case "prompt":
+          case "farce":
+          case "rails":
+          case "bridges":
+          case "traps":
+          case "chariots":
+          case "limelight":
+          case "trapeze":
+          case "tipplank":
+          case "thunder":
+          case "finale":
             return <TheatrePieceView key={i} piece={p} />;
           case "wave":
           case "buoy":
