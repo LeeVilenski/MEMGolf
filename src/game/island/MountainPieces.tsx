@@ -350,7 +350,7 @@ function Giant({ at, turn, s = 1 }: { at: Vec3; turn: number; s?: number }) {
           <Bit at={[k * 1.2, 3.4, 0]} size={[0.3, 1.7, 0.7]} c={c} />
         </group>
       ))}
-      <Bit at={[0, 5.1, -0.1]} size={[1.9, 0.7, 1.7]} c="#a8473a" />
+      <Bit at={[0, 5.1, -0.1]} size={[1.9, 0.7, 1.82]} c="#a8473a" />
     </group>
   );
 }

@@ -89,7 +89,7 @@ export function DoorSurround({ at, gap }: { at: number; gap: { half: number; h: 
       {Array.from({ length: 11 }, (_, i) => {
         const a = ((i + 0.5) / 11) * Math.PI;
         const r = half + 0.17;
-        return <Beam key={i} at={[Math.cos(a) * r, spring + Math.sin(a) * (half * 0.7 + 0.17), 0.1]} size={[0.34, 0.74, 0.34]} rot={[0, 0, Math.atan2(Math.cos(a) * half * 0.7, -Math.sin(a) * half) - Math.PI / 2]} c={i % 2 ? DARK : "#5c4150"} />;
+        return <Beam key={i} at={[Math.cos(a) * r, spring + Math.sin(a) * (half * 0.7 + 0.17), 0.1]} size={[0.34, 0.74, i % 2 ? 0.34 : 0.4]} rot={[0, 0, Math.atan2(Math.cos(a) * half * 0.7, -Math.sin(a) * half) - Math.PI / 2]} c={i % 2 ? DARK : "#5c4150"} />;
       })}
       <group position={[0, h + 0.3, 0.32]} scale={half < 2 ? 0.7 : 1}>
         <mesh scale={[0.9, 1.05, 0.7]} material={toon("#8f86a6")}>

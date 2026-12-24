@@ -115,13 +115,13 @@ function LeadedWindowView({ w, h, look }: { w: number; h: number; look: PubLook 
       <mesh position={[0, 0, -1.4]} material={glass}>
         <planeGeometry args={[w, h]} />
       </mesh>
-      {/* Reveal (the wall's thickness), mullion and transom. */}
+      {/* Reveal (the wall's thickness, just short of its face), mullion and transom. */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * w) / 2, 0, -0.7]} material={toon("#d8c39a")}>
+        <mesh key={s} position={[(s * w) / 2, 0, -0.74]} material={toon("#d8c39a")}>
           <boxGeometry args={[0.3, h, 1.4]} />
         </mesh>
       ))}
-      <mesh position={[0, h / 2, -0.7]} material={toon("#c9b38a")}>
+      <mesh position={[0, h / 2, -0.76]} material={toon("#c9b38a")}>
         <boxGeometry args={[w, 0.3, 1.4]} />
       </mesh>
       <mesh position={[0, 0, -1.3]} material={oak}>

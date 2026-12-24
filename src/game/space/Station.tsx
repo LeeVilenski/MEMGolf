@@ -114,7 +114,7 @@ function Heavens() {
           ))}
           {[0, 1, 2].map((i) => (
             <mesh key={i} rotation={[Math.PI / 2, 0, (i * Math.PI) / 3]} material={mats.hull}>
-              <boxGeometry args={[104, 3, 3]} />
+              <boxGeometry args={[103, 3, 3]} />
             </mesh>
           ))}
           <mesh material={mats.hull}>

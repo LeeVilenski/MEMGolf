@@ -172,8 +172,9 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
       m.map!.offset.x = (caseAt(piece, 0, t) - xrayAt(piece)) / gap / CASES;
     }
   });
+  // (They cross at the corners: one pair lies a hair over the other.)
   const side = (k: number, x: number, z: number, l: number, yaw: number) => (
-    <mesh key={`${x},${z}`} position={[x, 0.085, z]} rotation={[-Math.PI / 2, 0, yaw]} material={belts[k].m} receiveShadow>
+    <mesh key={`${x},${z}`} position={[x, 0.085 + k * 0.006, z]} rotation={[-Math.PI / 2, 0, yaw]} material={belts[k].m} receiveShadow>
       <planeGeometry args={[BELT_W, l + BELT_W]} />
     </mesh>
   );
@@ -189,7 +190,7 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
         {[-1, 1].map((s) => (
           <Bit key={s} at={[at.at[0], 0.6, at.at[1] + s * 0.62]} size={[1.9, 1.2, 0.2]} c="#eef2fb" />
         ))}
-        <Bit at={[at.at[0], 1.25, at.at[1]]} size={[1.9, 0.22, 1.44]} c="#ff8a3d" />
+        <Bit at={[at.at[0], 1.25, at.at[1]]} size={[1.98, 0.22, 1.52]} c="#ff8a3d" />
         <Bit at={[at.at[0], 1.43, at.at[1]]} size={[1.2, 0.14, 0.9]} c="#eef2fb" />
         {/* The drop at the end of it, down to the cup. */}
         <Bit at={[chute[0] + 0.72, 0.42, chute[1]]} size={[0.7, 0.08, 0.8]} rot={[0, 0, -0.3]} c={toonMap(hazardTexture())} />

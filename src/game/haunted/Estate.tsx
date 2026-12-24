@@ -389,7 +389,7 @@ function Bats() {
   );
 }
 
-/** Ground mist: big soft sheets sliding about just over the grass. */
+/** Ground mist: big soft sheets sliding about just over the grass, and below the tops of the walls. */
 function Mist({ look }: { look: HauntLook }) {
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const mat = useMemo(
@@ -399,7 +399,7 @@ function Mist({ look }: { look: HauntLook }) {
   const at = useMemo(() => {
     const r = rng(17);
     const spots: Vec2[] = [[4, 6], [27, 6], [36, -4], [38, -14], [22, -4], [12, -5], [5, -12], [26, -20], [46, -8], [-6, -2], [3, -22], [33, -24], [24, -13]];
-    return spots.map(([x, z]) => ({ x, z, w: 11 + r() * 9, d: 6 + r() * 5, p: r() * 6, y: 0.22 + r() * 0.35 }));
+    return spots.map(([x, z]) => ({ x, z, w: 11 + r() * 9, d: 6 + r() * 5, p: r() * 6, y: 0.2 + r() * 0.2 }));
   }, []);
   const g = useMemo(() => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
   useFrame(({ clock }) => {

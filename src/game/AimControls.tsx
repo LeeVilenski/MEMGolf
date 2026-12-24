@@ -143,7 +143,7 @@ export function AimArrow() {
   const dots = useRef<THREE.Group>(null);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffb020" }), []);
   // A dark edge round it, so it reads on sand, stone and pale boards as well as on felt.
-  const edgeMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3a1c06" }), []);
+  const edgeMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3a1c06", polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), []);
   const shaftEdge = useRef<THREE.Mesh>(null);
   const shapes = useMemo(() => {
     // The shaft widens towards the head; it's a unit long, and stretched with the power.
@@ -241,10 +241,10 @@ export function AimArrow() {
     </group>
     <group ref={group} visible={false} userData={{ noFade: true }}>
       <mesh ref={shaftEdge} geometry={shapes.shaftEdge} material={edgeMat} position={[0, 0, BALL_RADIUS + 0.03]} />
-      <mesh ref={shaft} geometry={shapes.shaft} material={mat} position={[0, 0.006, BALL_RADIUS + 0.03]} />
+      <mesh ref={shaft} geometry={shapes.shaft} material={mat} position={[0, 0.01, BALL_RADIUS + 0.03]} />
       <group ref={head}>
         <mesh geometry={shapes.headEdge} material={edgeMat} />
-        <mesh geometry={shapes.head} material={mat} position={[0, 0.006, 0]} />
+        <mesh geometry={shapes.head} material={mat} position={[0, 0.01, 0]} />
       </group>
     </group>
     </>

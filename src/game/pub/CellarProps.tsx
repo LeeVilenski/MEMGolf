@@ -170,7 +170,7 @@ function Room({ piece }: P) {
   const ceiling = useMemo(() => toon(kitchen ? "#d8d0bd" : "#3b2c20"), [kitchen]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} material={floorMat} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} material={floorMat} receiveShadow>
         <planeGeometry args={[w + 2 * t, d + 2 * t]} />
       </mesh>
       {walls.map((wl, i) => (
@@ -1021,11 +1021,11 @@ function ChoppingBoard({ piece }: P) {
   return (
     <group>
       {/* the board itself, polished with oil (a hair above the island top: the island is the collider) */}
-      <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={wood} receiveShadow>
+      <mesh position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]} material={wood} receiveShadow>
         <planeGeometry args={[bw, bd]} />
       </mesh>
       {Array.from({ length: Math.floor(bw / 0.35) }, (_, i) => (
-        <mesh key={i} position={[-bw / 2 + 0.35 * (i + 0.5), 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#a87c48")}>
+        <mesh key={i} position={[-bw / 2 + 0.35 * (i + 0.5), 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#a87c48")}>
           <planeGeometry args={[0.02, bd]} />
         </mesh>
       ))}
