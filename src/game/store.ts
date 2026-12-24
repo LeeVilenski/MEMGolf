@@ -209,6 +209,9 @@ interface GameState {
   shotRecorded: () => void;
 }
 
+/** What using these leaves switched on for the rest of the shot (the ones a shortcut's own crate can hold). */
+const SHOT_EFFECT: Partial<Record<PowerUpId, keyof Effects>> = { ghost: "ghost", spring: "spring", lightning: "charged", fire: "fire", magnet: "magnet", ballgrow: "big" };
+
 /** How long time slows for after picking up a crate a shortcut turns on (ms). */
 const BREATHER_MS = 2600;
 
@@ -636,8 +639,11 @@ export const useGame = create<GameState>((set, get) => {
       const inventory = s.inventory.map((r) => r.slice());
       if (full) inventory[player].shift();
       inventory[player].push(kind);
-      // A beat to use it in, if you've picked it up on the run.
-      const breather = !!c.keep && player === s.current && s.phase === "rolling" && !s.players[player].cpu;
+      // A beat to use it in, if you've picked it up on the run. (Not if there's nothing to do with it:
+      // you've one going already this shot, or you've used all you can this turn.)
+      const active = SHOT_EFFECT[kind];
+      const usable = s.usedThisTurn < MAX_PER_TURN && !(active && s.effects[player][active]);
+      const breather = !!c.keep && usable && player === s.current && s.phase === "rolling" && !s.players[player].cpu;
       if (breather) gameRefs.breatherUntil = performance.now() + BREATHER_MS;
       const crates = s.crates.slice();
       crates[index] = { ...c, available: false, respawnTurn: s.turnId + 1 };
