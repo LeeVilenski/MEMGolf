@@ -6,7 +6,7 @@ import { play } from "../online/role";
 import { addShake } from "../sfx";
 import { useGame } from "../store";
 import { theatreFx } from "./fx";
-import type { ActKnock } from "./acts";
+import { inShadow, type ActKnock } from "./acts";
 import { atDrawer, findPiece, theatreScript, type TheatreKnock } from "./rules";
 
 const others = (player: number) => {
@@ -109,10 +109,12 @@ function cue(e: ActKnock, hole: HoleDef, player: number, toast: (s: string) => v
   } else if (e === "booted") {
     toast("\u201cHE'S BEHIND YOU!\u201d");
     play("gasp", 1);
-    const g = findPiece(hole, "baron")!.glade;
+    const p = findPiece(hole, "baron")!;
+    const g = p.glade;
     for (const [, o] of them) {
       const t = o.body!.translation();
-      if (t.x > g.x1 && t.x < g.x2 && t.z > g.z1 && t.z < g.z2) carry(o, theatreScript(hole, "spotted", t, o.radius, { t: gameRefs.physTime, v: 0 }));
+      // (In the shade, you're safe from this too.)
+      if (t.x > g.x1 && t.x < g.x2 && t.z > g.z1 && t.z < g.z2 && !inShadow(p, t.x, t.z, o.radius)) carry(o, theatreScript(hole, "spotted", t, o.radius, { t: gameRefs.physTime, v: 0 }));
     }
   } else if (e === "gale") {
     toast("It's blowing a gale!");

@@ -27,14 +27,14 @@ export const SAWN = { inside: 0.8, fly: 0.55 };
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 
-/** Would the baron see a ball here? (Not from behind a tree: the further behind, the wider its shadow.) */
-export function inShadow(p: Extract<TheatrePiece, { kind: "baron" }>, x: number, z: number) {
+/** Is this in the shadow of a tree, where the baron can't see? The further behind, the wider it is. (The drawing uses it too, so what looks dark is dark. `spare` is the benefit of the doubt at the edges.) */
+export function inShadow(p: Extract<TheatrePiece, { kind: "baron" }>, x: number, z: number, spare = 0) {
   const [dx, dz] = [x - p.at[0], z - p.at[2]];
   const l = Math.hypot(dx, dz) || 1;
   return p.trees.some(([tx, tz]) => {
     const [ex, ez] = [tx - p.at[0], tz - p.at[2]];
     const along = (ex * dx + ez * dz) / l;
-    return along > 0 && along < l && Math.abs(ex * dz - ez * dx) / along < p.wide;
+    return along > 0 && along < l + spare && Math.abs(ex * dz - ez * dx) / l < p.wide + spare;
   });
 }
 
@@ -108,7 +108,7 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
     case "baron": {
       const g = p.glade;
       if (pos.x < g.x1 || pos.x > g.x2 || pos.z < g.z1 || pos.z > g.z2 || speed < 0.15 || !baronAt(p, time).looking || ctx.ghost) return null;
-      return inShadow(p, pos.x, pos.z) ? null : "spotted";
+      return inShadow(p, pos.x, pos.z, r) ? null : "spotted";
     }
     case "boat": {
       const s = p.sea;

@@ -14,6 +14,7 @@ import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonMap } from "../materials";
 import { play } from "../online/role";
 import { gameRefs } from "../refs";
+import { inShadow } from "./acts";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
@@ -315,12 +316,10 @@ function lit(p: BaronPiece, ground: (x: number, z: number) => number, dark: bool
     const tz = cz > 0 ? (g.z2 - bz) / cz : cz < 0 ? (g.z1 - bz) / cz : 1e9;
     return Math.min(tx, tz);
   };
+  // How far out the shadow starts this way (0: there isn't one). They're the baron's own rules for what he can see.
   const treeAt = (a: number) => {
-    for (const [x, z] of p.trees) {
-      const [ex, ez] = [x - bx, z - bz];
-      const along = ex * Math.cos(a) + ez * Math.sin(a);
-      if (along > 0 && Math.abs(ex * Math.sin(a) - ez * Math.cos(a)) / along < p.wide / along) return along;
-    }
+    const [cx, cz] = [Math.cos(a), Math.sin(a)];
+    for (let d = 0.5; d < edge(a); d += 0.1) if (inShadow(p, bx + cx * d, bz + cz * d)) return d;
     return 0;
   };
   const n = 360;

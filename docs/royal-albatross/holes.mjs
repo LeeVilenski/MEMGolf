@@ -177,7 +177,7 @@ export const HOLES = [
     steps: ["Off the fallen log and into the glade, just after he's turned his back. The glade slopes gently away from the footlights, so a ball let go in there settles to one easy pace.", "He looks round three times, a second apart. Each time, the ball has to be in the shadow of a tree. So it's when you go that gets it from shadow to shadow as he turns.", "Past the third tree and out through the hedge to the cup. The audience gives you away with a shout just before each look."],
     needs: ["Pace", "Timing", "Observation"],
     miss: "If the lantern catches it, he boots the ball back to the tee.",
-    mess: "Hit the prompter's box and the audience shouts \"Behind you!\" Anybody else's ball lying in the glade is booted out.",
+    mess: "Hit the prompter's box and the audience shouts \"Behind you!\" Anybody else's ball lying out in the lantern light is booted back to the start.",
     view: "The audience (4), the circle (5) and the pit (6), all watching. The fly tower (16) overhead.",
   },
   {
@@ -200,7 +200,7 @@ export const HOLES = [
     view: "The conductor (6) keeping time to the storm, and the front rows (4) with their umbrellas up.",
   },
   {
-    n: 9, name: "Sawn in Half", par: 5, tee: [4, 27], cup: [5, 4.5],
+    n: 9, name: "Sawn in Half", par: 4, tee: [4, 27], cup: [5, 4.5],
     intro: "Nothing up his sleeve. Your ball, possibly.",
     place: "The magician's act: a starry platform, a star-spangled box in two halves, and an assistant wheeling one of them about.",
     floors: [R(1, 23, 27, 30), R(21.5, 1, 27, 30), R(1, 1, 27, 8), { ring: [11.5, 15.5, 5.4], y: 1, risky: true }, R(9.8, 20.3, 14.2, 23, 0.5, { ramp: "N", risky: true })],
