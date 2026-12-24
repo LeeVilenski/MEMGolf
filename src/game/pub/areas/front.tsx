@@ -206,7 +206,10 @@ function HoleOne() {
         </mesh>
       </group>
       </HideInOverview>
-      <UmbrellaStand at={umbrella} scale={0.8} />
+      {/* (See-through while it's between the tee and the cat flap.) */}
+      <group userData={{ fadeAhead: true }}>
+        <UmbrellaStand at={umbrella} scale={0.8} />
+      </group>
       <CoatStand at={coatStand} scale={0.75} />
       {/* The red fire bucket, full of sand. */}
       <group position={bucket} scale={[0.68, 0.78, 0.68]}>

@@ -87,6 +87,7 @@ function pocketRocket(): HoleDef {
     name: "Pocket Rocket",
     par: 3,
     tee: [-1.5, y, 5.3],
+    inSight: [cup],
     cup,
     wallStyle: "oak",
     shortcutHint: "Bank off the right cushion just short of the middle pocket: it comes back across the top of the rack into the lit corner pocket.",
@@ -141,6 +142,7 @@ function chalkAndCue(): HoleDef {
     name: "Chalk and Cue",
     par: 3,
     tee: [-0.4, y, 7.3],
+    inSight: [cup, spot, [-2.6, y, 2]],
     cup,
     wallStyle: "oak",
     shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
@@ -222,6 +224,7 @@ function underTheTable(): HoleDef {
     cup,
     wallStyle: "oak",
     teeAim: [pad[0], y, pad[1] - 2],
+    inSight: [cup, [pad[0], CRATE_H, pad[1]]],
     shortcutHint: "Hit the upturned crate on the line of the far right pocket: you fly onto the table, roll its length, rattle down the ball return and drop out of the window into the cup.",
     pieces: [
       { kind: "floor", center: [(X1 + X2) / 2, y, (Z1 + Z2) / 2], size: [X2 - X1, Z2 - Z1], surface: "oak" },

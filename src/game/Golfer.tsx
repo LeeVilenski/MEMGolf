@@ -35,6 +35,8 @@ const SWING = 0.6;
 
 /** How solid the golfer is while you take aim. */
 const AIM_FADE = 0.38;
+/** How solid they are standing in front of something the hole wants kept in sight from the tee. */
+const SIGHT_FADE = 0.45;
 
 function easeOutBack(t: number) {
   const c1 = 1.70158;
@@ -240,8 +242,21 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
 
     // Fades back as you draw the club, and is solid again for the hit.
     const aiming = a.mode === "address" && (g.phase === "aiming" || (g.phase === "ready" && !!gameRefs.aim));
-    a.fade += ((aiming ? AIM_FADE : 1) - a.fade) * (1 - Math.exp(-dt * 9));
-    if (!aiming && a.fade > 0.99) a.fade = 1;
+    let solid = aiming ? AIM_FADE : 1;
+    // (And fainter while they're stood in front of the cup or the short cut, on the tee.)
+    if (!aiming && a.mode === "address" && g.phase === "ready" && g.hole.inSight && (g.balls[g.current]?.strokes ?? 0) === 0) {
+      const [cx, cz] = [camera.position.x, camera.position.z];
+      const [gx, gz] = [root.current.position.x - cx, root.current.position.z - cz];
+      const near = Math.hypot(gx, gz);
+      for (const [x, , z] of g.hole.inSight) {
+        const [dx, dz] = [x - cx, z - cz];
+        const l = Math.hypot(dx, dz) || 1;
+        // How far to one side of them you're looking past.
+        if (l > near && (gx * dx + gz * dz) / l > 0 && Math.abs(gx * dz - gz * dx) / l < 0.75) solid = SIGHT_FADE;
+      }
+    }
+    a.fade += (solid - a.fade) * (1 - Math.exp(-dt * 9));
+    if (solid === 1 && a.fade > 0.99) a.fade = 1;
     golfer.fade(a.fade);
 
     // --- Swing ---

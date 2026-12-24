@@ -198,7 +198,6 @@ function beerGarden(): HoleDef {
     teeAim: [5.8, 0, 6.4],
     outdoors: true,
     wallStyle: "hedge",
-    parSign: { at: [-5.6, 0, 11.2], rotation: 0.3 },
     shortcutHint: "Pick up the Spring crate on the patio and hop the garden wall onto the picnic table, which runs straight at the cup",
     fixedPowerups: [{ at: P.crate, kind: "spring", keep: true }],
     powerups: [],
@@ -209,8 +208,9 @@ function beerGarden(): HoleDef {
       surfaced(floor(-7, 6.4, 7, 12), "stone"),
       // The lawn, with the pond and the beds cut out of it.
       ...lawns.map((l) => surfaced(polyFloor(l), "lawn")),
-      // Pub back wall (drawn by the building) and the patio's low brick sides.
-      ...wall([-7, 12], [7, 12], { height: 0.8, thickness: 0.3 }).map((w) => ({ ...w, hidden: true })),
+      // The patio's low brick sides, the back one a bit taller. (The pub stands a little way behind it: there's
+      // to be room for you to look up the hole from the tee without the building in the way.)
+      ...wall([-7, 12], [7, 12], { height: 0.8, thickness: 0.3, style: "brick" }),
       ...wall([-7, 6.4], [-7, 12], { height: 0.45, style: "brick" }),
       ...wall([7, 6.4], [7, 12], { height: 0.45, style: "brick" }),
       // The tall garden wall, and the gate through it.
@@ -272,7 +272,6 @@ function lockIn(): HoleDef {
     cup,
     teeAim: [-6, 0, 9],
     wallStyle: "oak",
-    parSign: { at: [5.6, 0, 11.4], rotation: -0.3 },
     shortcutHint: "Hit the tipped-up beer crate hard on the cup's line: over both settles, under the roller shutter and down behind the bar",
     powerups: [],
     pieces: [
@@ -341,7 +340,7 @@ function timeGentlemen(): HoleDef {
     cup,
     teeAim: [6, barY, -9.7],
     wallStyle: "oak",
-    parSign: { at: [-6.6, barY, -8.2], rotation: 0 },
+    parSign: { at: [9.6, 0, -11], rotation: -Math.PI / 2 },
     shortcutHint: "Putt into the yard of ale's funnel beside the tee at just the right pace: it carries you the length of the pub to the doormat",
     powerups: [],
     pieces: [

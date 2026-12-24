@@ -169,7 +169,7 @@ function PubBack({ z }: { z: number }) {
             <mesh position={[0, 11.5, -0.1]} material={frame}>
               <boxGeometry args={[7.4, 0.8, 0.8]} />
             </mesh>
-            <mesh position={[-6.2, 5.4, -2.6]} rotation={[0, 0.9, 0]} material={toon("#3d5a3a")} castShadow>
+            <mesh position={[-6.6, 5.4, -0.9]} rotation={[0, 0.2, 0]} material={toon("#3d5a3a")} castShadow>
               <boxGeometry args={[6, 10.8, 0.4]} />
             </mesh>
             {/* The lamp over the door. */}
@@ -570,28 +570,36 @@ function SmokingShelter({ at, rotation = 0 }: { at: V3; rotation?: number }) {
   );
 }
 
+/** Where the back of the pub stands: well clear of the camera behind the tee. */
+const PUB_Z = 17;
+
 /** Hole 16: everything round the beer garden. Played outdoors, so this replaces the pub room. */
 export function BeerGarden({ hole, look }: { hole: HoleDef; look: PubLook }) {
   const P = GARDEN_PROPS.hole16;
   void look;
   void hole;
+  const paving = useMemo(() => toonMap(repeated(flagstoneTexture(), 8, 1.4)), []);
   return (
     <group>
       <DuskSky />
-      <PubBack z={12.4} />
+      <PubBack z={PUB_Z} />
+      {/* The paved yard between the back door and the patio. */}
+      <mesh position={[0, -0.02, (12.1 + PUB_Z) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={paving} receiveShadow>
+        <planeGeometry args={[30, PUB_Z - 12.1]} />
+      </mesh>
       <GardenEdge />
       <FairyLights
         strings={[
           [
-            [-14, 16, 12.2],
+            [-14, 16, PUB_Z - 0.2],
             [-10, 11, -20],
           ],
           [
-            [6, 16, 12.2],
+            [6, 16, PUB_Z - 0.2],
             [-2, 11, -20],
           ],
           [
-            [18, 16, 12.2],
+            [18, 16, PUB_Z - 0.2],
             [12, 11, -20],
           ],
           [
@@ -638,7 +646,7 @@ export function BeerGarden({ hole, look }: { hole: HoleDef; look: PubLook }) {
       <FlowerTub at={[-6.2, 0, 11.3]} r={0.38} />
       <FlowerTub at={[6.2, 0, 11.3]} r={0.38} />
       {/* The dog's water bowl by the back door. */}
-      <mesh position={[-4.8, 0.06, 11.6]} material={toon("#b23a32")}>
+      <mesh position={[-4.8, 0.06, 13.4]} material={toon("#b23a32")}>
         <cylinderGeometry args={[0.24, 0.2, 0.12, 14]} />
       </mesh>
     </group>

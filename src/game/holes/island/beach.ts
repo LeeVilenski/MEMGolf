@@ -75,7 +75,7 @@ const shellGame: HoleDef = {
   wallStyle: "driftwood",
   flyover: [pt(2, 2, 9.6), pt(2, 9, 9), pt(2, 16.2, 9.6), pt(2, 16.6, 3.2)],
   parSign: { at: pt(2, 8.2, 14.2, -1.2), rotation: -0.4 },
-  shortcutHint: "One of the three crabs lifts its shell to show a pipe, then they shuffle. Follow it, and once they've stopped, roll into the right one: the pipe comes out at the cup.",
+  shortcutHint: "One of the three crabs lifts its shell to show a pipe, then they shuffle. Follow it, and once they've stopped, roll gently into the right one: the pipe comes out at the cup. Rush it, or come back at it off the rocks, and it jumps and carries your ball home.",
   pieces: [
     as(polyFloor(place(2, POOLS)), "beach"),
     as(polyFloor(place(2, POOL)), "wetsand"),
@@ -86,7 +86,7 @@ const shellGame: HoleDef = {
     ...bank(corner(2, 18.8, 12.3), -1, -1, mitre(LANE2) + 0.7, "castle"),
     ...bank(corner(2, 14.2, 0.7), 1, 1, mitre(LANE2) + 0.5, "nest"),
     ...castle(10.6, 10.3),
-    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.5, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
+    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.5, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, gentle: 5, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
     { kind: "isleprop", item: "pipe", at: pt(2, 24.3, 1.7), rotation: -0.6 },
     { kind: "isleprop", item: "starfish", at: pt(2, 8.1, 6.2), rotation: 0.4 },
   ],

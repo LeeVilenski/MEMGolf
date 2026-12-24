@@ -175,7 +175,7 @@ function oneArmedBandit(): HoleDef {
     cup: [6.8, 0, -8.2],
     teeAim: [4.8, 0, 7.6],
     wallStyle: "oak",
-    parSign: { at: [-8.2, 0, 7.5], rotation: 0.5 },
+    inSight: [[6.8, 0, -8.2], [-6, 1, -6.5]],
     shortcutHint: "Up the coin ramp into the fruit machine's slot when cherries are coming up: paid out into the tray by the cup",
     powerups: [[7, 0, 3.5]],
     pieces: [

@@ -228,6 +228,7 @@ function roundOfDrinks(): HoleDef {
     tee,
     cup,
     teeAim: [-3, 0, 4.6],
+    inSight: [cup, [1.55, BAR_Y, 3.22], [-1.5, TABLE_Y, -4], [-3.85, BENCH_Y, -2.6]],
     // The long way deserves something too.
     fixedPowerups: [{ at: [-3.85, BENCH_Y, -2.6], kind: "shield" }],
     shortcutHint: "Putt softly onto the barmaid's tray while she waits at the bar: she tips you out by the cup",

@@ -604,6 +604,12 @@ export interface HoleDef {
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
   /**
+   * Places to keep in sight from the tee (the cup, the start of the short cut). Anyone or
+   * anything tagged `userData.fadeAhead` that's in the way of one turns see-through for the
+   * first putt, and so does your golfer.
+   */
+  inSight?: Vec3[];
+  /**
    * Waypoints for the flyover at the start of the hole (tee to cup). By default it
    * follows the route on foot round the walls (see flyover.ts): set this where
    * that isn't the way the hole is meant to be played.

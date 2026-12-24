@@ -225,7 +225,7 @@ export function gust(t: number) {
 /** Where a jellyfish is. (Only the first goes anywhere: in to the ledge and out again.) */
 export function jellyAt(p: JelliesPiece, i: number, t: number): Vec3 {
   const [x, y, z] = p.at[i];
-  return i ? p.at[i] : [x - p.drift * (0.5 - 0.5 * Math.cos((t / 5) * Math.PI * 2)), y, z];
+  return i ? p.at[i] : [x - p.drift * (0.5 - 0.5 * Math.cos((t / p.period) * Math.PI * 2)), y, z];
 }
 
 /** The rope bridge, swinging: which way it's pushing (ft/s²). */

@@ -65,6 +65,7 @@ function wipeYourFeet(): HoleDef {
     tee,
     cup,
     teeAim: [3.9, 0, -0.5],
+    inSight: [[-1.2, 0, 0]],
     wallStyle: "oak",
     // You tee off on the front step, just inside the pub's real front wall:
     // the room is pinned to it, with the street door open behind you.
@@ -246,9 +247,10 @@ function theSettle(): HoleDef {
     tee,
     cup,
     teeAim: [-2, 0, -3],
+    inSight: [cup, [-3.45, 0, 1.5], [5, 0, 2.4]],
     wallStyle: "oak",
     shortcutHint: "Roll it firmly into the paws of the black cat sat by the skirting on the right: she bats it up onto the window seat, the way she's looking. Too hard and it clears the cushions",
-    parSign: { at: [-6.6, 0, 6.6], rotation: 0.5 },
+    parSign: { at: [-7.2, 0, -0.4], rotation: 0.5 },
     // The gap between the back of the cushions and the window.
     pits: [
       [
