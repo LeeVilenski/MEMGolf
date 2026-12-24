@@ -109,6 +109,7 @@ const chair = (side: 1 | -1, d: number, out: number, period: number, phase: numb
   phase,
   rotation: side > 0 ? -Math.PI / 2 : Math.PI / 2,
 });
+const LONE: Vec3 = [X - 5.2, Y, dz(28.73)];
 const TW = TABLE.half;
 /** The ramp's height above the floor, this far up the room. */
 const LEAF: Vec2[] = [[4.05, 0], [4.92, 0.22], [7.68, 1.78], [TABLE.near, 2]];
@@ -151,6 +152,10 @@ const dinner: HoleDef = {
     ...[-1, 1].flatMap((s) =>
       LEAF.slice(1).map(([d, y], i) => hiddenWall([X + s * (TW - 0.05), dz(LEAF[i][0])], [X + s * (TW - 0.05), dz(d)], 1.8, 0.1, Y + LEAF[i][1] - 1.84, Y + y - 1.84)),
     ),
+    // One more on the floor behind the screen, dead on the line off the far corner: hitting it right round the
+    // outside of the room off both corners isn't a way to an ace. (There's plenty of room either side of it.)
+    { kind: "post", at: LONE, radius: 0.24, height: 0.9, style: "pump", hidden: true },
+    { kind: "hauntprop", item: "candlestick", at: LONE },
     { kind: "hauntprop", item: "tablecloth", at: [X, TABLE.top, dz((TABLE.near + TABLE.far) / 2)] },
     ...candlestick(1.5, 15.4),
     ...candlestick(-1.9, 14),
@@ -178,7 +183,7 @@ const dinner: HoleDef = {
     { ...hiddenWall([X - 4.6, dz(SCREEN)], [X + 4.6, dz(SCREEN)], GUARD_H, 0.16), style: "brass" },
     { kind: "hauntprop", item: "fireguard", at: [X, Y, dz(SCREEN)] },
     ...wall([X + 4.6, dz(SCREEN)], [D.x2, dz(SCREEN)], { ...up, height: 0.6 }),
-    { kind: "dish", at: dinnerCup, radius: 1.35 },
+    { kind: "dish", at: dinnerCup, radius: 1.2 },
   ],
 };
 
@@ -218,7 +223,7 @@ const waltz: HoleDef = {
     [B.x + 9.4, Y, B.z + 1],
     [B.x - 9.4, Y, B.z - 1],
   ],
-  shortcutHint: "Roll the ball gently to the bride's feet as she comes past the door. She waltzes it round the floor and sets it down by the cup.",
+  shortcutHint: "Roll the ball gently, straight to the bride's feet, as she comes past the door: she won't take one that's come off a wall. She waltzes it round the floor and sets it down by the cup.",
   pieces: [
     as(polyFloor(FLOOR_OUT, Y), "parquet"),
     ...walls(FLOOR_OUT, { ...up, height: 0.6, closed: true }),
@@ -234,6 +239,7 @@ const waltz: HoleDef = {
       ],
       bride: 1,
       maxSpeed: 4.4,
+      door: 5,
       strike: { period: 15, on: 5, phase: 0.2 },
     },
   ],

@@ -40,7 +40,7 @@ export const FRONT_WALL_Z = 8.8;
 export const DOOR_END: Vec2 = [1.68, -3.27];
 /** Armchairs and stands on hole 1 to 3, for the dressing (kept with the holes so they never drift apart). */
 export const FRONT_PROPS = {
-  hole1: { umbrella: [-3.75, 0, 1.35] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3 },
+  hole1: { umbrella: [-3.75, 0, 1.35] as Vec3, coatStand: [4.3, 0, -4.6] as Vec3, bucket: [-0.05, 0, -7.45] as Vec3 },
   hole2: {
     chairs: [
       { at: [-3.75, 0, 1.4] as Vec3, rotation: 0, scale: 0.9 },
@@ -55,7 +55,7 @@ function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
   const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
-  const { umbrella, coatStand } = FRONT_PROPS.hole1;
+  const { umbrella, coatStand, bucket } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",
     course,
@@ -65,6 +65,7 @@ function wipeYourFeet(): HoleDef {
     tee,
     cup,
     teeAim: [3.9, 0, -0.5],
+    inSight: [[-1.2, 0, 0]],
     wallStyle: "oak",
     // You tee off on the front step, just inside the pub's real front wall:
     // the room is pinned to it, with the street door open behind you.
@@ -111,6 +112,9 @@ function wipeYourFeet(): HoleDef {
       ...wall([2.1, 0], DOOR_END, { thickness: 0.2 }),
       hiddenPost(umbrella[0], umbrella[2], 0.95, 3.5),
       hiddenPost(coatStand[0], coatStand[2], 0.32, 4),
+      // The fire bucket against the back wall, just where a double bounce through the doorway would
+      // come off it to the cup: the cat flap is the way to an ace.
+      hiddenPost(bucket[0], bucket[2], 0.25, 0.55),
     ],
   };
 }
@@ -243,9 +247,10 @@ function theSettle(): HoleDef {
     tee,
     cup,
     teeAim: [-2, 0, -3],
+    inSight: [cup, [-3.45, 0, 1.5], [5, 0, 2.4]],
     wallStyle: "oak",
     shortcutHint: "Roll it firmly into the paws of the black cat sat by the skirting on the right: she bats it up onto the window seat, the way she's looking. Too hard and it clears the cushions",
-    parSign: { at: [-6.6, 0, 6.6], rotation: 0.5 },
+    parSign: { at: [-7.2, 0, -0.4], rotation: 0.5 },
     // The gap between the back of the cushions and the window.
     pits: [
       [

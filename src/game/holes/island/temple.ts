@@ -127,7 +127,7 @@ const theStoneDoor: HoleDef = {
 const WET = 4.6;
 const CHANNEL: Vec2[] = [[30.9, 24.1], [30.2, 23.85], [29, 23.45], [26.8, 23], [25.2, 22], [24.6, 20], [24.6, 17.2], [24.2, 15.4], [23, 13.6], [22, 12.9], [21.2, 12.5]];
 /** Flat against the right-hand wall: straight at it, and the ball goes on past the channel. */
-const PADDLE: [Vec2, Vec2] = [[35.2, 26.4], [35.2, 27.3]];
+const PADDLE: [Vec2, Vec2] = [[35.2, 26.6], [35.2, 27.1]];
 const RISE = [0, 0, 0.12, 0.9, 1.15, 1.2, 1.15, 0.75, 0.04, 0, 0];
 
 const floodgate: HoleDef = {
@@ -158,7 +158,7 @@ const floodgate: HoleDef = {
     as(box(12, 6.9, 14.3, 13.7, 26.1), "riverbed", { rock: "#a99a86" }),
     { kind: "current", from: flat(12, 6.9, 14.3), to: flat(12, 13.7, 26.1), y: 0, dir: [0, 1], speed: 2, drag: 0.7 },
     { kind: "path", points: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, lip: 0.18, style: "rock" },
-    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 8, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
+    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 10, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
     { ...face(flat(12, ...PADDLE[0]), flat(12, ...PADDLE[1])), thickness: 0.2 },
     { kind: "isleset", set: "falls", at: spot(12, 0, 0) },
   ],

@@ -266,7 +266,7 @@ function Shells({ piece }: { piece: ShellsPiece }) {
     const right = showcase ? 1e6 : sinceIsland("shelled", t);
     // (They stop and watch while a ball goes down the pipe.)
     const s = shellsAt(piece, showcase ? 8 : right < DOWN ? islandFx.at : t);
-    const wrong = showcase ? 1e6 : Math.min(sinceIsland("clawed", t), sinceIsland("peeked", t));
+    const wrong = showcase ? 1e6 : Math.min(sinceIsland("clawed", t), sinceIsland("startled", t), sinceIsland("peeked", t));
     const busy = wrong < CLAW.grab + CLAW.run + CLAW.bow + 0.8;
     // (Whichever's got the ball: the nearest to where it went in.)
     const near = s.at.map((c) => Math.hypot(c.x - islandFx.from[0], c.z - islandFx.from[2]));

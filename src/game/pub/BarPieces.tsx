@@ -605,13 +605,14 @@ export function Barmaid({ body, yaw, side, stand: standOut = 4.2, stride = 1, mi
     if (legsGroup) legsGroup.userData.swing = Math.sin(legs.current) * swing.current;
   });
   return (
-    <>
+    // (She turns see-through while she's between you and what you're playing at.)
+    <group userData={{ fadeAhead: true }}>
       <group ref={root}>
         <SwingBody look={BARMAID} />
       </group>
       <Arm arm={left} sleeve={BARMAID.shirt} skin={BARMAID.skin} />
       <Arm arm={right} sleeve={BARMAID.shirt} skin={BARMAID.skin} />
-    </>
+    </group>
   );
 }
 

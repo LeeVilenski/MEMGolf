@@ -87,6 +87,7 @@ function pocketRocket(): HoleDef {
     name: "Pocket Rocket",
     par: 3,
     tee: [-1.5, y, 5.3],
+    inSight: [cup],
     cup,
     wallStyle: "oak",
     shortcutHint: "Bank off the right cushion just short of the middle pocket: it comes back across the top of the rack into the lit corner pocket.",
@@ -98,11 +99,13 @@ function pocketRocket(): HoleDef {
       { kind: "pocket", at: [cup[0], y, cup[2]], radius: 0.26, open: true, lit: true },
       // The rack blocks the straight line from the tee.
       ...rack([-2.2, -0.2], [-1.5, 5.3], y, R, true),
-      // The cue ball, left where the last player's shot finished.
-      { kind: "poolball", at: [-1.05, y + R, 1.7], radius: R, colour: "#f8f4ea", loose: true },
-      // A yellow and a red up the far end, well clear of the bank's way back across the table to the cup.
-      { kind: "poolball", at: [-2.3, y + R, -3.5], radius: R, colour: "#f2c21b" },
-      { kind: "poolball", at: [0.6, y + R, -5.2], radius: R, colour: "#c8261c" },
+      // The cue ball, left where the last player's shot finished: across the way of a bank off both
+      // side cushions, which is easier than the one off the right.
+      { kind: "poolball", at: [-1.18, y + R, 2.56], radius: R, colour: "#f8f4ea", loose: true },
+      // A yellow right beside the bank's way back across the table (a shade off line and it's in the way),
+      // and a red over by the right cushion, clear of the ordinary way across the top to the cup.
+      { kind: "poolball", at: [-1.47, y + R, -3.955], radius: R, colour: "#f2c21b" },
+      { kind: "poolball", at: [2.35, y + R, -2.9], radius: R, colour: "#c8261c" },
       // A stray red by the baulk cushion, across the two-cushion way round.
       { kind: "poolball", at: [-0.72, y + R, 5.98], radius: R, colour: "#c8261c" },
     ],
@@ -139,6 +142,7 @@ function chalkAndCue(): HoleDef {
     name: "Chalk and Cue",
     par: 3,
     tee: [-0.4, y, 7.3],
+    inSight: [cup, spot, [-2.6, y, 2]],
     cup,
     wallStyle: "oak",
     shortcutHint: "Stop on the chalk mark in front of the regular's cue (or roll across it as he strikes): he fires you up the gap in the reds into the cup.",
@@ -156,6 +160,9 @@ function chalkAndCue(): HoleDef {
       ball(realSpot(SNOOKER_TABLE, "pink"), "#e87aa8"),
       ball(realSpot(SNOOKER_TABLE, "black"), "#111111"),
       ball([-1.6, -3.4], "#3a8ad6"),
+      // The yellow, up by the right cushion: right in the way of a bank off it, which would get
+      // to the cup without the cue.
+      ball([3.74, -5.62], "#f2c21b"),
       {
         kind: "cue",
         spot,
@@ -217,6 +224,7 @@ function underTheTable(): HoleDef {
     cup,
     wallStyle: "oak",
     teeAim: [pad[0], y, pad[1] - 2],
+    inSight: [cup, [pad[0], CRATE_H, pad[1]]],
     shortcutHint: "Hit the upturned crate on the line of the far right pocket: you fly onto the table, roll its length, rattle down the ball return and drop out of the window into the cup.",
     pieces: [
       { kind: "floor", center: [(X1 + X2) / 2, y, (Z1 + Z2) / 2], size: [X2 - X1, Z2 - Z1], surface: "oak" },

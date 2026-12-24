@@ -928,6 +928,8 @@ export function SeeThrough() {
     if (t - look.at < 0.25 && look.seen.length && seen.every((v, i) => Math.abs(v - look.seen[i]) < 0.004)) return;
     lastLook.current = { at: t, seen };
     const now = new Set<THREE.Mesh>();
+    /** Only in the way of something to keep in sight from the tee: those fade, but not to nothing. */
+    const mild = new Set<THREE.Mesh>();
     const focus = g.replaying ? replayFocus() : g.flyover ? flyFocus : gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
     if (focus && !g.overview && g.phase !== "menu") {
       ball.set(focus.x, focus.y, focus.z);
@@ -936,7 +938,7 @@ export function SeeThrough() {
         const top = courseBelow(g.hole, ball.x, ball.z, ball.y + 1);
         if (top !== null) ball.y = Math.max(ball.y, top + BALL_RADIUS);
       }
-      const cast = (to: THREE.Vector3, ahead = false) => {
+      const cast = (to: THREE.Vector3, ahead = false, gently = false) => {
         dir.subVectors(to, camera.position);
         const len = dir.length();
         if (len < 0.3) return;
@@ -951,7 +953,9 @@ export function SeeThrough() {
             const grp = fadesAhead(m);
             if (!grp) continue;
             grp.traverse((c) => {
-              if (fadeable(c)) now.add(c as THREE.Mesh);
+              if (!fadeable(c)) return;
+              if (gently && !now.has(c as THREE.Mesh)) mild.add(c as THREE.Mesh);
+              now.add(c as THREE.Mesh);
             });
             continue;
           }
@@ -999,6 +1003,14 @@ export function SeeThrough() {
           cast(aimAt, true);
         }
       }
+      // From the tee, whatever the hole wants kept in sight.
+      if (g.hole.inSight && !g.replaying && !g.flyover && (g.balls[g.current]?.strokes ?? 0) === 0)
+        for (const [x, y, z] of g.hole.inSight)
+          for (const side of [-0.8, 0, 0.8])
+            for (const up of [0.2, 1.1]) {
+              aimAt.set(x + sx * side, y + up, z + sz * side);
+              cast(aimAt, true, true);
+            }
     }
     for (const m of now) lastHit.current.set(m, t);
     const was = faded_.current;
@@ -1017,7 +1029,7 @@ export function SeeThrough() {
       if (was.has(m)) continue;
       was.set(m, m.material);
       const f = (x: THREE.Material) => {
-        const c = faded(x, !!fadesAhead(m));
+        const c = faded(x, !!fadesAhead(m) && !mild.has(m));
         c.userData.fadedFrom = true;
         return c;
       };

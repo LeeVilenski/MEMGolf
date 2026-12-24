@@ -438,7 +438,7 @@ function Hole12() {
 function Hole13() {
   return (
     <>
-      <Says at={[-3.4, 5.6, 2.6]} text="Mind that lid!" size={1.1} when={() => (gameRefs.physTime + 4) % 21 < 2.4} />
+      <Says at={[-3.4, 4.1, 2.6]} text="Mind that lid!" size={1.1} when={() => (gameRefs.physTime + 4) % 21 < 2.4} />
       <Drift at={[3.6, 0.04, -1.5]} spread={[1.7, 0.7]} rise={0.35} n={12} colour="#dff2ff" size={0.12} speed={0.5} />
     </>
   );

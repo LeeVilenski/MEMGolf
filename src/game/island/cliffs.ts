@@ -43,7 +43,7 @@ export function stepCliffs(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
         for (let i = 0; i < p.at.length; i++) {
           const q = jellyAt(p, i, time);
           // (Anywhere on the bell of it, which stands well up out of the water.)
-          if (Math.hypot(pos.x - q[0], pos.y - r - q[1] + 0.12, pos.z - q[2]) < p.radius) return i === 0 ? "jellied" : "sunk";
+          if (Math.hypot(pos.x - q[0], pos.y - r - q[1] + 0.12, pos.z - q[2]) < p.radius) return i === 0 && speed < p.max ? "jellied" : "sunk";
         }
       if (pos.y - r < 0.5) return "sunk";
     }

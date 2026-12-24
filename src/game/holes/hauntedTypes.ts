@@ -159,6 +159,8 @@ export interface DancePiece {
   rings: { r: number; n: number; period: number; dir: 1 | -1; phase?: number }[];
   bride: number;
   maxSpeed: number;
+  /** She'll only take a partner by the door: at least this far south of the middle. */
+  door: number;
   strike: Strike;
 }
 
@@ -334,6 +336,8 @@ export interface FerryPiece {
   maxSpeed: number;
   /** This far off the middle still counts as down the middle. */
   middle: number;
+  /** Further off it than this and she tips over before she's left the jetty. */
+  steady: number;
   /** [x1, z1, x2, z2] */
   water: [number, number, number, number];
   ashore: Vec3;

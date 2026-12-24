@@ -116,7 +116,7 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 | 17 | Dust Bowl | 3 | Down into a bowl of patchy grass where three big dust devils fling balls about, and an open mine vent waits just past the flag |
 | 18 | Showdown | 4 | Kicker onto a knife-edge ledge, springboard onto the hill past a fan that kicks on and off, then judge the pace down to the cup with the horse trough behind it. The long way round waits for a corral gate. Two gunmen draw if you ace it |
 
-## The Pub (par 64)
+## The Pub (par 61)
 
 The Crooked Pheasant, from the front door at lunchtime to last orders: the front bar, the bar top, the games room, the corner with the machines, the cellar and kitchen, the garden, then the lock-in.
 
@@ -132,12 +132,12 @@ The Crooked Pheasant, from the front door at lunchtime to last orders: the front
 | 8 | Chalk and Cue | 3 | A snooker table. Stop on the chalk mark and the regular plays you up the table: watch which way his cue is swaying |
 | 9 | Under the Table | 3 | Past the pub dog and its tail. Or off the beer crate on to the table and into the far pocket, down the ball return and out into the cup |
 | 10 | Double Top | 3 | Gap to gap through the wires of a fallen dartboard, or firmly up the lips outside them to hop over. Or up a leaning dart and over the treble wire. The board is cork: a ball landing on it digs in |
-| 11 | One-Armed Bandit | 4 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
-| 12 | Skittle Alley | 4 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
-| 13 | Down the Hatch | 4 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
-| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through |
+| 11 | One-Armed Bandit | 3 | Round the jukebox, or up the coin ramp into the slot. What pays depends on what the reels are showing as you go in |
+| 12 | Skittle Alley | 3 | Up the gutter and round the side, or straight through nine skittles to the cup, between the regulars' balls, with the pit behind. Skittles that fall stay down for the hole |
+| 13 | Down the Hatch | 3 | Down the draymen's slide while the hatch is open, then the water on the cellar floor has to carry you across to the cup. Weave through the kegs if it isn't |
+| 14 | Cobwebs | 4 | Two racks of barrels with webs in the gaps, a drain on the line, and lightning to burn a way through (nothing else gets through a web) |
 | 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
-| 16 | The Beer Garden | 4 | Past the pond and the dog, over a lawn that falls to the pond (she gets one go at each putt, and never noses it into the pond). Or pick up the Spring, and jump on to the picnic table and off its end at the cup |
+| 16 | The Beer Garden | 4 | Past the pond and the dog, over a lawn that falls to the pond (she gets one go at each putt, and never noses it into the pond or the roses). Or pick up the Spring, and jump on to the picnic table and off its end at the cup, down a strip of lawn between two sunken rose beds |
 | 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
 | 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
 
@@ -148,17 +148,17 @@ One real place, Bogey Manor, with every outdoor hole where it truly stands in th
 | # | Hole | Par | What's there |
 |---|---|---|---|
 | 1 | The Gates | 2 | Past the stone angel and two pairs of iron gates. Bank off the kerb and stop on Mr Bones's slab, and he'll climb out and whack it to the cup |
-| 2 | Grave Mistake | 2 | Three open graves. The railed one with your name on it hands a gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
+| 2 | Grave Mistake | 2 | Three open graves. The railed one with your name on it hands a very gentle ball to the cup; hit it too hard, or into the others, and it is shoved out on the long way round. They're filled in after your first putt |
 | 3 | The Knocker | 3 | Up the porch steps, in at the coal hatch and round into the hall. Hit the sleeping knocker and he spits you back to the tee; bank off the boot scraper to ring the doorbell and he coughs the ball into the cup |
 | 4 | Suits of Armour | 3 | Half past nine, in the great hall. The red carpet runs straight to the cup, over two trapdoors. Clang the ball off three shields in a zigzag past two swinging axes, and the third knight bats it in |
 | 5 | Dinner Is Served | 3 | Pick up the Spring on the way up on to the long table, thread the floating plates and candlesticks, and jump at the very end: over the hound, into the butler's silver dish. Drop short and the hound takes the ball back to the tee. Or go round the side, minding the chairs |
-| 6 | The Last Waltz | 3 | Eleven o'clock in the ballroom. Roll the ball gently to the bride's feet as she passes the door and she waltzes it round to the cup; the other ghosts kick it aside. When the clock strikes they all stand still. She only dances with your first putt |
+| 6 | The Last Waltz | 3 | Eleven o'clock in the ballroom. Roll the ball gently, straight to the bride's feet as she passes the door, and she waltzes it round to the cup; the other ghosts kick it aside, and so does she if it's come off a wall or she's away from the door. When the clock strikes they all stand still. She only dances with your first putt |
 | 7 | The Secret Passage | 4 | Bookcases on hinges that open while the clock strikes, a ladder that rolls by itself, and a bank in each of two corners to send the ball round them; the ace: one book on the far wall has a keyhole in its spine. Go off both banks, pick up the Spring between them, and jump to hit it: the bookcase spins round onto a hidden passage |
 | 8 | The Portrait Gallery | 4 | Every portrait (in oils) watches the ball but one, which is a door, and the marble bust is its latch: off the right-hand wall, onto the bust, and into the door before it shuts. Any other way and it has hands like the rest, which send you down the laundry chute, back to the tee |
 | 9 | The Nursery | 4 | A clockwork train, a rocking horse, and a jack-in-the-box who throws the ball down the dolls' house chimney if you catch him springing up. One chance |
 | 10 | The Grand Staircase | 4 | Two flights of real steps from the bedrooms to the cellar, with a grand piano coming down after you. When the clock strikes they flatten into a slide. Hop on the brass banister and ride it down, round the bend, into the skull on the last post: he drops the ball out by the cup. Fall off the inside and it is a long way down |
 | 11 | The Crypt | 4 | Round a bottomless crack, between the coffins and past the vampire. When the clock strikes, three coffin lids slide out over the crack one after another and stay a few seconds: hit straight across before they start to go back |
-| 12 | The Ferryman | 4 | Over the underground river by the stone bridge, or down the jetty and into the ferry while it is in. Keep to the middle of the boat and he tips the ball into the cup; off to one side and it rolls out along the bank. Miss the boat and the river sweeps you down to the bridge. He only takes your first putt |
+| 12 | The Ferryman | 4 | Over the underground river by the stone bridge, or down the jetty and into the ferry while it is in. Keep to the middle of the boat and he tips the ball into the cup; off to one side and it rolls out along the bank, or right at the edge it's in the river. Miss the boat and the river sweeps you down to the bridge. He only takes your first putt |
 | 13 | The Laboratory | 5 | Round the benches, minding the lightning between the coils: it throws a ball back the way it came. Or take the plank up over the acid and stop dead on the operating table. The lightning brings the monster to life and throws the ball right over the room to the cup. Short or long, it dissolves |
 | 14 | The Hall of Mirrors | 4 | Up in the attic: east, north, west and north again between the partitions, with a bank at every turn and something under a dust sheet in the way. Or into the hall itself: when the clock strikes, the two mirrors that turn stop in line, and a little moonlight falls on the first. The mirrors with nobody in them have nothing behind them, and a ball goes in and rolls out behind the tee |
 | 15 | The Organ | 5 | Up the chapel aisle, across the keys (they sound) and round behind the pipes. When the clock strikes, one of the two pipes on the ends breathes in a little dust: play the ball in off the wall of the aisle, and it is blown out over the wall to the cup. The others blow it back to the tee |
@@ -173,7 +173,7 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 The fourth course, and the hardest (par 79). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
-2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
+2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll gently into the right one once they've stopped: rush it, or come at it from behind, and it jumps and carries the ball back.
 3. **Skipping Stones:** round the lagoon, or hard off the flat rock and skip across it to the surfboard.
 4. **Pelican Pier:** down a jetty and back. Out through a gap in the rail there's a plank to a fish crate, and a pelican who dives into it every few seconds: be in it when she does and she'll carry the ball to the cup. A second or so early and the crate's tipped into the sea.
 5. **X Marks the Spot:** across the diggings and round to the cup. The map joins up landmarks in pairs, a different set each round: stop where the two lines would cross and the ball drops into the treasure cave.
@@ -183,10 +183,10 @@ The fourth course, and the hardest (par 79). Like the mansion's grounds it's one
 9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
 10. **Follow the Sun:** round the temple court, or across a floor of signs to the altar door. Only the sign over the door (sun, moon or star, a different one each round) will hold a ball, and each has its own bank: the right-hand wall, the left-hand wall, or the leaning stone with a star on it. Anything else drops away and the stone face spits the ball back.
 11. **The Stone Door:** a plate on one side of the hall opens the door at the end for a moment, for a first putt only, and sets off a boulder. Get under it with just a little to spare and the round room behind swings the ball down into the cup; too hard and it's out of the window. Or keep to the other side of the plate and go round.
-12. **Floodgate:** up the terraces and round (or across) the pool, or off the left-hand wall on to the red paddle and back across into the dry channel: the wheel turns, the gate opens, and the flood takes the ball up to the falls.
+12. **Floodgate:** up the terraces and round (or across) the pool, or off the left-hand wall, hard, on to the little red paddle and back across into the dry channel: the wheel turns, the gate opens, and the flood takes the ball up to the falls.
 13. **Thar She Blows:** three blowholes go off in turn. With a first putt, be over the first as it goes and it throws the ball to the second, that one to the third, and the third to the cup. After that they only blow you back.
 14. **Trade Winds:** down four ledges. Or jump off the end with a Spring, through the ring of wind that's only there while the windsock's standing straight out, and it carries the ball round the sea stack to the bottom.
-15. **The Glow:** round a pool in a grotto. A ball charged with Lightning wakes the jellyfish, and they bounce it one to the next to the island in the middle.
+15. **The Glow:** round a pool in a grotto. A ball charged with Lightning wakes the jellyfish, and they bounce it one to the next to the island in the middle, unless it's hit so hard it goes straight through the first.
 16. **Burning Bridges:** over a gorge by a rope bridge that bucks if it's taken too fast. Two ropes hold up a hollow log. A ball on fire that comes off the bank by one stake and glances off the wall by the other brings it down, and can roll in at its side branch if it isn't going too fast to wait for it.
 17. **The Giants' Dominoes:** round a lake of lava, or knock down the first of nine stone giants and follow them over before they sink.
 18. **Last Boat Out:** down the mountain to the raft, by the terraces or the stone slide; or keep the ball circling the crater. Go round enough times before it drops in and the mountain blows, and throws it there.

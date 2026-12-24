@@ -15,7 +15,7 @@ import { alongLine } from "./lines";
 import { SEA, shellsAt, waterAt, waveAt } from "./clock";
 
 /** What can take the ball away (islandScript says where to)... */
-const CARRIED = ["beached", "sunk", "shelled", "clawed", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED, ...TEMPLE_CARRIED, ...CLIFF_CARRIED, ...MOUNTAIN_CARRIED] as const;
+const CARRIED = ["beached", "sunk", "shelled", "clawed", "startled", "peeked", "boarded", "overboard", "dragged", ...COVE_CARRIED, ...JUNGLE_CARRIED, ...TEMPLE_CARRIED, ...CLIFF_CARRIED, ...MOUNTAIN_CARRIED] as const;
 export type IslandEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about: a skip off the water, the buoy, and a wave. */
 const MESSES = ["boarded_loose", "tolled", "shaken", "bananaed", "rattled", "woken", "snaked", "bucketed", "plated", "sluiced", "clunked", "vaned", "frayed", "singed", "twanged", "toppled", "spared", "vented", "stirred"] as const;
@@ -102,6 +102,8 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
       const i = s.at.findIndex((c) => Math.hypot(pos.x - c.x, pos.z - c.z) < p.radius + r);
       if (i < 0) continue;
       if (s.phase !== "guess") return "peeked";
+      // Rushed at, or come at from behind (off the back wall): it won't get up for that.
+      if (Math.hypot(v.x, v.z) > p.gentle || v.z > 0) return "startled";
       // (A computer player doesn't know which it is either.)
       return i === 0 && !ctx.blind ? "shelled" : "clawed";
     } else if (p.kind === "surfboard") {
@@ -174,7 +176,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
       end: "cup",
     };
   }
-  if (e === "clawed" || e === "peeked") {
+  if (e === "clawed" || e === "startled" || e === "peeked") {
     const p = hole.pieces.find((q) => q.kind === "shells") as ShellsPiece;
     const way = crabWay(p, here, tee);
     const held = (u: number): Vec3 => {
@@ -183,7 +185,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     };
     return {
       legs: [
-        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "No peeking! Wait till we've stopped" : "Not under that one!", sound: "wood" },
+        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "No peeking! Wait till we've stopped" : e === "startled" ? "You made me jump! Gently, from the front" : "Not under that one!", sound: "wood" },
         { dur: CLAW.run, to: held(1), path: held, sound: "soft" },
         { dur: CLAW.bow, to: tee, sound: "soft" },
       ],

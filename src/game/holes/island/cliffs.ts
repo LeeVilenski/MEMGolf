@@ -115,12 +115,12 @@ const theGlow: HoleDef = {
   fixedPowerups: [{ at: spot(15, 5.9, 7.2, SHELF), kind: "lightning", keep: true }],
   powerups: [spot(15, 16, 27, SHELF), spot(15, 27, 16, SHELF)],
   pits: [place(15, [[7.2, 8.2], [24.8, 8.2], [24.8, 24.8], [7.2, 24.8]])],
-  shortcutHint: "Pick up the Lightning, set it off, and roll off the ledge on to the first jellyfish as it drifts by. The charge wakes it up, and it bounces the ball to the next, and so on round the pool to the island.",
+  shortcutHint: "Pick up the Lightning, set it off, and roll off the ledge on to the first jellyfish as it drifts by. Not flat out, or you go straight through it. The charge wakes it up, and it bounces the ball to the next, and so on round the pool to the island.",
   pieces: [
     // No rail on the pool side.
     ...lane(15, [[5, 2], [5, 27], [27, 27], [27, 6], [15, 6]], 4.2, { surface: "ledge", look: "reef", y: SHELF, rock: NIGHT, color: GLOW, gaps: [[7, 8.2, 7.2, 24.8], [7.2, 24.8, 24.8, 25], [24.8, 8.2, 25, 24.8], [15.2, 8, 24.8, 8.2]] }),
     as(polyFloor(place(15, [[16.1, 8.05], [17.9, 8.05], [17.9, 13], [19.2, 14], [19.7, 15.6], [19.2, 17.2], [17.9, 18.2], [16.1, 18.2], [14.8, 17.2], [14.3, 15.6], [14.8, 14], [16.1, 13]]), SHELF), "ledge", { rock: NIGHT, color: GLOW }),
-    { kind: "jellies", at: JELLIES.map(([x, z]) => spot(15, x, z, 0.55)), radius: 1.3, drift: 2.2, pool: [...flat(15, 7.1, 8.1), ...flat(15, 24.9, 24.9)] as [number, number, number, number] },
+    { kind: "jellies", at: JELLIES.map(([x, z]) => spot(15, x, z, 0.55)), radius: 1.05, drift: 2.2, period: 4.5, max: 15, pool: [...flat(15, 7.1, 8.1), ...flat(15, 24.9, 24.9)] as [number, number, number, number] },
     { kind: "isleset", set: "grotto", at: spot(15, 0, 0) },
   ],
 };

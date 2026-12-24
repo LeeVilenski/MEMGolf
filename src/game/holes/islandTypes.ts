@@ -36,6 +36,8 @@ export interface ShellsPiece {
   shuffle: number;
   /** How many moves there are in the shuffle. */
   moves: number;
+  /** The fastest a ball can come up (from the front) without making a crab jump. */
+  gentle: number;
   /** The way back to the tee, for a crab with your ball. */
   back: Vec2[];
 }
@@ -249,6 +251,10 @@ export interface JelliesPiece {
   at: Vec3[];
   radius: number;
   drift: number;
+  /** Seconds it takes to drift in to the ledge and out again. */
+  period: number;
+  /** The fastest a ball can land on the first and be caught: any harder and it goes straight through. */
+  max: number;
   pool: [number, number, number, number];
 }
 

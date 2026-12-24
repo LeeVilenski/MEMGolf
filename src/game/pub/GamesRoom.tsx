@@ -312,7 +312,7 @@ export function Cue({ piece }: { piece: CuePiece }) {
   const H = (f: number, l: number, h: number) => v(bx + ux * f + side[0] * l, sy + h, bz + uz * f + side[1] * l);
   const handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, yaw, 0, "YXZ"));
   return (
-    // (He turns see-through while he's between you and where you're aiming.)
+    // (He turns see-through while he's between you and where you're aiming, but never his cue: that's what to watch.)
     <group userData={{ fadeAhead: true }}>
       {/* legs, standing on the pub floor */}
       <Limb a={v(fx + side[0] * 0.55, fy, fz + side[1] * 0.55)} b={hip.clone().add(v(side[0] * 0.5, 0, side[1] * 0.5))} r={0.55} r2={0.65} mat={trousers} />
@@ -375,7 +375,7 @@ export function Cue({ piece }: { piece: CuePiece }) {
         </mesh>
       </group>
       {/* the cue itself: tip at the group's origin, butt back along the line */}
-      <group ref={cue} position={[sx, sy + 0.1, sz]} rotation={[0, yaw, 0]}>
+      <group ref={cue} position={[sx, sy + 0.1, sz]} rotation={[0, yaw, 0]} userData={{ noFade: true }}>
         <group rotation={[Math.atan2(0.85, 7.6), 0, 0]}>
           <SnookerCue />
         </group>
