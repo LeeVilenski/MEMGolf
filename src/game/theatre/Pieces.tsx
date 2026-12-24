@@ -17,12 +17,14 @@ import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
-import { repeated } from "../textures";
+import { faceOf } from "../faces";
+import { shuttle } from "../west/rules";
+import { canvasTexture, repeated } from "../textures";
 import { carpetAt, drawerAt, ringAt, rollRadius } from "./clock";
 import { sinceCarried, sinceKnocked, theatreFx } from "./fx";
-import { bundleAsleep, openDrawer } from "./mess";
+import { openDrawer } from "./mess";
 import { stripRise } from "../ballRules";
-import { RIDE, rideAt, risers } from "./rules";
+import { RIDE, carpetSpares, rideAt, risers } from "./rules";
 import { boardTexture, redCarpetTexture } from "./textures";
 import { Person } from "./People";
 
@@ -74,15 +76,22 @@ function RedCarpet({ piece: p }: { piece: CarpetPiece }) {
   const boys = useRef<(THREE.Group | null)[]>([]);
   const zs = useRef(p.from + 0.6);
   const mats = useMemo(() => [toonMap(repeated(redCarpetTexture(), 1, 3)), toon("#f2c34e"), toon("#f2c34e")], []);
-  useBeforePhysicsStep(() => {
-    if (!showcase && !watching(useGame.getState())) bundleAsleep(p);
-  });
+  const hop = useRef(0);
   useFrame((_, dt) => {
     const c = carpetAt(p, gameRefs.physTime);
     cloth.span.value.set(c.front, c.tail);
     const R = rollRadius(c);
+    // Balls lying in its way are lifted over, not moved: it's nobody's turn to lose their place.
+    let over = 0;
+    if (!showcase && (c.phase === "roll" || c.phase === "unroll"))
+      for (const rt of gameRefs.balls.values()) {
+        const b = rt.body?.isEnabled() ? rt.body.translation() : null;
+        if (!b || Math.abs(b.x - p.x) > p.width / 2 + 0.1 || (rt.moving && !carpetSpares(p, c, b.z, Math.hypot(rt.body!.linvel().x, rt.body!.linvel().z)))) continue;
+        over = Math.max(over, 1 - THREE.MathUtils.smoothstep(Math.abs(b.z - c.at), R * 0.8, R + 0.9));
+      }
+    hop.current = over * 0.3;
     if (roll.current) {
-      const lift = c.phase === "carry" ? Math.sin(Math.min(1, c.u) * Math.PI) * 0.5 + 0.25 * Math.sin(c.u * Math.PI) : 0;
+      const lift = c.phase === "carry" ? Math.sin(Math.min(1, c.u) * Math.PI) * 0.5 + 0.25 * Math.sin(c.u * Math.PI) : hop.current;
       roll.current.position.set(p.x, groundUnder(p, c.at) + R + 0.01 + lift, c.at);
       roll.current.scale.set(R, 1, R);
       roll.current.rotation.set(c.phase === "carry" ? 0 : c.at * 3, 0, Math.PI / 2, "ZXY");
@@ -226,6 +235,37 @@ function Till({ piece: p }: { piece: TillPiece }) {
 // ------------------------------------------------------------------ the chandelier
 
 const DROP = 0.22;
+/** How far the lowest candles hang above the platform: a ball rolls about under them. */
+const CLEAR = 1.75;
+/** The three chains (none of them on the way in from the tee, or on the side it tips a ball off). */
+const CHAINS = [Math.PI / 2, (Math.PI * 7) / 6, -Math.PI / 6];
+
+const liftTexture = () =>
+  canvasTexture("theatre:lift", 256, 256, (c) => {
+    c.fillStyle = "#3a1420";
+    c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = "#e6b450";
+    c.lineWidth = 10;
+    c.setLineDash([26, 16]);
+    c.beginPath();
+    c.arc(128, 128, 112, 0, 7);
+    c.stroke();
+    c.fillStyle = "#e6b450";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = `64px ${faceOf("theatre")}`;
+    c.fillText("LIFT", 128, 168);
+    c.beginPath();
+    c.moveTo(128, 46);
+    c.lineTo(172, 100);
+    c.lineTo(142, 100);
+    c.lineTo(142, 126);
+    c.lineTo(114, 126);
+    c.lineTo(114, 100);
+    c.lineTo(84, 100);
+    c.fill();
+  });
+
 function Chandelier({ piece: p }: { piece: ChandelierPiece }) {
   const g = useRef<THREE.Group>(null);
   const crank = useRef<THREE.Group>(null);
@@ -240,63 +280,93 @@ function Chandelier({ piece: p }: { piece: ChandelierPiece }) {
     const mix = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
     if (ride < whole) at = rideAt(p, ride);
     else if (ride < whole + back) at = mix(rideAt(p, whole), at, (ride - whole) / back);
-    if (cranked < DROP) at = mix(at, p.at, (cranked / DROP) ** 2);
+    else if (cranked < DROP) at = mix(at, p.at, (cranked / DROP) ** 2);
     else if (cranked < 1.4) at = p.at;
     else if (cranked < 2.8) at = mix(p.at, at, (cranked - 1.4) / 1.4);
     g.current.position.set(...at);
-    const tip = ride > RIDE.up + RIDE.over - 0.3 && ride < whole + 0.4 ? 0.3 : 0;
+    const tip = ride > RIDE.up + RIDE.over - 0.15 && ride < whole + 0.3 ? 0.3 : 0;
     g.current.rotation.x += (-tip - g.current.rotation.x) * 0.2;
-    g.current.rotation.y = ride < whole ? -ride * 0.9 : now * 0.12;
     if (crank.current) crank.current.rotation.x = cranked < 1.2 ? cranked * 22 : ringAt(p, now).h * 2.2;
   });
   const R = p.radius + 0.25;
   const candle = (r: number, y: number, n: number, off = 0) => Array.from({ length: n }, (_, i): Vec3 => [Math.cos(((i + off) * 2 * Math.PI) / n) * r, y, Math.sin(((i + off) * 2 * Math.PI) / n) * r]);
   const [low, mid, high] = [candle(R, 0.36, 12), candle(R * 0.66, 1.5, 8, 0.5), candle(R * 0.36, 2.4, 5)];
   const [hx, hy, hz] = p.handle;
+  const flat = (r: number, y: number, m: THREE.Material, key?: number) => (
+    <mesh key={key} rotation={[-Math.PI / 2, 0, 0]} position={[0, y, 0]} material={m} receiveShadow>
+      <circleGeometry args={[r, 40]} />
+    </mesh>
+  );
   return (
     <>
-      {/* The mosaic it comes down on: a gold sunburst. */}
+      {/* The brass-rimmed place in the floor that it sits in: a low boss, so nothing stays on it. */}
       <Static>
-        {[[p.radius + 0.12, "#e6b450"], [p.radius + 0.02, "#8e1a32"], [p.radius * 0.8, "#efe4d2"], [p.radius * 0.72, "#2f6d74"]].map(([r, c], i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[p.at[0], p.at[1] + 0.004 + i * 0.0025, p.at[2]]} material={toon(c as string)} receiveShadow>
-            <circleGeometry args={[r as number, 40]} />
-          </mesh>
-        ))}
-        {Array.from({ length: 12 }, (_, i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, (i * Math.PI) / 6]} position={[p.at[0], p.at[1] + 0.0155, p.at[2]]} material={toon(i % 2 ? "#e6b450" : "#fbe08c")} receiveShadow>
-            <shapeGeometry args={[ray(p.radius * (i % 2 ? 0.66 : 0.5))]} />
-          </mesh>
-        ))}
+        <group position={p.at}>
+          {flat(p.radius + 0.14, 0.003, toon(GOLD))}
+          {flat(p.radius + 0.03, 0.005, toonMap(liftTexture()))}
+        </group>
       </Static>
       <group ref={g} position={p.at} userData={still}>
         <Static>
-          <Tube at={[0, 17.5, 0]} r={0.035} h={28} c="#8a6a34" n={6} />
-          {([[R, 0.13], [R * 0.66, 1.28], [R * 0.36, 2.18]] as const).map(([r, y]) => (
-            <mesh key={r} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(GOLD)} castShadow>
-              <torusGeometry args={[r, 0.07, 8, 40]} />
+          {/* The platform: the middle of the foyer's mosaic. */}
+          <Tube at={[0, -0.09, 0]} r={p.radius} r2={p.radius * 0.94} h={0.18} c={GOLD} n={40} />
+          {([[p.radius, "#e6b450"], [p.radius * 0.95, "#8e1a32"], [p.radius * 0.8, "#efe4d2"], [p.radius * 0.72, "#2f6d74"]] as const).map(([r, c], i) => flat(r, 0.007 + i * 0.0025, toon(c), i))}
+          {Array.from({ length: 12 }, (_, i) => (
+            <mesh key={i} rotation={[-Math.PI / 2, 0, (i * Math.PI) / 6]} position={[0, 0.018, 0]} material={toon(i % 2 ? "#e6b450" : "#fbe08c")} receiveShadow>
+              <shapeGeometry args={[ray(p.radius * (i % 2 ? 0.66 : 0.5))]} />
             </mesh>
           ))}
-          {candle(1, 0, 6).map(([cx, , cz], i) => {
-            const a = Math.atan2(cz, cx);
-            const [r1, y1, r2, y2] = [R, 0.13, 0.06, 3.3];
-            const l = Math.hypot(r1 - r2, y2 - y1);
+          {/* What it hangs by. */}
+          {CHAINS.map((a) => {
+            const [x, z] = [Math.cos(a), Math.sin(a)];
+            const r = p.radius - 0.07;
             return (
-              <group key={i} rotation={[0, -a, 0]}>
-                <Tube at={[(r1 + r2) / 2, (y1 + y2) / 2, 0]} r={0.03} h={l} rot={[0, 0, Math.atan2(r1 - r2, y2 - y1)]} c="#c9923a" n={6} />
+              <group key={a}>
+                <Tube at={[x * r, 0.05, z * r]} r={0.07} h={0.08} c="#fbe08c" n={10} />
+                {Array.from({ length: 13 }, (_, i) => (
+                  <mesh key={i} position={[x * (r + (0.32 * i) / 13), 0.13 + i * 0.14, z * (r + (0.32 * i) / 13)]} rotation={[0, i % 2 ? Math.PI / 2 : 0, 0]} scale={[1, 1.5, 1]} material={toon(GOLD)}>
+                    <torusGeometry args={[0.045, 0.014, 5, 10]} />
+                  </mesh>
+                ))}
               </group>
             );
           })}
-          {[...low, ...mid, ...high].map((q, i) => <Tube key={i} at={[q[0], q[1] - 0.12, q[2]]} r={0.05} h={0.24} c="#fff6ea" n={7} />)}
-          {/* Crystals. */}
-          {candle(R, 0, 24, 0.25).map((q, i) => (
-            <mesh key={i} position={[q[0], 0.2 + (i % 2) * 0.07, q[2]]} scale={[0.05, 0.1, 0.05]} material={toon(i % 2 ? "#d8f0ff" : "#ffffff")}><octahedronGeometry args={[1, 0]} /></mesh>
-          ))}
-          <Blob at={[0, 3.3, 0]} r={0.16} c={GOLD} />
+          <Tube at={[0, 17.5 + CLEAR, 0]} r={0.035} h={28} c="#8a6a34" n={6} />
+          <group position={[0, CLEAR, 0]}>
+            {([[R, 0.13], [R * 0.66, 1.28], [R * 0.36, 2.18]] as const).map(([r, y]) => (
+              <mesh key={r} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(GOLD)} castShadow>
+                <torusGeometry args={[r, 0.07, 8, 40]} />
+              </mesh>
+            ))}
+            {candle(1, 0, 6).map(([cx, , cz], i) => {
+              const [r1, y1, r2, y2] = [R, 0.13, 0.06, 3.3];
+              return (
+                <group key={i} rotation={[0, -Math.atan2(cz, cx), 0]}>
+                  <Tube at={[(r1 + r2) / 2, (y1 + y2) / 2, 0]} r={0.03} h={Math.hypot(r1 - r2, y2 - y1)} rot={[0, 0, Math.atan2(r1 - r2, y2 - y1)]} c="#c9923a" n={6} />
+                </group>
+              );
+            })}
+            {[...low, ...mid, ...high].map((q, i) => <Tube key={i} at={[q[0], q[1] - 0.12, q[2]]} r={0.05} h={0.24} c="#fff6ea" n={7} />)}
+            {candle(R, 0, 24, 0.25).map((q, i) => (
+              <mesh key={i} position={[q[0], 0.02 - (i % 2) * 0.07, q[2]]} scale={[0.05, 0.1, 0.05]} material={toon(i % 2 ? "#d8f0ff" : "#ffffff")}><octahedronGeometry args={[1, 0]} /></mesh>
+            ))}
+            <Blob at={[0, 3.3, 0]} r={0.16} c={GOLD} />
+          </group>
         </Static>
-        <Flames at={[...low, ...mid, ...high]} size={0.17} />
-        <Halo at={[0, 1.3, 0]} size={8} strength={0.42} />
+        <group position={[0, CLEAR, 0]}>
+          <Flames at={[...low, ...mid, ...high]} size={0.17} />
+          <Halo at={[0, 1.3, 0]} size={8} strength={0.42} />
+        </group>
       </group>
-      <LightPool at={[p.at[0], p.at[1] + 0.02, p.at[2]]} size={9} strength={0.28} />
+      <LightPool at={[p.at[0], p.at[1] + 0.025, p.at[2]]} size={9} strength={0.28} />
+      {/* Told plainly, on the wall behind. */}
+      <Static>
+        <group position={[p.at[0] + 3.3, p.at[1], p.at[2] - 3.5]} userData={still}>
+          {[-1, 1].map((s) => <Tube key={s} at={[s * 0.95, 0.8, 0]} r={0.05} h={1.6} c={GOLD} n={8} />)}
+          <mesh position={[0, 1.45, 0.06]} material={toonMap(boardTexture(["LIFT TO CIRCLE", "Stop on platform"], "#8e1a32", "#ffe39a", 512, 230))}><planeGeometry args={[2.3, 1.03]} /></mesh>
+          <Bit at={[0, 1.45, 0]} size={[2.4, 1.13, 0.09]} c={GOLD} />
+        </group>
+      </Static>
       {/* The winch, and the man who minds it. */}
       <Static>
         <Bit at={[hx, hy + 0.5, hz]} size={[0.44, 1, 0.44]} c="#4a4a66" />
@@ -521,29 +591,7 @@ export function TheatreMoverMesh({ piece }: { piece: MoverPiece }) {
         {[-1, 1].map((s) => <Tube key={s} at={[0, 0.06, (s * d) / 2 + s * 0.01]} r={0.12} h={0.04} rot={[Math.PI / 2, 0, 0]} c="#8e1a32" n={12} />)}
       </Static>
     );
-  if (kind === "cab")
-    return (
-      <Static>
-        {/* A hansom cab, tail end (local +x) to the kerb. The horse is off up the street, out of the way. */}
-        <group position={[0, -h / 2, 0]}>
-          <Bit at={[0.55, 1.05, 0]} size={[1.5, 1.05, 1.15]} c="#2b2333" />
-          <Bit at={[0.55, 1.62, 0]} size={[1.62, 0.1, 1.28]} c="#1b1826" />
-          <Bit at={[0.55, 0.62, 0]} size={[1.55, 0.12, 1.2]} c={GOLD} />
-          <Bit at={[1.31, 1.2, 0]} size={[0.03, 0.4, 0.7]} c="#ffe39a" />
-          {[-1, 1].map((s) => <Bit key={s} at={[0.5, 1.2, s * 0.585]} size={[0.6, 0.4, 0.03]} c="#ffe39a" />)}
-          {[-1, 1].map((s) => (
-            <group key={s} position={[0.35, 0.62, s * 0.72]}>
-              <mesh material={toon("#c9243c")}><torusGeometry args={[0.58, 0.05, 6, 28]} /></mesh>
-              {[0, 1, 2, 3].map((k) => <Bit key={k} at={[0, 0, 0]} size={[1.1, 0.04, 0.04]} rot={[0, 0, (k * Math.PI) / 4]} c={GOLD} />)}
-            </group>
-          ))}
-          {[-1, 1].map((s) => <Bit key={s} at={[-1.5, 0.75, s * 0.4]} size={[3, 0.06, 0.06]} c="#7a4a26" rot={[0, 0, -0.04]} />)}
-          {[-1, 1].map((s) => <Blob key={s} at={[-0.3, 1.25, s * 0.68]} r={0.1} c="#ffe39a" />)}
-          <group position={[1.42, 1.05, 0]} rotation={[0, -Math.PI / 2, 0]}><Person coat="#2f3f5c" hat="top" reach={0.6} /></group>
-          <group position={[-2.4, 0, 0]}><CabHorse /></group>
-        </group>
-      </Static>
-    );
+  if (kind === "porter") return <Porter piece={piece} h={h} />;
   return (
     <group ref={g} position={[0, -h / 2, 0]}>
       <Static>
@@ -567,6 +615,72 @@ export function TheatreMoverMesh({ piece }: { piece: MoverPiece }) {
     </group>
   );
 }
+/** A hansom cab, with its horse (which faces -x). */
+export function Cab() {
+  return (
+    <group>
+      <Bit at={[0.55, 1.05, 0]} size={[1.5, 1.05, 1.15]} c="#2b2333" />
+      <Bit at={[0.55, 1.62, 0]} size={[1.62, 0.1, 1.28]} c="#1b1826" />
+      <Bit at={[0.55, 0.62, 0]} size={[1.55, 0.12, 1.2]} c={GOLD} />
+      <Bit at={[1.31, 1.2, 0]} size={[0.03, 0.4, 0.7]} c="#ffe39a" />
+      {[-1, 1].map((s) => <Bit key={s} at={[0.5, 1.2, s * 0.585]} size={[0.6, 0.4, 0.03]} c="#ffe39a" />)}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[0.35, 0.62, s * 0.72]}>
+          <mesh material={toon("#c9243c")}><torusGeometry args={[0.58, 0.05, 6, 28]} /></mesh>
+          {[0, 1, 2, 3].map((k) => <Bit key={k} at={[0, 0, 0]} size={[1.1, 0.04, 0.04]} rot={[0, 0, (k * Math.PI) / 4]} c={GOLD} />)}
+        </group>
+      ))}
+      {[-1, 1].map((s) => <Bit key={s} at={[-1.5, 0.75, s * 0.4]} size={[3, 0.06, 0.06]} c="#7a4a26" rot={[0, 0, -0.04]} />)}
+      {[-1, 1].map((s) => <Blob key={s} at={[-0.3, 1.25, s * 0.68]} r={0.1} c="#ffe39a" />)}
+      <group position={[1.42, 1.05, 0]} rotation={[0, -Math.PI / 2, 0]}><Person coat="#2f3f5c" hat="top" reach={0.6} /></group>
+      <group position={[-2.4, 0, 0]}><CabHorse /></group>
+    </group>
+  );
+}
+
+const TRUNKS: [Vec3, Vec3, string][] = [
+  [[-0.5, 0.52, 0], [0.95, 0.44, 0.72], "#8a4a22"],
+  [[-0.58, 0.92, 0.04], [0.72, 0.36, 0.6], "#2f6d74"],
+  [[-0.5, 1.2, -0.02], [0.5, 0.22, 0.42], "#c9923a"],
+];
+export const Trunk = ({ at, size: [w, h, d], c }: { at: Vec3; size: Vec3; c: string }) => (
+  <group position={at}>
+    <Bit at={[0, 0, 0]} size={[w, h, d]} c={c} />
+    {[-0.3, 0.3].map((k) => <Bit key={k} at={[k * w, 0, 0]} size={[0.06, h + 0.02, d + 0.02]} c="#3a2418" />)}
+    <Bit at={[0, h * 0.12, 0]} size={[w + 0.02, 0.03, d + 0.02]} c={GOLD} />
+  </group>
+);
+
+/** A porter behind his trolley: piled up on the way to the ramp, empty on the way back. (Forwards is -x.) */
+function Porter({ piece, h }: { piece: MoverPiece; h: number }) {
+  const load = useRef<THREE.Group>(null);
+  const man = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const t = gameRefs.physTime;
+    const { forward } = shuttle(piece, t);
+    if (load.current) load.current.visible = forward;
+    if (man.current) man.current.position.y = Math.abs(Math.sin(t * 8)) * 0.05;
+  });
+  return (
+    <group position={[0, -h / 2, 0]}>
+      <Static>
+        <Bit at={[-0.42, 0.26, 0]} size={[1.24, 0.08, 0.86]} c="#c9923a" />
+        {[-0.85, 0.02].map((x) => [-1, 1].map((s) => <Tube key={`${x}${s}`} at={[x, 0.13, s * 0.36]} r={0.13} h={0.07} rot={[Math.PI / 2, 0, 0]} c="#2b2333" n={14} />))}
+        {[-1, 1].map((s) => <Tube key={s} at={[0.2, 0.62, s * 0.34]} r={0.03} h={0.75} rot={[0, 0, -0.12]} c={GOLD} n={6} />)}
+        <Tube at={[0.25, 0.98, 0]} r={0.035} h={0.74} rot={[Math.PI / 2, 0, 0]} c={GOLD} n={6} />
+      </Static>
+      <group ref={load}>
+        <Static>{TRUNKS.map(([at, size, c]) => <Trunk key={c} at={at} size={size} c={c} />)}</Static>
+      </group>
+      <group ref={man} position={[0.72, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <Static>
+          <Person coat="#2f5f8a" legs="#23213a" hat="cap" hatColour="#c9243c" reach={0.85} />
+        </Static>
+      </group>
+    </group>
+  );
+}
+
 function CabHorse() {
   const c = "#7a4a2c";
   return (

@@ -46,7 +46,7 @@ const INTROS: Record<HoleDef["course"], string[]> = {
   theatre: [
     "They've rolled it out for you. They'll roll it up again, too.",
     "Exact change only. The till has a temper.",
-    "Up the grand stairs. They're lighting the chandelier.",
+    "Up the grand stairs. Or stand very still on the lift.",
   ],
   island: [
     "Every shipwreck gets a second shot. Round the boat.",

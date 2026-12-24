@@ -14,6 +14,7 @@ import { toon, toonGradient, toonMap } from "../materials";
 import { Static } from "../Static";
 import { boardsTexture, repeated } from "../textures";
 import { outside } from "./look";
+import { Cab, Trunk } from "./Pieces";
 import { Stood } from "./People";
 import { boardTexture, damaskTexture, facadeTexture, marbleTexture, panelTexture } from "./textures";
 
@@ -343,6 +344,12 @@ function Street() {
           <Stood key={i} at={[-0.4, 0, 12.2 + i * 1.15]} turn={Math.PI / 2 + (i % 3) * 0.2 - 0.2} coat={c} dress={!man} tie={!!man} hat={man ? (i % 4 === 1 ? "top" : "bowler") : "bun"} hair={["#8a4a22", "#2b1a14", "#e2b36b"][i % 3]} skin={["#f0b48c", "#8a5a3c", "#d99a70"][i % 3]} />
         ))}
         <Stood at={[2.2, FOYER, 2.2]} turn={0.3} coat="#8e1a32" hat="top" hatColour="#8e1a32" />
+        {/* A cab at the kerb, with its luggage coming off (the porter's a mover: holes/theatre/front.ts). */}
+        <group position={[15.6, -0.07, 21.1]}><Cab /></group>
+        <Trunk at={[16.4, 0.2, 19.75]} size={[1, 0.5, 0.6]} c="#8a4a22" />
+        <Trunk at={[16.5, 0.62, 19.75]} size={[0.7, 0.34, 0.5]} c="#4a6a4c" />
+        <Trunk at={[17.7, 0.15, 19.8]} size={[0.8, 0.4, 0.55]} c="#c9923a" />
+        <Stood at={[18.7, -0.07, 20]} turn={-2.4} coat="#6a4a8c" dress hat="bun" hair="#c98a4a" />
         <House x={-14} z={34} w={9} h={9} c="#5a4a78" turn={Math.PI} />
         <House x={-3} z={35} w={11} h={12} c="#6a4a6c" turn={Math.PI} />
         <House x={9} z={34} w={10} h={8.5} c="#4a4a7c" turn={Math.PI} />

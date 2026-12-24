@@ -515,9 +515,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
   // A regular's big pint, set down on the foot rail and lifted again (it doesn't turn round).
   const isBoot = style === "pintarm";
   const isGlass = style === "whiskey";
-  // The theatre's: the ones on foot turn round at each end, the cab and the carpet back up.
-  const isHouse = style === "cab" || style === "paperboy" || style === "latecomer" || style === "carpetroll";
-  const backsUp = isBoot || style === "cab" || style === "carpetroll";
+  // The theatre's: the ones on foot turn round at each end, the carpet rolls back.
+  const isHouse = style === "porter" || style === "paperboy" || style === "latecomer" || style === "carpetroll";
+  const backsUp = isBoot || style === "carpetroll";
   const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth || isHouse;
   const [w, h, d] =
     piece.size ??
@@ -637,7 +637,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
       if (b === gameRefs.ball) useGame.getState().showToast("Knocked off by a pint!");
       return;
     }
-    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" || style === "cab" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
@@ -648,7 +648,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
           style === "scorpion"
             ? "Stung by a scorpion!"
             : isHouse
-              ? { cab: "Mind the cab!", paperboy: "Extra! Extra! Mind your ball!", latecomer: "So sorry! Terribly late!", carpetroll: "Flattened by the stair carpet!" }[style as "cab"]
+              ? { porter: "Mind your backs! Luggage coming through!", paperboy: "Extra! Extra! Mind your ball!", latecomer: "So sorry! Terribly late!", carpetroll: "Flattened by the stair carpet!" }[style as "porter"]
             : style === "cow"
               ? "Moo! Out of the way!"
               : style === "stagecoach"

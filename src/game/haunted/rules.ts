@@ -27,7 +27,7 @@ export interface Leg {
   sound?: import("../sfx").Sfx;
   shake?: number;
   /** Where to watch it from, and what to look at (otherwise the camera just follows the ball). */
-  view?: { from: Vec3; look: Vec3 };
+  view?: { from: Vec3; look: Vec3; /** Go along with the ball: both are measured from it. */ along?: boolean };
 }
 export interface HauntScript {
   legs: Leg[];

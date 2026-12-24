@@ -4,19 +4,20 @@
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
 import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
-import { carpetAt, ringAt, rollRadius } from "./clock";
+import type { CarpetPiece } from "../holes/theatreTypes";
+import { carpetAt, ringAt, rollRadius, type CarpetNow } from "./clock";
 
 /** What can take the ball away (theatreScript says where to)... */
 const CARRIED = ["drawn", "spilled", "winched"] as const;
 export type TheatreEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or that it only sets off. */
-const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked"] as const;
+const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked", "clipped"] as const;
 export type TheatreKnock = (typeof KNOCKS)[number];
 export const isTheatreCarried = (e: string | null): e is TheatreEvent => CARRIED.includes(e as TheatreEvent);
 export const isTheatreKnock = (e: string | null): e is TheatreKnock => KNOCKS.includes(e as TheatreKnock);
 
 /** The ride up, and off. */
-export const RIDE = { up: 2.1, over: 1.4, off: 0.4, roll: 3.6 };
+export const RIDE = { up: 2.1, over: 1.4, off: 0.6, roll: 3.6 };
 export const SLAP = { hit: 0.12, along: 1.5 };
 /** How much of its pace a ball brings back off a bare step. */
 const RISER = 0.4;
@@ -30,6 +31,9 @@ function shove(b: RuleBody, x: number, y: number, z: number, r: number) {
 
 /** The steps' risers (z), from the bottom up. */
 export const risers = (p: { foot: number; top: number }) => [0, 1, 2, 3, 4, 5].map((i) => p.foot + ((p.top - p.foot) * i) / 6);
+
+/** Up at the doors, the carpet's lifted over a ball that's all but stopped, and over any ball on its way back. */
+export const carpetSpares = (p: CarpetPiece, c: CarpetNow, z: number, speed: number) => z < p.top && (c.phase === "roll" || speed < 1.5);
 
 /** Is a ball here in front of the drawer? How: straight down the counter, or off to one side of it. */
 export function atDrawer(p: Extract<Piece, { kind: "till" }>, pos: { x: number; y: number; z: number }, r: number): "true" | "wide" | null {
@@ -54,11 +58,13 @@ export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       const floorY = pos.z > p.foot ? p.low : pos.z < p.top ? p.high : p.low + ((p.foot - pos.z) / (p.foot - p.top)) * (p.high - p.low);
       if (pos.y - r > floorY + 0.7) continue;
       // The roll itself: get in its way (or catch it up) and you're bundled off to one side.
-      if (under && c.phase !== "carry") {
+      if (under && c.phase !== "carry" && !carpetSpares(p, c, pos.z, speed)) {
         const R = rollRadius(c) + r;
         const gap = pos.z - c.at;
         const closing = (gap > 0 ? c.going - v.z : v.z - c.going) > 0;
-        if (Math.abs(gap) < R + 0.02 && closing) {
+        // (Hit from where it lay under the waiting roll, a ball just rolls out.)
+        const under = (c.phase === "lie" || c.phase === "wait") && Math.abs(gap) < R * 0.7;
+        if (Math.abs(gap) < R + 0.02 && closing && !under) {
           if (c.phase === "lie" || c.phase === "wait") {
             // Lying still, it's only a soft lump in the way.
             shove(b, v.x * 0.8, Math.min(v.y, 0.2), v.z * -0.35, r);
@@ -115,24 +121,38 @@ export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
         me.tapped = time;
         return "cranked";
       }
-      if (ctx.gravesShut || !onGround || Math.abs(pos.y - r - p.at[1]) > 0.2 || Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) > p.radius) continue;
-      const ring = ringAt(p, time);
-      if (!ring.down || speed > p.gentle) continue;
-      if (ring.left < 0.05) return "winched";
-      // (On the mosaic, with the ring round it, it's as good as aboard: it waits to go up.)
+      const [dx, dz] = [pos.x - p.at[0], pos.z - p.at[2]];
+      const d = Math.hypot(dx, dz);
+      if (!onGround || Math.abs(pos.y - r - p.at[1]) > 0.2 || d > p.radius + r) continue;
+      const out = (k: number) => shove(b, (d < 0.02 ? 1 : dx / d) * k, v.y, (d < 0.02 ? 0 : dz / d) * k, r);
+      const lift = ringAt(p, time);
+      if (!lift.down) {
+        // Nobody waits underneath: the platform coming down squeezes a ball out, and the boss in the floor rolls a slow one off.
+        if (lift.coming && lift.h < 0.35) {
+          if (speed < 2.6) out(2.6);
+          if (again) {
+            me.tapped = time;
+            return "clipped";
+          }
+        } else if (speed < 0.6) out(1.3);
+        continue;
+      }
+      if (d > p.radius || speed > p.gentle) continue;
+      if (lift.left < 0.05) return "winched";
+      // (Lying on the platform, it's aboard: it waits to go up.)
       if (speed < 0.3) b.setLinvel({ x: Math.sin(time * 40) * 0.3, y: v.y, z: 0 }, true);
     }
   }
   return null;
 }
 
-/** Where the chandelier is while there's a ball aboard: how far over towards the landing, and how high (from its floor), `t` seconds into the ride. */
+/** Where the chandelier's platform is while there's a ball aboard: how high, then how far over the landing, `t` seconds into the ride. */
 export function rideAt(p: Extract<Piece, { kind: "chandelier" }>, t: number): Vec3 {
   const ease = (u: number) => u * u * (3 - 2 * u);
-  const top = p.off[1] + 1.35;
+  const top = p.off[1] + 0.75;
   const up = ease(Math.min(1, Math.max(0, t / RIDE.up)));
   const over = ease(Math.min(1, Math.max(0, (t - RIDE.up) / RIDE.over)));
-  return [p.at[0], p.at[1] + (top - p.at[1]) * up, p.at[2] + (p.off[2] + 1 - p.at[2]) * over];
+  return [p.at[0], p.at[1] + (top - p.at[1]) * up, p.at[2] + (p.off[2] + 2.2 - p.at[2]) * over];
 }
 
 /** Where the ball goes once something has taken hold of it at `pos`. */
@@ -141,28 +161,26 @@ export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; 
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   if (e === "winched") {
     const p = findPiece(hole, "chandelier")!;
-    // It rides where it lay, going round with the ring.
+    // It rides where it lay on the platform.
     const [dx, dz] = [here[0] - p.at[0], here[2] - p.at[2]];
     const aboard = (t: number): Vec3 => {
       const [x, y, z] = rideAt(p, t);
-      const a = t * 0.9;
-      const k = 1 - 0.75 * Math.min(1, t / (RIDE.up + RIDE.over));
-      return [x + (dx * Math.cos(a) - dz * Math.sin(a)) * k, y + r + 0.05, z + (dx * Math.sin(a) + dz * Math.cos(a)) * k];
+      return [x + dx, y + r, z + dz];
     };
     const off: Vec3 = [p.off[0], p.off[1] + r + 0.01, p.off[2]];
-    const view = { from: [p.at[0] - 6.5, p.off[1] + 3.2, p.at[2] + 5] as Vec3, look: [p.at[0], p.off[1] - 1, p.at[2] - 4] as Vec3 };
+    const view = { from: [-5, 2.6, 6] as Vec3, look: [0, 0.5, -0.5] as Vec3, along: true };
     return {
       legs: [
         { dur: RIDE.up, to: aboard(RIDE.up), path: (u) => aboard(u * RIDE.up), toast: "Going up!", sound: "creak", view },
         { dur: RIDE.over, to: aboard(RIDE.up + RIDE.over), path: (u) => aboard(RIDE.up + u * RIDE.over), sound: "chime", view },
-        { dur: RIDE.off, to: off, arc: 0.15, sound: "glass" },
+        { dur: RIDE.off, to: off, arc: 0.35, sound: "glass", view },
       ],
       end: [0, -RIDE.roll],
     };
   }
   const p = findPiece(hole, "till")!;
-  // (From over the clerks' heads: the till would be in the way.)
-  const view = { from: [p.at[0] + 8, p.at[1] + 5, p.at[2] + 7.5] as Vec3, look: [p.at[0] + 5, p.at[1], p.at[2] - 0.5] as Vec3 };
+  // (Along the counter beside it, over the clerks' heads: from behind, the till would be in the way.)
+  const view = { from: [-2, 3, 5.2] as Vec3, look: [2, 0, 0] as Vec3, along: true };
   if (e === "drawn")
     return {
       legs: [
