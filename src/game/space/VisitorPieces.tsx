@@ -108,7 +108,7 @@ export function Abductor({ piece }: { piece: AbductorPiece }) {
         <ringGeometry args={[piece.r - 0.14, piece.r, 40]} />
       </mesh>
       {/* (Whether it's the one that matters or not, the cup's where it always comes back to.) */}
-      <group ref={pod} position={[piece.at[0], 5, piece.at[1]]}>
+      <group ref={pod} userData={{ noCam: true, noFade: true }} position={[piece.at[0], 5, piece.at[1]]}>
         <group>
           <Static>
             <Blob at={[0, 0, 0]} r={1.1} c="#c3ccdf" scale={[1, 0.3, 1]} />
@@ -290,7 +290,7 @@ export function Invaders({ piece }: { piece: InvadersPiece }) {
           <Bit at={[0, 0.07, 0]} size={[1.3, 0.14, 1.3]} c="#2f9459" />
         </group>
       ))}
-      <group ref={red} visible={false}>
+      <group ref={red} visible={false} userData={{ noCam: true, noFade: true }}>
         <mesh geometry={saucer} material={mats.red} castShadow />
         <mesh position={[0, -0.7, 0]} material={mats.beam} renderOrder={3} raycast={() => null}>
           <cylinderGeometry args={[0.3, 1.1, 1.5, 20, 1, true]} />

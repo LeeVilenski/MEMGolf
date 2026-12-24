@@ -269,7 +269,7 @@ export function Rocket({ piece, cup }: { piece: RocketPiece; cup: Vec3 }) {
         <mesh position={[piece.vent[0] - px - 0.48, 0.55, piece.vent[1] - pz]} rotation={[0, Math.PI / 2, 0]} material={pipe}>
           <circleGeometry args={[0.42, 24]} />
         </mesh>
-        <group ref={ship}>
+        <group ref={ship} userData={{ noCam: true, noFade: true }}>
           <Static>
             <Tube at={[0, 1.55, 0]} r={0.55} r2={0.95} h={0.8} c="#5b6690" n={20} />
             <Tube at={[0, 4.1, 0]} r={1.25} r2={1.1} h={4.4} c="#f4f6fc" n={24} />
@@ -371,7 +371,7 @@ export function Cloak({ piece, cup }: { piece: CloakPiece; cup: Vec3 }) {
   return (
     <group>
       <group ref={all}>
-        <group ref={ship} visible={false}>
+        <group ref={ship} visible={false} userData={{ noCam: true, noFade: true }}>
           <mesh position={[0, 0.5, 0]} scale={[1, 0.34, 1]} material={m.hull} castShadow>
             <sphereGeometry args={[CLOAK.r, 32, 16]} />
           </mesh>

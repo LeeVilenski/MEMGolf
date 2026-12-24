@@ -336,7 +336,7 @@ export function Alarm({ piece }: { piece: AlarmPiece }) {
       <mesh position={[x1 - 2.6, 0.04, z + 5.2]} rotation={flatOn} material={siren} renderOrder={2} raycast={() => null}>
         <planeGeometry args={[26, 9.4]} />
       </mesh>
-      <group ref={pod} visible={false}>
+      <group ref={pod} visible={false} userData={{ noCam: true, noFade: true }}>
         <Pod />
       </group>
     </group>
