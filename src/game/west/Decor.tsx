@@ -522,23 +522,23 @@ function TownClock({ piece }: P) {
       <mesh rotation={[Math.PI / 2, 0, 0]} material={toon("#4a2f1b")} castShadow>
         <cylinderGeometry args={[0.66, 0.66, 0.12, 28]} />
       </mesh>
-      <mesh position={[0, 0, 0.065]}>
+      <mesh position={[0, 0, 0.09]}>
         <circleGeometry args={[0.58, 28]} />
         <meshBasicMaterial color="#fbf1d8" />
       </mesh>
       {Array.from({ length: 12 }, (_, i) => (
-        <mesh key={i} position={[Math.sin((i / 6) * Math.PI) * 0.49, Math.cos((i / 6) * Math.PI) * 0.49, 0.07]} rotation={[0, 0, (-i / 6) * Math.PI]}>
+        <mesh key={i} position={[Math.sin((i / 6) * Math.PI) * 0.49, Math.cos((i / 6) * Math.PI) * 0.49, 0.105]} rotation={[0, 0, (-i / 6) * Math.PI]}>
           <planeGeometry args={[i % 3 ? 0.025 : 0.05, 0.1]} />
           <meshBasicMaterial color={i ? "#1d1a16" : "#c22a20"} />
         </mesh>
       ))}
-      <group ref={hour} position={[0, 0, 0.075]}>
+      <group ref={hour} position={[0, 0, 0.12]}>
         <mesh position={[0, 0.14, 0]}>
           <planeGeometry args={[0.07, 0.3]} />
           <meshBasicMaterial color="#1d1a16" />
         </mesh>
       </group>
-      <group ref={minute} position={[0, 0, 0.08]}>
+      <group ref={minute} position={[0, 0, 0.135]}>
         <mesh position={[0, 0.21, 0]}>
           <planeGeometry args={[0.04, 0.46]} />
           <meshBasicMaterial color="#1d1a16" />

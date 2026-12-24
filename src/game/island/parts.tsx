@@ -4,9 +4,9 @@
 // built from more than once: logs, rocks, palms and crabs.
 import * as THREE from "three";
 import type { Vec3 } from "../holes/types";
-import { toon, toonMap } from "../materials";
+import { toon, toonGradient, toonMap } from "../materials";
 import { logEndTexture, repeated } from "../textures";
-import { blocksTexture, driftwoodTexture, cragTexture } from "./textures";
+import { blocksTexture, driftwoodTexture, cragTexture, leavesTexture } from "./textures";
 
 type Mat = string | THREE.Material | THREE.Material[];
 const mat = (c: Mat) => (typeof c === "string" ? toon(c) : c);
@@ -47,6 +47,43 @@ export function Log({ at, r, l, turn = 0 }: { at: Vec3; r: number; l: number; tu
     </group>
   );
 }
+
+// ------------------------------------------------------------------ leaves
+
+/** The top of a tree, or a bush: a lumpy ball, about 1 across the middle. */
+export const canopy = (() => {
+  const g = new THREE.SphereGeometry(1, 12, 9);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  const col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const lump = Math.sin(v.x * 5 + 1) * Math.sin(v.y * 6) * Math.cos(v.z * 5) * 0.2 + Math.sin(v.x * 9 + v.z * 7) * 0.05;
+    // (Darker underneath, where the light doesn't get.)
+    const k = 0.62 + 0.38 * Math.min(1, Math.max(0, v.y * 0.8 + 0.6 + lump));
+    col.push(k, k, k);
+    v.multiplyScalar(1 + lump);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  // (The seam down the back: both edges of it are lit alike.)
+  const n = g.attributes.normal;
+  for (let r = 0; r <= 9; r++) {
+    const [a, b] = [r * 13, r * 13 + 12];
+    v.fromBufferAttribute(n, a).add(new THREE.Vector3().fromBufferAttribute(n, b)).normalize();
+    n.setXYZ(a, v.x, v.y, v.z);
+    n.setXYZ(b, v.x, v.y, v.z);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return g;
+})();
+let leafy: THREE.MeshToonMaterial | null = null;
+/** What a whole jungle of them is made of (each takes its green from its instance colour). */
+export const leafyMaterial = () => (leafy ??= new THREE.MeshToonMaterial({ map: repeated(leavesTexture(), 3, 1.5), vertexColors: true, gradientMap: toonGradient() }));
+/** Somewhere green on top: leaves, tinted. */
+export const leaves = (c: string) => toonMap(repeatedLeaves(), c);
+let rep: THREE.Texture | null = null;
+const repeatedLeaves = () => (rep ??= repeated(leavesTexture(), 3, 2));
 
 // ------------------------------------------------------------------ palms
 

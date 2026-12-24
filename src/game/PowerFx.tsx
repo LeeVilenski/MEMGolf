@@ -91,7 +91,7 @@ export function Crates() {
               </mesh>
             </group>
             {/* glowing pad underneath */}
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
+            <mesh rotation={[-Math.PI / 2 + (c.tilt ?? 0), 0, 0]} position={[0, c.tilt ? 0.02 : 0.006, 0]}>
               <ringGeometry args={[0.24, 0.32, 24]} />
               <meshBasicMaterial color="#ffd23a" transparent opacity={0.7} />
             </mesh>

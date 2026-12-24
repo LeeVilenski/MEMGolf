@@ -2,7 +2,7 @@
 
 // The rooms nobody was meant to find: the laboratory behind the river, the attic
 // and the chapel. (See plan.ts.)
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
@@ -46,12 +46,15 @@ function Walls({ of: r, paper, n, e, s, w, dado = 0 }: { of: Box; paper: THREE.M
 }
 
 /** A floor that's only for looking at, where the course isn't. */
-function Ground({ x1, z1, x2, z2, mat, y = Y - 0.12 }: { x1: number; z1: number; x2: number; z2: number; mat: THREE.Material; y?: number }) {
-  return (
-    <mesh position={[(x1 + x2) / 2, y, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat} receiveShadow userData={still}>
-      <planeGeometry args={[x2 - x1, z2 - z1]} />
-    </mesh>
-  );
+function Ground({ x1, z1, x2, z2, mat, y = Y - 0.12, u }: { x1: number; z1: number; x2: number; z2: number; mat: THREE.Material; y?: number; /** How far one repeat of its texture goes, lined up with its neighbours. (Or it's stretched to fit.) */ u?: number }) {
+  const g = useMemo(() => {
+    const g = new THREE.PlaneGeometry(x2 - x1, z2 - z1);
+    const uv = g.attributes.uv;
+    if (u) for (let i = 0; i < uv.count; i++) uv.setXY(i, (x1 + uv.getX(i) * (x2 - x1)) / u, (-z2 + uv.getY(i) * (z2 - z1)) / u);
+    return g;
+  }, [x1, z1, x2, z2, u]);
+  useEffect(() => () => g.dispose(), [g]);
+  return <mesh geometry={g} position={[(x1 + x2) / 2, y, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat} receiveShadow userData={still} />;
 }
 
 // ------------------------------------------------------------------ the laboratory
@@ -282,7 +285,7 @@ function Panel({ at }: { at: Vec3 }) {
 
 function Laboratory() {
   const brick = useMemo(() => tinted(graveyardTexture(), 1.4, 2.6, "#86a8a0"), []);
-  const tile = useMemo(() => toonMap(tiled(labTexture(), 5, 3)), []);
+  const tile = useMemo(() => toonMap(tiled(labTexture(), 1, 1)), []);
   const board = useMemo(() => shining(sumsTexture()), []);
   const lab = { ...L, x1: 6.6, x2: 32 };
   return (
@@ -329,11 +332,13 @@ function Laboratory() {
           </Static>
         }
       />
-      <Ground x1={12.2} z1={10.2} x2={24.8} z2={16.8} mat={tile} />
-      <Ground x1={6.6} z1={10.2} x2={12.2} z2={16.8} mat={tile} />
-      <Ground x1={29.2} z1={L.z1} x2={32} z2={21.2} mat={tile} />
-      <Ground x1={6.6} z1={L.z1} x2={8.8} z2={10.2} mat={tile} />
-      <Ground x1={6.6} z1={16.8} x2={7.8} z2={L.z2} mat={tile} />
+      <Ground x1={12.2} z1={10.2} x2={24.8} z2={16.8} mat={tile} u={4} />
+      <Ground x1={6.6} z1={10.2} x2={12.2} z2={16.8} mat={tile} u={4} />
+      <Ground x1={29.2} z1={L.z1} x2={32} z2={21.2} mat={tile} u={4} />
+      {/* (Past the end of the vat, by the tee.) */}
+      <Ground x1={29.2} z1={26.5} x2={32} z2={L.z2} mat={tile} u={4} />
+      <Ground x1={6.6} z1={L.z1} x2={8.8} z2={10.2} mat={tile} u={4} />
+      <Ground x1={6.6} z1={16.8} x2={7.8} z2={L.z2} mat={tile} u={4} />
       <Monster />
       <Tank at={[22.2, Y - 0.1, 13.4]} />
       <Coil at={[13, Y - 0.1, 15.6]} h={3} />

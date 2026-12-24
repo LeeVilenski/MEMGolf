@@ -13,7 +13,7 @@ import { canvasTexture } from "../textures";
 import { brassTexture, oakTexture } from "./textures";
 import { useGame } from "../store";
 import { SoftShadow } from "./Shade";
-import { asStatic } from "../Static";
+import { Static, asStatic } from "../Static";
 
 type V3 = [number, number, number];
 
@@ -543,27 +543,72 @@ export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 
     if (g.current) g.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + seed) * 0.025;
   });
   const skin = toon(["#e2b59a", "#c98e6c", "#8d5a3c", "#f0c8ad"][seed % 4]);
+  const hair = toon(["#4a2f1c", "#b9b2a8", "#1f1814", "#a8642c"][(seed * 3 + 1) % 4]);
+  const cloth = toon(coat);
   return (
-    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+    <group position={at} rotation={[0, rotation, 0]} scale={scale} userData={{ fadeWhole: true }}>
       <SoftShadow size={[6.5, 5]} />
       <group ref={g}>
-        {[-0.8, 0.8].map((x) => (
-          <mesh key={x} position={[x, 3.6, 0]} material={toon("#2c2a30")} castShadow>
-            <cylinderGeometry args={[0.6, 0.55, 7.2, 8]} />
+        <Static>
+          {[-0.8, 0.8].map((x) => (
+            <group key={x}>
+              <mesh position={[x, 3.8, 0]} material={toon("#2c2a30")} castShadow>
+                <cylinderGeometry args={[0.72, 0.58, 7, 12]} />
+              </mesh>
+              <mesh position={[x, 0.32, 0.35]} scale={[0.68, 0.42, 1.15]} material={toon("#1d130d")} castShadow>
+                <sphereGeometry args={[1, 12, 8]} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 9.4, 0]} scale={[1, 1, 0.8]} material={cloth} castShadow>
+            <capsuleGeometry args={[1.85, 3.2, 6, 16]} />
           </mesh>
-        ))}
-        <mesh position={[0, 9.6, 0]} material={toon(coat)} castShadow>
-          <capsuleGeometry args={[1.9, 3.6, 4, 10]} />
-        </mesh>
-        <mesh position={[0, 13.6, 0]} material={skin} castShadow>
-          <sphereGeometry args={[1.35, 14, 10]} />
-        </mesh>
-        <mesh position={[2.1, 9.4, 1.1]} rotation={[-0.9, 0, 0]} material={toon(coat)} castShadow>
-          <capsuleGeometry args={[0.5, 2.6, 4, 6]} />
-        </mesh>
-        <Pint at={[2.2, 9.4, 2.6]} scale={0.8} />
+          <mesh position={[0, 12.9, 0]} material={skin}>
+            <cylinderGeometry args={[0.6, 0.68, 1, 12]} />
+          </mesh>
+          <mesh position={[0, 14.2, 0]} scale={[0.95, 1.08, 1]} material={skin} castShadow>
+            <sphereGeometry args={[1.35, 18, 14]} />
+          </mesh>
+          <mesh position={[0, 14.6, -0.16]} rotation={[-0.35, 0, 0]} scale={[0.98, 1, 1]} material={hair} castShadow>
+            <sphereGeometry args={[1.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          </mesh>
+          {[-0.42, 0.42].map((x) => (
+            <mesh key={x} position={[x, 14.3, 1.26]} material={toon("#1b120a")}>
+              <sphereGeometry args={[0.13, 8, 6]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 13.95, 1.38]} material={skin}>
+            <sphereGeometry args={[0.24, 8, 6]} />
+          </mesh>
+          {/* One arm down, one up with the pint. */}
+          <Bone a={[-1.75, 11.2, 0]} b={[-2.3, 8.8, 0.1]} r={0.56} m={cloth} />
+          <Bone a={[-2.3, 8.8, 0.1]} b={[-2.15, 6.7, 0.7]} r={0.46} m={cloth} />
+          <mesh position={[-2.12, 6.3, 0.82]} material={skin} castShadow>
+            <sphereGeometry args={[0.52, 10, 8]} />
+          </mesh>
+          <Bone a={[1.75, 11.2, 0]} b={[2.4, 8.9, 0.2]} r={0.56} m={cloth} />
+          <Bone a={[2.4, 8.9, 0.2]} b={[2.25, 9.9, 1.9]} r={0.46} m={cloth} />
+          <mesh position={[2.2, 10.1, 2.15]} material={skin} castShadow>
+            <sphereGeometry args={[0.52, 10, 8]} />
+          </mesh>
+        </Static>
+        <Pint at={[2.2, 9.4, 2.9]} scale={0.8} />
       </group>
     </group>
+  );
+}
+
+/** A bit of an arm, round at both ends. */
+function Bone({ a, b, r, m }: { a: V3; b: V3; r: number; m: THREE.Material }) {
+  const { q, l } = useMemo(() => {
+    const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+    const l = d.length();
+    return { l, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()) };
+  }, [a, b]);
+  return (
+    <mesh position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} material={m} castShadow>
+      <capsuleGeometry args={[r, l, 4, 10]} />
+    </mesh>
   );
 }
 

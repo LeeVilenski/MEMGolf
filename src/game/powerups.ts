@@ -113,6 +113,8 @@ export interface Crate {
   respawnTurn: number;
   /** Holds the same power-up in a solo game too (it's a puzzle piece, like Cobwebs' Lightning). */
   keep?: boolean;
+  /** How far its ring leans about x, to lie flat on a ramp (radians). */
+  tilt?: number;
 }
 
 /**
@@ -121,7 +123,7 @@ export interface Crate {
  * (and the same every time you play the hole).
  */
 export function cratesFor(hole: HoleDef): Crate[] {
-  const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0, keep: f.keep }));
+  const fixed: Crate[] = (hole.fixedPowerups ?? []).map((f) => ({ at: f.at, kind: f.kind, available: true, respawnTurn: 0, keep: f.keep, tilt: f.tilt }));
   if (hole.powerups)
     return [...fixed, ...hole.powerups.map((at, i) => ({ at, kind: fixedKind(hole, i), available: true, respawnTurn: 0 }))];
 
@@ -134,6 +136,8 @@ export function cratesFor(hole: HoleDef): Crate[] {
     { x: hole.tee[0], z: hole.tee[2], r: 2.2 },
     { x: hole.cup[0], z: hole.cup[2], r: 1.4 },
   ];
+  // Corners fenced off behind a bank, that no ball gets into: the corner, which way the hole lies from it, and how far.
+  const corners: { x: number; z: number; sx: number; sz: number; size: number }[] = [];
   const segs: [number, number, number, number, number][] = [];
   for (const p of hole.pieces) {
     if (p.kind === "post") blockers.push({ x: p.at[0], z: p.at[2], r: p.radius + 0.8 });
@@ -148,7 +152,15 @@ export function cratesFor(hole: HoleDef): Crate[] {
       blockers.push({ x: p.entrance[0], z: p.entrance[2], r: 1.2 }, { x: p.exit[0], z: p.exit[2], r: 1.2 });
     }
     if (p.kind === "door") blockers.push({ x: p.hinge[0], z: p.hinge[2], r: p.length + 0.5 });
-    if (p.kind === "wall") segs.push([p.from[0], p.from[1], p.to[0], p.to[1], 0.7]);
+    // Nor through anything stood on the course for show, or a ball on a snooker table.
+    if (p.kind === "poolball") blockers.push({ x: p.at[0], z: p.at[2], r: 0.75 });
+    if (p.kind === "decor" && !p.size) blockers.push({ x: p.at[0], z: p.at[2], r: 0.9 * (p.scale ?? 1) });
+    if (p.kind === "isleprop" && p.item === "bank" && p.size) {
+      const a = p.rotation ?? 0;
+      corners.push({ x: p.at[0], z: p.at[2], sx: Math.sign(-Math.cos(a) - Math.sin(a)), sz: Math.sign(Math.sin(a) - Math.cos(a)), size: p.size });
+    } else if (p.kind === "isleprop") blockers.push({ x: p.at[0], z: p.at[2], r: 0.9 * (p.scale ?? 1) });
+    if (p.kind === "shells") for (const k of [-1, 0, 1]) blockers.push({ x: p.at[0] + k * p.gap, z: p.at[2], r: 1.2 });
+    if (p.kind === "wall") segs.push([p.from[0], p.from[1], p.to[0], p.to[1], Math.max(0.7, (p.thickness ?? 0) / 2 + 0.55)]);
     if (p.kind === "strip" || p.kind === "path") {
       const pts = p.kind === "strip" ? [p.from, p.to] : p.points;
       for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i][0], pts[i][2], pts[i + 1][0], pts[i + 1][2], p.width / 2 + 0.6]);
@@ -187,6 +199,7 @@ export function cratesFor(hole: HoleDef): Crate[] {
     // Must be on top of this floor: no higher floor overhead, no other floor overlapping.
     if (floors.some((o) => o !== f && o.center[1] > f.center[1] && (o.shape ? pointInPoly(o.shape, x, z) : Math.abs(x - o.center[0]) < o.size[0] / 2 && Math.abs(z - o.center[2]) < o.size[1] / 2))) continue;
     if (blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r)) continue;
+    if (corners.some((k) => (x - k.x) * k.sx > 0 && (z - k.z) * k.sz > 0 && (x - k.x) * k.sx + (z - k.z) * k.sz < k.size)) continue;
     if (segs.some((sg) => segDist(x, z, sg) < sg[4])) continue;
     if (out.some((c) => Math.hypot(c.at[0] - x, c.at[2] - z) < 2.5)) continue;
     out.push({ at: [x, f.center[1] + landRise(f.land, x, z), z], kind: fixedKind(hole, out.length), available: true, respawnTurn: 0 });

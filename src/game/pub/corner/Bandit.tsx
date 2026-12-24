@@ -149,11 +149,11 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
     () => ({
       body: toon("#5b2a86"),
       bodyDark: toon("#3b1a5a"),
-      chrome: new THREE.MeshStandardMaterial({ color: "#e4e6ea", metalness: 0.95, roughness: 0.18 }),
+      chrome: new THREE.MeshStandardMaterial({ color: "#e4e6ea", metalness: 0.4, roughness: 0.18 }),
       glass: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.12 }),
       gold: new THREE.MeshStandardMaterial({ color: "#f2c14e", metalness: 0.7, roughness: 0.3, emissive: "#6b4a10", emissiveIntensity: 0.4 }),
       knob: toon("#d32f2f"),
-      bin: new THREE.MeshStandardMaterial({ color: "#9aa0a6", metalness: 0.8, roughness: 0.35 }),
+      bin: new THREE.MeshStandardMaterial({ color: "#9aa0a6", metalness: 0.4, roughness: 0.35 }),
       slot: toon("#101010"),
       marquee: new THREE.MeshBasicMaterial({ map: signTexture("JACKPOT", "pub") }),
       bulbOn: new THREE.MeshBasicMaterial({ color: "#fff1a8" }),
@@ -329,12 +329,27 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
       </RigidBody>
       {/* the payout tray by the cup */}
       <group position={piece.tray}>
-        <mesh position={[0, 0.06, 0]} material={mats.chrome} receiveShadow>
+        <mesh position={[0, 0.06, 0]} material={toon("#b98a2a")} receiveShadow>
           <boxGeometry args={[0.7, 0.04, 0.5]} />
         </mesh>
-        <mesh position={[0, 0.38, -0.25]} material={mats.chrome}>
-          <boxGeometry args={[0.7, 0.7, 0.05]} />
+        {/* The plate behind it: purple, like the machine, in a gold frame, and what the coins come out of. */}
+        <mesh position={[0, 0.38, -0.25]} material={toon("#f2c14e")} castShadow>
+          <boxGeometry args={[0.76, 0.76, 0.05]} />
         </mesh>
+        <mesh position={[0, 0.38, -0.25]} material={mats.body}>
+          <boxGeometry args={[0.66, 0.66, 0.07]} />
+        </mesh>
+        <mesh position={[0, 0.27, -0.21]} material={mats.slot}>
+          <boxGeometry args={[0.4, 0.16, 0.01]} />
+        </mesh>
+        <mesh position={[0, 0.54, -0.213]} material={mats.marquee}>
+          <planeGeometry args={[0.54, 0.16]} />
+        </mesh>
+        {([[-0.22, 0.12, 0], [-0.17, 0.05, 1], [0.24, 0.14, 0], [0.22, -0.12, 0], [-0.24, -0.1, 0]] as const).map(([x, z, k], i) => (
+          <mesh key={i} position={[x, 0.09 + k * 0.022, z]} material={toon("#f2c14e")} castShadow>
+            <cylinderGeometry args={[0.06, 0.06, 0.02, 16]} />
+          </mesh>
+        ))}
       </group>
     </>
   );
@@ -351,7 +366,7 @@ export function Jukebox({ piece }: { piece: JukeboxPiece }) {
     () => ({
       wood: toon("#7a3b1c"),
       woodLight: toon("#b5652e"),
-      chrome: new THREE.MeshStandardMaterial({ color: "#e8e8ec", metalness: 0.95, roughness: 0.2 }),
+      chrome: new THREE.MeshStandardMaterial({ color: "#e8e8ec", metalness: 0.4, roughness: 0.2 }),
       grille: toon("#1d1410"),
       dome: new THREE.MeshBasicMaterial({ color: "#ffe9b0", transparent: true, opacity: 0.85 }),
       ripple: new THREE.MeshBasicMaterial({ color: "#ff7ad9", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),

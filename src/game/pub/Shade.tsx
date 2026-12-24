@@ -19,10 +19,11 @@ function glowTexture(key: string, stops: [number, number][]) {
 
 const cache = new Map<string, THREE.MeshBasicMaterial>();
 
+/** (No slope factor: from a long way off, side on, it would lift the glow right up through the course above it.) */
 function decal(key: string, make: () => THREE.MeshBasicMaterialParameters) {
   let m = cache.get(key);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...make() });
+    m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, ...make() });
     // Lies flat and may be drawn in any order: safe to melt together (see Static), and never in the camera's way.
     m.userData.decal = true;
     cache.set(key, m);

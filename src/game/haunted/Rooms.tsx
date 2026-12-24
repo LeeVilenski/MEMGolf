@@ -299,9 +299,9 @@ function Ballroom({ live, strike }: { live: boolean; strike: DancePiece["strike"
               ) : (
                 <>
                   {/* A looking glass. It doesn't show the dancers. */}
-                  <Beam at={[0, 4, 0.05]} size={[1.9, 3.8, 0.1]} c="#c9a24f" />
-                  <Beam at={[0, 4, 0.09]} size={[1.6, 3.5, 0.06]} c="#5d6aa8" />
-                  <Beam at={[0.25, 4.3, 0.13]} size={[0.2, 3, 0.01]} rot={[0, 0, -0.35]} c="#8d9bd6" />
+                  <Beam at={[0, 4, 0.08]} size={[1.9, 3.8, 0.1]} c="#c9a24f" />
+                  <Beam at={[0, 4, 0.12]} size={[1.6, 3.5, 0.06]} c="#5d6aa8" />
+                  <Beam at={[0.25, 4.3, 0.16]} size={[0.2, 3, 0.01]} rot={[0, 0, -0.35]} c="#8d9bd6" />
                   <Bracket at={[0, 2.35, 0.1]} s={1.3} />
                 </>
               )}

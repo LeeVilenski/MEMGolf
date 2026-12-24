@@ -12,6 +12,7 @@ import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "../../groups";
 import { gameRefs } from "../../refs";
 import { useGame } from "../../store";
 import { addShake, play } from "../../sfx";
+import { CUP_RADIUS } from "../../constants";
 import { BOARD, lipHeight, type DartboardPiece, type DartThrowPiece, type WireLipPiece } from "../../holes/pubCornerTypes";
 import type { Vec3 } from "../../holes/types";
 
@@ -120,7 +121,7 @@ export function Dartboard({ piece }: { piece: DartboardPiece }) {
     return {
       face: new THREE.MeshToonMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       wire: new THREE.MeshStandardMaterial({ color: "#eef0f4", metalness: 0.7, roughness: 0.25, emissive: "#555a60", emissiveIntensity: 0.4 }),
-      spoke: new THREE.MeshStandardMaterial({ color: "#c9cacf", metalness: 0.8, roughness: 0.35 }),
+      spoke: new THREE.MeshStandardMaterial({ color: "#c9cacf", metalness: 0.4, roughness: 0.35 }),
       rim: toon("#2a2522"),
     };
   }, []);
@@ -150,7 +151,8 @@ export function Dartboard({ piece }: { piece: DartboardPiece }) {
   return (
     <group position={[x, y, z]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]} material={mats.face} receiveShadow>
-        <circleGeometry args={[R, 96]} />
+        {/* (The cup's in the bull: leave it open.) */}
+        <ringGeometry args={[CUP_RADIUS, R, 96]} />
       </mesh>
       {arcs.map((a, i) => (
         <WireArc key={i} r={a.r} a0={a.a0} a1={a.a1} y={0} h={piece.wireHeight} mat={mats.wire} />
@@ -244,9 +246,9 @@ export function DartMesh({ flight = "#c0392b", trim = "#f2d14a", length = 5 }: {
   const k = length / 5;
   const mats = useMemo(
     () => ({
-      steel: new THREE.MeshStandardMaterial({ color: "#cfd3d8", metalness: 0.9, roughness: 0.25 }),
-      barrel: new THREE.MeshStandardMaterial({ color: "#8d9096", metalness: 0.85, roughness: 0.4 }),
-      grip: new THREE.MeshStandardMaterial({ color: "#5f6268", metalness: 0.8, roughness: 0.5 }),
+      steel: new THREE.MeshStandardMaterial({ color: "#cfd3d8", metalness: 0.4, roughness: 0.25 }),
+      barrel: new THREE.MeshStandardMaterial({ color: "#8d9096", metalness: 0.4, roughness: 0.4 }),
+      grip: new THREE.MeshStandardMaterial({ color: "#5f6268", metalness: 0.4, roughness: 0.5 }),
       shaft: toon("#202226"),
       flight: new THREE.MeshToonMaterial({ color: flight, side: THREE.DoubleSide }),
       trim: new THREE.MeshToonMaterial({ color: trim, side: THREE.DoubleSide }),

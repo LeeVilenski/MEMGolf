@@ -128,7 +128,7 @@ function Belfry() {
       ))}
       <Beam at={[0, up - 0.6, 0.2]} size={[34, 0.5, 0.5]} c="#7d7290" />
       <Beam at={[0, up - 6, 0.2]} size={[34, 0.4, 0.4]} c="#5f5674" />
-      <Beam at={[0, h - 1.6, 0.3]} size={[34, 0.6, 0.6]} c="#5c4150" />
+      <Beam at={[0, h - 1.6, 0.34]} size={[34, 0.6, 0.6]} c="#5c4150" />
     </Static>
   );
   return (
@@ -279,7 +279,7 @@ function Works({ gear }: { gear: GearPiece }) {
   const band = (l: number) => (
     <Static>
       <Beam at={[0, up - 1, 0.2]} size={[l, 0.5, 0.5]} c="#6f5060" />
-      <Beam at={[0, h - 1, 0.3]} size={[l, 0.7, 0.6]} c="#6f5060" />
+      <Beam at={[0, h - 1, 0.34]} size={[l, 0.7, 0.6]} c="#6f5060" />
       {[-0.46, -0.2, 0.2, 0.46].map((k) => (
         <Beam key={k} at={[l * k, h / 2, 0.16]} size={[0.6, h, 0.4]} c="#5c4150" />
       ))}
@@ -385,9 +385,10 @@ function Sun() {
   });
   return (
     <group ref={g} position={[230, R, 0]} userData={still}>
-      <mesh rotation={[0, -Math.PI / 2, 0]}>
+      {/* (It writes no depth: the glow in front always turns to face you, and would be cut in half by it.) */}
+      <mesh rotation={[0, -Math.PI / 2, 0]} renderOrder={-1}>
         <circleGeometry args={[13, 40]} />
-        <meshBasicMaterial color="#fff2c4" fog={false} />
+        <meshBasicMaterial color="#fff2c4" fog={false} transparent depthWrite={false} />
       </mesh>
       <Halo at={[-2, 0, 0]} size={120} colour="#ffc06a" strength={0.6} />
       <Halo at={[-3, 0, 0]} size={48} colour="#fff0c0" strength={0.7} />
