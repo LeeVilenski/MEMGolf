@@ -184,8 +184,12 @@ function Proscenium({ last }: { last?: boolean }) {
   const wall = useMemo(() => new THREE.MeshToonMaterial({ map: repeated(damaskTexture("#8e2a3c", "#a53b4a"), 0.3, 0.22), gradientMap: toonGradient() }), []);
   const curve = useMemo(() => new THREE.CatmullRomCurve3([[ARCH.x1, STAGE], [ARCH.x1, 9], [ARCH.x1 + 0.3, ARCH.h - 4], [ARCH.x1 + 4.5, ARCH.h - 1], [MIDDLE, ARCH.h], [ARCH.x2 - 4.5, ARCH.h - 1], [ARCH.x2 - 0.3, ARCH.h - 4], [ARCH.x2, 9], [ARCH.x2, STAGE]].map(([x, y]) => new THREE.Vector3(x, y, FRONT))), []);
   const lamps = useMemo(() => Array.from({ length: 17 }, (_, i) => -5 + i * 2), []);
+  // The finale's played on both sides of the arch: from overhead (the way in, and the view of the whole hole) it'd hide the tee.
+  const top = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => void (top.current!.visible = !last || camera.position.y < ARCH.h - 2));
   return (
     <>
+      <group ref={top}>
       <mesh geometry={arch} material={wall} position={[0, 0, FRONT]} userData={still} />
       <Static>
         <group userData={still}>
@@ -197,10 +201,15 @@ function Proscenium({ last }: { last?: boolean }) {
             <Blob at={[0, 1, 0.2]} r={0.46} c="#fff6ea" />
             <Tube at={[0.3, 0.9, 0.4]} r={0.05} r2={0.15} h={0.7} rot={[0, 0, -1.4]} c="#f2a83c" n={8} />
           </group>
-          {/* The curtains, drawn back. */}
-          {[-1, 1].map((s) => (last && s > 0 ? [0] : [0, 1, 2, 3]).map((k) => <Tube key={`${s}${k}`} at={[s < 0 ? ARCH.x1 + 0.3 + k * 0.75 : ARCH.x2 - 0.3 - k * 0.75, 11 + k * 0.5, FRONT - 0.7 - (k % 2) * 0.25]} r={0.48} r2={0.6 - k * 0.07} h={16 - k} c={k % 2 ? "#8e1a32" : "#b3243c"} n={10} />))}
           {[0, 1, 2, 3, 4, 5, 6].map((k) => <Blob key={k} at={[-3.6 + k * 4.87, ARCH.h - 1.1, FRONT - 0.6]} r={2.7} c={k % 2 ? "#b3243c" : "#9c1d36"} scale={[1, 0.62, 0.2]} />)}
           {[0, 1, 2, 3, 4, 5, 6].map((k) => <Blob key={k} at={[-3.6 + k * 4.87, ARCH.h - 2.7, FRONT - 0.5]} r={0.24} c={GOLD} scale={[1, 1.7, 1]} />)}
+        </group>
+      </Static>
+      </group>
+      <Static>
+        <group userData={still}>
+          {/* The curtains, drawn back. */}
+          {[-1, 1].map((s) => (last && s > 0 ? [0] : [0, 1, 2, 3]).map((k) => <Tube key={`${s}${k}`} at={[s < 0 ? ARCH.x1 + 0.3 + k * 0.75 : ARCH.x2 - 0.3 - k * 0.75, 11 + k * 0.5, FRONT - 0.7 - (k % 2) * 0.25]} r={0.48} r2={0.6 - k * 0.07} h={16 - k} c={k % 2 ? "#8e1a32" : "#b3243c"} n={10} />))}
           {/* Footlights, in their shells. */}
           {(last ? [] : lamps).map((x) => (
             <group key={x} position={[x, STAGE, FRONT + 0.05]}>
