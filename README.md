@@ -74,7 +74,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable. The Royal Albatross (a night at the theatre) is being built: its first three holes are open.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -195,6 +195,18 @@ The fourth course, and the hardest (par 73). Like the mansion's grounds it's one
 - **Clockwork:** the waves, the shells, the pelican, the ship, the python, the blowholes, the wind, the jellyfish and the volcano run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, where the treasure is, that the stones can be crossed, or when the crater will blow. Everything from the tenth on is in `island/temple.ts`, `cliffs.ts` and `mountain.ts`.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
+## The Royal Albatross
+
+The fifth course, being built three holes at a time: one evening at a theatre, from the pavement outside to (in the end) the roof. The plan for all eighteen is in `docs/royal-albatross/`. `src/game/holes/theatre/plan.ts` has where each hole stands in the building, and `src/game/theatre/Theatre.tsx` draws the street, the front of the house, the box office and the foyer round them.
+
+1. **The Red Carpet:** along the pavement and up the luggage ramp to the doors. The three steps stop a ball dead, unless the red carpet's down: every 8 seconds two page boys unroll it and roll it up again, and a ball off the leaning theatre bill can go up behind the roll.
+2. **Ka-Ching!:** round the box office on the carpet. The No Sale key's on an arm at the end of the first lane. Hit it, and 3.2 seconds later the drawer flies out and fires whatever's in front of it along the counter to the cup. Off centre, and it's over the counter.
+3. **The Chandelier:** up either of the grand stairs and along the landing. For 3 seconds in every 9 the chandelier's down on its mosaic to have its candles lit. A first putt that dies inside the ring rides up with it.
+
+- **Each other:** the carpet rolls over a ball lying on its line, a flash from the photographer hides the next player's aim (1), the drawer clears out any ball in front of it, whoever rang it (2), and a knock on the winch drops the chandelier on whoever's underneath (3). See `theatre/mess.ts`.
+- **Clockwork:** the carpet, the drawer and the chandelier run on physics time (`theatre/clock.ts`), so the game, the computer players' practice putts and the drawing agree.
+- **Banks:** small ones, tucked into the corner (`bank()` in `plan.ts`), so there's a choice of using one or going past it.
+
 ## Online
 
 In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](https://peerjs.com), the host in the middle.
@@ -207,7 +219,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 ## Checks
 
 - `npm run typecheck`
-- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
+- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted`, `-- island` or `-- theatre` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
 - `npm run audit:cpu` (add `-- haunted 10` for one course and ten rounds), against the same server: what each level of CPU scores without power-ups, for tuning them (`NOISE` and `SPOTS` in `src/game/ai/planner.ts`).

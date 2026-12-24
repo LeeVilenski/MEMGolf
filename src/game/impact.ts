@@ -26,6 +26,7 @@ const WALLS: Record<WallStyle, Sfx> = {
   ebony: "wood",
   shield: "metal",
   driftwood: "wood",
+  gilt: "wood",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;
@@ -66,6 +67,10 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   mouse: "soft",
   barcloth: "soft",
   landlord: "soft",
+  cab: "wood",
+  paperboy: "soft",
+  latecomer: "soft",
+  carpetroll: "soft",
 };
 
 type P3 = { x: number; y: number; z: number };
