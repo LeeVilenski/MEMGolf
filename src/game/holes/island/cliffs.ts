@@ -2,6 +2,7 @@
 // grotto under them. (See plan.ts for how they fit together.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { extend, polyFloor, rampWalls } from "../build";
+import { hill } from "../contours";
 import { bank, flat, lane, mitre, place, rails, spot } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], extra: Partial<FloorPiece> = {}): FloorPiece => ({ ...f, surface, ...extra });
@@ -18,6 +19,14 @@ const tharSheBlows: HoleDef = {
   course: "island",
   number: 13,
   name: "Thar She Blows",
+  // Two humps of black rock to thread on the way to the cup.
+  contours: {
+    y: LEDGE,
+    shapes: [
+      hill(flat(13, 15.6, 6.9), [1.9, 1.5], 0.3),
+      hill(flat(13, 17, 9.7), [1.6, 1.3], 0.24),
+    ],
+  },
   par: 4,
   tee: spot(13, 30, 28.4, LEDGE),
   cup: spot(13, 18.8, 8, LEDGE),
@@ -63,6 +72,14 @@ const tradeWinds: HoleDef = {
   course: "island",
   number: 14,
   name: "Trade Winds",
+  // The last ledge is worn down in a hollow towards the gap in the rail, with a hump in the far corner.
+  contours: {
+    y: LOW,
+    shapes: [
+      hill(flat(14, 11, 30), [1.5, 1.7], -0.21),
+      hill(flat(14, 14.7, 31.7), [1.6, 1.6], 0.24),
+    ],
+  },
   par: 5,
   tee: spot(14, 35, 6, TOP),
   cup: spot(14, 13, 30.4, LOW),

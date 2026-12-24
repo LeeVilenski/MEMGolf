@@ -16,13 +16,14 @@ import {
   MAX_ROLL_TIME,
   MAX_SHOT_SPEED,
   POWER_CURVE,
+  CUP_RADIUS,
   REST_SPEED,
   REST_TIME,
   PHYSICS_STEP,
 } from "./constants";
 import { stepTrails } from "./powerFx";
 import { chuteAt, chuteAtPocket, chuteExit, onFlap } from "./pub/rules";
-import { ballCollisions, clearImpact, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, onSpringWall, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
+import { ballCollisions, clearImpact, courseBelow, currentFlowing, fellOff, inCup, onBridge, onCourse, onCourseSurface, onSpringWall, restingSpeed, stepBallRules, unsink, WALL_TOUCH, type RuleCtx } from "./ballRules";
 import type { HoleDef, Vec3 } from "./holes/types";
 import { addShake, buzz } from "./sfx";
 import { play, watching } from "./online/role";
@@ -214,6 +215,30 @@ function pourOut(b: RapierRigidBody, rt: ReturnType<typeof runtime>, radius: num
 
 /** A ball counts as "set moving" (e.g. knocked by another ball) above this speed. */
 const WAKE_SPEED = 0.2;
+/** A stopped ball going slower than this is only being pulled at by the slope it's on. */
+const CREEP_SPEED = 0.15;
+/** ...and it hasn't gone further than this. */
+const CREEP = 0.03;
+
+/** Hold a stopped ball where it is if it's on a slope (but let it topple into the cup). Is it held? */
+function stayPut(hole: HoleDef, b: RapierRigidBody, rt: ReturnType<typeof runtime>, pos: { x: number; y: number; z: number }, v: { x: number; y: number; z: number }, radius: number) {
+  if (Math.hypot(v.x, v.y, v.z) > CREEP_SPEED) return false;
+  const at = rt.held;
+  if (!at || Math.hypot(pos.x - at.x, pos.y - at.y, pos.z - at.z) > CREEP) {
+    const ground = (x: number, z: number) => courseBelow(hole, x, z, pos.y);
+    const here = ground(pos.x, pos.z);
+    // (Not down yet?)
+    if (here === null || pos.y - radius - here > 0.03) return false;
+    const by = (x: number, z: number) => Math.abs((ground(pos.x + x, pos.z + z) ?? here) - here);
+    const lip = Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]) < CUP_RADIUS + radius;
+    rt.held = { x: pos.x, y: pos.y, z: pos.z, sloping: !lip && Math.max(by(0.05, 0), by(-0.05, 0), by(0, 0.05), by(0, -0.05)) > 0.0002 };
+  }
+  if (!rt.held?.sloping) return false;
+  b.setTranslation(rt.held, true);
+  b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  return true;
+}
 const PARKED: Vec3 = [0, -50, 0];
 /** Balls closer than this to the tee spot are in the way of the next tee shot. */
 const TEE_CLEAR = 0.34;
@@ -458,6 +483,9 @@ export default function Ball({ player }: { player: number }) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         return;
       }
+      // Nor does one that stopped on a slope: only a rolling ball has rolling resistance, so
+      // left to itself it would creep off down the hill (and could go right off the course).
+      if (stayPut(hole, b, rt, pos, v, radius) && !ballInCart(player)) return;
       // (Bobbing up and down where it lies isn't being set moving: it'd never be let rest, and the turn would never end.)
       const bobbing = Math.hypot(v.x, v.z) < WAKE_SPEED && Math.abs(pos.y - radius - state.lastRest[1]) < 0.06 && Math.hypot(pos.x - state.lastRest[0], pos.z - state.lastRest[2]) < 0.06;
       if ((speed > WAKE_SPEED && !bobbing) || ballInCart(player)) {

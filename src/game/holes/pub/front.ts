@@ -3,6 +3,7 @@
 // your pace, and the furniture is the course.
 import type { StripPiece, CatFlapPiece, FloorPiece, HoleDef, Piece, PopperPiece, PostPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, floor, path, polyFloor, ramp, rampWalls, wall, walls } from "../build";
+import { hill } from "../contours";
 
 const course = "pub" as const;
 
@@ -243,6 +244,14 @@ function theSettle(): HoleDef {
     course,
     number: 3,
     name: "The Settle",
+    // A dip in the cushions wherever somebody usually sits, and a ridge where the two meet.
+    contours: {
+      y: SEAT,
+      shapes: [
+        hill([0, -4.6], [2.7, 2.7], -0.33),
+        hill([4.1, -4.3], [1.3, 1.9], -0.18),
+      ],
+    },
     par: 3,
     tee,
     cup,

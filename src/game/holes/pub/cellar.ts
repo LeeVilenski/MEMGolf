@@ -5,6 +5,7 @@
 import type { HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import type { CellarSpec } from "../../pub/CellarProps";
 import { barrel, current, floor, path, wall, walls } from "../build";
+import { hill } from "../contours";
 
 const course = "pub" as const;
 
@@ -217,6 +218,14 @@ function cobwebs(): HoleDef {
     course,
     number: 14,
     name: "Cobwebs",
+    // The flagstones have heaved up in two humps, before the cup and beside it.
+    contours: {
+      y: 0,
+      shapes: [
+        hill([1.9, -7], [1.7, 1.7], 0.27),
+        hill([5, -4.4], [1.4, 1.4], 0.22),
+      ],
+    },
     par: 4,
     tee,
     cup,
@@ -287,7 +296,8 @@ function sundayRoast(): HoleDef {
   const panA: Vec3 = [0.75, top, zAtX(0.75)];
   const panB: Vec3 = [1.4, top + 0.27, zAtX(1.4)];
   const yaw = Math.atan2(ux, uz);
-  /** The hanging rack crosses the line square on, over the middle of the island. */
+  /** The hanging pans cross the line square on, over the middle of the island: half their length, how far their bottoms are off the board, and from there up to the rail. */
+  const rack = { half: 1.9, bottom: 0.74, height: 1.3 };
   const rackEnd = (d: number): Vec2 => [-0.2 - uz * d, zAtX(-0.2) + ux * d];
   return {
     id: "pub-15",
@@ -369,7 +379,8 @@ function sundayRoast(): HoleDef {
         style: "cleaver",
       },
       // The chef's pans, hung low over the island: hit the ladle too hard and the ball clangs into them.
-      ...hidden(wall(rackEnd(-1.9), rackEnd(1.9), { y: top + 0.74, height: 1.3, thickness: 0.12 })),
+      ...hidden(wall(rackEnd(-rack.half), rackEnd(rack.half), { y: top + rack.bottom, height: rack.height, thickness: 0.12 })),
+      pubDecor("panrack", [-0.2, top, zAtX(-0.2)], { rotation: yaw, size: [rack.half * 2, rack.height], height: rack.bottom }),
       // A bowl of potatoes on the island (in the way of a lazy approach).
       block(0.6, -1.25, top, 0.95, 0.5),
 

@@ -185,6 +185,23 @@ function lay(v: number[], land: LieOfLand | undefined, ox: number, oz: number, r
   for (let i = 0; i < v.length; i += 3) v[i + 1] += landRise(land, ox + v[i] * c + v[i + 2] * s, oz - v[i] * s + v[i + 2] * c);
 }
 
+/**
+ * How light the ground is at each point, so hills and hollows show: bright on the side facing
+ * the light and along the tops, dark on the far side and down in the dips.
+ */
+function shade(land: LieOfLand, v: ArrayLike<number>, ox: number, oz: number) {
+  const out: number[] = [];
+  const e = 0.08;
+  for (let i = 0; i < v.length; i += 3) {
+    const [x, z] = [v[i] + ox, v[i + 2] + oz];
+    const gx = (landRise(land, x + e, z) - landRise(land, x - e, z)) / (2 * e);
+    const gz = (landRise(land, x, z + e) - landRise(land, x, z - e)) / (2 * e);
+    const k = Math.min(1.45, Math.max(0.45, 1 + (gx * 0.8 + gz * 0.6) * 2 + landRise(land, x, z) * 0.9));
+    out.push(k, k, k);
+  }
+  return out;
+}
+
 /** A bunker's bowl (in floor-local coordinates: origin at the floor centre top), with a level rim this wide (for the collider). */
 function bunkerBowl(b: SandPiece, cx: number, cy: number, cz: number, lap = 0) {
   const depth = sandDepth(b);
@@ -473,7 +490,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     const bowls = bunkers.map((b) => bunkerBowl(b, cx, cy, cz));
     // Always a surface mesh, never a box: where two boxes meet, the corner of
     // the next one catches a rolling ball and kicks it up.
-    top = gridTop(outlines[0], outlines[1], 0.3, hasCup && (piece.camber?.bowl || piece.land) ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined, !!piece.land);
+    // (Finer over hills, so a ball rolls over them smoothly: but not on the biggest floors, or it is a lot to draw.)
+    const cell = piece.land && piece.size[0] * piece.size[1] < 160 ? 0.2 : 0.3;
+    top = gridTop(outlines[0], outlines[1], cell, hasCup && (piece.camber?.bowl || piece.land) ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined, !!piece.land);
     // A cambered or sloping top: move the grid (collider and drawn top alike) and the top
     // edge of the sides to follow the warp.
     let topGeom: THREE.BufferGeometry | null = null;
@@ -492,6 +511,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       const uv: number[] = [];
       for (let i = 0; i < v.length; i += 3) uv.push(v[i], -v[i + 2]);
       topGeom.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      if (land) topGeom.setAttribute("color", new THREE.Float32BufferAttribute(shade(land, v, cx, cz), 3));
       topGeom.setIndex(Array.from(top.indices));
       topGeom.computeVertexNormals();
     }
@@ -564,8 +584,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     }
     // Furniture has wooden edges, not a sandstone plinth.
     const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
+    if (piece.land) topMat.vertexColors = true;
     return [topMat, behindWalls(edge)];
-  }, [piece.color, piece.painted, side, surface, cx, cz, piece.thickness]);
+  }, [piece.land, piece.color, piece.painted, side, surface, cx, cz, piece.thickness]);
 
   const liner = useMemo(
     () => new THREE.MeshToonMaterial({ color: "#e8e6dc", side: THREE.DoubleSide, gradientMap: (side as THREE.MeshToonMaterial).gradientMap }),

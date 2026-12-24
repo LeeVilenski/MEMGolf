@@ -2,6 +2,7 @@
 // (See plan.ts.)
 import type { FloorPiece, HoleDef, Piece, StripPiece, Vec2, Vec3 } from "../types";
 import { arcPoints, channel, floor, polyFloor, walls } from "../build";
+import { hill } from "../contours";
 import { bank } from "./bank";
 import { GEAR_EDGE, HIGH } from "./plan";
 
@@ -205,6 +206,14 @@ const daybreak: HoleDef = {
   id: "haunted-18",
   number: 18,
   name: "Daybreak",
+  // Rafters pushing the slates up, one side and then the other.
+  contours: {
+    y: R,
+    shapes: [
+      hill([18.9, 5.4], [2, 1.6], 0.3),
+      hill([15.2, 7.4], [1.9, 1.6], 0.27),
+    ],
+  },
   par: 5,
   tee: at3(25.6, 33.3, R),
   cup: at3(22, 6.4, R),

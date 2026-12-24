@@ -2,6 +2,7 @@
 // how they fit together.)
 import type { FloorPiece, HoleDef, Piece, Vec2, WallPiece } from "../types";
 import { door, floor, polyFloor, ramp, rampWalls, wall, walls } from "../build";
+import { hill } from "../contours";
 import { bank } from "./bank";
 import { FLOOR_Y, FRONT_Z, HOUSE_X } from "./plan";
 
@@ -97,6 +98,15 @@ const graveMistake: HoleDef = {
   course: "haunted",
   number: 2,
   name: "Grave Mistake",
+  // Old burial mounds, with no stones on them any more.
+  contours: {
+    y: 0,
+    shapes: [
+      hill([20.6, -15.4], [1.9, 1.5], 0.33),
+      hill([24.2, -15.2], [1.7, 1.6], 0.3),
+      hill([16.9, -11.9], [1.4, 1.4], 0.24),
+    ],
+  },
   par: 2,
   tee: [30, 0, -1.5],
   cup: [18, 0, -14],

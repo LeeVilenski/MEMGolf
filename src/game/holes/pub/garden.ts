@@ -5,6 +5,7 @@
 // Coordinates as everywhere else: x = east, y = up, z = south (towards the tee).
 import type { FloorPiece, HoleDef, Piece, PostPiece, Vec2, Vec3, WallPiece } from "../types";
 import { door, floor, kicker, polyFloor, sand, wall, walls } from "../build";
+import { hill } from "../contours";
 
 const course = "pub" as const;
 
@@ -196,8 +197,15 @@ function beerGarden(): HoleDef {
     tee,
     cup,
     teeAim: [5.8, 0, 6.4],
-    // The lawn climbs to the far hedge, so everything on it swings round towards the pond.
-    contours: { y: 0, shapes: [{ shape: "mound", at: [7.2, -7.5], radii: [8.2, 10], rise: 0.19 }] },
+    // Three grassy hillocks round the cup, with dips between them.
+    contours: {
+      y: 0,
+      shapes: [
+        hill([4.6, -9], [2.1, 2.3], 0.39),
+        hill([-0.6, -9.6], [2, 2], 0.33),
+        hill([2, -12], [2.2, 1.7], 0.33),
+      ],
+    },
     outdoors: true,
     wallStyle: "hedge",
     shortcutHint: "Pick up the Spring crate on the patio and hop the garden wall onto the picnic table, which runs straight at the cup",

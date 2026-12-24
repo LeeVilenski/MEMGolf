@@ -45,7 +45,7 @@ import {
   walls,
   squareCorners,
 } from "./build";
-import { contoured } from "./contours";
+import { contoured, hill } from "./contours";
 import { pointInPoly } from "../ballRules";
 
 const course = "wild-west" as const;
@@ -282,8 +282,14 @@ function upTheMesa(): HoleDef {
     tee,
     cup,
     teeAim: [3.3, 0, 4],
-    // The top leans to its crumbled edge, from just beyond where the trail comes out.
-    contours: { y: 1.8, shapes: [{ shape: "bank", from: [1, -8.05], to: [0.35, -10.6], rise: -0.07 }] },
+    // A knoll between the top of the ramp and the flag, and a dip beside it.
+    contours: {
+      y: 1.8,
+      shapes: [
+        hill([0.5, -8.3], [1.9, 1.9], 0.3),
+        hill([-1.2, -5.9], [2.6, 1.7], -0.24),
+      ],
+    },
     shortcutHint: "A goat trail with wooden lips: in at the east wall of the tee tier, round the mesa and out by the cup — it needs a true line and just the right pace",
     pits: [
       [
@@ -700,8 +706,14 @@ function tumbleweedAlley(): HoleDef {
     par: 3,
     tee: [-1.8, 0, 11.4],
     cup: [1.8, 0.9, -11.4],
-    // A crowned green, with the cup on its shoulder: a putt that's weak or wide of it runs off to the side.
-    contours: { y: 0.9, shapes: [{ shape: "mound", at: [0.5, -10.55], radii: [3.1, 2.4], rise: 0.055 }] },
+    // Two humps, with the way to the flag between them.
+    contours: {
+      y: 0.9,
+      shapes: [
+        hill([0, -11.2], [1.7, 1.7], 0.3),
+        hill([2.7, -9.4], [1.4, 1.35], 0.21),
+      ],
+    },
     shortcutHint: "The long diagonal over both rises, timing the gusts — stop it on the raised green or it runs off the back",
     pits: [
       [
@@ -1135,6 +1147,15 @@ function bootHill(): HoleDef {
     course,
     number: 12,
     name: "Boot Hill",
+    // A burial mound either side of the flag, and the summit falls away behind it.
+    contours: {
+      y: 1.4,
+      shapes: [
+        hill([-2.1, -6.7], [1.8, 1.8], 0.3),
+        hill([2.2, -6], [1.5, 1.5], 0.24),
+        { shape: "bank", from: [0, -7.35], to: [0, -9], rise: -0.12 },
+      ],
+    },
     wallStyle: "planks",
     par: 4,
     tee: [0, 0, 22],
@@ -1237,6 +1258,14 @@ function theRapids(): HoleDef {
     course,
     number: 13,
     name: "The Rapids",
+    // Two big smooth boulders under the turf, and the flag in the dip between them.
+    contours: {
+      y: 0,
+      shapes: [
+        hill([0.6, -0.6], [1.8, 1.9], 0.3),
+        hill([-3.6, -0.9], [1.7, 1.7], 0.24),
+      ],
+    },
     wallStyle: "logs",
     par: 3,
     tee: [0, 0, 14.5],
@@ -1635,8 +1664,16 @@ function dustBowl(): HoleDef {
     par: 3,
     tee: [0, 1.0, 14.5],
     cup: [2.4, RIM, -9],
-    // A real bowl, its bottom just short of the flag.
-    contours: { y: RIM, shapes: [{ shape: "mound", at: [1.7, -7.4], radii: [6.5, 6.5], rise: -0.15 }] },
+    // A real bowl, its bottom just short of the flag, with dunes blown up in it.
+    contours: {
+      y: RIM,
+      shapes: [
+        hill([1.7, -7.4], [6.5, 6.5], -0.15),
+        hill([4.2, -8.6], [1.6, 1.6], 0.3),
+        hill([0.1, -8.85], [1.9, 1.5], 0.3),
+        hill([3.7, -4.9], [1.8, 1.7], 0.3),
+      ],
+    },
     shortcutHint: "Straight down into the bowl — the dust devils decide the rest, and there's an open vent behind the flag",
     pits: [[[vx1, vz1], [vx2, vz1], [vx2, vz2], [vx1, vz2]]],
     pieces: [
@@ -1691,12 +1728,20 @@ function dustBowl(): HoleDef {
 function showdown(): HoleDef {
   const kick = kicker([0, 0, 11.4], [0, 0.5, 10.1], 1.3);
   // The green sits at the bottom of a hill, with the horse trough behind the cup.
-  const hill = ramp([1.25, 0.45, -4.2], [1.25, 0, -8], 5.5);
+  const street = ramp([1.25, 0.45, -4.2], [1.25, 0, -8], 5.5);
   return {
     id: "ww-18",
     course,
     number: 18,
     name: "Showdown",
+    // Two humps in the street, one each side of the way down to the flag.
+    contours: {
+      y: 0,
+      shapes: [
+        hill([-1.4, -9.7], [1.5, 1.5], 0.27),
+        hill([2.4, -11.6], [1.6, 1.6], 0.27),
+      ],
+    },
     wallStyle: "stone",
     par: 4,
     tee: [0, 0, 15],
@@ -1728,7 +1773,7 @@ function showdown(): HoleDef {
       floor(-0.5, -2, 0.5, 6.6),
       kick,
       jumpPad(0, -1.3, 0, 8.5, 0, [0, -1]),
-      hill,
+      street,
       floor(-9, -8, -1.5, -5),
       floor(-9, -13.5, 4, -8),
       ...walls(
@@ -1753,7 +1798,7 @@ function showdown(): HoleDef {
       ]),
       decor("hitch", 1.25, -15.6, -1.2),
       decor("horse", -0.4, -16.3, -1.2, Math.PI / 2),
-      ...rampWalls(hill),
+      ...rampWalls(street),
       // A big fan beside the hill that kicks on and off, blowing a rolling ball off its line.
       {
         kind: "wind",

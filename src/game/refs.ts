@@ -9,6 +9,8 @@ export interface BallRuntime extends RuleState {
   /** Moving (after a putt, or knocked by another ball). */
   moving: boolean;
   restTimer: number;
+  /** Where it stopped on sloping ground: it stays there till something moves it. */
+  held?: { x: number; y: number; z: number; sloping: boolean };
   rollTime: number;
   /** Current collider radius (Ballgrow makes it bigger). */
   radius: number;

@@ -705,12 +705,9 @@ export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
  */
 export function moverAt(p: Extract<Piece, { kind: "mover" }>, t: number) {
   const { k, forward } = shuttle(p, t);
-  return {
-    x: p.from[0] + (p.to[0] - p.from[0]) * k,
-    y: p.from[1] + (p.to[1] - p.from[1]) * k,
-    z: p.from[2] + (p.to[2] - p.from[2]) * k,
-    forward,
-  };
+  const x = p.from[0] + (p.to[0] - p.from[0]) * k;
+  const z = p.from[2] + (p.to[2] - p.from[2]) * k;
+  return { x, y: p.from[1] + (p.to[1] - p.from[1]) * k + landRise(p.land, x, z), z, forward };
 }
 
 /**

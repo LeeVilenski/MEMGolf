@@ -2,6 +2,7 @@
 // plan.ts for how they fit together.)
 import type { FloorPiece, HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
 import { polyFloor, walls } from "../build";
+import { hill } from "../contours";
 import { AT, LAGOON, bank, mitre, place } from "./plan";
 
 const as = (f: FloorPiece, surface: FloorPiece["surface"], roll?: number): FloorPiece => ({ ...f, surface, ...(roll ? { roll } : {}) });
@@ -21,6 +22,15 @@ const washedUp: HoleDef = {
   course: "island",
   number: 1,
   name: "Washed Up",
+  // Dunes: one on the way round, two above the cup.
+  contours: {
+    y: 0,
+    shapes: [
+      hill([14.5, 3.6], [2.2, 1.6], 0.3),
+      hill([22.6, 7], [1.6, 1.7], 0.33),
+      hill([25.5, 7.2], [1.3, 1.3], 0.18),
+    ],
+  },
   par: 3,
   tee: [3, 0, 8],
   cup: [24.4, 0, 9.2],
@@ -107,6 +117,15 @@ const skippingStones: HoleDef = {
   course: "island",
   number: 3,
   name: "Skipping Stones",
+  // Dunes along the bar.
+  contours: {
+    y: 0,
+    shapes: [
+      hill(corner(3, 10.5, 16), [2, 1.8], 0.3),
+      hill(corner(3, 18.2, 10.2), [1.6, 1.6], 0.27),
+      hill(corner(3, 18.5, 7.3), [1.4, 1.4], 0.18),
+    ],
+  },
   par: 3,
   tee: pt(3, 4, 3),
   cup: pt(3, 20.1, 8.7),

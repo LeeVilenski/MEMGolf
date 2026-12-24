@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { BuoyPiece, IslandBankLook, IslandPiece, IslandPropPiece, ShellsPiece, SurfboardPiece, WavePiece } from "../holes/islandTypes";
 import type { Vec3 } from "../holes/types";
+import { landRise } from "../holes/contours";
 import { GROUND_Y } from "../constants";
 import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
@@ -388,15 +389,16 @@ function Wave({ piece }: { piece: WavePiece }) {
       const reach = z2 - edge(x);
       const held = !big && x > piece.lee[0] && x < piece.lee[2] && reach > 3;
       const z = z2 - Math.max(-0.35, reach + (held ? 0 : wob * Math.min(1, reach)) - off);
-      a.setXYZ(i * 2, x, 0.022, z);
+      const [front, back] = [landRise(piece.land, x, z), landRise(piece.land, x, z + 1.5)];
+      a.setXYZ(i * 2, x, front + 0.022, z);
       a.setXYZ(i * 2 + 1, x, 0.014, z2 + 0.08);
       const wide = (w.big ? 0.5 : 0.36) * (0.8 + 0.35 * Math.sin(x * 4.1 + t * 1.5));
-      f.setXYZ(i * 2, x, 0.03, z - 0.04);
-      f.setXYZ(i * 2 + 1, x, 0.03, z + wide);
+      f.setXYZ(i * 2, x, front + 0.03, z - 0.04);
+      f.setXYZ(i * 2 + 1, x, landRise(piece.land, x, z + wide) + 0.03, z + wide);
       // The body of the wave, standing up behind its front as it runs in.
       const tall = up ? (w.big ? 0.5 : 0.24) * Math.sin(clamp(w.since / SEA.up) * Math.PI) * Math.max(0, 1 - off) : 0;
-      l.setXYZ(i * 2, x, 0.03 + tall, z + 0.25 + tall * 0.3);
-      l.setXYZ(i * 2 + 1, x, 0.02, z + 1.5);
+      l.setXYZ(i * 2, x, front + 0.03 + tall, z + 0.25 + tall * 0.3);
+      l.setXYZ(i * 2 + 1, x, back + 0.02, z + 1.5);
     }
     a.needsUpdate = f.needsUpdate = l.needsUpdate = true;
     foamMat.opacity = 0.35 + 0.6 * runUp(w.since);
