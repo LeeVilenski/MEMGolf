@@ -66,6 +66,7 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   mouse: "soft",
   barcloth: "soft",
   landlord: "soft",
+  sweeper: "soft",
 };
 
 type P3 = { x: number; y: number; z: number };

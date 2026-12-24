@@ -12,7 +12,7 @@ import type { HoleDef } from "../../holes/types";
 import type { PubLook } from "../time";
 import { toon, toonMap } from "../../materials";
 import { repeated } from "../../textures";
-import { Chalkboard, HideInOverview, Pint, Regular, SleepingDog, SnoozingRegular } from "../Props";
+import { Chalkboard, HideInOverview, Pint, Regular, SleepingDog, SnoozingRegular, Stool } from "../Props";
 import { Fire } from "../PubRoom";
 import { brassTexture, flagstoneTexture, matTexture, oakTexture, wainscotTexture } from "../textures";
 import { brickTexture, hedgeTexture, limewashTexture } from "../gardenTextures";
@@ -957,44 +957,6 @@ function CrateStackView({ x1, z1, x2, z2, top }: { x1: number; z1: number; x2: n
   );
 }
 
-/** A pool table at course scale: baize top, cushions, pockets and the last frame's balls. */
-function PoolTableView({ at }: { at: [number, number] }) {
-  const oak = toonMap(oakTexture());
-  const balls = ["#e8c020", "#1a3aa0", "#c0302a", "#5a2a8a", "#e8702a", "#1a7a3a", "#7a1a1a", "#111111", "#f4f0e6"];
-  return (
-    <group position={[at[0], 0, at[1]]}>
-      <mesh position={[0, 0.55, 0]} material={oak} castShadow receiveShadow>
-        <boxGeometry args={[5.4, 0.5, 3.6]} />
-      </mesh>
-      <mesh position={[0, 0.81, 0]} material={toon("#1f6a3a")} receiveShadow>
-        <boxGeometry args={[4.9, 0.02, 3.1]} />
-      </mesh>
-      {[-1, 1].flatMap((sx) =>
-        [-1, 0, 1].map((k) => (
-          <mesh key={`${sx}${k}`} position={[k * 2.4, 0.82, sx * 1.52]} material={toon("#111111")}>
-            <cylinderGeometry args={[0.1, 0.1, 0.02, 10]} />
-          </mesh>
-        )),
-      )}
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sz) => (
-          <mesh key={`${sx}${sz}`} position={[sx * 2.3, 0.15, sz * 1.4]} material={toon("#2b170b")}>
-            <cylinderGeometry args={[0.18, 0.14, 0.3, 8]} />
-          </mesh>
-        )),
-      )}
-      {balls.map((c, i) => (
-        <mesh key={i} position={[-1.6 + (i % 4) * 0.9 + (i > 3 ? 0.4 : 0), 0.88, -0.8 + Math.floor(i / 4) * 0.7]} material={toon(c)}>
-          <sphereGeometry args={[0.07, 10, 8]} />
-        </mesh>
-      ))}
-      <mesh position={[0.4, 0.9, 1.0]} rotation={[0, 0.3, Math.PI / 2 - 0.02]} material={toon("#c8a070")}>
-        <cylinderGeometry args={[0.015, 0.03, 3.6, 6]} />
-      </mesh>
-    </group>
-  );
-}
-
 /** The front of the pub from the inside: the door wide open onto the dark lane, the pub sign outside. */
 function FrontDoorOut() {
   const night = useMemo(() => new THREE.MeshBasicMaterial({ color: "#0d1430", fog: false }), []);
@@ -1005,7 +967,7 @@ function FrontDoorOut() {
     if (sign.current) sign.current.rotation.x = Math.sin(clock.elapsedTime * 1.4) * 0.12;
   });
   return (
-    <group>
+    <group position={[-10, 0, 0]}>
       <HideInOverview>
         {/* The front wall, either side of the doorway. */}
         {[-1, 1].map((s) => (
@@ -1016,9 +978,9 @@ function FrontDoorOut() {
         <mesh position={[5, 10.5, 13.0]} material={wall}>
           <boxGeometry args={[2.8, 7, 0.6]} />
         </mesh>
-        {/* The door itself swung back against the wall. */}
-        <mesh position={[3.4, 3.5, 13.0 - 1.6]} rotation={[0, Math.PI / 2, 0]} material={toonMap(oakTexture())} castShadow>
-          <boxGeometry args={[3, 7, 0.2]} />
+        {/* The door itself, swung right back flat against the wall. */}
+        <mesh position={[2.0, 3.5, 12.66]} material={toonMap(oakTexture())} castShadow>
+          <boxGeometry args={[2.8, 7, 0.1]} />
         </mesh>
         {[-1, 1].map((s) => (
           <mesh key={`f${s}`} position={[5 + s * 1.45, 3.5, 12.8]} material={toon("#24130a")} castShadow>
@@ -1073,23 +1035,26 @@ function LeavingRegulars() {
 
 function TimeGentlemen({ look }: { look: PubLook }) {
   const P = GARDEN_PROPS.hole18;
-  const mat = useMemo(() => toonMap(repeated(matTexture(), 1, 1)), []);
-  void mat;
+  const [s0, s1] = P.settle;
+  const front = useMemo(() => toonMap(repeated(wainscotTexture(), 2, 0.3)), []);
   return (
     <group>
-      {/* The bar's panelled front under the bar top, the pumps beyond the tee, and the back bar behind. */}
-      <mesh position={[(-8.4 + 6.2) / 2, P.barY / 2, -8.58]} material={useMemo(() => toonMap(repeated(wainscotTexture(), 2, 0.3)), [])} receiveShadow>
-        <planeGeometry args={[14.6, P.barY]} />
+      {/* The bar's panelled front under the bar top, the pumps, and the back bar behind. */}
+      <mesh position={[(-8.4 + 5.15) / 2, P.barY / 2, -8.58]} material={front} receiveShadow>
+        <planeGeometry args={[13.55, P.barY]} />
       </mesh>
-      {[-5.2, -4.6, -4.0, 2.4, 3.0].map((x, i) => (
-        <BeerPump key={x} at={[x, P.barY, -10.55]} clip={["#c0392b", "#2a6a3a", "#e0b030", "#3a4a8a", "#c0392b"][i]} />
+      {[-5.2, -4.6, -4.0].map((x, i) => (
+        <BeerPump key={x} at={[x, P.barY, -10.62]} clip={["#c0392b", "#2a6a3a", "#e0b030"][i]} />
       ))}
       <BackBar z={-12.6} x1={-8.4} x2={6.2} />
       {/* The bell over the bar: its clapper (the moving piece) swings from here. */}
       <LastOrdersBell at={[P.bell[0], P.barY + 1.45, -9.7]} />
-      <CrateStack x1={4.6} z1={-8.6} x2={7.4} z2={-7.4} top={0.6} />
-      <CrateStack x1={4.6} z1={-7.4} x2={7.4} z2={-6.2} top={0.3} />
-      <PoolTable at={P.pool} />
+      {/* Bar stools pushed in along the front of the bar, off the course. */}
+      {[-7, -4.4, -1.8, 0.8, 3.4].map((x) => (
+        <group key={x} position={[x, 0, -7.2]} scale={0.16}>
+          <Stool at={[0, 0, 0]} />
+        </group>
+      ))}
       {/* The dying fire in the hearth, behind its fender. */}
       <group position={[P.fire[0], 0, P.fire[1]]}>
         <mesh position={[0, 0.25, 0]} material={toon("#4a4440")} receiveShadow>
@@ -1100,30 +1065,14 @@ function TimeGentlemen({ look }: { look: PubLook }) {
         </mesh>
         <Fire at={[-0.2, 0.5, 0]} strength={look.fire} scale={0.35} />
       </group>
-      {/* Chairs stacked up for the night. */}
-      <group position={[P.chairs[0], 0, P.chairs[1]]}>
-        {[0, 1, 2, 3].map((k) => (
-          <group key={k} position={[0, k * 0.18, 0]} rotation={[0, k * 0.05, 0]}>
-            <mesh position={[0, 0.45, 0]} material={toonMap(oakTexture())} castShadow>
-              <boxGeometry args={[2.0, 0.06, 1.8]} />
-            </mesh>
-            <mesh position={[0, 0.85, -0.85]} material={toonMap(oakTexture())} castShadow>
-              <boxGeometry args={[2.0, 0.8, 0.06]} />
-            </mesh>
-          </group>
-        ))}
-        {[-1, 1].flatMap((sx) =>
-          [-1, 1].map((sz) => (
-            <mesh key={`${sx}${sz}`} position={[sx * 0.9, 0.22, sz * 0.8]} material={toon("#2b170b")}>
-              <cylinderGeometry args={[0.04, 0.04, 0.44, 5]} />
-            </mesh>
-          )),
-        )}
+      {/* The settle across the corner, its back to the front windows, and the crates stacked behind it. */}
+      <group position={[(s0[0] + s1[0]) / 2, 0, (s0[1] + s1[1]) / 2]} rotation={[0, Math.PI / 4, 0]}>
+        <Settle len={Math.hypot(s1[0] - s0[0], s1[1] - s0[1])} />
       </group>
-      <SleepingDog at={[P.dog[0], 0, P.dog[1]]} rotation={0.4} scale={0.22} colour="#b07a45" />
+      <CrateStack x1={7.0} z1={8.0} x2={8.4} z2={9.2} top={0.55} />
       <FrontDoorOut />
       <LeavingRegulars />
-      <Chalkboard at={[0.4, 0, 11.6]} rotation={-0.2} text={"THANK\nYOU!\nNIGHT"} scale={1.1} />
+      <Chalkboard at={[-0.6, 0, 11.6]} rotation={0.2} text={"THANK\nYOU!\nNIGHT"} scale={1.1} />
     </group>
   );
 }
@@ -1143,4 +1092,3 @@ const TippedCrate = asStatic(TippedCrateView);
 const TableChairsUp = asStatic(TableChairsUpView);
 const BeerPump = asStatic(BeerPumpView);
 const CrateStack = asStatic(CrateStackView);
-const PoolTable = asStatic(PoolTableView);

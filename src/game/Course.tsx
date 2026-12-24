@@ -31,7 +31,7 @@ import type {
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonGradient, toonMap } from "./materials";
 import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
-import { Clapper, Landlord } from "./pub/gardenPieces";
+import { Clapper, Landlord, Sweeper } from "./pub/gardenPieces";
 import { canvasTexture,
   adobeTexture,
   bandTexture,
@@ -509,7 +509,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
   // A regular's big pint, set down on the foot rail and lifted again (it doesn't turn round).
   const isBoot = style === "pintarm";
   const isGlass = style === "whiskey";
-  const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
+  const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "sweeper" || style === "clapper" || isCloth;
   const [w, h, d] =
     piece.size ??
     (style === "mouse" || isBarrel
@@ -654,6 +654,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                       ? "The cat's in the way!"
                       : style === "landlord"
                         ? "Mind the mop!"
+                      : style === "sweeper"
+                        ? "Swept aside!"
                         : style === "clapper"
                           ? "DING! Clanged by the bell"
                           : "Rattlesnake!",
@@ -742,6 +744,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <WhiskeyMesh w={w} h={h} />
               ) : style === "landlord" ? (
                 <Landlord h={h} />
+              ) : style === "sweeper" ? (
+                <Sweeper w={w} h={h} />
               ) : style === "clapper" ? (
                 <Clapper h={h} pivot={[(piece.from[0] + piece.to[0]) / 2, Math.max(piece.from[1], piece.to[1]) + 1.7, (piece.from[2] + piece.to[2]) / 2]} />
               ) : (

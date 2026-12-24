@@ -545,9 +545,11 @@ export default function Ball({ player }: { player: number }) {
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
       if (ride === "back") {
-        play("thud", 0.6);
-        sendBack("Too slow!");
+        clearImpact(rt);
+        g.showToast("Too slow! Back down the glass", "event");
+        play("glass", 0.5);
       } else if (ride === "out") {
+        clearImpact(rt);
         g.showToast("Out of the bulb!", "event");
         play("whoosh", 0.7);
       }
@@ -712,11 +714,6 @@ export default function Ball({ player }: { player: number }) {
       buzz(30);
       sendBack("Shutter's down! We're closed");
       return;
-    }
-    if (event === "splashed") {
-      g.showToast("Too fast! The ale splashes it back out", "event");
-      play("splash", 0.8);
-      buzz(25);
     }
     if (event === "chute") {
       const ch = chuteAtPocket(hole, pos.x, pos.z);
