@@ -75,7 +75,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable, and so are the first three holes of One Small Putt (a space station, to begin with). The Royal Albatross (a night at the theatre) is being built: its first three holes are open.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable, and so are the first three holes of One Small Putt (a space station, to begin with). The Royal Albatross (a night at the theatre) is being built: its first nine holes are open.
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -198,14 +198,20 @@ The fourth course, and the hardest (par 73). Like the mansion's grounds it's one
 
 ## The Royal Albatross
 
-The fifth course, being built three holes at a time: one evening at a theatre, from the pavement outside to (in the end) the roof. The plan for all eighteen is in `docs/royal-albatross/`. `src/game/holes/theatre/plan.ts` has where each hole stands in the building, and `src/game/theatre/Theatre.tsx` draws the street, the front of the house, the box office and the foyer round them.
+The fifth course, being built three holes at a time: one evening at a theatre, from the pavement outside to (in the end) the roof. The plan for all eighteen is in `docs/royal-albatross/`. `src/game/holes/theatre/plan.ts` has where each hole stands in the building, and `src/game/theatre/Theatre.tsx` draws the street, the front of the house, the box office and the foyer round 1 to 3. `House.tsx` draws the auditorium, the pit and the stage (with that hole's set on it) round 4 to 9, `Crowd.tsx` the audience, and `Acts.tsx` the machinery.
 
 1. **The Red Carpet:** along the pavement and up the luggage ramp to the doors. The three steps stop a ball dead, unless the red carpet's down: every 8 seconds two page boys unroll it and roll it up again, and a ball off the leaning theatre bill can go up behind the roll.
 2. **Ka-Ching!:** round the box office on the carpet. The No Sale key's on an arm at the end of the first lane. Hit it, and 3.2 seconds later the drawer flies out and fires whatever's in front of it along the counter to the cup. Off centre, and it's over the counter.
 3. **The Chandelier:** up either of the grand stairs and along the landing. For 3 seconds in every 9 the chandelier's down on its mosaic to have its candles lit. A ball that stops on the platform slung under it rides up and is tipped off by the cup. While it's up, nothing can come to rest underneath.
+4. **Standing Ovation:** down the raked stalls, round the ends of six rows of seats. Or straight through them: a standing wave runs from the back row to the front, and a ball goes under the seats of anybody who's on their feet.
+5. **The Wrong End:** round the dress circle to the royal box, by the passage at the back. Go in at the big end of the Duchess's opera glasses and the ball comes out tiny, and goes under the couch and the door. (Tiny balls: `Leg.size` in `haunted/rules.ts`.)
+6. **The Pit:** in and out between the sections of the orchestra. On the last note the trombone's slide shoots across the pit, through the flaps in all three rows of desks, with whatever was rolling past the end of it.
+7. **He's Behind You!:** round the outside of the forest, or through the glade behind the wicked baron's back. He looks round three times, and each time the ball has to be in the shadow of a tree.
+8. **Storm at Sea:** round the harbour, past the galleon's bowsprit and the lighthouse; or gently into the rowing boat while it waits at the quay, and over the wooden sea to the cup.
+9. **Sawn in Half:** round the magician. What goes in at the head half of the box comes out at the feet half, wherever the assistant has wheeled it to.
 
-- **Each other:** a flash from the photographer hides the next player's aim (1), the drawer clears out any ball in front of it, whoever rang it (2), and a knock on the winch drops the chandelier on whoever's underneath (3). See `theatre/mess.ts`.
-- **Clockwork:** the carpet, the drawer and the chandelier run on physics time (`theatre/clock.ts`), so the game, the computer players' practice putts and the drawing agree.
+- **Each other:** a flash from the photographer hides the next player's aim (1), the drawer clears out any ball in front of it, whoever rang it (2), and a knock on the winch drops the chandelier on whoever's underneath (3). Then an encore that knocks balls lying by the seats down the rake (4), two old gentlemen with tomatoes (5), cymbals that make every other ball jump (6), a shout from the prompter that sends the baron after somebody (7), a gale (8) and a magic wand (9). See `theatre/mess.ts`.
+- **Clockwork:** the carpet, the drawer, the chandelier, the ovation, the opera glasses, the trombone, the baron, the boat and the box run on physics time (`theatre/clock.ts`), so the game, the computer players' practice putts and the drawing agree.
 - **Banks:** small ones, tucked into the corner (`bank()` in `plan.ts`), so there's a choice of using one or going past it.
 - **Nobody loses their place to the scenery:** the carpet never moves a ball at rest, and up at the doors it's lifted over one that's all but stopped (`carpetSpares` in `theatre/rules.ts`).
 
