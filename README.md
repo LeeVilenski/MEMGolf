@@ -251,7 +251,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 - `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
-GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`).
+GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`). It builds the game once and shares the holes out between several machines (`-- part=2/5` plays the second fifth of them). The browser audits take their list of holes from the game's own courses (`scripts/hole-list.mjs`), so new holes are tested without adding them anywhere.
 
 ## Adding a hole
 
