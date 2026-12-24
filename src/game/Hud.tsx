@@ -1,5 +1,6 @@
 "use client";
 
+import { COURSES, roundName } from "./holes/courses";
 import { introOf } from "./holes/intros";
 import { CHALLENGES, isClean, rewardKind } from "./challenges";
 import { useGame, type Toast, scoreName, scoreTone } from "./store";
@@ -21,14 +22,6 @@ import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAud
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
 const TURN_BANNER_MS = 750;
-
-const COURSE_NAMES = {
-  "wild-west": "Wild West",
-  pub: "The Pub",
-  haunted: "Haunted Mansion",
-  island: "Mulligan's Island",
-  theatre: "The Royal Albatross",
-} as const;
 
 /** Polar point on the dial. Angles in degrees, 0 = up, clockwise. */
 function polar(cx: number, cy: number, r: number, deg: number) {
@@ -139,22 +132,22 @@ function Scorecard() {
   return (
     <div className="scorecard-wrap" onClick={() => !done && setScorecard(false)}>
       <div className="scorecard" onClick={(e) => e.stopPropagation()}>
-        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · {COURSE_NAMES[course[0]?.course ?? "wild-west"]}</div>
+        <div className="sc-title">{done ? "Round complete!" : "Scorecard"} · {roundName(course)}</div>
         {done && players.length > 1 && (
           <div className="sc-winner">
             {ranking[0].pl.name} wins with {ranking[0].total} ({vsPar(ranking[0].diff)})
           </div>
         )}
         {done && <RoundMedal />}
-        {[0, 9].filter((from) => from < course.length).map((from) => (
+        {Array.from({ length: Math.ceil(course.length / 9) }, (_, k) => k * 9).map((from) => (
           <table key={from}>
             <tbody>
               <tr>
                 <th>Hole</th>
                 {half(from).map((h, i) => (
                   <th key={i}>
-                    <button className="sc-hole" disabled={online} onClick={() => goToHole(from + i)}>
-                      {h.number}
+                    <button className="sc-hole" disabled={online} title={h.name} onClick={() => goToHole(from + i)}>
+                      {from + i + 1}
                     </button>
                   </th>
                 ))}
@@ -235,12 +228,13 @@ function RoundMedal() {
     const t = totals[humans[0].i];
     // Only a whole round can be the best one (you can jump about, or start from a challenge).
     if (t.played < useGame.getState().course.length) return false;
-    return saveBest(useGame.getState().courseId, t.total, t.diff);
+    const { courseId } = useGame.getState();
+    return !!courseId && saveBest(courseId, t.total, t.diff);
   });
   if (humans.length !== 1) return null;
   const me = totals[humans[0].i];
   if (me.played < useGame.getState().course.length) return null;
-  const m = medalFor(me.diff);
+  const m = medalFor(me.diff, me.played);
   const cpuBeaten = players.every((p, i) => !p.cpu || totals[i].total > me.total);
   const hasCpus = players.some((p) => p.cpu);
   return (
@@ -432,6 +426,7 @@ function PowerTray() {
  */
 function Flyover() {
   const hole = useGame((s) => s.hole);
+  const holeIndex = useGame((s) => s.holeIndex);
   const endFlyover = useGame((s) => s.endFlyover);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -446,7 +441,7 @@ function Flyover() {
   return (
     <div className="flyover" onPointerDown={endFlyover} role="button" aria-label="Skip the flyover">
       <div className="flyover-card">
-        <div className="flyover-hole">Hole {hole.number}</div>
+        <div className="flyover-hole">Hole {holeIndex + 1}</div>
         <div className="flyover-name">{hole.name}</div>
         <div className="flyover-par">Par {hole.par}</div>
         <div className="flyover-line">{introOf(hole)}</div>
@@ -458,6 +453,7 @@ function Flyover() {
 
 /** "Pass the phone" flash between turns: shows for a moment, then play carries on. */
 function Handover() {
+  const holeIndex = useGame((s) => s.holeIndex);
   const player = useGame((s) => s.players[s.current]);
   const ball = useGame((s) => s.balls[s.current]);
   const hole = useGame((s) => s.hole);
@@ -481,7 +477,7 @@ function Handover() {
       <div className="handover-card" style={{ borderColor: player.colour }}>
         {firstOfHole && (
           <div className="handover-hole">
-            Hole {hole.number}: {hole.name} · Par {hole.par}
+            Hole {holeIndex + 1}: {hole.name} · Par {hole.par}
           </div>
         )}
         <div className="handover-name" style={{ color: player.colour }}>
@@ -595,7 +591,7 @@ function HoleSummary() {
         </>
       ) : (
         <div className="summary">
-          <div className="summary-title">Hole {hole.number} complete</div>
+          <div className="summary-title">Hole {holeIndex + 1} complete</div>
           {players
             .map((pl, p) => ({ pl, p, sc: scores[p][holeIndex] ?? 0 }))
             .sort((a, b) => a.sc - b.sc)
@@ -993,6 +989,9 @@ export default function Hud() {
   const clean = useGame((s) => s.players.length === 1 && !s.practice && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
   const flyover = useGame((s) => s.flyover);
   const theirs = useGame(watching);
+  // (Which hole it is in the round, not on its own course: the two differ in a mixed round.)
+  const holeIndex = useGame((s) => s.holeIndex);
+  const mixed = useGame((s) => s.courseId === null);
 
   if (phase === "menu") return <Menu />;
 
@@ -1000,11 +999,12 @@ export default function Hud() {
     <div className={`hud lettering-${hole.course}`}>
       <div className={`hole-title ${flyover ? "hidden" : ""}`}>
         <div className="hole-name">
-          Hole {hole.number}: {hole.name}
+          Hole {holeIndex + 1}: {hole.name}
         </div>
         <div className="hole-course">
           {practice ? "Practice · " : ""}
-          {COURSE_NAMES[hole.course]} · Par {hole.par}
+          {COURSES[hole.course].name}
+          {mixed && ` ${hole.number}`} · Par {hole.par}
           {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}
           {clean && <span className="still-clean"> · ★ No walls yet</span>}
         </div>

@@ -146,8 +146,9 @@ export function saveBest(course: string, total: number, diff: number): boolean {
   }
 }
 
-export function medalFor(diff: number): { name: string } {
-  if (diff <= -6) return { name: "Gold" };
+/** Gold is 6 under for 18 holes, and in proportion for a shorter (or longer) round. */
+export function medalFor(diff: number, holes = 18): { name: string } {
+  if (diff <= -Math.max(1, Math.round(holes / 3))) return { name: "Gold" };
   if (diff <= 0) return { name: "Silver" };
   return { name: "Bronze" };
 }

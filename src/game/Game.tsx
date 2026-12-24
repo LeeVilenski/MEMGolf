@@ -48,7 +48,7 @@ import Theatre from "./theatre/Theatre";
 import { theatreFx } from "./theatre/fx";
 import { outside, theatreLook } from "./theatre/look";
 import { pubLook, type PubLook } from "./pub/time";
-import { COURSES, isCourseId } from "./holes/courses";
+import { COURSES } from "./holes/courses";
 
 /**
  * In slow motion the physics' own stepping is paused and this steps it instead,
@@ -189,9 +189,11 @@ function NeighbourHoles({ around }: { around: Neighbour[] }) {
 export default function Game() {
   const hole = useGame((s) => s.hole);
   const slowMo = useGame((s) => s.slowMo);
-  const holeIndex = useGame((s) => s.holeIndex);
-  const course = useGame((s) => s.course);
-  const around = useMemo(() => (course[holeIndex]?.id === hole.id ? neighbourLayout(course, holeIndex) : []), [course, holeIndex, hole]);
+  // (What's next door is what's there on its own course, whatever order the holes are being played in.)
+  const around = useMemo(() => {
+    const home = COURSES[hole.course].holes;
+    return neighbourLayout(home, home.indexOf(hole));
+  }, [hole]);
   const mine = hole.setting === "mine";
   // (Aboard ship it's everything else that rolls.)
   const afloat = hole.pieces.some((p) => p.kind === "shipdeck");
