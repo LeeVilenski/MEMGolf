@@ -49,8 +49,14 @@ jobs:
           - { name: shots island mountain, audit: shots, holes: "island:15,island:16,island:17,island:18" }
           - { name: stress theatre front, audit: stress, holes: "theatre:1,theatre:2,theatre:3,theatre:4,theatre:5" }
           - { name: stress theatre stage, audit: stress, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
+          - { name: stress theatre backstage, audit: stress, holes: "theatre:10,theatre:11,theatre:12,theatre:13" }
+          - { name: stress theatre act two, audit: stress, holes: "theatre:14,theatre:15,theatre:16" }
+          - { name: stress theatre finale, audit: stress, holes: "theatre:17,theatre:18" }
           - { name: shots theatre front, audit: shots, holes: "theatre:1,theatre:2,theatre:3,theatre:4,theatre:5" }
           - { name: shots theatre stage, audit: shots, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
+          - { name: shots theatre backstage, audit: shots, holes: "theatre:10,theatre:11,theatre:12,theatre:13" }
+          - { name: shots theatre act two, audit: shots, holes: "theatre:14,theatre:15,theatre:16" }
+          - { name: shots theatre finale, audit: shots, holes: "theatre:17,theatre:18" }
           - { name: stress space, audit: stress, holes: "space:1,space:2,space:3" }
           - { name: shots space, audit: shots, holes: "space:1,space:2,space:3" }
     steps:

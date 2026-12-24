@@ -140,7 +140,7 @@ const limelight: HoleDef = {
     ...bank(15, 1, 14, 1, -1, Y),
     { kind: "limelight", way: [at3(15, 10, 28.5, Y), at3(15, GLASS, 20, Y), at3(15, 10, 11.5, Y)], speed: 18, radius: 2.2, period: 6, line: { x1: 7.5 + AT[15][0], x2: 25 + AT[15][0], z: 16 + AT[15][1] } },
     { kind: "mover", from: at3(15, 28.6, 21.4, Y), to: at3(15, 31.4, 21.4, Y), period: 5.6, dwell: 0.2, style: "mirrorball", size: [1.8, 1.8, 1.8] },
-    { kind: "mover", from: at3(15, 27.9, 10.8, Y), to: at3(15, 32.1, 10.8, Y), period: 7, dwell: 1, style: "lightstairs", size: [2.4, 0.9, 1] },
+    { kind: "mover", from: at3(15, 28.65, 10.8, Y), to: at3(15, 31.35, 10.8, Y), period: 7, dwell: 1, style: "lightstairs", size: [2.4, 0.9, 1] },
     ...thing("fan", 15, 21, 2.7, Y, 0.6),
     ...thing("fan", 15, 12, 4.2, Y, 0.6),
     ...thing("coupe", 15, 3.6, 8.4, Y, 0.55, 0, "bumper"),

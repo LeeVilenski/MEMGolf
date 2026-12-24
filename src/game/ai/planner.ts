@@ -279,7 +279,7 @@ function play(
     const all = [{ body: b, radius: extras.radius }, ...others.map((o) => ({ body: o, radius: BALL_RADIUS }))];
     const speed0 = Math.pow(c.power, POWER_CURVE) * MAX_SHOT_SPEED;
     b.setLinvel({ x: c.dx * speed0, y: 0, z: c.dz * speed0 }, true);
-    b.setAngvel({ x: (c.dz * speed0) / extras.radius, y: 0, z: (-c.dx * speed0) / extras.radius }, true);
+    b.setAngvel({ x: (c.dz * speed0) / BALL_RADIUS, y: 0, z: (-c.dx * speed0) / BALL_RADIUS }, true);
     const st = newRuleState();
     const watch = extras.crossed ? crossingWatch(w, b, extras.crossed) : null;
     const onWall = (speed: number) => {
