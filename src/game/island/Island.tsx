@@ -20,7 +20,7 @@ import { drawnBack } from "./clock";
 import { watching } from "../online/role";
 import { islandFx, islandLive } from "./fx";
 import type { IslandLook } from "./look";
-import { Bit, Blob, Log, Palm, Rock, Tube, canopy, leafyMaterial, sprig } from "./parts";
+import { Bit, Blob, Log, Palm, Rock, Tube, canopyFar, leafyMaterial, sprig } from "./parts";
 import { SKIM, atSea, inPoly } from "./rules";
 import { driftwoodTexture, lavaRockTexture, riverbedTexture } from "./textures";
 
@@ -378,7 +378,7 @@ const GREENS = ["#4a9f5e", "#5bb765", "#7cc96c", "#3f8f58"];
 function tops(spots: { x: number; y?: number; z: number; s: number }[]) {
   const m = new THREE.Object3D();
   const c = new THREE.Color();
-  const mesh = new THREE.InstancedMesh(canopy, leafyMaterial(), spots.length);
+  const mesh = new THREE.InstancedMesh(canopyFar, leafyMaterial(), spots.length);
   spots.forEach((p, i) => {
     m.position.set(p.x, (p.y ?? 0) + p.s * 0.45, p.z);
     m.scale.set(p.s, p.s * (0.85 + ((i * 7) % 5) * 0.12), p.s * (0.9 + ((i * 3) % 4) * 0.08));
@@ -393,7 +393,7 @@ function tops(spots: { x: number; y?: number; z: number; s: number }[]) {
 
 /** The jungle: a wall of green behind the beach, thicker the further in you look, and up the sides of the volcano. */
 function Jungle() {
-  const mesh = useMemo(() => {
+  const meshes = useMemo(() => {
     const r = rng(271);
     const spots: { x: number; y: number; z: number; s: number }[] = [];
     for (let i = 0; i < 5200 && spots.length < 900; i++) {
@@ -408,11 +408,20 @@ function Jungle() {
       if (d < 34) continue;
       spots.push({ x, y: skirts(d), z, s });
     }
-    return tops(spots);
+    // In squares, so the ones behind you aren't drawn.
+    const squares = new Map<string, typeof spots>();
+    for (const p of spots) {
+      const k = `${Math.floor(p.x / 55)}:${Math.floor(p.z / 60)}`;
+      if (!squares.has(k)) squares.set(k, []);
+      squares.get(k)!.push(p);
+    }
+    return [...squares.values()].map(tops);
   }, []);
   return (
     <group userData={still}>
-      <primitive object={mesh} />
+      {meshes.map((m, i) => (
+        <primitive key={i} object={m} />
+      ))}
       <Undergrowth />
     </group>
   );
@@ -462,7 +471,7 @@ function Thicket({ hole }: { hole: HoleDef }) {
         frill.setMatrixAt(i * 6 + j, m.matrix);
       }
     });
-    const dot = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), heads.length);
+    const dot = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), heads.length);
     m.rotation.set(0, 0, 0);
     heads.forEach((p, i) => {
       m.position.set(p.x, GROUND_Y + 0.1 + p.s, p.z);

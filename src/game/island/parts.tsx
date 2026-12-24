@@ -51,8 +51,8 @@ export function Log({ at, r, l, turn = 0 }: { at: Vec3; r: number; l: number; tu
 // ------------------------------------------------------------------ leaves
 
 /** The top of a tree, or a bush: a lumpy ball, about 1 across the middle. */
-export const canopy = (() => {
-  const g = new THREE.SphereGeometry(1, 12, 9);
+const lumpy = (round: number, up: number) => {
+  const g = new THREE.SphereGeometry(1, round, up);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   const col: number[] = [];
@@ -68,15 +68,18 @@ export const canopy = (() => {
   g.computeVertexNormals();
   // (The seam down the back: both edges of it are lit alike.)
   const n = g.attributes.normal;
-  for (let r = 0; r <= 9; r++) {
-    const [a, b] = [r * 13, r * 13 + 12];
+  for (let r = 0; r <= up; r++) {
+    const [a, b] = [r * (round + 1), r * (round + 1) + round];
     v.fromBufferAttribute(n, a).add(new THREE.Vector3().fromBufferAttribute(n, b)).normalize();
     n.setXYZ(a, v.x, v.y, v.z);
     n.setXYZ(b, v.x, v.y, v.z);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   return g;
-})();
+};
+export const canopy = lumpy(12, 9);
+/** The same, plainer, for a whole jungle of them (hundreds are drawn at once). */
+export const canopyFar = lumpy(8, 6);
 let leafy: THREE.MeshToonMaterial | null = null;
 /** What a whole jungle of them is made of (each takes its green from its instance colour). */
 export const leafyMaterial = () => (leafy ??= new THREE.MeshToonMaterial({ map: repeated(leavesTexture(), 3, 1.5), vertexColors: true, gradientMap: toonGradient() }));
