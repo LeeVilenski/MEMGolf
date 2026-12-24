@@ -4,7 +4,7 @@ import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import type { HauntScript } from "../haunted/rules";
 import type { TheatrePiece } from "../holes/theatreTypes";
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
-import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, swell } from "./clock";
+import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, slideSpeed, swell, SLIDE, TROMBONE, slideOver } from "./clock";
 
 export const ACT_CARRIED = ["sat", "shrunk", "tromboned", "spotted", "aboard", "swamped", "sawn"] as const;
 export type ActEvent = (typeof ACT_CARRIED)[number];
@@ -27,14 +27,14 @@ export const SAWN = { inside: 0.8, fly: 0.55 };
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 
-/** Would the baron see a ball here? (Not from behind a tree: the further behind, the wider its shadow.) */
-export function inShadow(p: Extract<TheatrePiece, { kind: "baron" }>, x: number, z: number) {
+/** Is this in the shadow of a tree, where the baron can't see? The further behind, the wider it is. (The drawing uses it too, so what looks dark is dark. `spare` is the benefit of the doubt at the edges.) */
+export function inShadow(p: Extract<TheatrePiece, { kind: "baron" }>, x: number, z: number, spare = 0) {
   const [dx, dz] = [x - p.at[0], z - p.at[2]];
   const l = Math.hypot(dx, dz) || 1;
   return p.trees.some(([tx, tz]) => {
     const [ex, ez] = [tx - p.at[0], tz - p.at[2]];
     const along = (ex * dx + ez * dz) / l;
-    return along > 0 && along < l && Math.abs(ex * dz - ez * dx) / along < p.wide;
+    return along > 0 && along < l + spare && Math.abs(ex * dz - ez * dx) / l < p.wide + spare;
   });
 }
 
@@ -88,16 +88,19 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
     case "slide": {
       if (pos.y - r > p.from[1] + 0.8) return null;
       const s = slideAt(p, time);
+      if (s.t > SLIDE.out + SLIDE.hold) return null; // (Drawing it in again, he lifts it clear.)
       const [ux, uz] = [p.to[0] - p.from[0], p.to[2] - p.from[2]];
       const l = Math.hypot(ux, uz);
       const [ex, ez] = [ux / l, uz / l];
       const [dx, dz] = [pos.x - p.from[0], pos.z - p.from[2]];
       const along = dx * ex + dz * ez;
       const off = dx * -ez + dz * ex;
-      if (s.t < 0.15 && Math.abs(off) < 0.38 && along > -0.15 && along < 0.95) {
-        if (speed < p.gentle) return "tromboned";
-      } else if (!(s.k > 0.02 && Math.abs(off) < 0.2 + r && along > -0.1 && along < s.k * l)) return null;
-      if (Math.abs(v.x * -ez + v.z * ex) > 3.5 && Math.sign(v.x * -ez + v.z * ex) === Math.sign(off)) return null;
+      const ahead = along - s.k * l;
+      // The cup on the end of it scoops up whatever's in the way, all along the line.
+      if (s.push && Math.abs(off) < TROMBONE.half + r * 0.5 && ahead > -0.2 && ahead < 0.1 + r + 0.16 && speed < p.gentle) return "tromboned";
+      // Behind that there are only the tubes, and they're over a ball's head till near the end.
+      if (Math.abs(off) > 0.23 + r || ahead > 0.1 + r || along < 0 || slideOver(along, s.k * l) > r * 2 + 0.06) return null;
+      if (Math.sign(v.x * -ez + v.z * ex) === Math.sign(off)) return null;
       const side = (off >= 0 ? 1 : -1) * 4;
       go(-ez * side, 0.4, ex * side);
       return say("parped");
@@ -105,7 +108,7 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
     case "baron": {
       const g = p.glade;
       if (pos.x < g.x1 || pos.x > g.x2 || pos.z < g.z1 || pos.z > g.z2 || speed < 0.15 || !baronAt(p, time).looking || ctx.ghost) return null;
-      return inShadow(p, pos.x, pos.z) ? null : "spotted";
+      return inShadow(p, pos.x, pos.z, r) ? null : "spotted";
     }
     case "boat": {
       const s = p.sea;
@@ -161,6 +164,7 @@ export function actScript(hole: HoleDef, e: ActEvent, here: Vec3, r: number, how
       const far: Vec3 = [p.grown[0], low, p.grown[2]];
       const [cx, cz] = [hole.cup[0] - p.grown[0], hole.cup[2] - p.grown[2]];
       const l = Math.hypot(cx, cz);
+      const roll = Math.min(p.roll, how.v * 0.7);
       return {
         legs: [
           { dur: 0.35, to: [gx, gy + 0.55, gz], toast: "How perfectly darling!", sound: "chime", size: 0.6, view: { from: [-3.4, 2.4, -3.2], look: [1, 0, 0.2], along: true } },
@@ -168,15 +172,25 @@ export function actScript(hole: HoleDef, e: ActEvent, here: Vec3, r: number, how
           { dur: 2.1, to: far, sound: "creak", size: tiny, view: { from: [-1.7, 1, -1.5], look: [1.2, 0, 0], along: true } },
           { dur: 0.35, to: [p.grown[0] + (cx / l) * 0.3, gy + r + 0.01, p.grown[2] + (cz / l) * 0.3], sound: "pickup", size: 1 },
         ],
-        end: [(cx / l) * p.roll, (cz / l) * p.roll],
+        end: [(cx / l) * roll, (cz / l) * roll],
       };
     }
     case "tromboned": {
       const p = find(hole, "slide");
       const [ux, uz] = [p.to[0] - p.from[0], p.to[2] - p.from[2]];
       const l = Math.hypot(ux, uz);
-      const to: Vec3 = [p.to[0], p.to[1] + r + 0.01, p.to[2]];
-      return { legs: [{ dur: 0.45, to, path: (u) => mix(here, to, 1 - (1 - u) ** 1.6), toast: "Fortissimo!", sound: "trombone", shake: 0.08, view: { from: [-4.5, 3.6, 4], look: [2, 0, 0], along: true } }], end: [(ux / l) * p.speed, (uz / l) * p.speed] };
+      const [ex, ez] = [ux / l, uz / l];
+      const t0 = slideAt(p, how.t).t;
+      const dur = Math.max(0.05, SLIDE.out - t0);
+      // On the front of the slide all the way, settling into the middle of the cup.
+      const off = (x - p.from[0]) * -ez + (z - p.from[2]) * ex;
+      const path = (u: number): Vec3 => {
+        const along = slideAt(p, how.t - 0.0001 + u * dur).k * l + 0.1 + r;
+        const o = off * Math.max(0, 1 - (u * dur) / 0.25);
+        return [p.from[0] + ex * along - ez * o, p.from[1] + r + 0.01, p.from[2] + ez * along + ex * o];
+      };
+      const v = slideSpeed(l);
+      return { legs: [{ dur, to: path(1), path, toast: "Fortissimo!", sound: "trombone", shake: 0.05, view: { from: [-4.5, 3.6, 4], look: [2, 0, 0], along: true } }], end: [ex * v, ez * v] };
     }
     case "spotted": {
       const to: Vec3 = [hole.tee[0], hole.tee[1] + r, hole.tee[2]];

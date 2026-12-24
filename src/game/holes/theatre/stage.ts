@@ -124,7 +124,7 @@ const sawn: HoleDef = {
   course: "theatre",
   number: 9,
   name: "Sawn in Half",
-  par: 5,
+  par: 4,
   tee: at3(9, 4, 27, Y),
   cup: at3(9, 5, 4.5, Y),
   teeAim: at3(9, 20, 26.6, Y),

@@ -14,11 +14,12 @@ import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonMap } from "../materials";
 import { play } from "../online/role";
 import { gameRefs } from "../refs";
+import { inShadow } from "./acts";
 import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, swell } from "./clock";
+import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, SLIDE, swell, TROMBONE } from "./clock";
 import { Crowd, sitters } from "./Crowd";
 import { sinceCarried, sinceKnocked } from "./fx";
 import { Person, Stood } from "./People";
@@ -104,13 +105,41 @@ function Rows({ piece }: { piece: RowsPiece }) {
 function Glasses({ piece: p }: { piece: GlassesPiece }) {
   const g = useRef<THREE.Group>(null);
   const gleam = useRef<THREE.Mesh>(null);
+  const beam = useRef<THREE.Mesh>(null);
+  const lamp = useRef<THREE.Group>(null);
+  // What she's looking at, out along the carpet: it narrows from the big end, and turns gold when it's straight down the circle.
+  const ray = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape([[-1.05, -0.5], [-7.6, -0.95], [-7.6, 0.95], [-1.05, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)))), []);
+  const mats = useMemo(() => ["#fff6d8", "#ffcf3a"].map((color, i) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: i ? 0.62 : 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), []);
   useFrame(() => {
     const yaw = glassesAt(p, now());
     g.current!.rotation.y = -yaw;
-    if (gleam.current) gleam.current.visible = Math.abs(yaw) < p.true;
+    const straight = Math.abs(yaw) < p.true;
+    if (gleam.current) gleam.current.visible = straight;
+    beam.current!.material = mats[straight ? 1 : 0];
+    lamp.current!.visible = straight;
   });
+  const [hx, hz] = [p.aim[0] - p.at[0], p.aim[2] - p.at[2]];
   return (
     <group position={p.at}>
+      {/* Over the brass corner: a gilt hand, pointing from where a putt comes off it. */}
+      <group position={[hx, 1.5, hz + 0.35]} scale={2}>
+        <Static>
+          <Tube at={[0, -0.45, 0]} r={0.05} h={0.7} c={GOLD} n={8} />
+          <Blob at={[0, 0.05, 0]} r={0.26} c="#fbe08c" scale={[1.15, 0.85, 0.5]} />
+          <Tube at={[0.52, 0.12, 0]} r={0.075} h={0.6} rot={[0, 0, Math.PI / 2]} c="#fbe08c" n={8} />
+          <Blob at={[0.82, 0.12, 0]} r={0.078} c="#fbe08c" />
+          <Bit at={[-0.36, 0.03, 0]} size={[0.2, 0.46, 0.32]} c="#a81f38" />
+          <Tube at={[0, 0.38, 0]} r={0.13} r2={0.09} h={0.1} c="#23213a" n={12} />
+          <Blob at={[0, 0.5, 0]} r={0.12} c="#6a5a48" />
+        </Static>
+        {/* The lamp on top comes on whenever the glasses are straight. */}
+        <group ref={lamp}>
+          <mesh position={[0, 0.5, 0]} material={shining("#fff2a8")}><sphereGeometry args={[0.135, 14, 10]} /></mesh>
+          <Halo at={[0, 0.5, 0]} size={1.7} colour="#ffd76a" strength={0.9} />
+        </group>
+      </group>
+      {/* And a brass star let into the corner itself. */}
+      <mesh position={[hx, 0.02, hz - 0.42]} rotation={[-Math.PI / 2, 0, 0]} material={shining("#ffd257")}><circleGeometry args={[0.3, 5]} /></mesh>
       <Static>
         <Tube at={[0, 0.015, 0]} r={1.12} h={0.03} c="#b9812f" n={36} />
         <Tube at={[0, 0.02, 0]} r={1} h={0.03} c="#f2d48a" n={36} />
@@ -120,6 +149,7 @@ function Glasses({ piece: p }: { piece: GlassesPiece }) {
         <Tube at={[0.1, 1.28, 1]} r={0.045} h={2.3} rot={[1.32, 0, 0]} c={GOLD} n={8} />
       </Static>
       <group ref={g}>
+        <mesh ref={beam} geometry={ray} material={mats[0]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.045, 0]} userData={still} />
         <Static>
           {/* Two barrels, and a ball can go down the near one or the far one: the big end's on the floor to the west. */}
           {[-0.27, 0.27].map((z) => (
@@ -148,7 +178,7 @@ function Slide({ piece: p }: { piece: SlidePiece }) {
   const horn = useRef<THREE.Group>(null);
   const tubes = useRef<THREE.Group>(null);
   const bend = useRef<THREE.Group>(null);
-  const flaps = useRef<(THREE.Group | null)[]>([]);
+  const doors = useRef<(THREE.Group | null)[]>([]);
   useCue(p.period, p.period - 1.5, () => play("tick", 1));
   useCue(p.period, p.period - 1, () => play("tick", 1));
   useCue(p.period, p.period - 0.5, () => play("tick", 1));
@@ -156,24 +186,34 @@ function Slide({ piece: p }: { piece: SlidePiece }) {
   // He sits against the wall, and blows along the line the slide takes.
   const [dx, dz] = [p.to[0] - p.from[0], p.to[2] - p.from[2]];
   const l = Math.hypot(dx, dz);
-  const reach = 6.4;
-  const mouth: Vec3 = [p.from[0] - (dx / l) * reach, p.from[1] + 1.75, p.from[2] - (dz / l) * reach];
+  const { reach, mouth: lips, low, half } = TROMBONE;
+  const mouth: Vec3 = [p.from[0] - (dx / l) * reach, p.from[1] + lips, p.from[2] - (dz / l) * reach];
   const yaw = Math.atan2(-dz, dx);
-  useFrame(() => {
+  const hop = useRef(0);
+  useFrame((_, dt) => {
     const s = slideAt(p, now());
-    // Held up clear of the floor, till the last bar.
-    const up = s.k > 0 ? 0.05 + 0.15 * (1 - s.k) : 0.95 - 0.9 * s.tell ** 2;
-    const far = reach - 0.12 + s.k * l;
-    const drop = 1.75 - 0.1 - up;
+    // Held up clear of the floor, till the last bar. (And he lifts it over a ball that's lying in the way.)
+    const lying = s.k > 0 && [...gameRefs.balls.values()].some((b) => {
+      if (!b.body?.isEnabled() || b.moving) return false;
+      const t = b.body.translation();
+      const [bx, bz] = [t.x - p.from[0], t.z - p.from[2]];
+      return Math.abs((bz * dx - bx * dz) / l) < 0.6 && Math.abs((bx * dx + bz * dz) / l - s.k * l) < 1.8;
+    });
+    hop.current += ((lying ? 0.3 : 0) - hop.current) * (1 - Math.exp(-dt * 25));
+    const back = s.t > SLIDE.out + SLIDE.hold;
+    const up = low + (back ? 0.85 * (s.k > 0 ? (1 - s.k) ** 0.5 : 1 - s.tell ** 2) : 0) + hop.current;
+    const far = reach + s.k * l;
+    const drop = lips - up;
     const long = Math.hypot(far, drop);
-    horn.current!.rotation.set(0, yaw, -Math.atan2(drop, far), "YXZ");
+    const pitch = Math.atan2(drop, far);
+    horn.current!.rotation.set(0, yaw, -pitch, "YXZ");
     tubes.current!.scale.x = long - 1.2;
     bend.current!.position.x = long;
-    flaps.current.forEach((f, i) => {
-      if (!f) return;
-      const at = Math.hypot(p.flaps[i][0] - p.from[0], p.flaps[i][1] - p.from[2]);
-      const open = THREE.MathUtils.smoothstep(s.k * l, at - 1.6, at - 0.2);
-      f.rotation.z = open * 1.75;
+    bend.current!.rotation.z = pitch;
+    doors.current.forEach((d, i) => {
+      if (!d) return;
+      const at = Math.hypot(p.flaps[i >> 1][0] - p.from[0], p.flaps[i >> 1][1] - p.from[2]);
+      d.rotation.y = (i % 2 ? -1 : 1) * 1.75 * THREE.MathUtils.smoothstep(s.k * l, at - 2.7, at - 1);
     });
   });
   return (
@@ -193,24 +233,38 @@ function Slide({ piece: p }: { piece: SlidePiece }) {
           {[-0.17, 0.17].map((z) => <mesh key={z} position={[0.5, 0, z]} rotation={[0, 0, Math.PI / 2]} material={toon("#fbe08c")} castShadow><cylinderGeometry args={[0.055, 0.055, 1, 8]} /></mesh>)}
         </group>
         <group ref={bend}>
-          <Bit at={[-0.05, 0, 0]} size={[0.16, 0.16, 0.5]} c="#c9243c" />
-          <Bit at={[-0.65, 0, 0]} size={[1.2, 0.05, 0.05]} c={GOLD} />
+          {/* The cup on the end: as wide as what it catches. */}
+          <Static>
+            <Bit at={[0, 0, 0]} size={[0.18, 0.24, half * 2]} c="#c9243c" />
+            <Bit at={[-0.12, 0, 0]} size={[0.08, 0.28, half * 2 + 0.06]} c={GOLD} />
+            {[-1, 1].map((z) => <Bit key={z} at={[0.14, 0, z * (half - 0.02)]} size={[0.24, 0.24, 0.07]} rot={[0, z * -0.35, 0]} c="#c9243c" />)}
+          </Static>
         </group>
       </group>
       <Static>
         <group position={[mouth[0] - 0.25, p.from[1] + 0.3, mouth[2] - 0.05]} rotation={[0, yaw + Math.PI / 2, 0]}><Person coat="#1f1d33" tie reach={0.85} hair="#c98a4a" /></group>
         <Bit at={[mouth[0] - 0.3, p.from[1] + 0.13, mouth[2]]} size={[0.9, 0.3, 1]} c="#5d2f16" />
       </Static>
+      {/* Where it's going to go, let into the boards: be on this as he plays the last note. */}
+      <group position={p.from} rotation={[0, yaw, 0]}>
+        <Static>
+          {[-half, half].map((z) => <Bit key={z} at={[1.15, 0.012, z]} size={[2.7, 0.02, 0.06]} c="#ffd257" />)}
+          {[0.25, 0.95, 1.65].map((x) => [-1, 1].map((z) => <Bit key={`${x}${z}`} at={[x, 0.012, z * 0.13]} size={[0.4, 0.02, 0.09]} rot={[0, z * 0.75, 0]} c="#ffd257" />))}
+        </Static>
+      </group>
       {p.flaps.map(([x, z], i) => (
         <group key={x} position={[x, p.from[1], z]}>
           <Static>
-            {[-0.58, 0.58].map((o) => <Bit key={o} at={[0, 0.45, o]} size={[0.44, 0.9, 0.12]} c={GOLD} />)}
-            <Bit at={[0, 0.9, 0]} size={[0.44, 0.1, 1.28]} c={GOLD} />
+            {[-0.66, 0.66].map((o) => <Bit key={o} at={[0, 0.85, o]} size={[0.44, 1.7, 0.14]} c={GOLD} />)}
+            <Bit at={[0, 1.74, 0]} size={[0.5, 0.14, 1.56]} c={GOLD} />
           </Static>
-          <group ref={(e) => void (flaps.current[i] = e)} position={[0, 0.84, 0]}>
-            <mesh position={[0, -0.42, 0]} material={toon("#c9243c")} castShadow><boxGeometry args={[0.24, 0.82, 1.04]} /></mesh>
-            {[-0.3, 0, 0.3].map((o) => [-0.2, -0.6].map((y) => <mesh key={`${o}${y}`} position={[-0.13, y, o]} material={toon(GOLD)}><sphereGeometry args={[0.045, 8, 6]} /></mesh>))}
-          </group>
+          {/* A pair of padded doors, that swing right open ahead of the slide and shut behind it. */}
+          {[-1, 1].map((side, k) => (
+            <group key={side} ref={(e) => void (doors.current[i * 2 + k] = e)} position={[0.14, 0, side * 0.59]}>
+              <mesh position={[0, 0.8, side * -0.29]} material={toon("#c9243c")} castShadow><boxGeometry args={[0.1, 1.56, 0.57]} /></mesh>
+              {[0.35, 0.8, 1.25].map((y) => <mesh key={y} position={[-0.06, y, side * -0.29]} material={toon(GOLD)}><sphereGeometry args={[0.05, 8, 6]} /></mesh>)}
+            </group>
+          ))}
         </group>
       ))}
     </>
@@ -262,12 +316,10 @@ function lit(p: BaronPiece, ground: (x: number, z: number) => number, dark: bool
     const tz = cz > 0 ? (g.z2 - bz) / cz : cz < 0 ? (g.z1 - bz) / cz : 1e9;
     return Math.min(tx, tz);
   };
+  // How far out the shadow starts this way (0: there isn't one). They're the baron's own rules for what he can see.
   const treeAt = (a: number) => {
-    for (const [x, z] of p.trees) {
-      const [ex, ez] = [x - bx, z - bz];
-      const along = ex * Math.cos(a) + ez * Math.sin(a);
-      if (along > 0 && Math.abs(ex * Math.sin(a) - ez * Math.cos(a)) / along < p.wide / along) return along;
-    }
+    const [cx, cz] = [Math.cos(a), Math.sin(a)];
+    for (let d = 0.5; d < edge(a); d += 0.1) if (inShadow(p, bx + cx * d, bz + cz * d)) return d;
     return 0;
   };
   const n = 360;
@@ -741,8 +793,8 @@ export function actProp(p: HousePropPiece): React.ReactNode | null {
         <Static>
           {Array.from({ length: Math.floor(r / 2.2) }, (_, i) => 1.2 + i * 2.2).filter((z) => ![10.57, 2.22, 8.02].some((flap) => Math.abs(flap - z) < 0.9)).map((z) => (
             <group key={z} position={[0, 0.1, z]} scale={1.7}>
-              <mesh position={[-0.02, 1.7, 0]} material={shining("#ffe9a8")}><boxGeometry args={[0.08, 0.07, 0.4]} /></mesh>
-              <Bit at={[0.02, 1.76, 0]} size={[0.2, 0.05, 0.5]} c={GOLD} />
+              <mesh position={[0.02, 1.57, 0]} material={shining("#ffe9a8")}><boxGeometry args={[0.08, 0.07, 0.4]} /></mesh>
+              <Bit at={[0.04, 1.62, 0]} size={[0.2, 0.05, 0.5]} c={GOLD} />
               <Tube at={[0, 0.8, 0]} r={0.03} h={0.8} c="#23213a" n={6} />
               <Bit at={[-0.04, 1.32, 0]} size={[0.04, 0.5, 0.72]} rot={[0, 0, 0.35]} c="#23213a" />
               <Bit at={[-0.08, 1.34, 0]} size={[0.03, 0.42, 0.64]} rot={[0, 0, 0.35]} c="#fff6ea" />
