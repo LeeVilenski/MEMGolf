@@ -12,7 +12,7 @@ import { create } from "zustand";
 import type { DataConnection, Peer, PeerOptions } from "peerjs";
 import { useGame } from "../store";
 import { layoutOf } from "../savedRound";
-import { ALL_HOLES, COURSES, isCourseId, type CourseId } from "../holes/courses";
+import { ALL_HOLES, holesById } from "../holes/courses";
 import { DEFAULT_PLAYERS, HAIR_STYLES, PLAYER_COLOURS, type Player } from "../players";
 import { STYLES } from "../avatar/styles";
 import { REWARDS } from "../challenges";
@@ -25,7 +25,7 @@ export const CODE_LENGTH = 4;
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const PREFIX = "memgolf-";
 /** Change this if what's sent changes, so that an old page and a new one don't try to play each other. */
-const PROTOCOL = 1;
+const PROTOCOL = 2;
 
 const PING_MS = 2000;
 /** Not a word for this long: they've lost touch. */
@@ -46,13 +46,14 @@ interface OnlineState {
   me: number;
   code: string;
   seats: SeatInfo[];
-  course: CourseId;
+  /** What's going to be played, in order (hole ids). */
+  holes: string[];
   /** A guest that's lost touch with the host (and is trying to get back). */
   lost: boolean;
   /** What went wrong, for the menu. */
   notice: string | null;
 }
-const OFF: OnlineState = { stage: "off", host: false, me: 0, code: "", seats: [], course: "wild-west", lost: false, notice: null };
+const OFF: OnlineState = { stage: "off", host: false, me: 0, code: "", seats: [], holes: [], lost: false, notice: null };
 export const useOnline = create<OnlineState>(() => OFF);
 const set = useOnline.setState;
 const get = useOnline.getState;
@@ -68,7 +69,7 @@ type ToHost =
   | { k: "ping" }
   | { k: "bye"; left: boolean };
 type ToGuest =
-  | { k: "lobby"; you: number; seats: SeatInfo[]; course: CourseId; playing: boolean }
+  | { k: "lobby"; you: number; seats: SeatInfo[]; holes: string[]; playing: boolean }
   | { k: "snap"; snap: Snap }
   | { k: "via"; from: number; m: Patch | Frame }
   /** To whoever's running the game: play on without this player, or let them back in. */
@@ -240,11 +241,11 @@ const CANT_REACH = "Couldn't get online. Check your connection and try again.";
 
 // ---------------------------------------------------------------- the host
 
-export async function hostGame(player: Player, course: CourseId) {
+export async function hostGame(player: Player, holes: string[]) {
   const id = begin();
   mine = tidyPlayer(player, 0, []);
   seats = [{ token: token(), player: mine, conn: null, left: false }];
-  set({ ...OFF, stage: "opening", host: true, course });
+  set({ ...OFF, stage: "opening", host: true, holes });
   await openRoom(id, 0);
 }
 
@@ -286,7 +287,7 @@ function showSeats() {
   if (get().stage === "lobby") seats.forEach((s, i) => (s.player = { ...s.player, colour: PLAYER_COLOURS[i] }));
   const list = seats.map((s, i) => ({ name: s.player.name, colour: s.player.colour, here: i === 0 || !!s.conn }));
   set({ seats: list });
-  seats.forEach((s, i) => tell(s.conn, { k: "lobby", you: i, seats: list, course: get().course, playing: get().stage === "playing" }));
+  seats.forEach((s, i) => tell(s.conn, { k: "lobby", you: i, seats: list, holes: get().holes, playing: get().stage === "playing" }));
 }
 
 function fromGuest(c: DataConnection, m: ToHost) {
@@ -340,18 +341,18 @@ function welcome(c: DataConnection, m: Extract<ToHost, { k: "hello" }>) {
   }
 }
 
-export function chooseCourse(course: CourseId) {
+export function chooseHoles(holes: string[]) {
   if (!get().host || get().stage !== "lobby") return;
-  set({ course });
+  set({ holes });
   showSeats();
 }
 
 export function startOnline() {
   if (!get().host || get().stage !== "lobby" || seats.length < 2) return;
-  const { course } = get();
-  useGame.setState({ courseId: course, course: COURSES[course].holes });
+  const holes = holesById(get().holes);
+  if (!holes.length) return;
   role.on = false;
-  useGame.getState().startGame(seats.map((s) => s.player));
+  useGame.getState().startGame(seats.map((s) => s.player), { holes });
   role.me = 0;
   role.on = true;
   set({ stage: "playing", me: 0 });
@@ -464,11 +465,12 @@ function getBack(id: number) {
 function fromHost(m: ToGuest) {
   switch (m.k) {
     case "lobby": {
-      if (!isCourseId(m.course)) return;
-      set({ seats: m.seats, course: m.course, me: m.you, lost: false, stage: get().stage === "playing" ? "playing" : "lobby" });
+      if (!Array.isArray(m.holes)) return;
+      const holes = holesById(m.holes);
+      set({ seats: m.seats, holes: holes.map((h) => h.id), me: m.you, lost: false, stage: get().stage === "playing" ? "playing" : "lobby" });
       role.me = m.you;
       const g = useGame.getState();
-      if (!m.playing && g.phase === "menu") g.setCourse(m.course);
+      if (!m.playing && g.phase === "menu" && holes.length) g.setCourse(holes[0].course);
       return;
     }
     case "snap": {
