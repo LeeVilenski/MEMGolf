@@ -2,9 +2,10 @@
 import { canvasTexture } from "../textures";
 
 /** Wide, worn oak floorboards: the pub floor itself (giant, from a golf ball's point of view). */
-export function pubFloorTexture() {
-  return canvasTexture("pub:floor", 256, 256, (ctx) => {
-    const tones = ["#6e4426", "#7a4b2a", "#664022", "#734828"];
+export function pubFloorTexture(painted = false) {
+  return canvasTexture(painted ? "pub:painted" : "pub:floor", 256, 256, (ctx) => {
+    // (Painted bottle green, the course's own boards stand out from the pub's.)
+    const tones = painted ? ["#3f6b5c", "#467566", "#3a6455", "#437061"] : ["#6e4426", "#7a4b2a", "#664022", "#734828"];
     for (let i = 0; i < 4; i++) {
       const y = i * 64;
       ctx.fillStyle = tones[i];
@@ -88,12 +89,12 @@ export function rugTexture() {
 export function cushionTexture() {
   return canvasTexture("pub:cushion", 64, 64, (ctx) => {
     const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 34);
-    g.addColorStop(0, "#3f7a4e");
-    g.addColorStop(1, "#2a5838");
+    g.addColorStop(0, "#3d6f9c");
+    g.addColorStop(1, "#274d73");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
     // Diamond tufting lines and buttons at the corners.
-    ctx.strokeStyle = "rgba(15, 40, 22, 0.55)";
+    ctx.strokeStyle = "rgba(12, 26, 44, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -101,7 +102,7 @@ export function cushionTexture() {
     ctx.moveTo(64, 0);
     ctx.lineTo(0, 64);
     ctx.stroke();
-    ctx.fillStyle = "#1c3d25";
+    ctx.fillStyle = "#d8b45a";
     for (const [x, y] of [[0, 0], [64, 0], [0, 64], [64, 64], [32, 32]]) {
       ctx.beginPath();
       ctx.arc(x, y, 3.2, 0, Math.PI * 2);

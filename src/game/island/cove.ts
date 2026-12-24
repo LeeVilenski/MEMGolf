@@ -16,7 +16,7 @@ export const FISHED = { up: 0.9, fly: 2, gasp: 0.7, drop: 0.55 };
 const CREEP = 0.45;
 
 /** How far the coil of rope round the ship's cup reaches. */
-export const COIL = 1;
+export const COIL = 0.8;
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 
@@ -68,7 +68,7 @@ export function stepCove(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boo
       const cz = hole.cup[2] - pos.z;
       const far = Math.hypot(cx, cz);
       if (far < 0.25) continue;
-      if (far < COIL && speed < 8) {
+      if (far < COIL && speed < 6.5) {
         const g = Math.min(1, 6 * dt);
         const vx = v.x + ((cx / far) * 2.6 - v.x) * g;
         const vz = v.z + ((cz / far) * 2.6 - v.z) * g;

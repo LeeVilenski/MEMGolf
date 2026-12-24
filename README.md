@@ -91,7 +91,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Players:** up to 4 for now.
 - **Determinism:** ball rules run on the fixed physics step (1/120 s), so a shot behaves the same on every device. (Online doesn't lean on that: see *Online*.)
 
-## Wild West (par 61)
+## Wild West (par 62)
 
 Holes generally get longer as the round goes on. The courses are sunk into the desert, each in its own spot — a town street, a ranch with cattle and hay, a mine with prospectors and an old locomotive, a trail camp, Boot Hill — and each hole has its own walls (logs, fence boards, adobe, fieldstone, railway sleepers, riveted iron, sandstone).
 
@@ -99,14 +99,14 @@ Holes generally get longer as the round goes on. The courses are sunk into the d
 |---|---|---|---|
 | 1 | Dead Man's Plank | 3 | L-shaped dogleg; a curving, steeply banked mine plank, roped off, cuts the corner — it needs real pace, and it flares wide at the far end to roll you down to the cup |
 | 2 | Barrel Run | 2 | A barrel sits dead on the line: bank it off the right-hand wall, past the stretch that's fallen down, while the loose barrel's rolled out of the way |
-| 3 | Up the Mesa | 3 | Three-tier switchback climb; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup. The top leans to its crumbled edge. Not quite enough pace and a one-way flap at the first bend catches it on the way back; too much and it runs on past and off the crumbled back edge of the mesa |
+| 3 | Up the Mesa | 4 | Three-tier switchback climb, the middle one's corners cut to bank a ball round; a lipped timber trail out round the cliff face — thread its narrow mouth and the ball hugs the lips all the way up and out by the cup. The top leans to its crumbled edge. Not quite enough pace and a one-way flap at the first bend catches it on the way back; too much and it runs on past and off the crumbled back edge of the mesa |
 | 4 | Rattlesnake Pass | 4 | Zig-zag canyon with rattlesnakes; planks over every drop on the straight line, and one more that cuts the last corner, past the last snake |
 | 5 | Minecart Express | 4 | Underground, under the mine's timbers and lamps: drop into the ride-on minecart and it tips you out with the speed and line you came in with. The miners' walkway round the pit is slower but doesn't leave without you |
 | 6 | Bank Job | 4 | Through the bank doors, past the teller windows, into the vault through two swinging vault doors, each with a clock over it (hand in the green: open) — or the dynamite hole. Stop between the doors and you're locked in and let out of the front. Hit the powder keg in there and it blows you into the cup |
 | 7 | Canyon Leap | 4 | Kicker onto a ledge across the canyon, then a plank to a ridged green that's open at the back: a little too soft and there's a shelf to catch you, softer still and you're in the canyon, too hard and you're off the back. The long way round climbs a shelf past a windmill spinner |
 | 8 | Tumbleweed Alley | 3 | Town street over two rises to a raised green; one slow tumbleweed, then two, blown by fans that gust and die (the shutters and signs stir first) — and the wind takes your ball too. The green is crowned, with the cup on its shoulder. Overshoot and it runs down the back past another |
 | 9 | High Noon | 4 | Along Main Street past the stagecoach and up to the mesa, a narrow tilted plank over the canyon — or a firm putt into the very narrow mouth of a lipped gully, past four gunslingers (a lamp and a line of fire warn of each volley; anything under about 60% is shot clean off) into a giant gun, fired as the town clock strikes noon. Take a bullet on the way and it fires you wide of the cup |
-| 10 | The Mine Shaft | 3 | U-shaped hole round a rocky ravine; bank it off the angled corner behind the tee (somebody's painted an arrow there) and along a long, narrow, tilted rock ledge across the ravine into the mine shaft |
+| 10 | The Mine Shaft | 3 | U-shaped hole round a rocky ravine, with big corners to bank round; bank it off the angled corner behind the tee (somebody's painted an arrow there) and along a long, narrow, tilted rock ledge across the ravine into the mine shaft |
 | 11 | Prickly Pear | 3 | Cactus garden with two sandy paths through it. Run into a cactus hard and the ball sticks on its spines: the next putt is capped at half power. A big scorpion patrols across the front of the cup |
 | 12 | Boot Hill | 4 | Up into a graveyard of bare, slow dirt: thread the headstones, dodge the undertaker's hearse (it waits at each side before it sets off), jump the open grave off a coffin lid and climb to the summit by the chapel — too soft rolls back, the summit drops away behind |
 | 13 | The Rapids | 3 | Island green between two fast streams — one runs right, one left, both over waterfalls into a gorge |
@@ -162,15 +162,15 @@ One real place, Bogey Manor, with every outdoor hole where it truly stands in th
 | 13 | The Laboratory | 5 | Round the benches, minding the lightning between the coils: it throws a ball back the way it came. Or take the plank up over the acid and stop dead on the operating table. The lightning brings the monster to life and throws the ball right over the room to the cup. Short or long, it dissolves |
 | 14 | The Hall of Mirrors | 4 | Up in the attic: east, north, west and north again between the partitions, with a bank at every turn and something under a dust sheet in the way. Or into the hall itself: when the clock strikes, the two mirrors that turn stop in line, and a little moonlight falls on the first. The mirrors with nobody in them have nothing behind them, and a ball goes in and rolls out behind the tee |
 | 15 | The Organ | 5 | Up the chapel aisle, across the keys (they sound) and round behind the pipes. When the clock strikes, one of the two pipes on the ends breathes in a little dust: play the ball in off the wall of the aisle, and it is blown out over the wall to the cup. The others blow it back to the tee |
-| 16 | The Belfry | 5 | Railed beams round the top of the bell tower, a long way up. Or straight on, along a foot-wide beam with three great bells swinging across it in a wave: at the right pace you meet each one on its way out |
+| 16 | The Belfry | 5 | Railed beams round the top of the bell tower, a long way up. Or straight on, along a narrow beam with three great bells swinging across it in a wave: at the right pace you meet each one on its way out |
 | 17 | Clockwork | 5 | Inside the clock, across three great turning wheels. Each carries the ball round and slings it on toward the next, and a firm putt that goes on the wheel's way comes off faster. Or straight over the first and off the spout just as the pendulum arrives, to be carried past the clock face to the cup |
-| 18 | Daybreak | 6 | The roof at sunrise: round the walkways past three chimneys that puff, with gaps in the walls. A gargoyle sits across from the second, and opens his mouth to breathe in the smoke: get the ball blown in and he spits it over the roof to the cup. If his mouth's shut it's off his nose and down. The sky turns gold as you get nearer, and everyone you've met is there to wave you off |
+| 18 | Daybreak | 5 | The roof at sunrise: round the walkways past three chimneys that puff, with gaps in the walls. A gargoyle sits across from the second, and opens his mouth to breathe in the smoke: get the ball blown in and he spits it over the roof to the cup. If his mouth's shut it's off his nose and down. The sky turns gold as you get nearer, and everyone you've met is there to wave you off |
 
 Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `cpus=1..3`, `cpu=easy|medium|hard`, `cpuonly`; four players at most, and anything out of range is pulled back in: see `src/game/testLink.ts`), or tap a hole number on the scorecard.
 
 ## Mulligan's Island
 
-The fourth course, and the hardest (par 79). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+The fourth course, and the hardest (par 73). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
 2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll gently into the right one once they've stopped: rush it, or come at it from behind, and it jumps and carries the ball back.

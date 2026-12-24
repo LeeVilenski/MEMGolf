@@ -104,7 +104,7 @@ const sleepingSnakes: HoleDef = {
     { ...hidden(flat(8, 27.68, 15.2), flat(8, 27.68, 19), 0, 0.5, 0.36), style: "shield" },
     { kind: "isleprop", item: "mossylog", at: spot(8, 27.68, 17.1), rotation: Math.PI / 2 },
     ...BAMBOO.map(([x, z]) => ({ kind: "post" as const, at: spot(8, x, z), radius: 0.13, height: 2, style: "bumper" as const, hidden: true })),
-    { kind: "python", mouth: spot(8, 24.2, 11.55), width: 1.4, body: place(8, [[24.2, 10.6], [24.6, 8.6], [23, 6.6], [20.8, 7.4], [19.4, 9.4], [17.6, 9.2], [16.9, 7], [16, 5.9], [14.9, 5.9]]), bamboo: place(8, BAMBOO), across: [flat(8, 18.6, 0)[0], flat(8, 0, 11.7)[1], flat(8, 0, 14.7)[1]] },
+    { kind: "python", mouth: spot(8, 24.2, 11.55), width: 1, body: place(8, [[24.2, 10.6], [24.6, 8.6], [23, 6.6], [20.8, 7.4], [19.4, 9.4], [17.6, 9.2], [16.9, 7], [16, 5.9], [14.9, 5.9]]), bamboo: place(8, BAMBOO), across: [flat(8, 18.6, 0)[0], flat(8, 0, 11.7)[1], flat(8, 0, 14.7)[1]] },
     { kind: "isleprop", item: "bamboo", at: spot(8, 19.6, 18.4), scale: 1 },
     { kind: "isleprop", item: "bamboo", at: spot(8, 8.8, 13.4), rotation: 1.4 },
     { kind: "isleprop", item: "ferns", at: spot(8, 20.4, 10.4), rotation: 1 },
@@ -144,7 +144,7 @@ const goWithTheFlow: HoleDef = {
     { kind: "path", points: [[4, 0, 17.2], [4, 0, 16.7], [4, 0, 16.2], [4, 0.24, 14.4], [4, 0.24, 12.3], [4, 0.24, 10.2], [4, 0, 8.4], [4, 0, 7.9], [4, 0, 7.4]].map(([x, y, z]) => spot(9, x, z, y)), width: 2, style: "plank" },
     ...[2.92, 5.08].map((x) => hidden(flat(9, x, 16.2), flat(9, x, 8.4), 0, 0.42, 0.12)),
     { kind: "isleprop", item: "fallenlog", at: spot(9, 4, 12.3) },
-    { kind: "river", water: [...flat(9, -3, 8.3), ...flat(9, 33, 16.3)] as [number, number, number, number], pool: { at: flat(9, 22.4, 9.7), radius: 2.2 }, croc: flat(9, 30, 0)[0], across: flat(9, 14.5, 0)[0], bucket: spot(9, 10.4, 20.3) },
+    { kind: "river", water: [...flat(9, -3, 8.3), ...flat(9, 33, 16.3)] as [number, number, number, number], pool: { at: flat(9, 22.4, 9.7), radius: 1.65 }, croc: flat(9, 30, 0)[0], across: flat(9, 14.5, 0)[0], bucket: spot(9, 10.4, 20.3) },
     { kind: "post", at: spot(9, 10.4, 20.3), radius: 0.34, height: 0.7, style: "bumper", hidden: true },
   ],
 };

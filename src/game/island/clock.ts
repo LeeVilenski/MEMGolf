@@ -171,7 +171,7 @@ export const lean = (t: number) => Math.sin((t / ROLL.period) * Math.PI * 2);
 // ------------------------------------------------------------------ the python
 
 /** He yawns every few seconds. */
-export const YAWN = { period: 5, open: 1.5 };
+export const YAWN = { period: 5, open: 1 };
 /** How wide his mouth is (0 to 1). */
 export function yawn(t: number) {
   const s = ((t % YAWN.period) + YAWN.period) % YAWN.period;

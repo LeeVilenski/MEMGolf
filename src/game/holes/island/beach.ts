@@ -124,7 +124,7 @@ const skippingStones: HoleDef = {
     { kind: "lagoon", outline: LAGOON },
     { kind: "strip", from: pt(3, ...ROCK.from), to: pt(3, ...ROCK.to, 0.16), width: 1.5, launch: true, hidden: true },
     { kind: "isleprop", item: "flatrock", at: pt(3, ...ROCK.from), rotation: Math.atan2(SKIM[0], SKIM[1]) },
-    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 1.5, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
+    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 1.2, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
     hiddenWall(corner(3, BOARD[0] - SKIM[1] * 0.7, BOARD[1] + SKIM[0] * 0.7), corner(3, BOARD[0] + SKIM[1] * 0.7, BOARD[1] - SKIM[0] * 0.7), 1.3, 0.12),
   ],
 };
