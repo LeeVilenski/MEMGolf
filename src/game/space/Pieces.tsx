@@ -14,16 +14,13 @@ import { repeated } from "../textures";
 import { CASE, CASES, airlockAt, beltPoint, caseAt, chuteAt, contentsOf, hatchAt, testLeft, xrayAt } from "./clock";
 import { firstPutt } from "./first";
 import { useGame } from "../store";
+import { AMBER, GREEN, RED, ease, glow } from "./bits";
+import { Mirrors, Radar, Tether } from "./HullPieces";
+import { Bubble, Crops, Gate, Pod, Spill } from "./RingPieces";
 import { sinceSpace, sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Case, Plant, Tube } from "./parts";
 import { BAG_FLIGHT, ON_MARK } from "./rules";
 import { beltTexture, footprintsTexture, hazardTexture, panelTexture, platingTexture, unlit, xrayStrip } from "./textures";
-
-const GREEN = "#4dff9a";
-const RED = "#ff4a5e";
-const AMBER = "#ffc23d";
-const glow = (c = "#ffffff") => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
-const ease = (now: number, want: number, dt: number, k = 12) => now + (want - now) * (1 - Math.exp(-dt * k));
 
 // ------------------------------------------------------------------ the airlock
 
@@ -333,7 +330,7 @@ function Button({ piece }: { piece: ButtonPiece }) {
   const others = useGame((s) => s.players.length > 1);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const down = Math.min(sinceSpaceKnock("called", t), sinceSpaceKnock("sent", t)) < 0.6;
+    const down = sinceSpaceKnock(piece.does, t) < 0.6;
     if (knob.current) knob.current.position.z = ease(knob.current.position.z, down ? 0 : 0.09, dt, 20);
   });
   const yaw = Math.atan2(piece.facing[0], piece.facing[1]);
@@ -403,6 +400,46 @@ function BankProp({ piece }: { piece: SpacePropPiece }) {
             <Tube at={[-a * 0.31, 0.46 + 0.35, -b * 0.33]} r={0.3} h={0.7} c="#ff6b5e" n={14} />
           </>
         )}
+        {piece.look === "tins" && (
+          <>
+            {([[0.12, 0.12, "#ff6b5e"], [0.3, 0.12, "#3fa7e0"], [0.12, 0.3, "#f2a33a"], [0.48, 0.1, "#46b983"], [0.1, 0.48, "#e56aa8"], [0.3, 0.3, "#8d63d6"]] as const).map(([x, z, c]) => (
+              <group key={c} position={on(x, z)}>
+                <Tube at={[0, 0.45, 0]} r={0.36} h={0.9} c={c} n={18} />
+                <Tube at={[0, 0.45, 0]} r={0.37} h={0.4} c="#fff3dc" n={18} />
+              </group>
+            ))}
+            <Tube at={[-a * 0.2, 1.8, -b * 0.2]} r={0.36} h={0.9} c="#ff8a3d" n={18} />
+          </>
+        )}
+        {piece.look === "sacks" && (
+          <>
+            {([[0.14, 0.14, 0.6], [0.36, 0.12, 0.5], [0.12, 0.38, 0.52], [0.32, 0.32, 0.4]] as const).map(([x, z, r], i) => (
+              <group key={i} position={on(x, z)}>
+                <Blob at={[0, r * 0.75, 0]} r={r} c={i % 2 ? "#d8b67a" : "#c9a263"} scale={[1, 0.95, 0.85]} />
+                <Blob at={[0, r * 1.6, 0]} r={r * 0.3} c="#a57f45" />
+              </group>
+            ))}
+            <Tube at={[-a * 0.5, 1.05, -b * 0.16]} r={0.05} h={1.5} rot={[0, 0, 0.35]} c="#8a5a35" n={8} />
+            <Bit at={[-a * 0.56, 0.55, -b * 0.16]} size={[0.42, 0.5, 0.07]} rot={[0, 0, 0.35]} c="#c3ccdf" />
+          </>
+        )}
+        {piece.look === "frost" && (
+          <>
+            {([[0.14, 0.14, 1.5], [0.32, 0.12, 0.95], [0.12, 0.34, 1.1], [0.3, 0.3, 0.6], [0.5, 0.1, 0.55], [0.1, 0.52, 0.6]] as const).map(([x, z, h], i) => (
+              <Tube key={i} at={[-a * x, 0.46 + h / 2, -b * z]} r={0.02} r2={0.18 + h * 0.18} h={h} rot={[0.1 * (i % 3) - 0.1, 0, 0.12 * (i % 2)]} c={i % 2 ? "#a8e2ff" : "#d6f4ff"} n={6} />
+            ))}
+          </>
+        )}
+        {piece.look === "tools" && (
+          <>
+            <Bit at={[-a * 0.17, 0.86, -b * 0.17]} size={[1.3, 0.8, 0.9]} rot={[0, 0.5, 0]} c="#ff4d4d" />
+            <Bit at={[-a * 0.17, 1.3, -b * 0.17]} size={[0.8, 0.12, 0.12]} rot={[0, 0.5, 0]} c="#dfe5f2" />
+            <Tube at={[-a * 0.45, 0.86, -b * 0.13]} r={0.28} h={0.8} c="#3fa7e0" n={16} />
+            <Blob at={[-a * 0.45, 1.26, -b * 0.13]} r={0.28} c="#3fa7e0" />
+            <Tube at={[-a * 0.12, 0.76, -b * 0.48]} r={0.42} h={0.6} rot={[0, 0, 0]} c="#ffd23f" n={20} />
+            <Tube at={[-a * 0.12, 0.76, -b * 0.48]} r={0.16} h={0.64} c="#3b3550" n={12} />
+          </>
+        )}
         {piece.look === "lost" && (
           <>
             {/* Lost property: a space helmet, a cone, one boot, a trombone case and a duck. */}
@@ -434,8 +471,20 @@ function Trolley({ piece }: { piece: SpacePropPiece }) {
           <Tube key={x} at={[x, 0.55, -0.42]} r={0.03} h={0.85} c="#c3ccdf" n={6} />
         ))}
         <Tube at={[0, 0.97, -0.42]} r={0.045} h={0.6} rot={[0, 0, Math.PI / 2]} c="#ff8a3d" n={8} />
-        <Case at={[0, 0.2, 0.02]} c="#e56aa8" turn={Math.PI / 2} s={0.62} />
-        <Case at={[0, 0.63, 0]} c="#3fa7e0" turn={Math.PI / 2 + 0.2} s={0.5} />
+        {piece.look === "lunch" ? (
+          <>
+            <Bit at={[0, 0.62, 0]} size={[0.62, 0.05, 0.86]} c="#c3ccdf" />
+            <Blob at={[0, 0.66, 0.16]} r={0.26} c="#dfe5f2" scale={[1, 0.8, 1]} />
+            <Tube at={[-0.14, 0.75, -0.24]} r={0.07} r2={0.1} h={0.26} c="#ff3b3b" n={10} />
+            <Tube at={[0.12, 0.72, -0.24]} r={0.09} h={0.18} c="#ffffff" n={12} />
+            <Blob at={[0, 0.34, 0]} r={0.24} c="#ffe9a8" scale={[1.1, 0.7, 1.4]} />
+          </>
+        ) : (
+          <>
+            <Case at={[0, 0.2, 0.02]} c="#e56aa8" turn={Math.PI / 2} s={0.62} />
+            <Case at={[0, 0.63, 0]} c="#3fa7e0" turn={Math.PI / 2 + 0.2} s={0.5} />
+          </>
+        )}
       </Static>
     </group>
   );
@@ -500,7 +549,47 @@ function Wedge({ piece }: { piece: SpacePropPiece }) {
   );
 }
 
-export function SpacePieceView({ piece }: { piece: SpacePiece }) {
+/** The canteen's counter: tray rail, tea urn and yesterday's cakes. */
+function Counter({ piece }: { piece: SpacePropPiece }) {
+  const l = (piece.size ?? 2) + 0.5;
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      <Static>
+        <Bit at={[0, 0.4, 0]} size={[0.5, 0.8, l]} c="#ff8a3d" />
+        <Bit at={[0, 0.84, 0]} size={[0.6, 0.08, l + 0.06]} c="#fff3dc" />
+        <Tube at={[0, 1.12, -l * 0.33]} r={0.2} h={0.5} c="#c3ccdf" n={16} />
+        <Blob at={[0, 1.38, -l * 0.33]} r={0.2} c="#c3ccdf" scale={[1, 0.6, 1]} />
+        {[-0.02, 0.18, 0.38].map((u, i) => (
+          <group key={u} position={[0, 0.88, l * u]}>
+            <Tube at={[0, 0.03, 0]} r={0.21} h={0.04} c="#ffffff" n={16} />
+            <Tube at={[0, 0.13, 0]} r={0.14} r2={0.11} h={0.18} c={["#ff8fc0", "#8a4b2a", "#ffe27a"][i]} n={12} />
+            <Blob at={[0, 0.25, 0]} r={0.06} c="#ff3b4f" />
+          </group>
+        ))}
+      </Static>
+    </group>
+  );
+}
+
+/** A tool locker bolted to the hull. */
+function Locker({ piece }: { piece: SpacePropPiece }) {
+  const l = (piece.size ?? 2) + 0.5;
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      <Static>
+        <Bit at={[0, 0.36, 0]} size={[0.5, 0.72, l]} c="#eef2fb" />
+        <Bit at={[0, 0.76, 0]} size={[0.54, 0.09, l + 0.04]} c="#ff8a3d" />
+        {[-0.3, 0, 0.3].map((u) => (
+          <Bit key={u} at={[0, 0.38, l * u]} size={[0.53, 0.42, l * 0.24]} c="#9fb0d8" />
+        ))}
+        <Tube at={[0, 1.1, l * 0.36]} r={0.03} h={0.7} c="#c3ccdf" n={6} />
+        <Blob at={[0, 1.46, l * 0.36]} r={0.08} c="#ff4d4d" />
+      </Static>
+    </group>
+  );
+}
+
+export function SpacePieceView({ piece, cup }: { piece: SpacePiece; cup: Vec3 }) {
   switch (piece.kind) {
     case "airlock":
       return <Airlock piece={piece} />;
@@ -510,7 +599,25 @@ export function SpacePieceView({ piece }: { piece: SpacePiece }) {
       return <Gravity piece={piece} />;
     case "button":
       return <Button piece={piece} />;
+    case "gate":
+      return <Gate piece={piece} />;
+    case "bubble":
+      return <Bubble piece={piece} cup={cup} />;
+    case "crops":
+      return <Crops piece={piece} />;
+    case "pod":
+      return <Pod piece={piece} />;
+    case "mirrors":
+      return <Mirrors piece={piece} />;
+    case "tether":
+      return <Tether piece={piece} />;
+    case "radar":
+      return <Radar piece={piece} />;
+    case "spill":
+      return <Spill piece={piece} />;
     default:
+      if (piece.item === "counter") return <Counter piece={piece} />;
+      if (piece.item === "locker") return <Locker piece={piece} />;
       if (piece.item === "bank") return <BankProp piece={piece} />;
       if (piece.item === "trolley") return <Trolley piece={piece} />;
       if (piece.item === "stanchion") return <Stanchion piece={piece} />;

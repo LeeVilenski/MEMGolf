@@ -93,20 +93,21 @@ export interface GlassesPiece {
   true: number;
   /** Where the ball's its own size again, and how fast it goes on for the cup. */
   grown: Vec3;
+  /** (At most. A ball that only just gets to them comes out slower, and stops short.) */
   roll: number;
+  /** Where on the brass corner a putt comes off for them: there's a gilt hand pointing from it. */
+  aim: Vec3;
 }
 
-/** A trombone. Once a period its slide shoots out along a line, through the padded flaps in the music desks. */
+/** A trombone. Once a period its slide shoots out along a line, through the little doors in the music desks. */
 export interface SlidePiece {
   kind: "slide";
   from: Vec3;
   to: Vec3;
   period: number;
-  /** Faster than this across the end of it and it only clips the ball. */
+  /** Faster than this across the end of it and the ball gets by. */
   gentle: number;
-  /** How fast it leaves a ball going. */
-  speed: number;
-  /** Where the flaps are. */
+  /** Where the doors are. */
   flaps: Vec2[];
 }
 

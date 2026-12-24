@@ -291,7 +291,7 @@ function play(
     let rest = 0;
     let crate = false;
     const burnt = new Set(extras.burnt ?? []);
-    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance" || p.kind === "thunder" || p.kind === "chariots") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity" || p.kind === "traps" || p.kind === "farce" || p.kind === "trapeze") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
+    const steps = Math.round((hole.pieces.some((p) => p.kind === "stairs" || p.kind === "ferry" || p.kind === "mirror" || p.kind === "gear" || p.kind === "gargoyle" || p.kind === "armour" || p.kind === "dance" || p.kind === "thunder" || p.kind === "chariots" || p.kind === "pod") ? MAX_STAIRS_TIME : hole.pieces.some((p) => p.kind === "shipdeck" || p.kind === "river" || p.kind === "crater" || p.kind === "chaser" || p.kind === "chandelier" || p.kind === "till" || p.kind === "gravity" || p.kind === "traps" || p.kind === "farce" || p.kind === "trapeze") ? MAX_AFLOAT_TIME : MAX_SIM_TIME) / PHYSICS_STEP);
     for (let s = 0; s < steps; s++) {
       const pos = b.translation();
       rollTime += PHYSICS_STEP;

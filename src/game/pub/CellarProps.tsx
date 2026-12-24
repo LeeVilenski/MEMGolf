@@ -9,7 +9,7 @@ import type { Vec2, Vec3 } from "../holes/types";
 import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
 import { BarrelMesh } from "../Contraptions";
-import { asStatic } from "../Static";
+import { Static, asStatic } from "../Static";
 import { CatMesh } from "./CellarPieces";
 import {
   cellarWallTexture,
@@ -68,7 +68,7 @@ export interface CellarSpec {
 
 type P = { piece: CellarSpec };
 
-const steelMat = () => new THREE.MeshStandardMaterial({ color: "#c3ccd2", metalness: 0.8, roughness: 0.3 });
+const steelMat = () => new THREE.MeshStandardMaterial({ color: "#c3ccd2", metalness: 0.4, roughness: 0.3 });
 
 export function CellarProp({ piece }: P) {
   const at = piece.at;
@@ -707,7 +707,7 @@ function Tickets({ piece }: P) {
   );
 }
 
-/** The chef, glimpsed as a tall white hat bobbing about behind the pass. */
+/** The chef, bobbing about behind the pass (the origin's at his chin, 3.5 up off the floor in the hole). */
 function ChefHat() {
   const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -719,19 +719,56 @@ function ChefHat() {
     }
   });
   const white = toon("#f7f7f4");
+  const skin = toon("#e9c9a8");
   return (
     <group ref={g}>
-      <mesh position={[0, 0, 0]} material={toon("#e9c9a8")}>
-        <sphereGeometry args={[1.1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      </mesh>
-      <mesh position={[0, 1.0, 0]} material={white} castShadow>
-        <cylinderGeometry args={[1.05, 1.05, 1.0, 20]} />
-      </mesh>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} position={[Math.cos(i * 1.256) * 0.5, 1.9, Math.sin(i * 1.256) * 0.5]} material={white} castShadow>
-          <sphereGeometry args={[0.75, 12, 10]} />
+      <Static>
+        <mesh position={[0, 0.1, 0]} material={skin} castShadow>
+          <sphereGeometry args={[0.95, 18, 14]} />
         </mesh>
-      ))}
+        <mesh position={[0, 1.0, 0]} material={white} castShadow>
+          <cylinderGeometry args={[1.05, 0.98, 1.0, 20]} />
+        </mesh>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 1.256) * 0.5, 1.9, Math.sin(i * 1.256) * 0.5]} material={white} castShadow>
+            <sphereGeometry args={[0.75, 12, 10]} />
+          </mesh>
+        ))}
+        {/* A face on both sides would be odd: he looks over the pass (-x). */}
+        {[-0.32, 0.32].map((z) => (
+          <group key={z}>
+            <mesh position={[-0.86, 0.22, z]} material={toon("#1b120a")}>
+              <sphereGeometry args={[0.1, 8, 6]} />
+            </mesh>
+            <mesh position={[-0.92, -0.2, z * 0.8]} rotation={[z > 0 ? 1.2 : -1.2, 0, 0]} scale={[0.6, 1, 0.6]} material={toon("#4a2f1c")}>
+              <capsuleGeometry args={[0.14, 0.34, 4, 8]} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[-1, 0.02, 0]} material={toon("#e0a184")}>
+          <sphereGeometry args={[0.18, 10, 8]} />
+        </mesh>
+        {/* His whites, down to the floor, and a red neckerchief. */}
+        <mesh position={[0, -0.85, 0]} material={toon("#c0392b")}>
+          <cylinderGeometry args={[0.62, 0.86, 0.36, 16]} />
+        </mesh>
+        <mesh position={[0, -2.4, 0]} material={white} castShadow>
+          <cylinderGeometry args={[0.95, 1.25, 2.9, 18]} />
+        </mesh>
+        <mesh position={[0, -1.02, 0]} scale={[1, 0.4, 1]} material={white}>
+          <sphereGeometry args={[0.95, 18, 10]} />
+        </mesh>
+        {[-0.25, 0.25].flatMap((z) => [-1.7, -2.3, -2.9].map((y) => (
+          <mesh key={`${z}${y}`} position={[-1.05 + (y + 2.3) * 0.1, y, z]} material={toon("#2c2a30")}>
+            <sphereGeometry args={[0.08, 8, 6]} />
+          </mesh>
+        )))}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[-0.25, -1.75, s * 1.1]} rotation={[s * -0.35, 0, -0.35]} material={white} castShadow>
+            <capsuleGeometry args={[0.32, 1.3, 4, 10]} />
+          </mesh>
+        ))}
+      </Static>
     </group>
   );
 }

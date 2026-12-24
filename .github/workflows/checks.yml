@@ -21,56 +21,60 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run audit:terrain
+
+  bounds:
+    name: Out of bounds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - run: npm run audit:oob
 
-  play:
-    name: Play it (${{ matrix.part.name }})
+  # Built once, for all the "Play it" jobs.
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        part:
-          - { name: stress pub, audit: stress, holes: "pub:1,pub:2,pub:3,pub:4,pub:5,pub:6,pub:7,pub:8,pub:9,pub:10,pub:11,pub:12,pub:13,pub:14,pub:15,pub:16,pub:17,pub:18" }
-          - { name: stress wild west, audit: stress, holes: "balls,wild-west:1,wild-west:2,wild-west:3,wild-west:4,wild-west:5,wild-west:6,wild-west:7,wild-west:8,wild-west:9,wild-west:10,wild-west:11,wild-west:12,wild-west:13,wild-west:14,wild-west:15,wild-west:16,wild-west:17,wild-west:18" }
-          - { name: shots pub, audit: shots, holes: "pub:1,pub:2,pub:3,pub:4,pub:5,pub:6,pub:7,pub:8,pub:9,pub:10,pub:11,pub:12,pub:13,pub:14,pub:15,pub:16,pub:17,pub:18" }
-          - { name: shots wild west, audit: shots, holes: "wild-west:1,wild-west:2,wild-west:3,wild-west:4,wild-west:5,wild-west:6,wild-west:7,wild-west:8,wild-west:9,wild-west:10,wild-west:11,wild-west:12,wild-west:13,wild-west:14,wild-west:15,wild-west:16,wild-west:17,wild-west:18" }
-          - { name: stress haunted front, audit: stress, holes: "haunted:1,haunted:2,haunted:3,haunted:4,haunted:5,haunted:6,haunted:7,haunted:8,haunted:9" }
-          - { name: stress haunted back, audit: stress, holes: "haunted:10,haunted:11,haunted:12,haunted:13,haunted:14" }
-          - { name: stress haunted top, audit: stress, holes: "haunted:15,haunted:16,haunted:17,haunted:18" }
-          - { name: shots haunted front, audit: shots, holes: "haunted:1,haunted:2,haunted:3,haunted:4,haunted:5,haunted:6,haunted:7,haunted:8,haunted:9" }
-          - { name: shots haunted back, audit: shots, holes: "haunted:10,haunted:11,haunted:12,haunted:13,haunted:14" }
-          - { name: shots haunted top, audit: shots, holes: "haunted:15,haunted:16,haunted:17,haunted:18" }
-          - { name: stress island front, audit: stress, holes: "island:1,island:2,island:3,island:4,island:5,island:6,island:7,island:8,island:9" }
-          - { name: stress island back, audit: stress, holes: "island:10,island:11,island:12,island:13,island:14" }
-          - { name: stress island mountain, audit: stress, holes: "island:15,island:16,island:17,island:18" }
-          - { name: shots island front, audit: shots, holes: "island:1,island:2,island:3,island:4,island:5,island:6,island:7,island:8,island:9" }
-          - { name: shots island back, audit: shots, holes: "island:10,island:11,island:12,island:13,island:14" }
-          - { name: shots island mountain, audit: shots, holes: "island:15,island:16,island:17,island:18" }
-          - { name: stress theatre front, audit: stress, holes: "theatre:1,theatre:2,theatre:3,theatre:4,theatre:5" }
-          - { name: stress theatre stage, audit: stress, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
-          - { name: stress theatre backstage, audit: stress, holes: "theatre:10,theatre:11,theatre:12,theatre:13" }
-          - { name: stress theatre act two, audit: stress, holes: "theatre:14,theatre:15,theatre:16" }
-          - { name: stress theatre finale, audit: stress, holes: "theatre:17,theatre:18" }
-          - { name: shots theatre front, audit: shots, holes: "theatre:1,theatre:2,theatre:3,theatre:4,theatre:5" }
-          - { name: shots theatre stage, audit: shots, holes: "theatre:6,theatre:7,theatre:8,theatre:9" }
-          - { name: shots theatre backstage, audit: shots, holes: "theatre:10,theatre:11,theatre:12,theatre:13" }
-          - { name: shots theatre act two, audit: shots, holes: "theatre:14,theatre:15,theatre:16" }
-          - { name: shots theatre finale, audit: shots, holes: "theatre:17,theatre:18" }
-          - { name: stress space, audit: stress, holes: "space:1,space:2,space:3" }
-          - { name: shots space, audit: shots, holes: "space:1,space:2,space:3" }
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
+      - run: tar -czf build.tgz --exclude=.next/cache .next
+      - uses: actions/upload-artifact@v4
+        with: { name: build, path: build.tgz, compression-level: 0, retention-days: 1 }
+
+  # Every hole on every course (scripts/hole-list.mjs), shared out evenly: nothing
+  # to change here when holes are added. If these get slow, share it
+  # out between more parts.
+  play:
+    name: Play it (${{ matrix.audit }} ${{ matrix.part }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        audit: [shots, stress]
+        part: ["1/5", "2/5", "3/5", "4/5", "5/5"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: build }
+      - run: tar -xzf build.tgz
       - run: npx playwright install --with-deps chromium
       - name: Start the game
         run: |
           npx next start -p 3100 &
           curl --retry 30 --retry-delay 1 --retry-all-errors -fsSo /dev/null http://localhost:3100
-      - run: npm run audit:${{ matrix.part.audit }} -- ${{ matrix.part.holes }}
+      - run: npm run audit:${{ matrix.audit }} -- part=${{ matrix.part }}
 
   online:
     name: Play it online

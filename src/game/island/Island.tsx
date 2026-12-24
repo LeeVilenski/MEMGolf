@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { toon, toonMap } from "../materials";
+import { toon, toonGradient, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
@@ -20,7 +20,7 @@ import { drawnBack } from "./clock";
 import { watching } from "../online/role";
 import { islandFx, islandLive } from "./fx";
 import type { IslandLook } from "./look";
-import { Bit, Blob, Log, Palm, Rock, Tube, sprig } from "./parts";
+import { Bit, Blob, Log, Palm, Rock, Tube, canopyFar, leafyMaterial, sprig } from "./parts";
 import { SKIM, atSea, inPoly } from "./rules";
 import { driftwoodTexture, lavaRockTexture, riverbedTexture } from "./textures";
 
@@ -72,7 +72,7 @@ function skirt(line: Vec2[], rings: { out: number; y: number; c: THREE.Color; a:
 }
 
 /** The bit of sea with the shallows painted on. */
-const NEAR = { x: -60, z: -120, size: 240 };
+const NEAR = { x: -170, z: -312, size: 390 };
 /** A sheet of sea with the island cut out of it (or it'd show in the bottom of the cups). */
 function seaSheet(x: number, z: number, size: number) {
   const shape = new THREE.Shape([[x, z], [x + size, z], [x + size, z + size], [x, z + size]].map(([a, b]) => new THREE.Vector2(a, -b)));
@@ -85,7 +85,7 @@ function seaSheet(x: number, z: number, size: number) {
 }
 /** How see-through the shallows are: strongest at the shore, fading out to sea. */
 function shallowsMap() {
-  const n = 1024;
+  const n = 1536;
   const c = document.createElement("canvas");
   c.width = c.height = n;
   const g = c.getContext("2d")!;
@@ -363,11 +363,39 @@ function Brook() {
   );
 }
 
-/** The jungle: a wall of green behind the beach, thicker the further in you look. All one mesh a colour. */
+/** How high the volcano's skirts are, this far out from the middle. (See Volcano.) */
+const skirts = (d: number) => {
+  const line = [[23, 28], [36, 14], [54, 3], [64, -2]];
+  for (let i = 0; i < 3; i++) {
+    const [[a, h], [b, k]] = [line[i], line[i + 1]];
+    if (d < b) return Math.max(0, h + ((k - h) * (d - a)) / (b - a));
+  }
+  return 0;
+};
+
+const GREENS = ["#4a9f5e", "#5bb765", "#7cc96c", "#3f8f58"];
+/** Treetops and bushes, all in one mesh. */
+function tops(spots: { x: number; y?: number; z: number; s: number }[]) {
+  const m = new THREE.Object3D();
+  const c = new THREE.Color();
+  const mesh = new THREE.InstancedMesh(canopyFar, leafyMaterial(), spots.length);
+  spots.forEach((p, i) => {
+    m.position.set(p.x, (p.y ?? 0) + p.s * 0.45, p.z);
+    m.scale.set(p.s, p.s * (0.85 + ((i * 7) % 5) * 0.12), p.s * (0.9 + ((i * 3) % 4) * 0.08));
+    m.rotation.set(0, i, 0);
+    m.updateMatrix();
+    mesh.setMatrixAt(i, m.matrix);
+    mesh.setColorAt(i, c.set(GREENS[i % 4]));
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+/** The jungle: a wall of green behind the beach, thicker the further in you look, and up the sides of the volcano. */
 function Jungle() {
   const meshes = useMemo(() => {
     const r = rng(271);
-    const spots: { x: number; z: number; s: number }[] = [];
+    const spots: { x: number; y: number; z: number; s: number }[] = [];
     for (let i = 0; i < 5200 && spots.length < 900; i++) {
       // Behind the beach, round the jungle holes, and everywhere else.
       const near = i % 4 > 0;
@@ -376,24 +404,18 @@ function Jungle() {
       const z = deep ? -14 - r() * 112 : near ? -9 - r() * r() * 40 : -20 - r() * 150;
       const s = deep ? 1.3 + r() * 1.7 : 1.6 + r() * 2.2 + (near ? 0 : 1.6);
       if (atSea(x, z + 5) || atSea(x + 5, z) || atSea(x - 5, z) || onHole(x, z, s + 1.6) || onRiver(x, z, s + 1)) continue;
-      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < 36) continue;
-      spots.push({ x, z, s });
+      const d = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+      if (d < 34) continue;
+      spots.push({ x, y: skirts(d), z, s });
     }
-    const blob = new THREE.IcosahedronGeometry(1, 1);
-    const m = new THREE.Object3D();
-    return ["#2f7d49", "#3f9650", "#58ab57"].map((c, k) => {
-      const mine = spots.filter((_, i) => i % 3 === k);
-      const mesh = new THREE.InstancedMesh(blob, toon(c), mine.length);
-      mine.forEach((p, i) => {
-        m.position.set(p.x, p.s * 0.45, p.z);
-        m.scale.set(p.s, p.s * (0.85 + ((i * 7) % 5) * 0.12), p.s);
-        m.rotation.set(0, i, 0);
-        m.updateMatrix();
-        mesh.setMatrixAt(i, m.matrix);
-      });
-      mesh.computeBoundingSphere();
-      return mesh;
-    });
+    // In squares, so the ones behind you aren't drawn.
+    const squares = new Map<string, typeof spots>();
+    for (const p of spots) {
+      const k = `${Math.floor(p.x / 55)}:${Math.floor(p.z / 60)}`;
+      if (!squares.has(k)) squares.set(k, []);
+      squares.get(k)!.push(p);
+    }
+    return [...squares.values()].map(tops);
   }, []);
   return (
     <group userData={still}>
@@ -401,6 +423,92 @@ function Jungle() {
         <primitive key={i} object={m} />
       ))}
       <Undergrowth />
+    </group>
+  );
+}
+
+const FLOWERS = ["#ff7f9f", "#ffd34d", "#fff3e0", "#c98cff"];
+/** What's growing round the hole you're on, inland: trees further back, then bushes, ferns, flowers and stones up to the walls. */
+function Thicket({ hole }: { hole: HoleDef }) {
+  const made = useMemo(() => {
+    const b = holeBox(hole);
+    const r = rng(1 + hole.number * 97);
+    const trees: { x: number; y: number; z: number; s: number }[] = [];
+    const ferns: { x: number; z: number; s: number; a: number }[] = [];
+    const heads: { x: number; z: number; s: number; k: number }[] = [];
+    const stones: { x: number; z: number; s: number }[] = [];
+    const dry = (x: number, z: number, m: number) => z < -9 && !atSea(x, z) && !atSea(x + m, z) && !atSea(x - m, z) && !atSea(x, z + m) && !atSea(x, z - m) && !onRiver(x, z, m) && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 52;
+    // (Clear of the scenery a hole brings along itself: the cliffs, the falls and so on.)
+    const taken = hole.pieces.flatMap((p) => ("at" in p && Array.isArray(p.at) && p.at.length === 3 ? [p.at as Vec3] : []));
+    const W = b.x2 - b.x1;
+    const D = b.z2 - b.z1;
+    for (let i = 0; i < 1500; i++) {
+      const x = b.x1 - 20 + r() * (W + 40);
+      const z = b.z1 - 20 + r() * (D + 40);
+      const kind = r();
+      const size = r();
+      const out = Math.max(b.x1 - x, x - b.x2, b.z1 - z, z - b.z2);
+      if (kind < 0.45) {
+        const s = out > 9 ? 1.4 + size * 1.9 : 0.5 + size * 0.6;
+        if (trees.length > 170 || out < (s > 1.3 ? 6 : 2) + s || onHole(x, z, s + 1.2) || !dry(x, z, s + 1)) continue;
+        trees.push({ x, y: 0, z, s });
+        continue;
+      }
+      if (!dry(x, z, 0.8) || onLane(x, z) || taken.some((p) => Math.hypot(p[0] - x, p[2] - z) < 2)) continue;
+      if (kind < 0.7) ferns.length < 130 && ferns.push({ x, z, s: 0.3 + size * 0.5, a: r() * 7 });
+      else if (kind < 0.9) for (let k = 0; k < 4; k++) heads.push({ x: x + (r() - 0.5) * 0.9, z: z + (r() - 0.5) * 0.9, s: 0.05 + r() * 0.05, k: i });
+      else stones.push({ x, z, s: 0.12 + size * size * 0.5 });
+    }
+    const m = new THREE.Object3D();
+    const c = new THREE.Color();
+    const frill = new THREE.InstancedMesh(sprig, toon("#55ab54"), ferns.length * 6);
+    ferns.forEach((p, i) => {
+      for (let j = 0; j < 6; j++) {
+        m.position.set(p.x, GROUND_Y - 0.02, p.z);
+        m.rotation.set(-0.7, p.a + (j / 6) * Math.PI * 2, 0, "YXZ");
+        m.scale.set(p.s * 0.8, p.s, p.s * 0.55);
+        m.updateMatrix();
+        frill.setMatrixAt(i * 6 + j, m.matrix);
+      }
+    });
+    const dot = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), heads.length);
+    m.rotation.set(0, 0, 0);
+    heads.forEach((p, i) => {
+      m.position.set(p.x, GROUND_Y + 0.1 + p.s, p.z);
+      m.scale.set(p.s, p.s * 0.6, p.s);
+      m.updateMatrix();
+      dot.setMatrixAt(i, m.matrix);
+      dot.setColorAt(i, c.set(FLOWERS[p.k % 4]));
+    });
+    const rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), toon("#9b8b84"), stones.length);
+    stones.forEach((p, i) => {
+      m.position.set(p.x, GROUND_Y + p.s * 0.2, p.z);
+      m.rotation.set(0.2, i, 0.1);
+      m.scale.set(p.s, p.s * 0.7, p.s);
+      m.updateMatrix();
+      rubble.setMatrixAt(i, m.matrix);
+    });
+    const all = [tops(trees), frill, dot, rubble];
+    all.forEach((x) => {
+      if (x !== dot) x.castShadow = x.receiveShadow = true;
+      x.computeBoundingSphere();
+    });
+    return { all, dot, rubble };
+  }, [hole]);
+  useEffect(
+    () => () => {
+      made.all.forEach((x) => x.dispose());
+      made.dot.geometry.dispose();
+      (made.dot.material as THREE.Material).dispose();
+      made.rubble.geometry.dispose();
+    },
+    [made],
+  );
+  return (
+    <group userData={still}>
+      {made.all.map((m, i) => (
+        <primitive key={i} object={m} />
+      ))}
     </group>
   );
 }
@@ -593,6 +701,7 @@ export default function Island({ hole, look }: { hole: HoleDef; look: IslandLook
       <Splashes />
       <Volcano />
       <Jungle />
+      <Thicket key={`thicket:${hole.id}`} hole={hole} />
       <Brook />
       <Shore key={hole.id} hole={hole} />
       <Pebble />

@@ -104,7 +104,7 @@ function TrapdoorLeaf({ w, l, t }: { w: number; l: number; t: number }) {
 
 /** A giant cleaver: steel blade (the leaf) hanging off a riveted wooden handle at the hinge. */
 function CleaverLeaf({ w, l, t }: { w: number; l: number; t: number }) {
-  const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c9d1d6", metalness: 0.85, roughness: 0.25 }), []);
+  const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c9d1d6", metalness: 0.4, roughness: 0.25 }), []);
   return (
     <group>
       <mesh position={[0, -t / 2, l / 2]} material={steel} castShadow>

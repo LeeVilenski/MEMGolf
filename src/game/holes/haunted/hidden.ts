@@ -32,7 +32,7 @@ const laboratory: HoleDef = {
   teeAim: at3(16, 25.5),
   storey: -3,
   flyover: [at3(12, 28.4), at3(10, 26), at3(10.2, 19.4), at3(26, 19), at3(27, 9)],
-  parSign: { at: at3(24.4, 31.1, Y - 0.6), rotation: 0.3 },
+  parSign: { at: at3(23.6, 26.4, Y + 0.58), rotation: 1.1, post: 1.5 },
   powerups: [at3(9.4, 28.8), at3(27.6, 17.6)],
   shortcutHint: "Up the plank and stop dead on the operating table. The lightning does the rest: it throws the ball right over the room to the cup.",
   pits: [[[VAT.x1 - 0.1, VAT.z1 - 0.1], [VAT.x2 + 0.5, VAT.z1 - 0.1], [VAT.x2 + 0.5, VAT.z2 + 0.1], [VAT.x1 - 0.1, VAT.z2 + 0.1]]],
@@ -89,7 +89,7 @@ const mirrors: HoleDef = {
   teeAim: at3(16, 26.4),
   storey: 3,
   flyover: [at3(17, 26.4), at3(25.2, 26), at3(25.2, 14.6), at3(15.4, 14.2), at3(15.2, 7.6)],
-  parSign: { at: at3(12.4, 28.7, Y - 0.6), rotation: -0.3 },
+  parSign: { at: at3(14.2, 24.2, Y + 0.58), rotation: -1.1, post: 1.5 },
   powerups: [at3(23.6, 22), at3(9, 19.4)],
   shortcutHint: "Not down the corridor but through the hall of mirrors: when the clock strikes, the two that turn stop in line. Off the one the moonlight falls on, on to the other, and in.",
   pieces: [

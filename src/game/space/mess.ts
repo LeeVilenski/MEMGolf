@@ -21,6 +21,9 @@ function grab(hole: HoleDef, other: number, e: SpaceEvent) {
   return true;
 }
 
+/** The buttons. */
+const MESSY: ReadonlySet<SpaceKnock> = new Set<SpaceKnock>(["called", "sent", "ketchup", "watered", "roused", "wiped", "reeled", "retuned"]);
+
 export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
   const g = useGame.getState();
   const toast = (s: string) => g.showToast(s, "event");
@@ -39,7 +42,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     return true;
   };
   // (Nobody to upset: the buttons aren't there.)
-  if ((e === "called" || e === "sent") && g.players.length < 2) return;
+  if (MESSY.has(e) && g.players.length < 2) return;
   if (e === "doored") {
     play("metal", 0.7);
   } else if (e === "obstructed") {
@@ -68,7 +71,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
       toast("Both doors at once! Whoosh");
       play("whoosh", 1);
       addShake(0.1);
-      for (const o of near) grab(hole, o.i, "vented");
+      for (const o of near) grab(hole, o.i, "flushed");
     } else toast("Your call is important to us");
   } else if (e === "sent") {
     play("bell", 0.7, 294);
@@ -83,5 +86,47 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     play("zap", 0.5);
     play("whoosh", 0.8);
     if (turn()) for (const o of others) grab(hole, o.i, "drifted");
+  } else if (e === "gated") {
+    toast("Hatch closed. Back at one");
+    play("metal", 0.6);
+  } else if (e === "splashed") {
+    toast("Straight through it!");
+    play("splash", 0.7);
+  } else if (e === "clanged") {
+    play("metal", 0.7);
+  } else if (e === "iced") {
+    toast("Frozen solid!");
+    play("glass", 0.6);
+    play("whoosh", 0.4);
+  } else if (e === "thawed") {
+    play("splash", 0.25);
+  } else if (e === "glinted") {
+    play("glass", 0.5);
+  } else if (e === "echoed") {
+    play("bell", 0.7, 523);
+  } else if (e === "ketchup" || e === "watered" || e === "roused") {
+    // There for everybody else's next turn.
+    if (g.players.length > 1 && !spaceLive.messed.includes(player)) {
+      spaceLive.messed = [...spaceLive.messed, player];
+      spaceLive.jinx = { by: player, from: g.turnId, to: g.turnId + g.players.filter((_, i) => i !== player && !g.balls[i]?.holed).length };
+      toast(e === "ketchup" ? "Splurt! Mind the ketchup" : e === "watered" ? "Sprinklers on!" : "Aaa-CHOO! Everyone's frozen");
+      play(e === "watered" ? "whoosh" : e === "ketchup" ? "splash" : "whoosh", 1);
+      if (e === "roused") play("glass", 0.8);
+    } else play("soft", 0.6);
+  } else if (e === "wiped" || e === "reeled" || e === "retuned") {
+    play("bell", 0.7, 294);
+    if (!turn()) return toast(e === "wiped" ? "Sparkling already" : e === "reeled" ? "He's waving at you" : "Nothing but adverts");
+    if (e === "reeled") {
+      // Whoever's nearest the cup.
+      const front = others.sort((a, b) => Math.hypot(a.p.x - hole.cup[0], a.p.z - hole.cup[2]) - Math.hypot(b.p.x - hole.cup[0], b.p.z - hole.cup[2]))[0];
+      spaceFx.hit = [front.p.x, 0, front.p.z];
+      toast("He's got somebody's ball!");
+      grab(hole, front.i, "borrowed");
+      return;
+    }
+    toast(e === "wiped" ? "Cleaning cycle! Hold tight" : "THIS IS RADIO SWINDON");
+    addShake(0.12);
+    play(e === "wiped" ? "boing" : "zap", 1);
+    for (const o of others) grab(hole, o.i, e === "wiped" ? "jolted" : "deafened");
   }
 }

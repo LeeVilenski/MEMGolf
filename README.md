@@ -70,15 +70,16 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 5a | Online: live games between devices, by join code | ✅ |
 | 5b | Online: play-at-your-own-pace games | |
 | 6a | The Pub: 18 holes, inside and out, with working pool tables, darts and skittles | ✅ |
-| 6b | One Small Putt (space, 18 holes): holes 1 to 3 built | |
+| 6b | One Small Putt (space, 18 holes): holes 1 to 9 built | |
 | 7 | Sound (synth effects ✅), music, menus, polish | |
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) and The Royal Albatross (a night at the theatre) are all playable, and so are the first three holes of One Small Putt (a space station, to begin with).
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) and The Royal Albatross (a night at the theatre) are all playable, and so are the first nine holes of One Small Putt (a space station, inside and out).
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
+- **Nothing through anything:** two flat surfaces never share a plane (they flicker): lift one a little, or give the painted-on one a polygon offset. Random crates keep clear of props, thick walls and fenced-off corners (`cratesFor` in `src/game/powerups.ts`); a sign beside a high wall stands on the kerb (`parSign.post`, and `side` to hang its board to one side). Someone built of several meshes is tagged `fadeWhole`, so they fade out of the camera's way in one piece.
 - **Lettering:** the HUD is dressed by one `.lettering-*` class per course in `globals.css`: a display face for names, scores and buttons, a plainer one for anything to read, and the course's boards and colours. Signs and flags use the same faces (`faces.ts`). The menu has a lettering of its own (Nunito), whichever course is behind it; only the course names are in theirs.
 - **Messages:** set pieces and lost balls are announced in the course's own lettering (`misses.ts` has what's said for holes with something to fall into; anywhere else is a plain OOB).
 - **Corner banks:** where a Mansion hole turns a corner, there's a block with a brass rail across the outside of it to play the ball off (`holes/haunted/bank.ts`).
@@ -203,9 +204,9 @@ The fifth course: one evening at a theatre, from the pavement outside, over the 
 1. **The Red Carpet:** along the pavement and up the luggage ramp to the doors. The three steps stop a ball dead, unless the red carpet's down: every 8 seconds two page boys unroll it and roll it up again, and a ball off the leaning theatre bill can go up behind the roll.
 2. **Ka-Ching!:** round the box office on the carpet. The No Sale key's on an arm at the end of the first lane. Hit it, and 3.2 seconds later the drawer flies out and fires whatever's in front of it along the counter to the cup. Off centre, and it's over the counter.
 3. **The Chandelier:** up either of the grand stairs and along the landing. For 3 seconds in every 9 the chandelier's down on its mosaic to have its candles lit. A ball that stops on the platform slung under it rides up and is tipped off by the cup. While it's up, nothing can come to rest underneath.
-4. **Standing Ovation:** down the raked stalls, round the ends of six rows of seats. Or straight through them: a standing wave runs from the back row to the front, and a ball goes under the seats of anybody who's on their feet.
-5. **The Wrong End:** round the dress circle to the royal box, by the passage at the back. Go in at the big end of the Duchess's opera glasses and the ball comes out tiny, and goes under the couch and the door. (Tiny balls: `Leg.size` in `haunted/rules.ts`.)
-6. **The Pit:** in and out between the sections of the orchestra. On the last note the trombone's slide shoots across the pit, through the flaps in all three rows of desks, with whatever was rolling past the end of it.
+4. **Standing Ovation:** down the raked stalls, round the ends of six rows of seats. Or straight through them: a standing wave runs from the back row to the front, and a ball goes under the seats of anybody who's on their feet. Go as the back row gets up.
+5. **The Wrong End:** round the dress circle to the royal box, by the passage at the back. Go in at the big end of the Duchess's opera glasses (the gilt hand on the corner points the way, and its lamp's lit while they're straight) with a bit of pace, and the ball comes out tiny, and goes under the couch and the door. (Tiny balls: `Leg.size` in `haunted/rules.ts`.)
+6. **The Pit:** in and out between the sections of the orchestra. On the last note the trombone's slide shoots across the pit, through the doors in all three rows of desks, and takes any ball in its way along on the end of it.
 7. **He's Behind You!:** round the outside of the forest, or through the glade behind the wicked baron's back. He looks round three times, and each time the ball has to be in the shadow of a tree.
 8. **Storm at Sea:** round the harbour, past the galleon's bowsprit and the lighthouse; or gently into the rowing boat while it waits at the quay, and over the wooden sea to the cup.
 9. **Sawn in Half:** round the magician. What goes in at the head half of the box comes out at the feet half, wherever the assistant has wheeled it to.
@@ -226,13 +227,19 @@ The fifth course: one evening at a theatre, from the pavement outside, over the 
 
 ## One Small Putt
 
-The sixth course, in space, and a touch harder than the mansion. Three holes so far (par 9), all in the arrivals hall of Eagle Station: `src/game/holes/space/plan.ts` has the hall's outline, the Moon and where each hole stands, and `src/game/space/Station.tsx` draws the rest. What the machinery's doing at any moment is in `space/clock.ts`, what it does to a ball in `space/rules.ts`.
+The sixth course, in space, and a touch harder than the mansion. Nine holes so far (par 31), all on Eagle Station: 1 to 3 in the arrivals hall, 4 to 6 on the ring (canteen, farm and freezer) and 7 to 9 outside on the hull. `src/game/holes/space/plan.ts` has the outline of each deck, the Moon and where each hole stands, and `src/game/space/Station.tsx` draws the rest. What the machinery's doing at any moment is in `space/clock.ts`, what it does to a ball in `space/rules.ts`.
 
 1. **Mind the Doors:** round the lounge, or through the airlock. With a first putt, off the bottom rail and between the trolleys while the near door's open, to stop on the painted footprints inside: when the doors change over, the air blows the ball straight out to the cup. Stop anywhere else in there and it comes out wide. Hit the far door hard and it throws you back out.
 2. **Nothing to Declare:** round baggage reclaim, or on to the belt. One of the six cases is empty, a different one each round, and the X-ray screen shows it two seconds before it gets to the hatch. Off the wedge on the left-hand wall and through the hatch as it goes by (first putt only), and it carries the ball round and tips it out by the cup. The others are full.
 3. **Artificial Gravity:** round an open lift shaft, or off the gravity switch on the right-hand wall. With the gravity off the ball floats dead straight and loses no pace, so the right one crosses the shaft and comes down at the cup. A board and a ring of lights round the shaft count down how long it's off for, and every 13 seconds the station tests it on the luggage, so you can see how long that is before you putt.
+4. **Floating Lunch:** round the canteen, or through the serving hatch (open 2.6 seconds in every 8). A bubble of water dips to the floor every 6 seconds. Off the bottom wall, behind the dinner trolley, to be under it as slowly as you dare: it takes the ball across the galley and bursts on the fork over the cup. Too fast and the ball goes straight through.
+5. **Crop Circle:** round the corn, which stops a ball dead. Somebody's flattened a way through it, though, from the tee to the cup off two panels, and it's one of three ways, picked afresh each round.
+6. **Deep Freeze:** past (or through) the freezer pod, over a rubber mat and round to the heat lamp. A ball in the pod while the lid's up comes out as solid ice, and nothing slows it down: hardly any pace, dead straight, and the banks take it all the way round to thaw at the cup.
+7. **Catch the Sun:** round the solar wing, or over the panels (mind the open edge). Three mirrors turn with the sun and line up at sunrise, every 20 seconds, when the light shines off them all and down to the tee. Hit the ball back up the beam, hard, while they're still.
+8. **End of My Tether:** round the hole in the hull, or down the open jetty. An astronaut on a rope swings past the end of it every 6 seconds and takes the ball with him. If it got there at a jog (6.5 to 9 feet a second: there's a speed camera) he lets go of it pointing at the cup; slower and he drops it early, faster and he hangs on.
+9. **Is There Anybody There?** Round to the dish the long way, or straight up the gangway. Anything that comes into the dish along its axis ends up at its focus, which is the cup, but it swings 17 degrees each way and there's a shield on the near side. Hit it so it gets there as the dish comes round to point down the gangway: the signal meter by the tee shows when.
 
-Each hole has a way to upset everybody else, once a player: the button behind the first cup opens both airlock doors at once, the one behind the second sends a bag at whoever's nearest the cup, and the gravity switch goes off for everybody. (The two buttons aren't there when you're playing alone.) A planter across each last stretch stops a hard putt round the banks from going in.
+Each hole has a way to upset everybody else, once a player: the button behind the first cup opens both airlock doors at once, the one behind the second sends a bag at whoever's nearest the cup, and the gravity switch goes off for everybody. From 4 to 6 the button leaves something for everybody else's next putt: ketchup on the floor (nothing stops), the sprinklers (everything does) or a sneeze from a sleeper that freezes the ball. From 7 to 9 it works at once: the wing shakes the others back, the astronaut makes off with the ball nearest the cup, or the dish plays them the radio. (The buttons aren't there when you're playing alone, and a Shield's proof against all of it.) Something across each last stretch (a planter, a counter, a locker or a sticky strip) stops a hard putt round the banks from going in.
 
 ## Online
 
@@ -253,7 +260,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 - `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
-GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`).
+GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`). It builds the game once and shares the holes out between several machines (`-- part=2/5` plays the second fifth of them). The browser audits take their list of holes from the game's own courses (`scripts/hole-list.mjs`), so new holes are tested without adding them anywhere.
 
 ## Adding a hole
 

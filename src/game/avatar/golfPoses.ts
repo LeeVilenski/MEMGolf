@@ -50,9 +50,10 @@ const SIT = { lean: 0.3, chairYaw: 1.25 };
 
 /**
  * Standing over the ball. `swing`: the putter's swing (rad; − back, away from the target,
- * + through), `ballR`: the ball's radius (m), `gaze`: what to look at (the ball).
+ * + through), `ballR`: the ball's radius (m), `gaze`: what to look at (the ball), `steps`: how far
+ * up each foot is standing (m), with the ball close by a wall.
  */
-export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null, seated = false): Puppet {
+export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null, seated = false, steps: readonly [number, number] = [0, 0]): Puppet {
   const lean = seated ? SIT.lean : STAND.lean;
   const hipY = seated ? HIP - SEAT_DROP : HIP - (THIGH + SHIN) * (1 - Math.cos(STAND.bend));
   const back = seated ? 0 : STAND.back;
@@ -84,7 +85,7 @@ export function address(swing: number, ballR: number, gaze: THREE.Vector3 | null
     // The shoulders rock with the stroke.
     twist: swing * 0.12,
     side: -swing * 0.22,
-    feet: [STANCE[0].clone(), STANCE[1].clone()],
+    feet: [STANCE[0].clone().setY(steps[0]), STANCE[1].clone().setY(steps[1])],
     bat: { at: grip, q: putterQ(down) },
     free: { above: GRIP_GAP },
     gaze,

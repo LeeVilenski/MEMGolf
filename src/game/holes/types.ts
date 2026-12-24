@@ -41,8 +41,8 @@ export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" |
 /** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). Past the stage door: "coir" (the traps' matting) is very slow, "wetblue" paint slippery and "wetred" sticky. */
 export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter" | "circle" | "pitboards" | "stage" | "forest" | "quay" | "stars" | "corridor" | "lino" | "shopfloor" | "cellar" | "coir" | "arena" | "treadmill" | "blackglass" | "catwalk" | "wetblue" | "wetred";
 
-/** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. */
-export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip";
+/** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
+export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -663,7 +663,7 @@ export interface HoleDef {
    */
   flyover?: Vec3[];
   /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
-  parSign?: { at: Vec3; rotation?: number };
+  parSign?: { at: Vec3; rotation?: number; /** How tall its post is (2.5), for one stood up on a wall. */ post?: number; /** Its board hangs out to one side (-1 its left), where there's a wall behind. */ side?: -1 | 1 };
   /** Skip the automatically generated desert scenery around the hole. */
   noScenery?: boolean;
   /** Surroundings: open desert (default), an open-pit mine, or a dark room of the mansion. */
@@ -677,7 +677,7 @@ export interface HoleDef {
   /** Hand-placed power-up crates (otherwise placed automatically on open felt). */
   powerups?: Vec3[];
   /** Crates that always hold this power-up (e.g. a Spring on Showdown's ledge). */
-  fixedPowerups?: { at: Vec3; kind: "spring" | "fire" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean }[];
+  fixedPowerups?: { at: Vec3; kind: "spring" | "fire" | "bomb" | "lightning" | "magnet" | "ghost" | "freeze" | "fog" | "swap" | "shield" | "ballgrow" | "rewind"; keep?: boolean; /** Leans its ring to lie on a ramp (radians about x). */ tilt?: number }[];
   /**
    * Ravines and canyons cut into the desert (x, z outlines). Everywhere else
    * the desert is level with the course, and a ball that rolls off the course

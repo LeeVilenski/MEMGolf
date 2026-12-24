@@ -60,7 +60,7 @@ const armour: HoleDef = {
     [X + 3.3, Y, hz(7)],
     [X + 3.3, Y, hz(22)],
   ],
-  parSign: { at: [X + 5.6, Y - 0.6, hz(2)], rotation: -0.3 },
+  parSign: { at: [X + 6.85, Y + 0.58, hz(3.4)], rotation: -0.8, post: 1.5, side: -1 },
   powerups: [
     [X + 3.4, Y, hz(12)],
     [X - 3.4, Y, hz(19)],
@@ -134,7 +134,7 @@ const dinner: HoleDef = {
   ],
   parSign: { at: [X + 7.4, Y - 0.6, dz(10)], rotation: -0.35 },
   // On the way up: a firm putt takes off at the top, and would sail over one on the table.
-  fixedPowerups: [{ at: onLine(6.4, Y + (2 * 2.4) / 4.6), kind: "spring", keep: true }],
+  fixedPowerups: [{ at: onLine(6.4, Y + (2 * 2.4) / 4.6), kind: "spring", keep: true, tilt: 0.56 }],
   powerups: [[X - 7, Y, dz(16)]],
   shortcutHint: "Pick up the Spring on the ramp, on to the table and between the plates; jump at the very end, over the hound, and drop into the butler's dish.",
   pieces: [
@@ -218,7 +218,7 @@ const waltz: HoleDef = {
   throughRoom: true,
   wallStyle: "ebony",
   flyover: arcPoints(B.x, B.z, 7.6, 1.2, -1.25, 4).map(([x, z]): Vec3 => [x, Y, z]),
-  parSign: { at: [B.x + 4.6, Y - 0.6, B.z2 - 3.4], rotation: -0.3 },
+  parSign: { at: [B.x + 2.2, Y + 0.58, B.z2 - 4.8], rotation: -0.25, post: 1.5 },
   powerups: [
     [B.x + 9.4, Y, B.z + 1],
     [B.x - 9.4, Y, B.z - 1],

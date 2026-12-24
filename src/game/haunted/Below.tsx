@@ -640,12 +640,14 @@ function River({ live }: { live: boolean }) {
           <mesh position={[15.2, Y + 0.05, 49.3]} material={toon("#3e4a64")} receiveShadow>
             <boxGeometry args={[21.8, 1.1, 9.6]} />
           </mesh>
-          {Array.from({ length: 14 }, (_, i) => {
-            const r = rng(i * 53 + 11);
-            r();
-            const s = 0.5 + r() * 1.1;
+          {/* (Spread by the golden ratio, so they don't fall into rows.) */}
+          {Array.from({ length: 16 }, (_, i) => {
+            const r = rng(i * 7919 + 101);
+            for (let k = 0; k < 5; k++) r();
+            const s = 0.45 + r() * r() * 1.5;
+            const [u, v] = [(i * 0.618 + r() * 0.08) % 1, (i * 0.2817 + r() * 0.2) % 1];
             return (
-              <mesh key={i} position={[5.4 + r() * 19.4, Y + 0.6 + s * 0.3, 45.4 + r() * 7.4]} rotation={[r(), r() * 3, r()]} scale={[s * 1.3, s, s]} material={toon(i % 2 ? "#52628a" : "#475576")} castShadow>
+              <mesh key={i} position={[5.6 + u * 19, Y + 0.6 + s * 0.24, 45.6 + v * 7]} rotation={[r(), r() * 3, r()]} scale={[s * 1.3, s, s]} material={toon(i % 2 ? "#52628a" : "#475576")} castShadow>
                 <icosahedronGeometry args={[0.9, 0]} />
               </mesh>
             );

@@ -4,6 +4,7 @@
 //   npm run build && npx next start -p 3100 &
 //   npm run audit:shots                    (every check)
 //   npm run audit:shots -- pub:7,pub:9     (just these holes)
+//   npm run audit:shots -- part=2/5        (the second fifth of them)
 //
 // For every hole: can it be finished, tee to cup, in a sensible number of putts?
 // On the pool and snooker tables: does a ball rolled at each pocket, at a range
@@ -13,6 +14,7 @@
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
+import { holesToPlay } from "./hole-list.mjs";
 import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
 let chromium;
@@ -22,8 +24,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 18, space: 3 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`));
-const queue = process.argv[2]?.split(",") ?? all;
+const queue = holesToPlay(process.argv[2]);
 /** Milliseconds to look for each putt. */
 const THINK = 2500;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });

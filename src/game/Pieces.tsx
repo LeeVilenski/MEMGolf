@@ -1,5 +1,7 @@
 "use client";
 
+import { funnelTexture } from "./groundTextures";
+import { asStatic } from "./Static";
 // Course pieces added for the Wild West rework: grounded floors (any outline),
 // curved/banked paths, sand bunkers, jump pads, dust devils, swinging doors,
 // western buildings, and extra decor.
@@ -32,7 +34,7 @@ import type { LieOfLand } from "./holes/types";
 import { landRise } from "./holes/contours";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
-import { baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
+import { STATION, baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -600,13 +602,14 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "baggage") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baggageTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "gravdeck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gravdeckTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "airlock") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(platingTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface && surface in STATION) topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(STATION[surface as keyof typeof STATION](), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "grip") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gripTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip") {
+    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost") {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;
@@ -1010,12 +1013,24 @@ export function JumpPad({ piece }: { piece: JumpPadPiece }) {
   );
 }
 
+/** A dust devil's profile, narrow at the foot and flaring as it climbs (radius and height 1). */
+let funnel: THREE.BufferGeometry | null = null;
+function funnelShape() {
+  return (funnel ??= new THREE.LatheGeometry(
+    Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      return new THREE.Vector2(0.2 + 0.8 * t ** 1.7 + 0.04 * Math.sin(t * 13), t);
+    }),
+    28,
+  ));
+}
+
 /** A whirling column of dust that wanders about. */
 export function DustDevil({ piece }: { piece: DustDevilPiece }) {
   const group = useRef<THREE.Group>(null);
   const rings = useRef<(THREE.Mesh | null)[]>([]);
   const mat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: "#d9b27c", transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
+    () => new THREE.MeshBasicMaterial({ color: "#e8c795", map: funnelTexture(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
     [],
   );
   // A soft patch of dust kicked up underneath it, fading out to nothing: no
@@ -1039,8 +1054,8 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
     g.position.set(c.x, c.y, c.z);
     rings.current.forEach((m, i) => {
       if (!m) return;
-      m.rotation.y = clock.elapsedTime * (4 + i) * (i % 2 ? -1 : 1);
-      m.position.x = Math.sin(clock.elapsedTime * 2 + i) * 0.06 * i;
+      m.rotation.y = clock.elapsedTime * (4.4 + i * 0.9) + i * 2.1;
+      m.position.x = Math.sin(clock.elapsedTime * 2 + i) * 0.03;
     });
   });
   const r = piece.radius;
@@ -1049,10 +1064,9 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
         <planeGeometry args={[r * 2.2, r * 2.2]} />
       </mesh>
-      {Array.from({ length: 6 }, (_, i) => (
-        <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.25 + i * 0.32, 0]} material={mat}>
-          <cylinderGeometry args={[r * (0.35 + i * 0.13), r * (0.25 + i * 0.12), 0.3, 12, 1, true]} />
-        </mesh>
+      {/* Three funnels, one inside another, each streaked with dust and turning at its own rate. */}
+      {[0.72, 0.88, 1.04].map((k, i) => (
+        <mesh key={i} ref={(m) => void (rings.current[i] = m)} geometry={funnelShape()} scale={[r * k, 2.3 - i * 0.18, r * k]} material={mat} />
       ))}
     </group>
   );
@@ -1622,25 +1636,112 @@ function Windmill({ at, rotation, scale }: { at: [number, number, number]; rotat
   useFrame((_, dt) => {
     if (blades.current) blades.current.rotation.z += dt * 1.2;
   });
-  const wood = toon(PALETTE.woodDark);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 3, 0]} material={wood} castShadow>
-        <cylinderGeometry args={[0.12, 0.6, 6, 4]} />
-      </mesh>
-      <group ref={blades} position={[0, 6, 0.3]}>
-        {Array.from({ length: 8 }, (_, i) => (
-          <mesh key={i} rotation={[0, 0, (i / 8) * Math.PI * 2]} position={[0, 0, 0]} material={toon("#d8d2c4")}>
-            <boxGeometry args={[0.18, 2.4, 0.03]} />
-          </mesh>
-        ))}
+      <WindpumpTower />
+      <group ref={blades} position={[0, 6.1, 0.42]}>
+        <WindpumpWheel />
       </group>
-      <mesh position={[0, 6, -0.6]} material={toon("#c0392b")}>
-        <boxGeometry args={[0.04, 0.6, 1.0]} />
-      </mesh>
     </group>
   );
 }
+
+/** A timber or bar from a to b. */
+function Strut({ a, b, r, c }: { a: [number, number, number]; b: [number, number, number]; r: number; c: string }) {
+  const { mid, q, len } = useMemo(() => {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    return {
+      mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as [number, number, number],
+      len: d.length(),
+      q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()),
+    };
+  }, [a, b]);
+  return (
+    <mesh position={mid} quaternion={q} material={toon(c)} castShadow>
+      <boxGeometry args={[r, len, r]} />
+    </mesh>
+  );
+}
+
+/** A wind pump's tower: four braced legs, a platform under the head, the tail vane, and the pump rod down the middle into a stock tank. */
+const WindpumpTower = asStatic(function WindpumpTower() {
+  const H = 5.7;
+  const foot = 0.85;
+  const top = 0.16;
+  const half = (y: number) => foot + ((top - foot) * y) / H;
+  const corners: [number, number][] = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  const at = (k: number, y: number): [number, number, number] => [corners[k % 4][0] * half(y), y, corners[k % 4][1] * half(y)];
+  const levels = [0.25, 1.75, 3.1, 4.25, 5.1];
+  return (
+    <>
+      {corners.map((_, k) => (
+        <Strut key={k} a={at(k, -0.05)} b={at(k, H)} r={0.11} c={PALETTE.woodDark} />
+      ))}
+      {levels.slice(1).flatMap((y, i) =>
+        corners.flatMap((_, k) => [
+          <Strut key={`h${i}${k}`} a={at(k, y)} b={at(k + 1, y)} r={0.07} c={PALETTE.wood} />,
+          <Strut key={`x${i}${k}`} a={at(k + (i % 2), levels[i])} b={at(k + 1 - (i % 2), y)} r={0.045} c={PALETTE.wood} />,
+        ]),
+      )}
+      <mesh position={[0, 5.12, 0]} material={toon(PALETTE.plank)} castShadow>
+        <boxGeometry args={[0.95, 0.07, 0.95]} />
+      </mesh>
+      <mesh position={[0, 2.8, 0]} material={toon("#8b9097")}>
+        <cylinderGeometry args={[0.025, 0.025, 5.6, 6]} />
+      </mesh>
+      {/* The gearbox, its shaft, and the vane that turns it to the wind. */}
+      <mesh position={[0, 6.1, 0]} material={toon("#70757d")} castShadow>
+        <boxGeometry args={[0.28, 0.34, 0.5]} />
+      </mesh>
+      <mesh position={[0, 5.85, 0]} material={toon("#70757d")}>
+        <cylinderGeometry args={[0.09, 0.12, 0.4, 8]} />
+      </mesh>
+      <mesh position={[0, 6.1, 0.3]} rotation={[Math.PI / 2, 0, 0]} material={toon("#4a4d53")}>
+        <cylinderGeometry args={[0.05, 0.05, 0.3, 8]} />
+      </mesh>
+      <Strut a={[0, 6.1, -0.2]} b={[0, 6.1, -1.3]} r={0.05} c="#70757d" />
+      {[[0.62, -1.75, "#c0392b"], [0.62, -1.4, "#f0e6d2"], [0.46, -1.13, "#c0392b"]].map(([h, z, c], i) => (
+        <mesh key={i} position={[0, 6.1, z as number]} material={toon(c as string)} castShadow>
+          <boxGeometry args={[0.04, h as number, i === 2 ? 0.2 : 0.35]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.2, 0]} material={toon("#8b9097")} castShadow receiveShadow>
+        <cylinderGeometry args={[0.62, 0.62, 0.5, 20, 1, true]} />
+      </mesh>
+      <mesh position={[0, 0.34, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon(PALETTE.water)}>
+        <circleGeometry args={[0.61, 20]} />
+      </mesh>
+    </>
+  );
+});
+
+/** Its wheel: eighteen pitched tin vanes held in two rims. */
+const WindpumpWheel = asStatic(function WindpumpWheel() {
+  return (
+    <>
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={toon("#c0392b")}>
+        <cylinderGeometry args={[0.15, 0.15, 0.12, 14]} />
+      </mesh>
+      {[0.52, 1.12].map((r) => (
+        <mesh key={r} material={toon("#8b9097")}>
+          <torusGeometry args={[r, 0.02, 5, 36]} />
+        </mesh>
+      ))}
+      {Array.from({ length: 18 }, (_, i) => (
+        <group key={i} rotation={[0, 0, (i / 18) * Math.PI * 2]}>
+          <mesh position={[0, 0.92, 0]} rotation={[0, 0.5, 0]} material={toon(i % 6 === 0 ? "#c0392b" : i % 2 ? "#e4ded0" : "#cfc8b8")} castShadow>
+            <boxGeometry args={[0.24, 0.78, 0.02]} />
+          </mesh>
+          {i % 3 === 0 && (
+            <mesh position={[0, 0.34, 0]} material={toon("#8b9097")}>
+              <boxGeometry args={[0.03, 0.5, 0.03]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+    </>
+  );
+});
 
 // ---------------------------------------------------------------- joins
 

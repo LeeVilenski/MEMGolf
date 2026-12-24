@@ -364,7 +364,7 @@ function FrontDoorView({ look }: { look: PubLook }) {
   const fan = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(look.glass).multiplyScalar(0.4 + 0.7 * look.glassGlow), fog: false }), [look]);
   return (
     <group>
-      <mesh position={[0, 8.5, -0.2]} material={oak}>
+      <mesh position={[0, 8.5, -0.15]} material={oak}>
         <boxGeometry args={[11, 17, 0.6]} />
       </mesh>
       {[-1, 1].flatMap((s) => [5, 12].map((y) => (
@@ -375,7 +375,7 @@ function FrontDoorView({ look }: { look: PubLook }) {
       <mesh position={[-3.8, 8.5, 0.4]} material={toon("#d6a83e")}>
         <sphereGeometry args={[0.5, 10, 8]} />
       </mesh>
-      <mesh position={[0, 19.2, -0.3]} material={fan}>
+      <mesh position={[0, 19.2, -0.18]} material={fan}>
         <circleGeometry args={[5.5, 16, 0, Math.PI]} />
       </mesh>
       <mesh position={[0, 10.5, -0.35]} material={toon("#24130a")}>

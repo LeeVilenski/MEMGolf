@@ -20,7 +20,15 @@ export const spaceLive: {
   empty: number;
   /** Who's had their one go at upsetting everybody else on this hole. */
   messed: number[];
-} = { empty: 0, messed: [] };
+  /** Which way through the corn is trodden down this round. */
+  crop: number;
+  /** Somebody's left a nasty surprise for everyone else: it's there for the turns after `from`, up to `to`. */
+  jinx: { by: number; from: number; to: number };
+  /** Is it there for whoever's up now? */
+  jinxed: boolean;
+  /** How fast the ball the astronaut's got was going. */
+  pace: number;
+} = { empty: 0, messed: [], crop: 0, jinx: { by: -1, from: 0, to: -1 }, jinxed: false, pace: 0 };
 
 export const sinceSpace = (e: SpaceEvent, now: number) => (spaceFx.event === e ? now - spaceFx.at : 1e6);
 export const sinceSpaceKnock = (k: SpaceKnock, now: number) => now - (spaceFx.knocks[k] ?? -1e6);
