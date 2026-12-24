@@ -38,6 +38,8 @@ export type Sfx =
   | "organ"
   | "fanfarette"
   | "gasp"
+  | "trombone"
+  | "applause"
   | "fanfare";
 
 const MUTE_KEY = "memgolf.muted";
@@ -324,6 +326,17 @@ export function play(s: Sfx, k = 1, note = 220) {
     case "fizz":
       noise(t, 1, 0.3, "highpass", 2600, 5200, 1, 0.03);
       [0.1, 0.3, 0.45, 0.62].forEach((d) => tone("sine", 300 + d * 500, 700 + d * 500, t + d, 0.08, 0.1));
+      break;
+    case "applause":
+      // A ripple of clapping, running away down the house.
+      for (let i = 0; i < 46; i++) {
+        const u = i / 46;
+        noise(t + u * 3.2 + Math.random() * 0.06, 0.03, 0.09 * k * Math.sin(Math.PI * Math.min(1, u + 0.15)), "bandpass", 1100 + Math.random() * 900, 900, 1.6, 0.001);
+      }
+      break;
+    case "trombone":
+      // One long note, sliding all the way down to the bottom.
+      [1, 2, 3, 4].forEach((h) => tone(h > 2 ? "sine" : "sawtooth", 233 * h, 116 * h, t, 0.75, 0.13 / h, 0.03));
       break;
     case "parp":
       // The rudest pipe on the organ.

@@ -503,6 +503,21 @@ function SpringRail({ thickness, height, len }: { thickness: number; height: num
   );
 }
 
+/** Everybody (and everything) that goes to and fro in the theatre, and what's said when one runs into you. */
+const HOUSE_TOASTS: Record<string, string> = {
+  porter: "Mind your backs! Luggage coming through!",
+  paperboy: "Extra! Extra! Mind your ball!",
+  latecomer: "So sorry! Terribly late!",
+  carpetroll: "Flattened by the stair carpet!",
+  usher: "Tickets, please!",
+  icecream: "Ices! Get your ices!",
+  champagne: "Bubbly coming through!",
+  bow: "Bowled over by a violin!",
+  panto: "Moo! (Both ends of it)",
+  bowsprit: "Mind the bowsprit!",
+  cards: "Shuffled!",
+};
+
 /**
  * Something that shuttles back and forth: a minecart, a tumbleweed, a
  * scorpion or a rattlesnake. Critters and tumbleweeds bat the ball out of
@@ -520,8 +535,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   const isBoot = style === "pintarm";
   const isGlass = style === "whiskey";
   // The theatre's: the ones on foot turn round at each end, the carpet rolls back.
-  const isHouse = style === "porter" || style === "paperboy" || style === "latecomer" || style === "carpetroll";
-  const backsUp = isBoot || style === "carpetroll";
+  const isHouse = style in HOUSE_TOASTS;
+  const backsUp = isBoot || style === "carpetroll" || style === "bow" || style === "bowsprit" || style === "cards";
   const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "sweeper" || style === "clapper" || isCloth || isHouse;
   const [w, h, d] =
     piece.size ??
@@ -652,7 +667,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
           style === "scorpion"
             ? "Stung by a scorpion!"
             : isHouse
-              ? { porter: "Mind your backs! Luggage coming through!", paperboy: "Extra! Extra! Mind your ball!", latecomer: "So sorry! Terribly late!", carpetroll: "Flattened by the stair carpet!" }[style as "porter"]
+              ? HOUSE_TOASTS[style]
             : style === "cow"
               ? "Moo! Out of the way!"
               : style === "stagecoach"
@@ -1394,7 +1409,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   const e = useMemo(() => new THREE.Euler(), []);
   const armLen = piece.radius;
   const armH = 0.32;
-  const tickets = piece.look === "tickets";
+  const tickets = piece.look === "tickets" || piece.look === "rings";
 
   const time = useRef(0);
   useBeforePhysicsStep(() => {
@@ -2231,6 +2246,13 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "chandelier":
           case "tripod":
           case "houseprop":
+          case "rows":
+          case "glasses":
+          case "slide":
+          case "baron":
+          case "boat":
+          case "sawbox":
+          case "prompt":
             return <TheatrePieceView key={i} piece={p} />;
           case "wave":
           case "buoy":

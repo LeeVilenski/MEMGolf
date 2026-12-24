@@ -39,7 +39,7 @@ export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cl
 export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck" | "temple" | "ledge" | "basalt" | "crust";
 
 /** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). */
-export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter";
+export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter" | "circle" | "pitboards" | "stage" | "forest" | "quay" | "stars";
 
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. */
 export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip";
@@ -295,7 +295,7 @@ export interface MoverPiece {
   /** Waits this long at each end before setting off again (seconds, out of `period`). */
   dwell?: number;
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "porter" | "paperboy" | "latecomer" | "carpetroll";
+  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "porter" | "paperboy" | "latecomer" | "carpetroll" | "usher" | "icecream" | "champagne" | "bow" | "panto" | "bowsprit" | "cards";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -412,7 +412,7 @@ export interface SpinnerPiece {
   arms: number;
   speed: number; // radians per second, negative = clockwise
   /** A wagon wheel, unless it says. */
-  look?: "tickets";
+  look?: "tickets" | "rings";
 }
 
 /**

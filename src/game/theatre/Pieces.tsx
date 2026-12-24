@@ -27,6 +27,7 @@ import { stripRise } from "../ballRules";
 import { RIDE, carpetSpares, rideAt, risers } from "./rules";
 import { boardTexture, redCarpetTexture } from "./textures";
 import { Person } from "./People";
+import { ActPieceView, LinkingRings, actMover, actProp, onFoot } from "./Acts";
 
 const GOLD = "#e6b450";
 const still = { noCam: true, noFade: true };
@@ -448,8 +449,11 @@ function Bank({ size }: { size: number }) {
 
 function HouseProp({ piece: p }: { piece: HousePropPiece }) {
   const size = p.size ?? 1;
+  const act = actProp(p);
   const inner =
-    p.item === "bank" ? (
+    act ? (
+      act
+    ) : p.item === "bank" ? (
       <Bank size={size} />
     ) : p.item === "playbill" ? (
       <Static>
@@ -577,8 +581,8 @@ export function TheatreMoverMesh({ piece }: { piece: MoverPiece }) {
   useFrame(() => {
     if (!g.current) return;
     const t = gameRefs.physTime;
-    if (kind === "paperboy" || kind === "latecomer") {
-      const k = kind === "latecomer" ? 13 : 9;
+    if (kind === "paperboy" || kind === "latecomer" || onFoot(kind)) {
+      const k = kind === "latecomer" ? 13 : onFoot(kind) ? 6 : 9;
       g.current.position.y = -h / 2 + Math.abs(Math.sin(t * k)) * 0.07;
       g.current.rotation.x = Math.sin(t * k) * 0.06;
     }
@@ -592,6 +596,8 @@ export function TheatreMoverMesh({ piece }: { piece: MoverPiece }) {
       </Static>
     );
   if (kind === "porter") return <Porter piece={piece} h={h} />;
+  const act = actMover(piece);
+  if (act) return <group ref={g} position={[0, -h / 2, 0]}>{act}</group>;
   return (
     <group ref={g} position={[0, -h / 2, 0]}>
       <Static>
@@ -698,6 +704,7 @@ function CabHorse() {
 
 /** The ticket wheel, standing in for the wagon wheel: brass arms that punch holes in anything. */
 export function TicketWheel({ piece }: { piece: SpinnerPiece }) {
+  if (piece.look === "rings") return <LinkingRings piece={piece} />;
   const R = piece.radius;
   return (
     <Static>
@@ -726,7 +733,9 @@ export function TheatrePieceView({ piece }: { piece: TheatrePiece }) {
       return <Chandelier piece={piece} />;
     case "tripod":
       return <Tripod piece={piece} />;
-    default:
+    case "houseprop":
       return <HouseProp piece={piece} />;
+    default:
+      return <ActPieceView piece={piece} />;
   }
 }

@@ -8,8 +8,15 @@ import { floor } from "../build";
 export const FOYER = 1;
 export const CIRCLE = 6;
 
+/** The pit's on the ground, the front of the stalls and the stage are above it, and the dress circle's above everybody. */
+export const [PIT, STALLS, STAGE, BALCONY] = [0, 2, 3, 12];
+
 /** Where each hole's own drawing starts, on the map of the theatre. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [-27, -24], 3: [-1, -27] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [-27, -24], 3: [-1, -27],
+  // North of the foyer, all in one: the circle's horseshoe, the stalls in front of it, the pit and the stage.
+  4: [-3, -87.5], 5: [-0.75, -56], 6: [-5, -109.5],
+  // Three acts on the one stage.
+  7: [-3, -139.5], 8: [-5, -136], 9: [-3, -140.5] };
 
 export const at3 = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
 export const at2 = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
