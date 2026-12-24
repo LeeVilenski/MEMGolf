@@ -15,7 +15,7 @@ import { BLOW, gust, jellyAt, sinceBlow } from "./clock";
 import { JELLY, WIND } from "./cliffs";
 import { sinceIsland, sinceKnock } from "./fx";
 import { alongLine } from "./lines";
-import { Bit, Blob, Fern, Palm, Rock, Tube, stone } from "./parts";
+import { Bit, Blob, Fern, Palm, Rock, Tube, stone, leaves } from "./parts";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const scenery = { noCam: true, noFade: true };
@@ -101,7 +101,7 @@ function Stack({ at, r, h, c = "#8d8698", green }: { at: Vec3; r: number; h: num
     <group position={at}>
       <Tube at={[0, h / 2 - 0.6, 0]} r={r * 0.7} r2={r} h={h + 1.2} c={stone(c)} n={9} />
       <Tube at={[r * 0.45, h * 0.32 - 0.6, r * 0.3]} r={r * 0.45} r2={r * 0.66} h={h * 0.64 + 1.2} c={stone(c)} n={7} />
-      <Blob at={[0, h, 0]} r={r * 0.72} c={green ? "#5fae5a" : c} scale={[1, 0.3, 1]} />
+      <Blob at={[0, h, 0]} r={r * 0.72} c={green ? leaves("#7cc96c") : c} scale={[1, 0.3, 1]} />
       <Tube at={[r * 0.12, -0.1, r * 0.08]} r={r * 1.2} h={0.03} c="#eafcff" n={18} />
     </group>
   );
@@ -243,7 +243,7 @@ export function Cliffs() {
         {([[44.5, 5, 3.2, 5.2], [42, 12, 3.2, 4.6], [38.6, 19, 3, 6], [38.4, 26, 2.8, 4.6], [30, 0.4, 3, 7.6], [21, -0.6, 3.2, 8.4], [36.6, 0, 3, 9.4]] as const).map(([x, z, r, h], i) => (
           <group key={i}>
             <Tube at={[x, h / 2 - 0.6, z]} r={r * 0.8} r2={r} h={h + 1.2} c={stone(i % 2 ? chalk : "#d9bd98")} n={9} />
-            <Blob at={[x, h, z]} r={r * 0.82} c={i % 2 ? "#6fb55e" : "#5fae5a"} scale={[1, 0.26, 1]} />
+            <Blob at={[x, h, z]} r={r * 0.82} c={leaves(i % 2 ? "#8ad274" : "#7cc96c")} scale={[1, 0.26, 1]} />
             {x < 36.5 || z > 20 ? <Fern at={[x - 0.4, h + 0.1, z - 0.6]} s={0.7} turn={i} /> : null}
           </group>
         ))}

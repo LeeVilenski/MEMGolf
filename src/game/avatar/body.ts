@@ -147,9 +147,11 @@ const ARM_RINGS: Ring[] = [
 ];
 /** A short sleeve round the top of the arm (in the shoulder joint's frame, down the arm along +y), with a hem. */
 const SLEEVE: Ring[] = [
-  { y: -0.03, rx: 0.056 },
-  { y: 0.05, rx: 0.055 },
-  { y: 0.12, rx: 0.054 },
+  // (Rounded over at the shoulder by its cap, narrower than the hem, so it sits into the shirt rather than standing up off it.)
+  { y: -0.004, rx: 0.05 },
+  { y: 0.03, rx: 0.0535 },
+  { y: 0.085, rx: 0.053 },
+  { y: 0.135, rx: 0.0515 },
 ];
 /** The neck, on the standing body: set back a little, flaring into the shoulders. */
 const NECK: Ring[] = [
@@ -579,7 +581,7 @@ function dressArm(j: ArmJoints, dir: 1 | -1, look: Look, mat: Mat, sleeveColor: 
   j.fore.add(elbow);
   if (sleeveColor !== null) {
     // A short sleeve over the top of the upper arm (going with the shoulder, not stretched).
-    const sleeve = new THREE.Mesh(tube(SLEEVE, { hemEnd: 0.012 }), sleeveMat ?? mat(sleeveColor));
+    const sleeve = new THREE.Mesh(tube(SLEEVE, { capStart: 0.044, hemEnd: 0.012 }), sleeveMat ?? mat(sleeveColor));
     if (dir < 0) sleeve.rotation.x = Math.PI;
     j.upper.add(sleeve);
   }

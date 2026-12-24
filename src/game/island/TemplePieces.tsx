@@ -12,7 +12,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { plankTexture, repeated, waterTexture } from "../textures";
 import { islandLive, sinceIsland, sinceKnock } from "./fx";
-import { Bit, Blob, Fern, Palm, Rock, Tube, blocks, stone } from "./parts";
+import { Bit, Blob, Fern, Palm, Rock, Tube, blocks, stone, leaves } from "./parts";
 import { FALL, FLOOD, ROLLING, boulderAt } from "./temple";
 import { signTexture } from "./textures";
 
@@ -478,7 +478,7 @@ export function Falls() {
           {([[8.6, 5.4, 3.6, 6], [13.6, 5.8, 3.4, 8], [27.4, 5.6, 3.8, 9], [32.4, 7.6, 3.6, 7], [3.4, 6.6, 3, 4.6], [20, 2.6, 5, 12], [36.6, 11.8, 2.8, 4.4]] as const).map(([x, z, r, h], i) => (
             <group key={i}>
               <Tube at={[x, h / 2 - 0.2, z - 1]} r={r * 0.72} r2={r} h={h} c={stone(i % 2 ? "#e2d2ba" : "#cfbfa8")} n={9} />
-              <Blob at={[x, h - 0.4, z - 1]} r={r * 0.75} c={i % 2 ? "#58ab57" : "#3f9650"} scale={[1.1, 0.34, 1.1]} />
+              <Blob at={[x, h - 0.4, z - 1]} r={r * 0.75} c={leaves(i % 2 ? "#7cc96c" : "#5bb765")} scale={[1.1, 0.34, 1.1]} />
               <Fern at={[x + r * 0.5, h - 0.3, z + r * 0.2]} s={1.1} turn={i} />
             </group>
           ))}

@@ -84,6 +84,8 @@ export const Sconce = ({ at, turn = 0 }: { at: Vec3; turn?: number }) => (
 function Doors({ at, turn = 0, label, w = 3.4, h = 3.7 }: { at: Vec3; turn?: number; label: string; w?: number; h?: number }) {
   return (
     <group position={at} rotation={[0, turn, 0]}>
+      {/* (Clear of the dado rail that runs behind.) */}
+      <group position={[0, 0, 0.035]}>
       <mesh position={[0, h / 2, 0.03]} material={toon(GOLD)}><planeGeometry args={[w + 0.4, h + 0.2]} /></mesh>
       {[-1, 1].map((s) => (
         <group key={s} position={[(s * w) / 4, 0, 0]}>
@@ -93,6 +95,7 @@ function Doors({ at, turn = 0, label, w = 3.4, h = 3.7 }: { at: Vec3; turn?: num
         </group>
       ))}
       <mesh position={[0, h + 0.5, 0.06]} material={toonMap(boardTexture([label], "#7d1229", "#ffe39a", 512, 110))}><planeGeometry args={[w, w * 0.215]} /></mesh>
+      </group>
     </group>
   );
 }

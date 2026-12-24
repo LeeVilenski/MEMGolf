@@ -23,14 +23,50 @@ export function canvasTexture(key: string, w: number, h: number, draw: (ctx: Can
   return tex;
 }
 
-/** Two-tone chequered felt, 2×2 squares per repeat. */
+/**
+ * Two-tone chequered felt, 2×2 squares per repeat: mown two ways, with the
+ * nap of it showing up close. (Little strokes that wrap round the edges, so
+ * the repeat doesn't show; from any distance it blurs back to two flat greens.)
+ */
 export function checkerTexture(a: string, b: string) {
-  return canvasTexture(`checker:${a}:${b}`, 64, 64, (ctx) => {
+  return canvasTexture(`checker:${a}:${b}`, 256, 256, (ctx) => {
+    let s = 91;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     ctx.fillStyle = a;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = b;
-    ctx.fillRect(0, 0, 32, 32);
-    ctx.fillRect(32, 32, 32, 32);
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(128, 128, 128, 128);
+    ctx.lineCap = "round";
+    for (let i = 0; i < 1500; i++) {
+      const [x, y] = [r() * 256, r() * 256];
+      // One lot of squares is brushed up and down, the other across.
+      const across = x < 128 === y < 128;
+      const l = 5 + r() * 7;
+      const lean = (r() - 0.5) * 4;
+      const [dx, dy] = across ? [l, lean] : [lean, l];
+      ctx.strokeStyle = i % 2 ? `rgba(255,255,225,${0.05 + r() * 0.08})` : `rgba(0,30,10,${0.05 + r() * 0.07})`;
+      ctx.lineWidth = 1 + r() * 1.2;
+      for (const ox of [0, 256, -256])
+        for (const oy of [0, 256, -256]) {
+          if (x + ox < -14 || x + ox > 270 || y + oy < -14 || y + oy > 270) continue;
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy);
+          ctx.lineTo(x + ox + dx, y + oy + dy);
+          ctx.stroke();
+        }
+    }
+    // A soft seam where one way of mowing meets the other.
+    ctx.strokeStyle = "rgba(0,30,10,0.09)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const k of [0, 128, 256]) {
+      ctx.moveTo(k, 0);
+      ctx.lineTo(k, 256);
+      ctx.moveTo(0, k);
+      ctx.lineTo(256, k);
+    }
+    ctx.stroke();
   });
 }
 
@@ -576,26 +612,66 @@ export function sleeperTexture() {
   });
 }
 
-/** Riveted, rusting iron plate (mine works). */
+/** Riveted iron plates (mine works): dull steel, scuffed, with rust bleeding down from the seams and rivets. */
 export function ironTexture() {
-  return canvasTexture("iron", 256, 64, (ctx) => {
-    ctx.fillStyle = "#5d6066";
-    ctx.fillRect(0, 0, 256, 64);
-    for (let i = 0; i < 70; i++) {
-      ctx.fillStyle = `rgba(${150 + (i % 5) * 12},${70 + (i % 3) * 10},30,${0.25 + (i % 4) * 0.08})`;
-      ctx.beginPath();
-      ctx.ellipse((i * 59) % 256, (i * 23) % 64, 6 + (i % 9), 3 + (i % 5), i, 0, Math.PI * 2);
-      ctx.fill();
+  return canvasTexture("iron", 512, 128, (ctx) => {
+    let seed = 41;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let p = 0; p < 2; p++) {
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, p ? "#767b84" : "#6d727b");
+      g.addColorStop(1, p ? "#5a5e66" : "#535760");
+      ctx.fillStyle = g;
+      ctx.fillRect(p * 256, 0, 256, 128);
     }
-    ctx.fillStyle = "#33363b";
-    for (const x of [0, 128]) ctx.fillRect(x, 0, 3, 64);
-    ctx.fillRect(0, 31, 256, 2);
-    ctx.fillStyle = "#9da2a8";
-    for (let x = 8; x < 256; x += 20) {
+    ctx.lineCap = "round";
+    for (let i = 0; i < 60; i++) {
+      ctx.strokeStyle = i % 2 ? "rgba(210,216,225,0.16)" : "rgba(25,28,34,0.16)";
+      ctx.lineWidth = 1 + rnd() * 1.5;
+      const x = rnd() * 512;
+      const y = rnd() * 128;
       ctx.beginPath();
-      ctx.arc(x, 5, 2.2, 0, Math.PI * 2);
-      ctx.arc(x, 59, 2.2, 0, Math.PI * 2);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 14 + rnd() * 40, y + (rnd() - 0.5) * 8);
+      ctx.stroke();
+    }
+    /** A streak of rust, run down from (x, y). */
+    const bleed = (x: number, y: number, w: number, l: number, a: number) => {
+      const g = ctx.createLinearGradient(0, y, 0, y + l);
+      g.addColorStop(0, `rgba(158,82,38,${a})`);
+      g.addColorStop(1, "rgba(158,82,38,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y);
+      ctx.lineTo(x + w / 2, y);
+      ctx.lineTo(x + w * 0.15, y + l);
+      ctx.lineTo(x - w * 0.15, y + l);
       ctx.fill();
+    };
+    for (const x0 of [0, 256]) {
+      ctx.fillStyle = "rgba(140,74,36,0.35)";
+      ctx.fillRect(x0, 0, 256, 9);
+      ctx.fillRect(x0 + 246, 0, 10, 128);
+      for (let i = 0; i < 15; i++) bleed(x0 + 8 + rnd() * 240, 6, 5 + rnd() * 16, 18 + rnd() * 70, 0.35 + rnd() * 0.3);
+      ctx.fillStyle = "#2f3238";
+      ctx.fillRect(x0, 0, 4, 128);
+      ctx.fillStyle = "rgba(225,230,238,0.3)";
+      ctx.fillRect(x0 + 4, 0, 2, 128);
+      const rivet = (x: number, y: number) => {
+        bleed(x, y, 7, 24, 0.55);
+        ctx.fillStyle = "#34373d";
+        ctx.beginPath();
+        ctx.arc(x + 1, y + 1.5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#a3a9b2";
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      for (let x = 20; x < 250; x += 36) {
+        rivet(x0 + x, 14);
+        rivet(x0 + x, 112);
+      }
     }
   });
 }

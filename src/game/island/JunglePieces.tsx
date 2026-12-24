@@ -16,7 +16,7 @@ import { plankTexture, repeated, waterTexture } from "../textures";
 import { alongPython, flowAt, yawn } from "./clock";
 import { islandLive, sinceIsland, sinceKnock } from "./fx";
 import { GULP } from "./jungle";
-import { Bit, Blob, Fern, Log, Palm, Rock, Tube } from "./parts";
+import { Bit, Blob, Fern, Log, Palm, Rock, Tube, canopy, leaves } from "./parts";
 import { pythonTexture } from "./textures";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -194,7 +194,7 @@ function TreeHouse() {
         {[[-2.7, -1.8], [-2.7, 1.6], [2.6, -2.6], [2.6, 2.6], [0, 2.9]].map(([x, z], i) => (
           <Tube key={i} at={[x, y / 2 - 0.15, z]} r={0.16} r2={0.2} h={-y + 0.1} rot={[z * 0.02, 0, -x * 0.02]} c={i % 2 ? "#8a6442" : "#7d5a3a"} n={8} />
         ))}
-        <Tube at={[0, y / 2, 0]} r={0.75} r2={1.15} h={-y} c="#8a6442" n={12} />
+        <Tube at={[0, y / 2 - 0.1, 0]} r={0.75} r2={1.15} h={-y - 0.1} c="#8a6442" n={12} />
         <Tube at={[-0.4, 1.2, -4.2]} r={0.55} r2={0.9} h={9.6} c="#7d5a3a" n={12} />
         {/* Tins and a lamp along the rail. */}
         {[[-2.9, 1.2, "#ff6a5a"], [-1.4, 2.6, "#ffd34d"], [2.6, -2.7, "#4fb0a8"]].map(([x, z, c], i) => (
@@ -206,9 +206,7 @@ function TreeHouse() {
       <group userData={fades}>
         <Static>
           {([[-0.4, 6.6, -4.2, 2.6], [-2.6, 6, -4.8, 1.9], [1.8, 6.1, -4.6, 2], [-0.8, 7.9, -5, 1.8]] as const).map(([x, yy, z, r], i) => (
-            <mesh key={i} position={[x, yy, z]} material={toon(["#3f9650", "#58ab57", "#2f7d49"][i % 3])} castShadow>
-              <icosahedronGeometry args={[r, 1]} />
-            </mesh>
+            <mesh key={i} position={[x, yy, z]} geometry={canopy} scale={r} rotation={[0, i, 0]} material={leaves(["#5bb765", "#7cc96c", "#4a9f5e"][i % 3])} castShadow />
           ))}
           {/* Half a roof. */}
           {[-2.4, 2.4].map((x) => (

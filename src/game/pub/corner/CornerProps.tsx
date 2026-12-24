@@ -122,7 +122,7 @@ export function Regular({
     ) : (
       <group key={x} position={[x, 0, 0]}>
         <mesh position={[0, legH * 0.5 + H * 0.03, 0]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[H * 0.055, H * 0.045, legH - H * 0.03, 12]} />
+          <cylinderGeometry args={[H * 0.058, H * 0.045, legH - H * 0.03, 16]} />
         </mesh>
         {/* shoes: what the ball mostly sees */}
         <mesh position={[0, H * 0.025, H * 0.03]} material={m.shoe} castShadow receiveShadow>
@@ -134,31 +134,35 @@ export function Regular({
       </group>
     );
   return (
-    <group position={at} rotation={[0, rotation, 0]}>
+    // (All of him or none of him turns see-through in front of the camera, never just his top half.)
+    <group position={at} rotation={[0, rotation, 0]} userData={{ fadeWhole: true }}>
       {leg(-H * 0.065)}
       {leg(H * 0.065)}
       <group ref={torso} position={[0, hipY, 0]}>
-        <mesh position={[0, H * 0.04, 0]} material={m.trousers} castShadow>
-          <boxGeometry args={[H * 0.24, H * 0.08, H * 0.14]} />
+        <mesh position={[0, H * 0.03, 0]} scale={[1, 0.62, 0.66]} material={m.trousers} castShadow>
+          <sphereGeometry args={[H * 0.122, 18, 12]} />
         </mesh>
-        <mesh position={[0, H * 0.2, 0]} material={m.shirt} castShadow>
-          <boxGeometry args={[H * 0.27, H * 0.28, H * 0.16]} />
+        <mesh position={[0, H * 0.2, 0]} scale={[1, 1, 0.66]} material={m.shirt} castShadow>
+          <capsuleGeometry args={[H * 0.13, H * 0.1, 8, 20]} />
+        </mesh>
+        <mesh position={[0, H * 0.33, 0]} material={m.skin}>
+          <cylinderGeometry args={[H * 0.038, H * 0.044, H * 0.06, 12]} />
         </mesh>
         {/* a bit of a belly */}
         <mesh position={[0, H * 0.13, H * 0.06]} material={m.shirt} castShadow>
           <sphereGeometry args={[H * 0.11, 12, 10]} />
         </mesh>
         {m.name && (
-          <mesh position={[0, H * 0.27, -H * 0.081]} rotation={[0, Math.PI, 0]} material={m.name}>
+          <mesh position={[0, H * 0.25, -H * 0.089]} rotation={[0, Math.PI, 0]} material={m.name}>
             <planeGeometry args={[H * 0.2, H * 0.06]} />
           </mesh>
         )}
         {/* head */}
         <mesh position={[0, H * 0.42, 0]} material={m.skin} castShadow>
-          <sphereGeometry args={[H * 0.085, 14, 12]} />
+          <sphereGeometry args={[H * 0.085, 22, 16]} />
         </mesh>
         <mesh position={[0, H * 0.465, -H * 0.01]} material={cap ? toon("#4a4a3a") : m.hair}>
-          <sphereGeometry args={[H * 0.088, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <sphereGeometry args={[H * 0.088, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
         </mesh>
         {cap && (
           <mesh position={[0, H * 0.47, H * 0.07]} rotation={[0.2, 0, 0]} material={toon("#4a4a3a")}>
@@ -168,10 +172,15 @@ export function Regular({
         <mesh position={[0, H * 0.4, H * 0.085]} material={toon("#c98a6e")}>
           <sphereGeometry args={[H * 0.018, 8, 6]} />
         </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * H * 0.03, H * 0.425, H * 0.079]} material={toon("#1b120a")}>
+            <sphereGeometry args={[H * 0.008, 8, 6]} />
+          </mesh>
+        ))}
         {/* arms: the right one throws / holds the pint */}
-        <group ref={arm} position={[H * 0.16, H * 0.32, 0]}>
+        <group ref={arm} position={[H * 0.145, H * 0.31, 0]}>
           <mesh position={[0, -H * 0.13, 0]} material={m.shirt} castShadow>
-            <cylinderGeometry args={[H * 0.04, H * 0.035, H * 0.26, 10]} />
+            <capsuleGeometry args={[H * 0.038, H * 0.2, 6, 14]} />
           </mesh>
           <mesh position={[0, -H * 0.28, 0]} material={m.skin}>
             <sphereGeometry args={[H * 0.035, 10, 8]} />
@@ -192,9 +201,9 @@ export function Regular({
             </group>
           )}
         </group>
-        <group ref={other} position={[-H * 0.16, H * 0.32, 0]} rotation={[pose === "throw" ? -0.4 : 0, 0, 0.08]}>
+        <group ref={other} position={[-H * 0.145, H * 0.31, 0]} rotation={[pose === "throw" ? -0.4 : 0, 0, 0.08]}>
           <mesh position={[0, -H * 0.13, 0]} material={m.shirt} castShadow>
-            <cylinderGeometry args={[H * 0.04, H * 0.035, H * 0.26, 10]} />
+            <capsuleGeometry args={[H * 0.038, H * 0.2, 6, 14]} />
           </mesh>
           <mesh position={[0, -H * 0.28, 0]} material={m.skin}>
             <sphereGeometry args={[H * 0.035, 10, 8]} />
@@ -269,7 +278,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
           <mesh position={[0, 0, 0.17]} material={toon("#3a2d22")}>
             <circleGeometry args={[7.2, 40]} />
           </mesh>
-          <mesh position={[0, 0, 0.3]} material={new THREE.MeshStandardMaterial({ color: "#9a9a9a", metalness: 0.8 })}>
+          <mesh position={[0, 0, 0.3]} material={new THREE.MeshStandardMaterial({ color: "#9a9a9a", metalness: 0.4 })}>
             <boxGeometry args={[1.2, 1.2, 0.4]} />
           </mesh>
           {[-1, 1].map((s) => (
@@ -287,7 +296,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
     case "oche":
       return (
         <group position={at} rotation={[0, rotation, 0]}>
-          <mesh position={[0, 0.25, 0]} material={new THREE.MeshStandardMaterial({ color: "#c9a14a", metalness: 0.8, roughness: 0.3 })} castShadow>
+          <mesh position={[0, 0.25, 0]} material={new THREE.MeshStandardMaterial({ color: "#c9a14a", metalness: 0.4, roughness: 0.3 })} castShadow>
             <boxGeometry args={[12 * scale, 0.5, 0.8]} />
           </mesh>
         </group>
@@ -379,7 +388,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
           <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#1d1410")}>
             <circleGeometry args={[0.55, 24]} />
           </mesh>
-          <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#d8d8dc", metalness: 0.9, roughness: 0.3 })}>
+          <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#d8d8dc", metalness: 0.4, roughness: 0.3 })}>
             <ringGeometry args={[0.5, 0.6, 24]} />
           </mesh>
         </group>
@@ -391,7 +400,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
           <mesh position={[0, 6, 0]} material={toon("#2a2a2a")}>
             <cylinderGeometry args={[0.08, 0.08, 12, 4]} />
           </mesh>
-          <mesh position={[0, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#c9a14a", metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide })}>
+          <mesh position={[0, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#c9a14a", metalness: 0.4, roughness: 0.3, side: THREE.DoubleSide })}>
             <coneGeometry args={[2.2, 1.8, 20, 1, true]} />
           </mesh>
           <mesh position={[0, -0.5, 0]} material={new THREE.MeshBasicMaterial({ color: "#fff1c2" })}>

@@ -79,6 +79,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
+- **Nothing through anything:** two flat surfaces never share a plane (they flicker): lift one a little, or give the painted-on one a polygon offset. Random crates keep clear of props, thick walls and fenced-off corners (`cratesFor` in `src/game/powerups.ts`); a sign beside a high wall stands on the kerb (`parSign.post`, and `side` to hang its board to one side). Someone built of several meshes is tagged `fadeWhole`, so they fade out of the camera's way in one piece.
 - **Lettering:** the HUD is dressed by one `.lettering-*` class per course in `globals.css`: a display face for names, scores and buttons, a plainer one for anything to read, and the course's boards and colours. Signs and flags use the same faces (`faces.ts`). The menu has a lettering of its own (Nunito), whichever course is behind it; only the course names are in theirs.
 - **Messages:** set pieces and lost balls are announced in the course's own lettering (`misses.ts` has what's said for holes with something to fall into; anywhere else is a plain OOB).
 - **Corner banks:** where a Mansion hole turns a corner, there's a block with a brass rail across the outside of it to play the ball off (`holes/haunted/bank.ts`).
@@ -259,7 +260,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 - `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
-GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`).
+GitHub runs all of these except the CPU and performance audits on every push (`.github/workflows/checks.yml`). It builds the game once and shares the holes out between several machines (`-- part=2/5` plays the second fifth of them). The browser audits take their list of holes from the game's own courses (`scripts/hole-list.mjs`), so new holes are tested without adding them anywhere.
 
 ## Adding a hole
 

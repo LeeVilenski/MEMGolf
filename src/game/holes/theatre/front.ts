@@ -77,7 +77,7 @@ const kaChing: HoleDef = {
   noScenery: true,
   lostBelow: Y - 0.1,
   powerups: [at3(2, 2.2, 8, Y), at3(2, 14.2, 3, Y), at3(2, 22, 5, Y)],
-  parSign: { at: at3(2, 6.4, 18, Y), rotation: -0.35 },
+  parSign: { at: at3(2, 6.6, 14.6, -0.05), rotation: -0.35 },
   shortcutHint: "Ring the No Sale key hard enough to come back and die in front of the till as its drawer flies out",
   pieces: [
     lay(2, 1, 2, 5, 20, Y, "plush"),

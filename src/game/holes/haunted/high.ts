@@ -51,7 +51,7 @@ const belfry: HoleDef = {
   storey: 5,
   lostBelow: B - 7,
   flyover: [at3(9, 19.6, B), at3(17, 20, B), at3(17, 27.4, B), at3(26.6, 27.4, B), at3(27, 8, B)],
-  parSign: { at: at3(11.4, 31.2, B - 0.6), rotation: -0.3 },
+  parSign: { at: at3(9.5, 25.9, B + 0.38), rotation: -0.25, post: 1.5 },
   powerups: [at3(17.6, 27, B), at3(27, 17, B)],
   shortcutHint: "Straight on, along the narrow beam, at the one pace that meets each bell on its way out: any other, and a bell sends it back. Too hard and it's off the far end.",
   pieces: [
@@ -166,7 +166,7 @@ const clockwork: HoleDef = {
   storey: 6,
   lostBelow: E - 3,
   flyover: [at3(9.6, 26, E), at3(16.2, 26.2, E), at3(24.4, 27, E), at3(29, 21, E), at3(27, 9, E), at3(18, 6.6, E)],
-  parSign: { at: at3(9.6, 32.4, E - 0.6), rotation: -0.3 },
+  parSign: { at: at3(8, 29.3, E + 0.38), rotation: -0.25, post: 1.5 },
   powerups: [at3(16.2, 26.2, E), at3(29, 18.4, E)],
   shortcutHint: "Straight over the first wheel, allowing for the way it's turning, and off the little spout at the far side just as the pendulum gets there: it carries the ball past the clock face and tips it out by the cup.",
   pieces: [

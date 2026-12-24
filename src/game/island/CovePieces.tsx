@@ -521,12 +521,12 @@ export function Chest() {
           <Blob key={i} at={[x, 0.72, z]} r={0.17} c={i === 2 ? "#ff6a8a" : "#ffd84a"} scale={[1, 0.6, 1]} />
         ))}
         {[-1, 1].map((k) => (
-          <Rock key={k} at={[k * 1.25, 0.1, -0.1]} r={0.55} c="#a08e86" turn={k} />
+          <Rock key={k} at={[k * 1.34, 0.1, -0.1]} r={0.5} c="#a08e86" turn={k} />
         ))}
       </Static>
       <group ref={lid} position={[0, 0.72, -0.42]}>
         <Static>
-          <Tube at={[0, 0, 0.42]} r={0.43} h={1.5} rot={[0, 0, Math.PI / 2]} c="#8f5530" n={18} />
+          <Tube at={[0, 0, 0.42]} r={0.43} h={1.48} rot={[0, 0, Math.PI / 2]} c="#8f5530" n={18} />
           {[-0.62, 0, 0.62].map((x) => (
             <Tube key={x} at={[x, 0, 0.42]} r={0.455} h={0.12} rot={[0, 0, Math.PI / 2]} c="#ffcf4a" n={18} />
           ))}

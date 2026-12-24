@@ -4,6 +4,7 @@
 //   npm run audit:stress                          (every hole, then the balls)
 //   npm run audit:stress -- pub:15,wild-west:4    (just these holes)
 //   npm run audit:stress -- balls                 (just the balls)
+//   npm run audit:stress -- part=2/5              (the second fifth of it all)
 //
 // For every hole:
 //   1. Hard putts from the tee, all the way round: the ball must never go right
@@ -19,6 +20,7 @@
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
+import { holesToPlay } from "./hole-list.mjs";
 import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
 let chromium;
@@ -28,8 +30,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const all = [...Object.entries({ pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 9, space: 18 }).flatMap(([c, length]) => Array.from({ length }, (_, i) => `${c}:${i + 1}`)), "balls"];
-const queue = process.argv[2]?.split(",") ?? all;
+const queue = holesToPlay(process.argv[2], ["balls"]);
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let failed = false;
 
