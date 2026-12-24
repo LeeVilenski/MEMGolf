@@ -38,21 +38,27 @@ export function tubePoint(p: TubePiece, s: number) {
   return { x: e[0], y: e[1], z: e[2] };
 }
 
-export type TubeOutcome =
-  | { back: true }
-  | { back: false; pos: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number } };
+/** Speed a ball that was too slow rolls back out of the funnel at. */
+const BACK_OUT = 1.6;
+
+export interface TubeOutcome {
+  /** It hadn't the pace: out of the funnel again, the way it came. */
+  back: boolean;
+  pos: { x: number; y: number; z: number };
+  vel: { x: number; y: number; z: number };
+}
 
 /** What happens to a ball that went in at `speed`: rolls back out, or leaves the bulb (where, how fast). */
 export function tubeExit(p: TubePiece, speed: number, r: number): TubeOutcome {
-  if (speed < p.minSpeed) return { back: true };
-  // The bulb soaks up the first `minSpeed` of pace; what's left over comes out magnified, so the window is tight.
-  const out = (p.keep ?? 2) * (speed - p.minSpeed);
-  const e = p.points[p.points.length - 1];
-  const [dx, dz] = p.exitDir;
+  const back = speed < p.minSpeed;
+  const end = back ? p.points[0] : p.points[p.points.length - 1];
+  const [dx, dz] = back ? [-p.inDir[0], -p.inDir[1]] : p.exitDir;
+  // The climb soaks up the first `minSpeed` of pace.
+  const out = back ? BACK_OUT : (p.keep ?? 2) * (speed - p.minSpeed);
   const l = Math.hypot(dx, dz) || 1;
   return {
-    back: false,
-    pos: { x: e[0] + (dx / l) * 0.12, y: e[1] + r, z: e[2] + (dz / l) * 0.12 },
+    back,
+    pos: { x: end[0] + (dx / l) * 0.12, y: end[1] + r, z: end[2] + (dz / l) * 0.12 },
     vel: { x: (dx / l) * out, y: 0, z: (dz / l) * out },
   };
 }

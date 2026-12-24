@@ -291,7 +291,7 @@ export interface MoverPiece {
   /** Waits this long at each end before setting off again (seconds, out of `period`). */
   dwell?: number;
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "pintarm" | "cab" | "paperboy" | "latecomer" | "carpetroll";
+  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "cab" | "paperboy" | "latecomer" | "carpetroll";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A

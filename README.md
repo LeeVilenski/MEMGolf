@@ -140,7 +140,7 @@ The Crooked Pheasant, from the front door at lunchtime to last orders: the front
 | 15 | Sunday Roast | 4 | Round the kitchen counters, or off the ladle and off the frying pan's handle, over the drop to the hotplate |
 | 16 | The Beer Garden | 4 | Past the pond and the dog, over the lawn to a cup among three hillocks (she gets one go at each putt, and never noses it into the pond or the roses). Or pick up the Spring, and jump on to the picnic table and off its end at the cup, down a strip of lawn between two sunken rose beds |
 | 17 | The Lock-In | 5 | Round two settles, or off a tipped crate over both and under the shutter. There's a gate through the first settle that opens and shuts. When the bell goes the lights drop; hit the shutter when it's down and it costs you |
-| 18 | Time, Gentlemen, Please | 5 | Off the bar and round the whole pub to the doormat, or into the narrow mouth of a yard of ale at just the right pace: it carries you the length of the room |
+| 18 | Time, Gentlemen, Please | 5 | Bank off the angled end of the bar and down into the room, then over to the front door: up on to the pool table, between the balls and off the end at the doormat; round past the barmaid's broom, off the settle in the corner; or round by the fire, over the humps and past the dog's tail. Or past the swinging clapper into the yard of ale at the far end of the bar: it carries you right across the pub. Too slow and it rolls you back on to the bar, too hard and you're out of the open front door |
 
 ## The Haunted Mansion
 

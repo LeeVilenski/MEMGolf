@@ -107,7 +107,7 @@ export interface ShutterPiece {
  * A long see-through tube (the yard of ale): a ball that rolls into the funnel
  * at `points[0]` rattles along it, and must have the pace to climb out of the
  * bulb at the far end. Too slow and it rolls all the way back out of the
- * funnel; with pace to spare it shoots out of the bulb along `exitDir`.
+ * funnel (still in play); the more pace to spare, the faster it leaves the bulb along `exitDir`.
  */
 export interface TubePiece {
   kind: "tube";
@@ -121,8 +121,6 @@ export interface TubePiece {
   exitDir: Vec2;
   /** Speed the ball needs at the funnel to make it out of the bulb at all. */
   minSpeed: number;
-  /** Any faster than this and the ale splashes the ball back out of the funnel. */
-  maxSpeed?: number;
   /** Exit speed out of the bulb per unit of speed beyond `minSpeed`. Default 2. */
   keep?: number;
 }
