@@ -11,6 +11,7 @@ import { WILD_WEST } from "../src/game/holes/wildWest";
 import { PUB } from "../src/game/holes/pub";
 import { HAUNTED } from "../src/game/holes/haunted";
 import { ISLAND } from "../src/game/holes/island";
+import { SPACE } from "../src/game/holes/space";
 import { surfaceOf } from "../src/game/ballRules";
 import type { HoleDef } from "../src/game/holes/types";
 
@@ -123,7 +124,7 @@ const INTENDED: Record<string, string[]> = {
 
 let problems = 0;
 const [, , course, numbers] = process.argv;
-for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND]) {
+for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND, ...SPACE]) {
   if ((course && h.course !== course) || (numbers && !numbers.split(",").includes(String(h.number)))) continue;
   const { x1, x2, z1, z2 } = bounds(h);
   const found = new Map<string, { n: number; max: number; at: string }>();

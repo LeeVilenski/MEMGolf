@@ -107,6 +107,9 @@ import { HauntedPieceView } from "./haunted/Pieces";
 import { driftwoodTexture, duneTexture } from "./island/textures";
 import { IslandPieceView } from "./island/Pieces";
 import type { IslandPiece } from "./holes/islandTypes";
+import type { SpacePiece } from "./holes/spaceTypes";
+import { SpacePieceView } from "./space/Pieces";
+import { hullTexture, panelTexture } from "./space/textures";
 import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
@@ -133,7 +136,7 @@ const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -340,6 +343,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   ebony: ebonyTexture,
   shield: ebonyTexture,
   driftwood: driftwoodTexture,
+  hull: hullTexture,
 };
 
 function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle }) {
@@ -1714,14 +1718,14 @@ function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; ro
 
 function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
   const theme = useGame((s) => s.hole.course);
-  const board = useMemo(() => {
-    const face = toonMap(signTexture(text, theme));
-    const wood = toon(PALETTE.woodDark);
-    return [wood, wood, wood, wood, face, wood];
+  const { board, wood } = useMemo(() => {
+    const face = toonMap(theme === "space" ? panelTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : signTexture(text, theme));
+    const wood = toon(theme === "space" ? "#eef2fb" : PALETTE.woodDark);
+    return { board: [wood, wood, wood, wood, face, wood], wood };
   }, [text, theme]);
   return (
     <group position={at} rotation={[0, rotation, 0]}>
-      <mesh position={[0, 1.25, -0.06]} material={toon(PALETTE.woodDark)} castShadow>
+      <mesh position={[0, 1.25, -0.06]} material={wood} castShadow>
         <boxGeometry args={[0.16, 2.5, 0.16]} />
       </mesh>
       <mesh position={[0, 2.25, 0.04]} material={board} castShadow>
@@ -1737,6 +1741,7 @@ const FLAGS: Record<HoleDef["course"], [string, string, string]> = {
   pub: ["#1f7d5a", "#d9a441", "#fff3d6"],
   haunted: ["#7a3fd0", "#4c1f91", "#eaffb0"],
   island: ["#f28a1c", "#a8480c", "#fff6da"],
+  space: ["#2f3f9e", "#ff8a3d", "#ffffff"],
 };
 
 function flagTexture(course: HoleDef["course"], number: number) {
@@ -1751,7 +1756,7 @@ function flagTexture(course: HoleDef["course"], number: number) {
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.lineWidth = 16;
-    ctx.strokeStyle = stripe === "#d9a441" ? "#0f3a28" : stripe;
+    ctx.strokeStyle = course === "pub" ? "#0f3a28" : course === "space" ? "#141b4d" : stripe;
     ctx.strokeText(String(number), 134, 96, 196);
     ctx.fillStyle = ink;
     ctx.fillText(String(number), 134, 96, 196);
@@ -1955,7 +1960,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
-  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island") return [];
+  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "space") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -2223,6 +2228,12 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "crater":
           case "isleset":
             return <IslandPieceView key={i} piece={p as IslandPiece} />;
+          case "airlock":
+          case "carousel":
+          case "gravity":
+          case "button":
+          case "spaceprop":
+            return <SpacePieceView key={i} piece={p as SpacePiece} />;
           case "slab":
           case "grave":
           case "knocker":

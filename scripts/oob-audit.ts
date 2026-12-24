@@ -20,6 +20,7 @@ import { WILD_WEST } from "../src/game/holes/wildWest";
 import { PUB } from "../src/game/holes/pub";
 import { HAUNTED } from "../src/game/holes/haunted";
 import { ISLAND } from "../src/game/holes/island";
+import { SPACE } from "../src/game/holes/space";
 import { courseBelow, fellOff, hasGround, inCup, inPit, onCourseSurface, surfaceOf } from "../src/game/ballRules";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_Y, GROUND_Y } from "../src/game/constants";
 import type { HoleDef, Piece } from "../src/game/holes/types";
@@ -89,7 +90,7 @@ const fail = (h: HoleDef, msg: string) => {
 };
 
 // (Or just one course: npx tsx scripts/oob-audit.ts pub)
-for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND].filter((q) => !process.argv[2] || q.course === process.argv[2])) {
+for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND, ...SPACE].filter((q) => !process.argv[2] || q.course === process.argv[2])) {
   const { x1, x2, z1, z2 } = bounds(h);
   let lies = 0;
   let badLies = 0;

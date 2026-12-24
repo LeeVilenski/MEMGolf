@@ -63,6 +63,11 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "They've stood for a thousand years. Don't lean on one.",
     "The boat's leaving, and so is the top of the mountain.",
   ],
+  space: [
+    "Welcome to Eagle Station. Round the lounge, and mind the doors.",
+    "Through baggage reclaim. Yours is always last.",
+    "Round the lift shaft. It's a long way to the ground floor.",
+  ],
   pub: [
     "In off the street, through the lobby to the bar.",
     "Past the armchairs and the roaring fire.",

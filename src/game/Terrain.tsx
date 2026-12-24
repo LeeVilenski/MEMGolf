@@ -22,6 +22,8 @@ import { ebonyTexture, wildGrassTexture } from "./haunted/textures";
 import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
+import { DECK } from "./holes/space/plan";
+import { hallTexture as stationTexture } from "./space/textures";
 import { roughTexture } from "./pub/gardenTextures";
 
 /**
@@ -194,6 +196,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted";
   const island = hole.course === "island";
+  const space = hole.course === "space";
   const indoors = hole.setting === "manor" && !hole.outdoors;
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
@@ -214,8 +217,8 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
 
   const { geom, arrays } = useMemo(() => {
     const h = SIZE / 2;
-    // (The island stops at the shore; the sea's drawn by Island.tsx.)
-    const shape = new THREE.Shape(island ? COAST.map(([x, z]) => new THREE.Vector2(x, -z)) : [
+    // (The island stops at the shore, and the sea's drawn by Island.tsx. The space station just stops.)
+    const shape = new THREE.Shape(island || space ? (island ? COAST : DECK).map(([x, z]) => new THREE.Vector2(x, -z)) : [
       new THREE.Vector2(cx - h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz - h)),
       new THREE.Vector2(cx + h, -(cz + h)),
@@ -229,7 +232,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     const pos = g.attributes.position.array as ArrayLike<number>;
     const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
     return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
-  }, [hole, cx, cz, allPits, extra, island]);
+  }, [hole, cx, cz, allPits, extra, island, space]);
 
   const mats = useMemo(() => {
     const gm = gradientOf();
@@ -249,6 +252,10 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       vary(dune, true);
       return { sand: dune, bed: dune, rock: dune };
     }
+    if (space) {
+      const hall = new THREE.MeshToonMaterial({ map: repeated(stationTexture(), 1 / 10, 1 / 10), gradientMap: gm });
+      return { sand: hall, bed: hall, rock: new THREE.MeshToonMaterial({ color: "#8d99bd", gradientMap: gm, side: THREE.DoubleSide }) };
+    }
     if (haunted) {
       const grass = new THREE.MeshToonMaterial({ map: repeated(wildGrassTexture(), 1 / 4, 1 / 4), gradientMap: gm });
       vary(grass);
@@ -266,7 +273,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     rock.polygonOffsetFactor = 2;
     rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
-  }, [pub, outdoors, haunted, indoors, island]);
+  }, [pub, outdoors, haunted, indoors, island, space]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {
@@ -286,7 +293,8 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       {/* Ravine floors: anything that drops in is out of bounds. */}
       <RigidBody type="fixed" colliders={false} position={[cx, DESERT_Y - 0.5, cz]} friction={1}>
         <CuboidCollider args={[SIZE / 2, 0.5, SIZE / 2]} collisionGroups={SURFACE_GROUPS} />
-        {allPits.length > 0 && (
+        {/* (Down the station's lift shaft there's only the Moon.) */}
+        {allPits.length > 0 && !space && (
           <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} receiveShadow>
             <planeGeometry args={[SIZE, SIZE]} />
           </mesh>
@@ -302,7 +310,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       {walls.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.rock} receiveShadow />
       ))}
-      {!pub && allPits.length > 0 && <CanyonFoot pits={allPits} />}
+      {!pub && !space && allPits.length > 0 && <CanyonFoot pits={allPits} />}
     </>
   );
 }

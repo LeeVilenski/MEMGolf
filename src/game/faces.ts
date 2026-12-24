@@ -10,6 +10,7 @@ const VARS: Record<Theme, string> = {
   pub: "--font-pub",
   haunted: "--font-haunted",
   island: "--font-island",
+  space: "--font-space",
 };
 
 /** A course's lettering, as a font family for a canvas. */

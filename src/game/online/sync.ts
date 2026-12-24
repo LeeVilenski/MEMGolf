@@ -22,6 +22,8 @@ import { clearTrails, packTrails, unpackTrails } from "../powerFx";
 import { hauntScript } from "../haunted/rules";
 import { hauntFx } from "../haunted/fx";
 import { islandScript } from "../island/rules";
+import { spaceFx, spaceLive } from "../space/fx";
+import { spaceScript } from "../space/rules";
 import { islandFx, islandLive } from "../island/fx";
 import { cornerFx } from "../pub/corner/state";
 import type { Vec3 } from "../holes/types";
@@ -111,6 +113,8 @@ const plain = <T extends object>(key: string, o: T) => mirrors.set(key, { get: (
 plain("haunt", hauntFx);
 plain("island", islandFx);
 plain("islandLive", islandLive);
+plain("space", spaceFx);
+plain("spaceLive", spaceLive);
 plain("corner", cornerFx);
 mirrors.set("refs", {
   get: () => [gameRefs.cannonFired, gameRefs.kegBlown, gameRefs.horseKicked, [...gameRefs.websBurnt], gameRefs.horseSwished, gameRefs.gunLoaded],
@@ -349,8 +353,11 @@ export function mirrorBall(player: number, b: RapierRigidBody, rt: BallRuntime) 
     }
     if (r?.by === "haunt") {
       const island = g.hole.course === "island";
-      const [x, y, z] = island ? islandFx.from : hauntFx.from;
-      const script = island
+      const space = g.hole.course === "space";
+      const [x, y, z] = space ? spaceFx.from : island ? islandFx.from : hauntFx.from;
+      const script = space
+        ? spaceFx.event && spaceScript(g.hole, spaceFx.event, { x, y, z }, rt.radius, spaceFx.at)
+        : island
         ? islandFx.event && islandScript(g.hole, islandFx.event, { x, y, z }, rt.radius)
         : hauntFx.event && hauntScript(g.hole, hauntFx.event, { x, y, z }, rt.radius);
       if (script) rt.haunt = { script, leg: r.leg, t: 0, from: at };

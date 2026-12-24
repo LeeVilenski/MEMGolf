@@ -11,12 +11,13 @@ import { crackle, murmur, pubSound, roomEcho } from "./pub/sounds";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "station";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
   if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course === "island") return "beach";
+  if (hole.course === "space") return "station";
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -135,6 +136,7 @@ const TRIM: Record<Scene, number> = {
   clock: 1.49,
   daybreak: 1.35,
   beach: 0.75,
+  station: 1.1,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -399,6 +401,26 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
         const n = Math.floor(rnd(2, 5));
         for (let i = 0; i < n; i++) note(t + i * 0.34, "sawtooth", rnd(1250, 1400), 860, 0.26, 0.006, pan, 0.04);
       });
+      break;
+    case "station":
+      // Air conditioning, and something large turning over a long way off.
+      bed(brown(ctx), 0.1, "lowpass", 300, { sway: 0.4, period: 9, sweep: 60 });
+      bed(white(ctx), 0.006, "bandpass", 1500, { q: 0.5, sway: 0.5, period: 7, sweep: 200 });
+      // Bing-bong. (Nobody can ever make out the rest.)
+      often([14, 30], (t) => {
+        [659, 523, 587, 392].forEach((f, i) => {
+          note(t + i * 0.34, "sine", f, f, 0.9, 0.028, 0.15, 0.005);
+          note(t + i * 0.34, "sine", f * 2, f * 2, 0.4, 0.006, 0.15, 0.005);
+        });
+      });
+      // Something with a light on it.
+      often([5, 13], (t) => {
+        const pan = side();
+        const f = rnd(1100, 1700);
+        for (let i = 0; i < 2; i++) note(t + i * 0.16, "sine", f, f, 0.07, 0.008, pan, 0.01);
+      });
+      // A shuttle going by.
+      often([20, 45], (t) => puff(t, "lowpass", 420, 3.2, 0.05, side(), 1.2, 1));
       break;
     case "gates":
       wind(0.14, 380);

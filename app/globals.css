@@ -387,6 +387,18 @@ body {
   --rule: rgba(255, 244, 220, 0.28);
 }
 
+.lettering-space {
+  --text: var(--font-space-text);
+  --fs: 0.94;
+  --board: linear-gradient(rgba(44, 54, 128, 0.96), rgba(22, 27, 74, 0.96));
+  --frame: #8fa3e8;
+  --face: var(--font-space);
+  --ink: #8ff5ec;
+  --edge: #141b4d;
+  --glow: rgba(110, 226, 224, 0.45);
+  --rule: rgba(200, 220, 255, 0.28);
+}
+
 .lettering-wild-west {
   --text: var(--font-west-text);
   --fs: 0.92;
@@ -2295,6 +2307,11 @@ kbd {
 /* (Its letters are twice as wide.) */
 .callout.score.lettering-island.ace-board {
   font-size: clamp(24px, 7vw, 56px);
+}
+
+.callout.score.lettering-space {
+  background: linear-gradient(#2f3b8c, #161b4a);
+  border: 6px solid #8fa3e8;
 }
 
 .callout.score .words {

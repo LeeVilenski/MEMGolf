@@ -69,12 +69,12 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 5a | Online: live games between devices, by join code | ✅ |
 | 5b | Online: play-at-your-own-pace games | |
 | 6a | The Pub: 18 holes, inside and out, with working pool tables, darts and skittles | ✅ |
-| 6b | Space Station (18 holes): planned, not started | |
+| 6b | One Small Putt (space, 18 holes): holes 1 to 3 built | |
 | 7 | Sound (synth effects ✅), music, menus, polish | |
 
 ### Design notes
 
-- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable.
+- **Courses:** Wild West, The Pub (pool tables, dartboards, beer-mat bumpers) and The Haunted Mansion (one night, dusk to daybreak, right through a haunted house) and Mulligan's Island (washed up at dawn, off the top of a volcano by midnight) are all playable, and so are the first three holes of One Small Putt (a space station, to begin with).
 - **Shortcuts:** every hole has a risky route that can give a hole-in-one — but the game never points it out. Miss it and you're out of bounds (+1, back to where you were). You can still ace a hole the normal way.
 - **Physics:** low-ish gravity, so balls get a little air off the top of a slope and a hard hit off a wall pops them up; walls, barrels, posts and doors bounce the ball away properly rather than deadening it; bunkers stop a ball quickly; ball-on-ball hits are near-elastic; the cup pulls in slow balls near the lip so they drop instead of stalling on the rim; a ball that has rolled for too long, or is stuck in a current, is stopped.
 - **Lightning:** from the moment you use it until your shot stops, your ball zaps every ball that comes within range (once each), flinging it away — could send it out of bounds, further away, or (oops) closer to the hole.
@@ -195,6 +195,16 @@ The fourth course, and the hardest (par 73). Like the mansion's grounds it's one
 - **Clockwork:** the waves, the shells, the pelican, the ship, the python, the blowholes, the wind, the jellyfish and the volcano run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, where the treasure is, that the stones can be crossed, or when the crater will blow. Everything from the tenth on is in `island/temple.ts`, `cliffs.ts` and `mountain.ts`.
 - **Banks:** every bend has a log across its outside corner (`bank()` in `plan.ts`) that gives back nearly all of a ball's pace, placed so a putt down the middle of one lane comes off down the next.
 
+## One Small Putt
+
+In space, and a touch harder than the mansion. Three holes so far (par 9), all in the arrivals hall of Eagle Station: `src/game/holes/space/plan.ts` has the hall's outline, the Moon and where each hole stands, and `src/game/space/Station.tsx` draws the rest. What the machinery's doing at any moment is in `space/clock.ts`, what it does to a ball in `space/rules.ts`.
+
+1. **Mind the Doors:** round the lounge, or through the airlock. With a first putt, off the bottom rail and between the trolleys while the near door's open, softly enough to stop inside: when the doors change over, the air blows the ball out to the cup. Hit the far door hard and it throws you back out.
+2. **Nothing to Declare:** round baggage reclaim, or on to the belt. One of the six cases is empty, a different one each round, and the X-ray screen shows it two seconds before it gets to the hatch. Off the left-hand wall and through the hatch as it goes by (first putt only), and it carries the ball round and tips it out by the cup. The others are full.
+3. **Artificial Gravity:** round an open lift shaft, or off the gravity switch on the right-hand wall. With the gravity off the ball floats dead straight and loses no pace, so the right one crosses the shaft and comes down at the cup.
+
+Each hole has a way to upset everybody else, once a player: the call button behind the first cup opens both airlock doors at once, the stop button behind the second sends a case at whoever's nearest the cup, and the gravity switch goes off for everybody.
+
 ## Online
 
 In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](https://peerjs.com), the host in the middle.
@@ -207,7 +217,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 ## Checks
 
 - `npm run typecheck`
-- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted` or `-- island` for one course): seams between surfaces, and where a ball may be played from.
+- `npm run audit:terrain` and `npm run audit:oob` (add `-- pub`, `-- wild-west`, `-- haunted`, `-- island` or `-- space` for one course): seams between surfaces, and where a ball may be played from.
 - `npm run audit:shots` (add `-- pub:7,pub:9` for some holes): with a build running on port 3100 (`npm run build && npx next start -p 3100`), plays every hole from tee to cup in the real physics, rolls balls at every pool table pocket, and tries hole 9's crate jump.
 - `npm run audit:stress` (add `-- pub:15,balls` for some of it), against the same server: hard putts all the way round from every tee and at everything that moves, checking that no ball goes through anything or is flung off at an impossible speed; balls knocked into each other; and one ball dropping while others still roll.
 - `npm run audit:cpu` (add `-- haunted 10` for one course and ten rounds), against the same server: what each level of CPU scores without power-ups, for tuning them (`NOISE` and `SPOTS` in `src/game/ai/planner.ts`).

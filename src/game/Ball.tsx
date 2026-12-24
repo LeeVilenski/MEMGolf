@@ -38,6 +38,9 @@ import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
 import { islandFx, splashAt } from "./island/fx";
 import { islandCarry, islandKnock, islandPutt } from "./island/mess";
 import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
+import { spaceFx } from "./space/fx";
+import { spaceKnock } from "./space/mess";
+import { isSpaceCarried, isSpaceKnock, spaceScript } from "./space/rules";
 
 /** In flowing water (so the ball keeps drifting rather than coming to rest)? */
 function stuckInCurrent(hole: HoleDef, pos: { x: number; y: number; z: number }, r: number) {
@@ -301,6 +304,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.rollTime = 0;
   rt.air = 0;
   rt.isle = undefined;
+  rt.space = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);
@@ -524,6 +528,7 @@ export default function Ball({ player }: { player: number }) {
       rt.chute = undefined;
       rt.tube = undefined;
     rt.haunt = undefined;
+      rt.space = undefined;
       clearImpact(rt);
     };
 
@@ -687,6 +692,16 @@ export default function Ball({ player }: { player: number }) {
       if (event === "sunk" || event === "beached") splashAt(t.x, t.z, gameRefs.physTime, true);
       islandCarry(event, hole, player, [t.x, t.y, t.z]);
       rt.haunt = { script: islandScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
+    if (isSpaceKnock(event)) spaceKnock(event, hole, player);
+    if (isSpaceCarried(event)) {
+      const t = b.translation();
+      spaceFx.event = event;
+      spaceFx.at = gameRefs.physTime;
+      spaceFx.from = [t.x, t.y, t.z];
+      rt.space = undefined;
+      rt.haunt = { script: spaceScript(hole, event, t, radius, gameRefs.physTime), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
     if (event === "washed") {

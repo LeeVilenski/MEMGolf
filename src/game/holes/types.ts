@@ -9,12 +9,13 @@ import type { HauntedPiece } from "./hauntedTypes";
 import type { WestPiece } from "./westTypes";
 export type { WestPiece, WestDecorPiece } from "./westTypes";
 import type { IslandPiece } from "./islandTypes";
+import type { SpacePiece } from "./spaceTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "haunted" | "island";
+export type Theme = "wild-west" | "pub" | "haunted" | "island" | "space";
 
 /** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
 export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
@@ -36,6 +37,9 @@ export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cl
 /** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" is what the sea's been over, "trail" the jungle path, "mud" the river bank, "riverbed" smooth stone under ankle-deep water, "deck" a ship's planking. */
 export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck" | "temple" | "ledge" | "basalt" | "crust";
 
+/** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. */
+export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip";
+
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
   kind: "floor";
@@ -46,7 +50,7 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface;
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface | SpaceSurface;
   /** Oak boards with a coat of paint on them, so they show up on a pub floor that's oak as well. */
   painted?: boolean;
   /**
@@ -268,7 +272,7 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood" | "hull";
 /** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. "shield": a suit of armour's, which gives back nearly all a ball brings. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
@@ -598,7 +602,8 @@ export type Piece =
   | PubPiece
   | WestPiece
   | HauntedPiece
-  | IslandPiece;
+  | IslandPiece
+  | SpacePiece;
 
 /**
  * One slope, hump or hollow. Near a cup keep it to 2-4 in 100 (0.02-0.04): on

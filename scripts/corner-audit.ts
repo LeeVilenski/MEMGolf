@@ -4,9 +4,10 @@ import { WILD_WEST } from "../src/game/holes/wildWest";
 import { PUB } from "../src/game/holes/pub";
 import { HAUNTED } from "../src/game/holes/haunted";
 import { ISLAND } from "../src/game/holes/island";
+import { SPACE } from "../src/game/holes/space";
 import type { FloorPiece, WallPiece } from "../src/game/holes/types";
 
-for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND]) {
+for (const h of [...WILD_WEST, ...PUB, ...HAUNTED, ...ISLAND, ...SPACE]) {
   const floors = h.pieces.filter((p): p is FloorPiece => p.kind === "floor");
   const squared = floors.filter((f) => f.squared);
   const cuts = squared.reduce((n, f) => n + (f.shape!.length - 4), 0);
