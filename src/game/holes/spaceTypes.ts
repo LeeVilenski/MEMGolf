@@ -13,6 +13,8 @@ export interface AirlockPiece {
   /** Seconds each door's open for, and shut either side of that. */
   open: number;
   shut: number;
+  /** Where to stand: from here the air blows a ball straight out to the cup, and from anywhere else in there it doesn't. */
+  mark: Vec2;
 }
 
 /** A baggage carousel, with six cases on it. One's empty: a different one each round. */
@@ -46,7 +48,7 @@ export interface GravityPiece {
   shaft: Vec2[];
 }
 
-/** A big button on a wall. What it does depends on the hole: see space/mess.ts. */
+/** A big button on a wall, for upsetting other players with (so it's only there if there are any). What it does depends on the hole: see space/mess.ts. */
 export interface ButtonPiece {
   kind: "button";
   at: Vec3;
@@ -61,15 +63,14 @@ export type SpaceBankLook = "luggage" | "plants" | "crates" | "lost";
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface SpacePropPiece {
   kind: "spaceprop";
-  item: "bank" | "trolley" | "stanchion" | "sign";
+  item: "bank" | "trolley" | "stanchion" | "planter" | "wedge";
   at: Vec3;
   rotation?: number;
-  /** A bank's: how far back along each wall it cuts, and what's on it. */
+  /** A planter's length, or how far back along each wall a bank cuts, and what's on it. */
   size?: number;
   /** ...along the other wall, if it's not the same. */
   side?: number;
   look?: SpaceBankLook;
-  text?: string;
 }
 
 export type SpacePiece = AirlockPiece | CarouselPiece | GravityPiece | ButtonPiece | SpacePropPiece;
