@@ -356,10 +356,10 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
     const k = u * u * (3 - 2 * u);
     const a = from + (to - from) * k;
     const swell = Math.sin(Math.PI * u);
-    const d = Math.hypot(out[0] - mx, out[2] - mz) * (1 - k) + Math.hypot(cup[0] - mx, cup[2] - mz) * k + swell * 19;
-    return [mx + Math.cos(a) * d, 0.5 + swell * 7 + k * 1.6, mz + Math.sin(a) * d];
+    const d = Math.hypot(out[0] - mx, out[2] - mz) * (1 - k) + Math.hypot(cup[0] - mx, cup[2] - mz) * k + swell * 11;
+    return [mx + Math.cos(a) * d, 0.5 + swell * 4.5 + k * 1.6, mz + Math.sin(a) * d];
   };
-  const wide = { from: [mx + 4, 26, mz + 46] as Vec3, look: [mx + 2, 1, mz + 4] as Vec3 };
+  const wide = { from: [mx + 2, 36, mz + 50] as Vec3, look: [mx + 1, 1, mz + 1] as Vec3 };
   return {
     legs: [
       { dur: POD.in, view: wide, to: out, toast: "Escape pod away!", sound: "bang", shake: 0.3 },
