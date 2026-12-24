@@ -469,7 +469,8 @@ function timeGentlemen(): HoleDef {
       // The pub dog by the fire, its tail across the long way round.
       { kind: "dog", at: [-6.9, 0, 4.7], facing: Math.PI / 2, tail: 1.7, sweep: 0.8, period: 2.4, scale: 0.42 },
       // The last-orders bell's clapper, swinging across the bar.
-      { kind: "mover", from: [P.bell[0], barY, -10.5], to: [P.bell[0], barY, -8.9], period: 2.6, size: [0.22, 0.5, 0.22], style: "clapper" },
+      // (Deep enough along the bar that the hardest putt can't sink past its middle and out of the far side.)
+      { kind: "mover", from: [P.bell[0], barY, -10.5], to: [P.bell[0], barY, -8.9], period: 2.6, size: [0.22, 0.5, 0.34], style: "clapper" },
       // The yard of ale, slung from the beams right across the pub.
       {
         kind: "tube",
