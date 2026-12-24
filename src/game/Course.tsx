@@ -31,7 +31,7 @@ import type {
 import { RoundedBox } from "@react-three/drei";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonGradient, toonMap } from "./materials";
 import { brickTexture, hedgeTexture } from "./pub/gardenTextures";
-import { Clapper, Landlord } from "./pub/gardenPieces";
+import { Clapper, Landlord, Sweeper } from "./pub/gardenPieces";
 import { canvasTexture,
   adobeTexture,
   bandTexture,
@@ -106,10 +106,12 @@ import { ebonyTexture, graveyardTexture, hallTexture } from "./haunted/textures"
 import { HauntedPieceView } from "./haunted/Pieces";
 import { driftwoodTexture, duneTexture } from "./island/textures";
 import { IslandPieceView } from "./island/Pieces";
+import { TheatreMoverMesh, TheatrePieceView, TicketWheel } from "./theatre/Pieces";
+import { giltTexture, panelTexture, plushTexture } from "./theatre/textures";
 import type { IslandPiece } from "./holes/islandTypes";
 import type { SpacePiece } from "./holes/spaceTypes";
 import { SpacePieceView } from "./space/Pieces";
-import { hullTexture, panelTexture } from "./space/textures";
+import { hullTexture, panelTexture as screenTexture } from "./space/textures";
 import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
@@ -136,7 +138,7 @@ const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -145,6 +147,7 @@ function useSandstone() {
  * a box where it meets the next floor catches a rolling ball and kicks it up.
  */
 function Strip({ piece }: { piece: StripPiece }) {
+  const theme = useContext(ThemeContext);
   const plank = piece.style === "plank" || piece.style === "rail" || piece.style === "brass" || piece.style === "board" || piece.style === "stick";
   const { top, topGeom, sideGeom, kickerSides, supports } = useMemo(() => {
     const [fx, fy, fz] = piece.from;
@@ -260,7 +263,9 @@ function Strip({ piece }: { piece: StripPiece }) {
           ? surfaceMaterial("pub:strip-towel", () => repeated(towelTexture(), 1.1, 1.1))
           : surfaceMaterial("plank", plankTexture)
     : piece.style === "runner"
-      ? surfaceMaterial("haunt:runner", () => repeated(hallTexture(), 0.4, 0.4))
+      ? theme === "theatre"
+        ? surfaceMaterial("theatre:runner", () => repeated(plushTexture(), 0.4, 0.4))
+        : surfaceMaterial("haunt:runner", () => repeated(hallTexture(), 0.4, 0.4))
       : surfaceMaterial(`felt:${PALETTE.felt}`, () => checkerTexture(PALETTE.felt, PALETTE.feltAlt));
   const sideMat = useMemo(() => {
     const m = toon(PALETTE.woodDark).clone();
@@ -343,6 +348,7 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   ebony: ebonyTexture,
   shield: ebonyTexture,
   driftwood: driftwoodTexture,
+  gilt: giltTexture,
   hull: hullTexture,
 };
 
@@ -409,13 +415,13 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       </Static>
     );
   } else {
-    const cap = style === "adobe" || style === "graveyard" || style === "stone" || style === "brick";
+    const cap = style === "adobe" || style === "graveyard" || style === "stone" || style === "brick" || style === "gilt";
     const posts = style === "planks" ? Math.max(1, Math.round(len / 1.8)) : 0;
     visual = (
       <Static>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "graveyard" ? "#9095a6" : style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
+          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "gilt" ? "#f0c257" : style === "graveyard" ? "#9095a6" : style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
             <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
           </mesh>
         )}
@@ -513,7 +519,10 @@ function Mover({ piece }: { piece: MoverPiece }) {
   // A regular's big pint, set down on the foot rail and lifted again (it doesn't turn round).
   const isBoot = style === "pintarm";
   const isGlass = style === "whiskey";
-  const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "clapper" || isCloth;
+  // The theatre's: the ones on foot turn round at each end, the cab and the carpet back up.
+  const isHouse = style === "cab" || style === "paperboy" || style === "latecomer" || style === "carpetroll";
+  const backsUp = isBoot || style === "cab" || style === "carpetroll";
+  const isCritter = isGlass || isBoot || style === "scorpion" || style === "snake" || style === "cow" || style === "stagecoach" || style === "hearse" || style === "dog" || style === "cat" || style === "mouse" || style === "landlord" || style === "sweeper" || style === "clapper" || isCloth || isHouse;
   const [w, h, d] =
     piece.size ??
     (style === "mouse" || isBarrel
@@ -557,7 +566,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     const { k, forward } = ease(tt);
     const p = from.clone().lerp(to, k);
     p.y += landRise(piece.land, p.x, p.z);
-    const q = isCritter && !isBoot ? facing(forward) : null;
+    const q = isCritter && !backsUp ? facing(forward) : null;
     return { p: { x: p.x, y: p.y + lift, z: p.z }, ...(q ? { q: { x: q.x, y: q.y, z: q.z, w: q.w } } : {}) };
   });
   const qTmp = useMemo(() => new THREE.Quaternion(), []);
@@ -573,7 +582,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
     tmp.y += landRise(piece.land, tmp.x, tmp.z);
     tmp.y += lift;
     body.current.setNextKinematicTranslation(tmp);
-    if (isCritter && !isBoot) {
+    if (isCritter && !backsUp) {
       eTmp.set(0, yaw + (forward ? 0 : Math.PI), 0);
       qTmp.setFromEuler(eTmp);
       body.current.setNextKinematicRotation(qTmp);
@@ -632,7 +641,7 @@ function Mover({ piece }: { piece: MoverPiece }) {
       if (b === gameRefs.ball) useGame.getState().showToast("Knocked off by a pint!");
       return;
     }
-    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" ? 4.5 : style === "cow" ? 2.8 : 2.4;
+    const want = style === "mouse" ? 1.8 : isBarrel ? 3.6 : style === "scorpion" ? 4.2 : style === "snake" ? 3.2 : style === "stagecoach" || style === "hearse" || style === "cab" ? 4.5 : style === "cow" ? 2.8 : 2.4;
     if (out < want) {
       const add = want - out;
       b.setLinvel({ x: v.x + nx * side * add, y: Math.min(v.y, 0.3), z: v.z + nz * side * add }, true);
@@ -642,6 +651,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
         .showToast(
           style === "scorpion"
             ? "Stung by a scorpion!"
+            : isHouse
+              ? { cab: "Mind the cab!", paperboy: "Extra! Extra! Mind your ball!", latecomer: "So sorry! Terribly late!", carpetroll: "Flattened by the stair carpet!" }[style as "cab"]
             : style === "cow"
               ? "Moo! Out of the way!"
               : style === "stagecoach"
@@ -658,6 +669,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                       ? "The cat's in the way!"
                       : style === "landlord"
                         ? "Mind the mop!"
+                      : style === "sweeper"
+                        ? "Swept aside!"
                         : style === "clapper"
                           ? "DING! Clanged by the bell"
                           : "Rattlesnake!",
@@ -738,6 +751,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <SleepingDog at={[-0.1 * w, -h / 2, 0]} rotation={0} scale={w / 7.6} />
               ) : style === "cat" ? (
                 <WalkingCat at={[0, -h / 2, 0]} rotation={Math.PI} scale={w / 2.9} />
+              ) : isHouse ? (
+                <TheatreMoverMesh piece={piece} />
               ) : isCloth ? (
                 <BarClothMesh w={w} h={h} d={d} />
               ) : isBoot ? (
@@ -746,6 +761,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
                 <WhiskeyMesh w={w} h={h} />
               ) : style === "landlord" ? (
                 <Landlord h={h} />
+              ) : style === "sweeper" ? (
+                <Sweeper w={w} h={h} />
               ) : style === "clapper" ? (
                 <Clapper h={h} pivot={[(piece.from[0] + piece.to[0]) / 2, Math.max(piece.from[1], piece.to[1]) + 1.7, (piece.from[2] + piece.to[2]) / 2]} />
               ) : (
@@ -1377,6 +1394,7 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   const e = useMemo(() => new THREE.Euler(), []);
   const armLen = piece.radius;
   const armH = 0.32;
+  const tickets = piece.look === "tickets";
 
   const time = useRef(0);
   useBeforePhysicsStep(() => {
@@ -1394,9 +1412,13 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={piece.at} {...BUMPER}>
       <CylinderCollider args={[0.4, 0.22]} position={[0, 0.4, 0]} collisionGroups={OBSTACLE_GROUPS} />
-      <mesh position={[0, 0.4, 0]} material={toon(PALETTE.woodDark)} castShadow>
-        <cylinderGeometry args={[0.22, 0.26, 0.8, 10]} />
-      </mesh>
+      {tickets ? (
+        <TicketWheel piece={piece} />
+      ) : (
+        <mesh position={[0, 0.4, 0]} material={toon(PALETTE.woodDark)} castShadow>
+          <cylinderGeometry args={[0.22, 0.26, 0.8, 10]} />
+        </mesh>
+      )}
       {Array.from({ length: piece.arms }, (_, i) => {
         const a = (i / piece.arms) * Math.PI * 2;
         return (
@@ -1406,16 +1428,16 @@ function Spinner({ piece }: { piece: SpinnerPiece }) {
               position={[0, armH / 2 + 0.04, armLen / 2]}
               collisionGroups={OBSTACLE_GROUPS}
             />
-            <mesh position={[0, armH / 2 + 0.04, armLen / 2]} material={toon(PALETTE.wood)} castShadow>
+            {!tickets && <mesh position={[0, armH / 2 + 0.04, armLen / 2]} material={toon(PALETTE.wood)} castShadow>
               <boxGeometry args={[0.18, armH, armLen]} />
-            </mesh>
+            </mesh>}
           </group>
         );
       })}
       {/* Wagon-wheel rim, decorative, above the ball so it doesn't block. */}
-      <mesh position={[0, 0.78, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(PALETTE.woodDark)}>
+      {!tickets && <mesh position={[0, 0.78, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon(PALETTE.woodDark)}>
         <torusGeometry args={[armLen * 0.55, 0.05, 6, 24]} />
-      </mesh>
+      </mesh>}
     </RigidBody>
   );
 }
@@ -1719,7 +1741,7 @@ function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; ro
 function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
   const theme = useGame((s) => s.hole.course);
   const { board, wood } = useMemo(() => {
-    const face = toonMap(theme === "space" ? panelTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : signTexture(text, theme));
+    const face = toonMap(theme === "space" ? screenTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : signTexture(text, theme));
     const wood = toon(theme === "space" ? "#eef2fb" : PALETTE.woodDark);
     return { board: [wood, wood, wood, wood, face, wood], wood };
   }, [text, theme]);
@@ -1741,6 +1763,7 @@ const FLAGS: Record<HoleDef["course"], [string, string, string]> = {
   pub: ["#1f7d5a", "#d9a441", "#fff3d6"],
   haunted: ["#7a3fd0", "#4c1f91", "#eaffb0"],
   island: ["#f28a1c", "#a8480c", "#fff6da"],
+  theatre: ["#b01c38", "#d9a441", "#fff3d6"],
   space: ["#2f3f9e", "#ff8a3d", "#ffffff"],
 };
 
@@ -1756,7 +1779,7 @@ function flagTexture(course: HoleDef["course"], number: number) {
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.lineWidth = 16;
-    ctx.strokeStyle = course === "pub" ? "#0f3a28" : course === "space" ? "#141b4d" : stripe;
+    ctx.strokeStyle = course === "space" ? "#141b4d" : stripe === "#d9a441" ? "#0f3a28" : stripe;
     ctx.strokeText(String(number), 134, 96, 196);
     ctx.fillStyle = ink;
     ctx.fillText(String(number), 134, 96, 196);
@@ -1960,7 +1983,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
-  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "space") return [];
+  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "theatre" || hole.course === "space") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -2203,6 +2226,12 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <WestPieceView key={i} piece={p} />;
           case "wind":
             return p.look === "flame" ? <GasFlare key={i} piece={p} /> : p.look === "handfan" ? <HandFan key={i} piece={p} /> : <WindFans key={i} piece={p} />;
+          case "carpet":
+          case "till":
+          case "chandelier":
+          case "tripod":
+          case "houseprop":
+            return <TheatrePieceView key={i} piece={p} />;
           case "wave":
           case "buoy":
           case "shells":

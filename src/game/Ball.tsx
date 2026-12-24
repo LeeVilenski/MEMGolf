@@ -35,6 +35,9 @@ import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
 import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
+import { theatreFx } from "./theatre/fx";
+import { theatreKnock } from "./theatre/mess";
+import { isTheatreCarried, isTheatreKnock, theatreScript } from "./theatre/rules";
 import { islandFx, splashAt } from "./island/fx";
 import { islandCarry, islandKnock, islandPutt } from "./island/mess";
 import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
@@ -304,6 +307,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.rollTime = 0;
   rt.air = 0;
   rt.isle = undefined;
+  rt.house = undefined;
   rt.space = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
@@ -550,9 +554,11 @@ export default function Ball({ player }: { player: number }) {
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
       if (ride === "back") {
-        play("thud", 0.6);
-        sendBack("Too slow!");
+        clearImpact(rt);
+        g.showToast("Too slow! Back down the glass", "event");
+        play("glass", 0.5);
       } else if (ride === "out") {
+        clearImpact(rt);
         g.showToast("Out of the bulb!", "event");
         play("whoosh", 0.7);
       }
@@ -694,6 +700,18 @@ export default function Ball({ player }: { player: number }) {
       rt.haunt = { script: islandScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
+    if (isTheatreKnock(event)) {
+      const t = b.translation();
+      theatreKnock(event, hole, player, [t.x, t.y, t.z]);
+    }
+    if (isTheatreCarried(event)) {
+      const t = b.translation();
+      theatreFx.event = event;
+      theatreFx.at = gameRefs.physTime;
+      theatreFx.from = [t.x, t.y, t.z];
+      rt.haunt = { script: theatreScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
     if (isSpaceKnock(event)) spaceKnock(event, hole, player);
     if (isSpaceCarried(event)) {
       const t = b.translation();
@@ -727,11 +745,6 @@ export default function Ball({ player }: { player: number }) {
       buzz(30);
       sendBack("Shutter's down! We're closed");
       return;
-    }
-    if (event === "splashed") {
-      g.showToast("Too fast! The ale splashes it back out", "event");
-      play("splash", 0.8);
-      buzz(25);
     }
     if (event === "chute") {
       const ch = chuteAtPocket(hole, pos.x, pos.z);

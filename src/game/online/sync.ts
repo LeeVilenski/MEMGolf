@@ -15,13 +15,15 @@ import type { RapierRigidBody } from "@react-three/rapier";
 import { useGame } from "../store";
 import { ballInCart, gameRefs, type BallRuntime } from "../refs";
 import { BALL_RADIUS, PHYSICS_STEP } from "../constants";
-import { COURSES, type CourseId } from "../holes/courses";
+import { courseOf, holesById } from "../holes/courses";
 import { play as playHere } from "../sfx";
 import { clearImpact } from "../ballRules";
 import { clearTrails, packTrails, unpackTrails } from "../powerFx";
 import { hauntScript } from "../haunted/rules";
 import { hauntFx } from "../haunted/fx";
 import { islandScript } from "../island/rules";
+import { theatreFx } from "../theatre/fx";
+import { theatreScript } from "../theatre/rules";
 import { spaceFx, spaceLive } from "../space/fx";
 import { spaceScript } from "../space/rules";
 import { islandFx, islandLive } from "../island/fx";
@@ -68,7 +70,8 @@ export interface Frame {
 export interface Snap {
   e: number;
   t: number;
-  course: CourseId;
+  /** What's being played, in order (hole ids). */
+  holes: string[];
   s: Shared;
   pos: Pos[];
   m: Record<string, unknown>;
@@ -113,6 +116,7 @@ const plain = <T extends object>(key: string, o: T) => mirrors.set(key, { get: (
 plain("haunt", hauntFx);
 plain("island", islandFx);
 plain("islandLive", islandLive);
+plain("theatre", theatreFx);
 plain("space", spaceFx);
 plain("spaceLive", spaceLive);
 plain("corner", cornerFx);
@@ -353,9 +357,12 @@ export function mirrorBall(player: number, b: RapierRigidBody, rt: BallRuntime) 
     }
     if (r?.by === "haunt") {
       const island = g.hole.course === "island";
+      const theatre = g.hole.course === "theatre";
       const space = g.hole.course === "space";
-      const [x, y, z] = space ? spaceFx.from : island ? islandFx.from : hauntFx.from;
-      const script = space
+      const [x, y, z] = theatre ? theatreFx.from : space ? spaceFx.from : island ? islandFx.from : hauntFx.from;
+      const script = theatre
+        ? theatreFx.event && theatreScript(g.hole, theatreFx.event, { x, y, z }, rt.radius)
+        : space
         ? spaceFx.event && spaceScript(g.hole, spaceFx.event, { x, y, z }, rt.radius, spaceFx.at)
         : island
         ? islandFx.event && islandScript(g.hole, islandFx.event, { x, y, z }, rt.radius)
@@ -437,7 +444,7 @@ export function snapshot(opts: { fresh?: boolean; moved?: boolean } = {}): Snap 
   return {
     e: epoch,
     t: gameRefs.physTime,
-    course: s.courseId,
+    holes: s.course.map((h) => h.id),
     s: shared(s)!,
     pos: opts.fresh || opts.moved ? [] : positions(),
     m: mirrored(false) ?? {},
@@ -448,8 +455,8 @@ export function snapshot(opts: { fresh?: boolean; moved?: boolean } = {}): Snap 
 
 export function applySnapshot(m: Snap) {
   const g = useGame.getState();
-  const course = COURSES[m.course].holes;
-  const next: Partial<State> = { ...named(m.s), courseId: m.course, course, practice: false, round: null };
+  const course = holesById(m.holes);
+  const next: Partial<State> = { ...named(m.s), courseId: courseOf(course), course, practice: false, round: null };
   next.hole = course[next.holeIndex ?? 0];
   Object.assign(next, afresh(g), { flyover: !!m.fresh && new URLSearchParams(window.location.search).get("flyover") !== "0" });
   // (Nothing old is announced again.)

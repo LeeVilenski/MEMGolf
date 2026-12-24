@@ -3,10 +3,10 @@ import type { HoleDef, Vec3 } from "./holes/types";
 import { isClean } from "./challenges";
 import { recordHole, type RecordNews } from "./records";
 import { WILD_WEST } from "./holes/wildWest";
-import { COURSES, type CourseId } from "./holes/courses";
+import { COURSES, courseOf, type CourseId } from "./holes/courses";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
-import { layoutOf, type SavedRound } from "./savedRound";
+import { layoutOf, roundHoles, type SavedRound } from "./savedRound";
 import { gameRefs, replayState } from "./refs";
 import { watching } from "./online/role";
 import { MAGNET_PULL } from "./constants";
@@ -102,8 +102,9 @@ export interface Toast {
 }
 
 interface GameState {
-  /** Which course is picked (the menu's course switcher). */
-  courseId: CourseId;
+  /** Which course is being played (or shown behind the menu); null for a round mixed from several. */
+  courseId: CourseId | null;
+  /** The holes of the round, in the order they're played. */
   course: HoleDef[];
   holeIndex: number;
   hole: HoleDef;
@@ -155,7 +156,8 @@ interface GameState {
   putBack: (Vec3 | null)[] | null;
 
   // ----- actions -----
-  startGame: (players: Player[], opts?: { practice?: boolean; hole?: number; round?: boolean }) => void;
+  /** `holes`: what to play, in order (otherwise the course that's picked). `hole`: which of them to start on. */
+  startGame: (players: Player[], opts?: { holes?: HoleDef[]; practice?: boolean; hole?: number; round?: boolean }) => void;
   /** Carry on with a saved round. */
   resumeRound: (r: SavedRound) => void;
   backToMenu: () => void;
@@ -343,23 +345,25 @@ export const useGame = create<GameState>((set, get) => {
     putBack: null,
 
     startGame: (players, opts) => {
+      const course = opts?.holes?.length ? opts.holes : get().course;
       set({
         players,
-        scores: players.map(() => get().course.map(() => null)),
+        course,
+        courseId: courseOf(course),
+        scores: players.map(() => course.map(() => null)),
         cupPull: players.map(() => 1),
         inventory: players.map(() => []),
         practice: !!opts?.practice,
         round: opts?.round ? Date.now() : null,
       });
-      const course = get().course;
       const first = Math.max(0, Math.min(course.length - 1, opts?.hole ?? 0));
       set(holeStart(first, players.map((_, i) => i), get().resetId));
     },
 
     resumeRound: (r) => {
-      const course = COURSES[r.course].holes;
+      const course = roundHoles(r);
       set({
-        courseId: r.course,
+        courseId: courseOf(course),
         course,
         players: r.players,
         scores: r.scores,

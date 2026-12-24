@@ -387,6 +387,18 @@ body {
   --rule: rgba(255, 244, 220, 0.28);
 }
 
+.lettering-theatre {
+  --text: var(--font-theatre-text);
+  --fs: 0.86;
+  --board: linear-gradient(rgba(132, 22, 44, 0.96), rgba(78, 10, 30, 0.96));
+  --frame: #d9a441;
+  --face: var(--font-theatre);
+  --ink: #ffe7a6;
+  --edge: #4a0a1c;
+  --glow: rgba(255, 190, 90, 0.4);
+  --rule: rgba(255, 231, 166, 0.28);
+}
+
 .lettering-space {
   --text: var(--font-space-text);
   --fs: 0.94;
@@ -860,6 +872,9 @@ body {
 
 .mmenu {
   --navy: #1d2a44;
+  /* The menu's own lettering (--font-menu), not any one course's. */
+  --weight: 800;
+  --ink: #f5bd1f;
   --navy-d: #121b2e;
   position: absolute;
   inset: 0;
@@ -993,7 +1008,9 @@ body {
   background: rgba(10, 18, 40, 0.55);
 }
 
+/* (Each course's name is in its own lettering.) */
 .mcourse-btn {
+  --weight: 400;
   appearance: none;
   border: 0;
   font: inherit;
@@ -1009,6 +1026,17 @@ body {
   border-radius: 12px;
   background: transparent;
   cursor: pointer;
+}
+
+.mcourse-btn small {
+  font: 600 13px/1.2 var(--font-menu), system-ui, sans-serif;
+  opacity: 0.85;
+}
+
+.mcourse-btn:has(small) {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 6px;
 }
 
 /* An odd one out gets the whole row. */
@@ -1544,6 +1572,191 @@ body {
   margin-left: 6px;
   font-weight: 700;
   opacity: 0.85;
+}
+
+/* Choosing holes: picked ones light up, with their place in the round in the corner. */
+.mhole.pick {
+  position: relative;
+  background: #2c3b5c;
+  box-shadow: 0 4px 0 #1a2540;
+}
+
+.mhole.pick.on {
+  background: #3fa94f;
+  box-shadow: 0 4px 0 #2c8139;
+  padding-right: 36px;
+}
+
+.mhole.pick .mhole-name {
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.mhole-at {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  transform: translateY(-50%);
+  min-width: 25px;
+  height: 25px;
+  padding: 0 4px;
+  border-radius: 13px;
+  background: #f5bd1f;
+  color: #1d2a44;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.mcount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcount output {
+  min-width: 34px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.mcount .mchoice {
+  flex: 1;
+  margin-left: 6px;
+  flex-wrap: nowrap;
+}
+
+.mcount .mchoice-opt {
+  min-width: 0;
+}
+
+.mmixes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mmix {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: #fff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #2c3b5c;
+  box-shadow: 0 4px 0 #1a2540;
+  cursor: pointer;
+}
+
+.mmix.on {
+  background: #f5bd1f;
+  color: #1d2a44;
+  box-shadow: 0 4px 0 #b9860c;
+}
+
+.mmix small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.morder-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.morder-head > :first-child {
+  flex: 1;
+}
+
+.morder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.morder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.morder-n {
+  min-width: 24px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #f5bd1f;
+}
+
+.morder-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.morder-text b,
+.morder-text small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.morder-text b {
+  font-size: 15px;
+}
+
+.morder-text small {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.morder-row button {
+  appearance: none;
+  border: 0;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #2c3b5c;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.morder-row button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Tee off stays in reach, however long the list. */
+.mgo-bar {
+  position: sticky;
+  bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+  margin: 0 -16px -16px;
+  padding: 8px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  background: #172136;
+}
+
+.mgo small {
+  font: 700 15px/1.2 var(--font-menu), system-ui, sans-serif;
+  opacity: 0.9;
 }
 
 /* Stars so far, over a bar filling towards the next unlock. */
@@ -2210,10 +2423,6 @@ kbd {
   white-space: nowrap;
 }
 
-.mchoice-opt.online-course {
-  flex: 1 1 40%;
-}
-
 .online-wait {
   padding: 10px 0;
 }
@@ -2304,6 +2513,11 @@ kbd {
   border: 6px solid #c79a5b;
 }
 
+.callout.score.lettering-theatre {
+  background: linear-gradient(#8e1a32, #4e0a1e);
+  border: 6px solid #d9a441;
+}
+
 /* (Its letters are twice as wide.) */
 .callout.score.lettering-island.ace-board {
   font-size: clamp(24px, 7vw, 56px);
@@ -2334,7 +2548,7 @@ kbd {
 /* Everything to read: the course's plainer hand. */
 .hud,
 .mmenu {
-  font-family: var(--text), var(--font-menu), system-ui, sans-serif;
+  font-family: var(--text, var(--font-menu)), var(--font-menu), system-ui, sans-serif;
   font-size-adjust: var(--adjust, none);
   font-variant-numeric: lining-nums;
 }
@@ -2368,6 +2582,7 @@ kbd {
 .mplayer-change,
 .mcourse-btn,
 .mtile-title,
+.mmix b,
 .mfoot-btn,
 .msheet-title,
 .mlabel,
@@ -2378,8 +2593,8 @@ kbd {
 .mstars b,
 .mhole-chip b,
 .mhole-num {
-  font-family: var(--face), var(--font-menu), system-ui, sans-serif;
-  font-weight: 400;
+  font-family: var(--face, var(--font-menu)), var(--font-menu), system-ui, sans-serif;
+  font-weight: var(--weight, 400);
   font-size-adjust: none;
 }
 

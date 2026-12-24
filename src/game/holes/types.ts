@@ -9,13 +9,14 @@ import type { HauntedPiece } from "./hauntedTypes";
 import type { WestPiece } from "./westTypes";
 export type { WestPiece, WestDecorPiece } from "./westTypes";
 import type { IslandPiece } from "./islandTypes";
+import type { TheatrePiece } from "./theatreTypes";
 import type { SpacePiece } from "./spaceTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "haunted" | "island" | "space";
+export type Theme = "wild-west" | "pub" | "haunted" | "island" | "theatre" | "space";
 
 /** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
 export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
@@ -37,6 +38,9 @@ export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cl
 /** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" is what the sea's been over, "trail" the jungle path, "mud" the river bank, "riverbed" smooth stone under ankle-deep water, "deck" a ship's planking. */
 export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck" | "temple" | "ledge" | "basalt" | "crust";
 
+/** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). */
+export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter";
+
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. */
 export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip";
 
@@ -50,7 +54,9 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface | SpaceSurface;
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface | TheatreSurface | SpaceSurface;
+  /** A short cut with nothing along its edges: a way to go, but not the way to count on (for the computer players). */
+  risky?: boolean;
   /** Oak boards with a coat of paint on them, so they show up on a pub floor that's oak as well. */
   painted?: boolean;
   /**
@@ -125,6 +131,8 @@ export interface StripPiece {
   width: number;
   /** "brass" (a polished foot rail), "board" (a breadboard) and "stick" (a walking stick) stand on nothing: no legs. "hidden": collision only (something else, like a ladle, is drawn there). */
   style?: "felt" | "plank" | "rail" | "brass" | "board" | "stick" | "hidden" | "runner";
+  /** Not a way to count on (the computer players go round it). */
+  risky?: boolean;
   /** Sideways tilt in radians (positive = right-hand edge, looking from→to, is higher). */
   bank?: number;
   /** A kicker: the ball is allowed to take off from its far end. */
@@ -186,7 +194,7 @@ export interface SandPiece {
   radii: Vec2;
   rotation?: number;
   /** What it looks like: a sand bunker (default) or the Pub's glass washer run-off. */
-  look?: "sand" | "glasswasher";
+  look?: "sand" | "glasswasher" | "popcorn";
   /**
    * How deep the bunker is dug into the floor (a smooth bowl). Default 0.14;
    * 0 = a flat patch of sand (e.g. where the grass has worn away).
@@ -272,8 +280,9 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood" | "hull";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood" | "gilt" | "hull";
 /** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. "shield": a suit of armour's, which gives back nearly all a ball brings. */
+/** "gilt" is the theatre's mahogany and gold leaf. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
 
 /** Kinematic obstacle (minecart) sliding back and forth between two points. */
@@ -286,7 +295,7 @@ export interface MoverPiece {
   /** Waits this long at each end before setting off again (seconds, out of `period`). */
   dwell?: number;
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "clapper" | "pintarm";
+  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "cab" | "paperboy" | "latecomer" | "carpetroll";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -402,6 +411,8 @@ export interface SpinnerPiece {
   radius: number;
   arms: number;
   speed: number; // radians per second, negative = clockwise
+  /** A wagon wheel, unless it says. */
+  look?: "tickets";
 }
 
 /**
@@ -603,6 +614,7 @@ export type Piece =
   | WestPiece
   | HauntedPiece
   | IslandPiece
+  | TheatrePiece
   | SpacePiece;
 
 /**

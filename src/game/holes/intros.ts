@@ -43,6 +43,11 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Three great wheels, all turning. Go with them.",
     "Over the rooftops and into the sunrise. You made it. Nearly.",
   ],
+  theatre: [
+    "They've rolled it out for you. They'll roll it up again, too.",
+    "Exact change only. The till has a temper.",
+    "Up the grand stairs. They're lighting the chandelier.",
+  ],
   island: [
     "Every shipwreck gets a second shot. Round the boat.",
     "Three crabs, three shells, and they'd like a word.",

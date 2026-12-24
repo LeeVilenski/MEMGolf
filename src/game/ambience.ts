@@ -11,12 +11,13 @@ import { crackle, murmur, pubSound, roomEcho } from "./pub/sounds";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "station";
+export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "foyer" | "street" | "station";
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
   if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
   if (hole.course === "island") return "beach";
+  if (hole.course === "theatre") return hole.number === 1 ? "street" : "foyer";
   if (hole.course === "space") return "station";
   if (hole.course !== "pub") return timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
@@ -136,6 +137,8 @@ const TRIM: Record<Scene, number> = {
   clock: 1.49,
   daybreak: 1.35,
   beach: 0.75,
+  foyer: 1.2,
+  street: 0.9,
   station: 1.1,
 };
 /** The passing sounds against the steady ones. */
@@ -334,6 +337,12 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       for (const [b, k] of tune) key(t + b * beat + 0.02, k, vol, 1.4);
     });
   };
+  /** An A from the oboe, and the strings finding it. */
+  const tuneUp = (vol: number) =>
+    often([13, 26], (t) => {
+      note(t, "triangle", 440, 440, 2.6, vol, 0.1, 0.3);
+      [220, 293.7, 440, 659.3].forEach((f, i) => note(t + 0.9 + i * 0.35, "sawtooth", f * 0.985, f, 2.2, vol * 0.35, i % 2 ? 0.4 : -0.4, 0.4));
+    });
   /** A music box. It slows down as it goes, and never quite gets to the last note. */
   const musicBox = (vol: number) => {
     const tune: [number, number][] = [[0, 7], [1, 12], [2, 12], [3, 14], [4, 14], [5, 16], [5.7, 19], [6.3, 16], [7, 12], [8, 7], [9, 12], [10, 12], [11, 14], [12, 17], [13.5, 16]];
@@ -401,6 +410,22 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
         const n = Math.floor(rnd(2, 5));
         for (let i = 0; i < n; i++) note(t + i * 0.34, "sawtooth", rnd(1250, 1400), 860, 0.26, 0.006, pan, 0.04);
       });
+      break;
+    case "foyer":
+      // Everybody arriving at once, a glass or two, and the band tuning up behind the doors.
+      talk(0.17);
+      often([7, 15], (t) => note(t, "sine", rnd(1900, 2600), 1800, 0.5, 0.008, side(), 0.002));
+      tuneUp(0.007);
+      break;
+    case "street":
+      wind(0.05, 380);
+      talk(0.09);
+      // A cab going by over the setts.
+      often([10, 22], (t) => {
+        const pan = side();
+        for (let i = 0; i < 12; i++) note(t + i * 0.19 + (i % 2) * 0.05, "square", i % 2 ? 520 : 640, 380, 0.05, 0.012 * Math.sin((Math.PI * (i + 1)) / 13), pan, 0.002);
+      });
+      tuneUp(0.004);
       break;
     case "station":
       // Air conditioning, and something large turning over a long way off.

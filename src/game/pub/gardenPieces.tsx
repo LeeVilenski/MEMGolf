@@ -463,6 +463,76 @@ export function Landlord({ h }: { h: number }) {
 }
 
 /**
+ * The barmaid sweeping up on the last hole (a mover's mesh like the landlord's:
+ * `w` long the way she's walking), pushing a broom in front of her in short strokes.
+ */
+export function Sweeper({ w, h }: { w: number; h: number }) {
+  const broom = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (broom.current) broom.current.position.z = w / 2 - 0.14 + Math.sin(clock.elapsedTime * 5) * 0.06;
+  });
+  const s = h / 1.9;
+  const blouse = toon("#b8423a");
+  const apron = toon("#f1e8d6");
+  const skin = toon("#c98e6c");
+  const hair = toon("#3a2015");
+  return (
+    <group position={[0, -h / 2, 0]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[0, 0, -w / 2 + 0.28]} scale={s}>
+        {[-0.1, 0.1].map((x) => (
+          <mesh key={x} position={[x, 0.3, 0]} material={toon("#2c2a30")} castShadow>
+            <cylinderGeometry args={[0.07, 0.06, 0.6, 8]} />
+          </mesh>
+        ))}
+        {/* skirt, blouse and apron */}
+        <mesh position={[0, 0.72, 0]} material={toon("#2f3a52")} castShadow>
+          <cylinderGeometry args={[0.19, 0.29, 0.5, 14]} />
+        </mesh>
+        <mesh position={[0, 1.15, 0]} material={blouse} castShadow>
+          <capsuleGeometry args={[0.19, 0.32, 4, 12]} />
+        </mesh>
+        <mesh position={[0, 0.82, 0.13]} scale={[1, 1, 0.65]} material={apron}>
+          <cylinderGeometry args={[0.2, 0.25, 0.66, 12, 1, false, -Math.PI / 2, Math.PI]} />
+        </mesh>
+        {/* head, with her hair up */}
+        <mesh position={[0, 1.6, 0]} material={skin} castShadow>
+          <sphereGeometry args={[0.16, 14, 10]} />
+        </mesh>
+        <mesh position={[0, 1.65, -0.035]} material={hair} castShadow>
+          <sphereGeometry args={[0.165, 14, 10]} />
+        </mesh>
+        <mesh position={[0, 1.82, -0.08]} material={hair}>
+          <sphereGeometry args={[0.08, 10, 8]} />
+        </mesh>
+        {[-0.055, 0.055].map((x) => (
+          <mesh key={x} position={[x, 1.61, 0.148]} material={toon("#1c1410")}>
+            <sphereGeometry args={[0.018, 6, 6]} />
+          </mesh>
+        ))}
+        {/* arms out to the broom handle */}
+        {[-0.2, 0.2].map((x) => (
+          <mesh key={x} position={[x * 0.75, 1.13, 0.22]} rotation={[-1.05, 0, -x * 1.6]} material={blouse} castShadow>
+            <capsuleGeometry args={[0.05, 0.34, 4, 6]} />
+          </mesh>
+        ))}
+      </group>
+      {/* the broom: a long handle down to a wide head on the floor */}
+      <group ref={broom} position={[0, 0, w / 2 - 0.14]}>
+        <mesh position={[0, 0.65, -0.24]} rotation={[-0.42, 0, 0]} material={toon("#c8a070")} castShadow>
+          <cylinderGeometry args={[0.022, 0.022, 1.25, 6]} />
+        </mesh>
+        <mesh position={[0, 0.17, 0]} material={toon("#8a4a24")} castShadow>
+          <boxGeometry args={[0.56, 0.07, 0.13]} />
+        </mesh>
+        <mesh position={[0, 0.07, 0.01]} material={toon("#d9b45a")} castShadow>
+          <boxGeometry args={[0.54, 0.14, 0.16]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/**
  * The last-orders bell's clapper: a brass ball on a rod that always reaches
  * back up to the bell's pivot, so it reads as a pendulum swinging across the bar.
  */

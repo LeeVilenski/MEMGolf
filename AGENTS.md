@@ -15,3 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## When you add holes or a course
+
+- **Novel holes:** the *Novel* random round deals from a list kept by hand, `NOVEL` in `src/game/holes/mixes.ts`. Whenever holes are added, go through the new ones and add the ids of any built round something you won't find on another hole (a one-off machine, creature, trick or ride). An ordinary hole with a new coat of paint doesn't count. Tell the user which you added.
+- **Reviewed so far:** Wild West, The Pub, Haunted Mansion and Mulligan's Island (all 18 each); The Royal Albatross 1–3; One Small Putt 1–3. Update this line when you've been through more.

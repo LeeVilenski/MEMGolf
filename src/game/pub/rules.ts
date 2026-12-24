@@ -9,7 +9,7 @@ import { cornerRule, type CornerEvent } from "./corner/rules";
 import { shutterDown } from "./clock";
 import { tubeEntry } from "./yard";
 
-export type PubRuleEvent = "shut" | "splashed" | "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
+export type PubRuleEvent = "shut" | "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -475,19 +475,7 @@ export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: numb
     } else if (p.kind === "tube") {
       // The yard of ale: into the funnel and away along the glass (Ball.tsx does the ride).
       if (ctx.riding || st.padCooldown > 0 || !tubeEntry(p, b.translation(), b.linvel(), ctx.radius)) continue;
-      const v = b.linvel();
-      const sp = Math.hypot(v.x, v.z);
-      if (p.maxSpeed === undefined || sp <= p.maxSpeed) return "tube";
-      // Too fast: the ale slops up the funnel and washes it back out over the bar.
-      const l = Math.hypot(p.inDir[0], p.inDir[1]) || 1;
-      const vx = (-p.inDir[0] / l) * 3.4;
-      const vz = (-p.inDir[1] / l) * 3.4;
-      b.setLinvel({ x: vx, y: 2.6, z: vz }, true);
-      b.setAngvel({ x: vz / ctx.radius, y: 0, z: -vx / ctx.radius }, true);
-      st.air = 1;
-      st.padCooldown = 0.8;
-      clearImpact(st);
-      return "splashed";
+      return "tube";
     } else if (p.kind === "shutter") {
       const e = shutOut(p, b, ctx);
       if (e) return e;
