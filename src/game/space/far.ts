@@ -174,8 +174,9 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
     const a = (pull / (d * d + 1) / d) * dt;
     const now = { x: v.x + dx * a, z: v.z + dz * a };
     // It's all happened before: a ball that's as good as on the way that shot went is drawn on to it.
+    // (A computer player hasn't been watching.)
     const way = wellAt(p).ghost;
-    if (way.length > 9) {
+    if (way.length > 9 && !ctx.blind) {
       const near = onTrack(way, pos.x, pos.z, v.x, v.z);
       if (near) {
         const [nx, nz] = [-near.dir[1], near.dir[0]];
