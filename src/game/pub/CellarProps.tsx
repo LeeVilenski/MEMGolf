@@ -9,6 +9,7 @@ import type { Vec2, Vec3 } from "../holes/types";
 import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
 import { BarrelMesh } from "../Contraptions";
+import { asStatic } from "../Static";
 import { CatMesh } from "./CellarPieces";
 import {
   cellarWallTexture,
@@ -46,6 +47,7 @@ export type CellarItem =
   | "cupboards"
   | "ladle"
   | "fryingpan"
+  | "panrack"
   | "choppingboard"
   | "potatoes"
   | "barcounter"
@@ -122,6 +124,8 @@ export function CellarProp({ piece }: P) {
         return <Ladle />;
       case "fryingpan":
         return <FryingPan />;
+      case "panrack":
+        return <PanRack piece={piece} />;
       case "choppingboard":
         return <ChoppingBoard piece={piece} />;
       case "potatoes":
@@ -922,6 +926,55 @@ function FryingPan() {
     </group>
   );
 }
+
+/**
+ * The chef's pans, hung shoulder to shoulder from a steel rail on two long
+ * chains: they fill the hidden wall the hole hangs here, so a ball that comes
+ * back off it has visibly hit something. `size` = [length, how far the pans
+ * reach from bottom to rail], `height` = their bottoms above `at`. Local x = along the rail.
+ */
+function PanRackView({ piece }: P) {
+  const [len, drop] = piece.size ?? [3.8, 1.3];
+  const bottom = piece.height ?? 0.74;
+  const rail = bottom + drop - 0.04;
+  const mat = useMemo(steelMat, []);
+  const front = 4;
+  const gap = len / front;
+  const r = gap / 2;
+  // A front row side by side, and a back row over the gaps between them.
+  const pans = [
+    ...Array.from({ length: front }, (_, i) => ({ x: (i - (front - 1) / 2) * gap, side: 1 })),
+    ...Array.from({ length: front - 1 }, (_, i) => ({ x: (i - (front - 2) / 2) * gap, side: -1 })),
+  ];
+  const chain = 16;
+  return (
+    <group>
+      <mesh position={[0, rail, 0]} rotation={[0, 0, Math.PI / 2]} material={mat} castShadow>
+        <cylinderGeometry args={[0.04, 0.04, len, 8]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * len * 0.42, rail + chain / 2, 0]} material={toon("#3a3a3e")}>
+          <cylinderGeometry args={[0.015, 0.015, chain, 4]} />
+        </mesh>
+      ))}
+      {pans.map(({ x, side }, i) => (
+        <group key={i} position={[x, bottom + r, side * 0.035]} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
+          {/* Its base faces out: copper and black iron, turn about. */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={toon(i % 2 ? "#b8683a" : "#2a2a2d")} castShadow>
+            <cylinderGeometry args={[r * 0.92, r, 0.07, 28]} />
+          </mesh>
+          <mesh position={[0, 0, 0.037]} material={toon(i % 2 ? "#d08a55" : "#3a3a3e")}>
+            <ringGeometry args={[r * 0.62, r * 0.7, 28]} />
+          </mesh>
+          <mesh position={[0, (rail - bottom - r * 0.1) / 2, 0]} material={toon("#1b1b1d")} castShadow>
+            <boxGeometry args={[0.1, rail - bottom - r * 1.9, 0.04]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+const PanRack = asStatic(PanRackView);
 
 /** Odds and ends on the island's chopping board: a knife, carrots and a pile of peelings. */
 function ChoppingBoard({ piece }: P) {
