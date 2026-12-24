@@ -91,8 +91,8 @@ export interface RuleState {
   wave?: number;
   /** ...and this putt, on the later holes: seconds in the fish crate, when the coconut lands, how much bamboo it's rattled, when it last set something off, when it lit the fuse on the big thing here, the last tile it was on, and how far round the crater it's been. */
   isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number; stirs?: number; frayed?: boolean };
-  /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue. */
-  house?: { rung?: number; tapped?: number; cued?: number };
+  /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
+  house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
   space?: { float?: number; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */
@@ -133,6 +133,12 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   paving: 1.05,
   counter: 0.85,
   grip: 9,
+  coir: 7,
+  wetblue: 0.15,
+  wetred: 4,
+  blackglass: 0.8,
+  shopfloor: 0.3,
+  treadmill: 0.6,
   regolith: 1.1,
   dust: 3.2,
   pasture: 1.2,

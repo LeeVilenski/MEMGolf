@@ -80,6 +80,23 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   panto: "soft",
   bowsprit: "wood",
   cards: "soft",
+  bishop: "soft",
+  barrelman: "wood",
+  costumes: "soft",
+  press: "metal",
+  painter: "soft",
+  sandbags: "soft",
+  net: "soft",
+  mirrorball: "glass",
+  lightstairs: "wood",
+  sandbag: "soft",
+  flown: "wood",
+  rainbox: "wood",
+  cradle: "metal",
+  weight: "metal",
+  company: "soft",
+  waves: "wood",
+  curtain: "soft",
 };
 
 type P3 = { x: number; y: number; z: number };

@@ -14,8 +14,17 @@ export const theatreFx: {
   knocks: Partial<Record<TheatreKnock, { t: number; at: Vec3 }>>;
   /** The turn somebody's still seeing stars from the photographer's flash. */
   dazzled: number;
-} = { event: null, at: -100, v: 0, from: [0, 0, 0], knocks: {}, dazzled: -1 };
+  /** What's been dealt for this hole this round (which of the painted bridges is real). */
+  deal: number;
+  /** When balls have gone over the points of the thunder run: each leaves them the other way for whoever's next. */
+  flips: number[];
+  /** Which footlights are burning (a bit each), and since when. */
+  lamps: number;
+  lampsAt: number;
+} = { event: null, at: -100, v: 0, from: [0, 0, 0], knocks: {}, dazzled: -1, deal: 1, flips: [], lamps: 0, lampsAt: -100 };
 
+/** How long a mess made with a lever, a bucket or a locked door lasts (seconds). */
+export const MESSY = 30;
 /** Seconds since something was last knocked. */
 export const sinceKnocked = (k: TheatreKnock, now: number) => now - (theatreFx.knocks[k]?.t ?? -1e6);
 /** Seconds since `e` last happened (big if it hasn't, or something else has since). */

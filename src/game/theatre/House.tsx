@@ -7,7 +7,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { HoleDef, Vec3 } from "../holes/types";
-import { AT, BALCONY, STAGE, STALLS } from "../holes/theatre/plan";
+import { AT, BALCONY, FLIES, STAGE, STALLS } from "../holes/theatre/plan";
 import { Halo, LightPool, shining } from "../haunted/Glow";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient, toonMap } from "../materials";
@@ -17,6 +17,7 @@ import { repeated } from "../textures";
 import { Crowd, sitters } from "./Crowd";
 import { Stood } from "./People";
 import { circleTexture, damaskTexture, panelTexture, pitTexture, plushTexture, stageTexture, starsTexture } from "./textures";
+import { Arena, Finale, Flies as FlyTower, Revue } from "./Scenes";
 import { Column, Sconce, Slab, Wall } from "./Theatre";
 
 const GOLD = "#e6b450";
@@ -25,6 +26,7 @@ const [WEST, EAST] = [-10, 32];
 const MIDDLE = 11;
 /** The wall behind the circle, the front of the circle, where the stalls stop, the front of the stage, and the back wall of it. */
 const [BACK, CIRCLE_FRONT, STALLS_END, FRONT, FAR] = [-29.4, -54.2, -87.2, -110.1, -143];
+const [UPSTAGE, DEEP] = [FAR, -152];
 const HIGH = 30;
 /** The stage's opening. */
 const ARCH = { x1: -6.4, x2: 28.4, h: 20 };
@@ -166,7 +168,8 @@ const Gasolier = () => (
 );
 
 /** The arch, the curtains, and the lights along the front. */
-function Proscenium() {
+/** (For the finale the lights along the front are the course's own, and the right-hand curtain's tucked back clear of the way down.) */
+function Proscenium({ last }: { last?: boolean }) {
   const arch = useMemo(() => {
     const s = new THREE.Shape([[WEST, STALLS - 0.1], [EAST, STALLS - 0.1], [EAST, HIGH], [WEST, HIGH]].map(([x, y]) => new THREE.Vector2(x, y)));
     const o = new THREE.Path();
@@ -181,8 +184,12 @@ function Proscenium() {
   const wall = useMemo(() => new THREE.MeshToonMaterial({ map: repeated(damaskTexture("#8e2a3c", "#a53b4a"), 0.3, 0.22), gradientMap: toonGradient() }), []);
   const curve = useMemo(() => new THREE.CatmullRomCurve3([[ARCH.x1, STAGE], [ARCH.x1, 9], [ARCH.x1 + 0.3, ARCH.h - 4], [ARCH.x1 + 4.5, ARCH.h - 1], [MIDDLE, ARCH.h], [ARCH.x2 - 4.5, ARCH.h - 1], [ARCH.x2 - 0.3, ARCH.h - 4], [ARCH.x2, 9], [ARCH.x2, STAGE]].map(([x, y]) => new THREE.Vector3(x, y, FRONT))), []);
   const lamps = useMemo(() => Array.from({ length: 17 }, (_, i) => -5 + i * 2), []);
+  // The finale's played on both sides of the arch: from overhead (the way in, and the view of the whole hole) it'd hide the tee.
+  const top = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => void (top.current!.visible = !last || camera.position.y < ARCH.h - 2));
   return (
     <>
+      <group ref={top}>
       <mesh geometry={arch} material={wall} position={[0, 0, FRONT]} userData={still} />
       <Static>
         <group userData={still}>
@@ -194,12 +201,17 @@ function Proscenium() {
             <Blob at={[0, 1, 0.2]} r={0.46} c="#fff6ea" />
             <Tube at={[0.3, 0.9, 0.4]} r={0.05} r2={0.15} h={0.7} rot={[0, 0, -1.4]} c="#f2a83c" n={8} />
           </group>
-          {/* The curtains, drawn back. */}
-          {[-1, 1].map((s) => [0, 1, 2, 3].map((k) => <Tube key={`${s}${k}`} at={[s < 0 ? ARCH.x1 + 0.3 + k * 0.75 : ARCH.x2 - 0.3 - k * 0.75, 11 + k * 0.5, FRONT - 0.7 - (k % 2) * 0.25]} r={0.48} r2={0.6 - k * 0.07} h={16 - k} c={k % 2 ? "#8e1a32" : "#b3243c"} n={10} />))}
           {[0, 1, 2, 3, 4, 5, 6].map((k) => <Blob key={k} at={[-3.6 + k * 4.87, ARCH.h - 1.1, FRONT - 0.6]} r={2.7} c={k % 2 ? "#b3243c" : "#9c1d36"} scale={[1, 0.62, 0.2]} />)}
           {[0, 1, 2, 3, 4, 5, 6].map((k) => <Blob key={k} at={[-3.6 + k * 4.87, ARCH.h - 2.7, FRONT - 0.5]} r={0.24} c={GOLD} scale={[1, 1.7, 1]} />)}
+        </group>
+      </Static>
+      </group>
+      <Static>
+        <group userData={still}>
+          {/* The curtains, drawn back. */}
+          {[-1, 1].map((s) => (last && s > 0 ? [0] : [0, 1, 2, 3]).map((k) => <Tube key={`${s}${k}`} at={[s < 0 ? ARCH.x1 + 0.3 + k * 0.75 : ARCH.x2 - 0.3 - k * 0.75, 11 + k * 0.5, FRONT - 0.7 - (k % 2) * 0.25]} r={0.48} r2={0.6 - k * 0.07} h={16 - k} c={k % 2 ? "#8e1a32" : "#b3243c"} n={10} />))}
           {/* Footlights, in their shells. */}
-          {lamps.map((x) => (
+          {(last ? [] : lamps).map((x) => (
             <group key={x} position={[x, STAGE, FRONT + 0.05]}>
               <mesh rotation={[0, 0, 0]} material={toon(GOLD)}><sphereGeometry args={[0.24, 10, 6, 0, Math.PI, 0, Math.PI / 2]} /></mesh>
               <mesh position={[0, 0.1, -0.1]} material={shining("#fff0c4")}><sphereGeometry args={[0.1, 8, 6]} /></mesh>
@@ -207,7 +219,7 @@ function Proscenium() {
           ))}
         </group>
       </Static>
-      {lamps.filter((_, i) => i % 4 === 0).map((x) => <Halo key={x} at={[x, STAGE + 0.3, FRONT - 0.2]} size={3.4} strength={0.35} />)}
+      {(last ? [] : lamps).filter((_, i) => i % 4 === 0).map((x) => <Halo key={x} at={[x, STAGE + 0.3, FRONT - 0.2]} size={3.4} strength={0.35} />)}
     </>
   );
 }
@@ -215,7 +227,7 @@ function Proscenium() {
 // ------------------------------------------------------------------ the three acts
 
 /** The painted cloth at the back, seen from the front: a sky from `top` to `low`. */
-function Backcloth({ top, low }: { top: string; low: string }) {
+function Backcloth({ top, low, z = FAR }: { top: string; low: string; z?: number }) {
   const m = useMemo(() => {
     const g = new THREE.PlaneGeometry(44, 28, 1, 6);
     const [a, b, c] = [new THREE.Color(top), new THREE.Color(low), new THREE.Color()];
@@ -227,7 +239,7 @@ function Backcloth({ top, low }: { top: string; low: string }) {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     return { g, m: new THREE.MeshBasicMaterial({ vertexColors: true }) };
   }, [top, low]);
-  return <mesh geometry={m.g} material={m.m} position={[MIDDLE, 16, FAR]} userData={still} />;
+  return <mesh geometry={m.g} material={m.m} position={[MIDDLE, 16, z]} userData={still} />;
 }
 /** A cut-out on the stage floor, with its strut and its painted edges showing. */
 const Flat = ({ at, w, h, c, turn = 0 }: { at: Vec3; w: number; h: number; c: string; turn?: number }) => (
@@ -352,9 +364,11 @@ function Magic() {
 }
 
 function Stage({ act }: { act: number }) {
+  // (The Romans need more room than there is.)
+  const FAR = act === 14 ? DEEP : UPSTAGE;
   return (
     <>
-      <Slab x1={-8.5} z1={FAR} x2={30.5} z2={FRONT + 0.1} y={act === 8 ? STAGE - 1 : STAGE - 0.06} tex={stageTexture} tint={act === 9 ? "#8a7ab8" : "#b99a88"} />
+      <Slab x1={-8.5} z1={FAR} x2={30.5} z2={FRONT + 0.1} y={act === 8 ? STAGE - 1 : STAGE - 0.06} tex={stageTexture} tint={act === 9 || act === 15 || act === 16 ? "#8a7ab8" : "#b99a88"} />
       {act === 8 && (
         <>
           {/* (The sea's below the boards: they start again round the edge of it.) */}
@@ -366,18 +380,34 @@ function Stage({ act }: { act: number }) {
       {/* The bare walls at the sides of the stage. */}
       <Wall a={[-10, FRONT]} b={[-10, FAR]} y1={STAGE - 0.1} y2={HIGH} mat={panelTexture} u={6} />
       <Wall a={[32, FAR]} b={[32, FRONT]} y1={STAGE - 0.1} y2={HIGH} mat={panelTexture} u={6} />
-      {act === 7 ? <Forest /> : act === 8 ? <Storm /> : <Magic />}
+      {act === 7 ? <Forest />
+        : act === 8 ? <Storm />
+        : act === 9 ? <Magic />
+        : act === 14 ? <><Backcloth top="#1c5fa8" low="#4f9ed8" z={DEEP} /><Arena far={DEEP} /></>
+        : act === 18 ? <Finale far={FAR} />
+        : <><Backcloth top="#1c1440" low="#8e3a7c" /><Revue far={FAR} /></>}
     </>
   );
 }
 
 export function House({ hole }: { hole: HoleDef }) {
+  const n = hole.number;
+  // Up in the flies, all there is of the house is the stage, a long way down, and the four walls of the tower.
+  if (n === 16)
+    return (
+      <>
+        <Stage act={16} />
+        <Wall a={[EAST, FRONT]} b={[WEST, FRONT]} y1={STAGE - 0.1} y2={HIGH} mat={panelTexture} u={6} />
+        <Wall a={[WEST, FAR - 0.3]} b={[EAST, FAR - 0.3]} y1={FLIES - 4} y2={HIGH} mat={panelTexture} u={6} />
+        <FlyTower near={FRONT} far={FAR} />
+      </>
+    );
   return (
     <>
       <mesh position={[MIDDLE, HIGH, -86]} rotation={[Math.PI / 2, 0, 0]} material={toon(DARK)} userData={still}><planeGeometry args={[44, 116]} /></mesh>
-      <Auditorium key={hole.number === 5 ? "up" : "down"} gods={hole.number !== 5} />
-      <Proscenium />
-      <Stage act={Math.max(7, hole.number)} />
+      <Auditorium key={n === 5 ? "up" : "down"} gods={n !== 5} />
+      <Proscenium key={n === 18 ? "last" : "all"} last={n === 18} />
+      <Stage act={Math.max(7, n)} />
     </>
   );
 }

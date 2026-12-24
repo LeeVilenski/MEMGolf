@@ -7,7 +7,9 @@ import { addShake } from "../sfx";
 import { useGame } from "../store";
 import { theatreFx } from "./fx";
 import { inShadow, type ActKnock } from "./acts";
-import { atDrawer, findPiece, theatreScript, type TheatreKnock } from "./rules";
+import { chariotAt } from "./clock";
+import { LATE_KNOCKS, lampAt, type LateKnock } from "./late";
+import { atDrawer, findPiece, theatreScript, type TheatreEvent, type TheatreKnock } from "./rules";
 
 const others = (player: number) => {
   const g = useGame.getState();
@@ -62,7 +64,8 @@ export function theatreKnock(e: TheatreKnock, hole: HoleDef, player: number, at:
   } else if (e === "feet") {
     toast("Kicked by the feet half!");
     play("wood", 0.8);
-  } else cue(e, hole, player, toast);
+  } else if (LATE_KNOCKS.includes(e as LateKnock)) lateKnock(e as LateKnock, hole, player, at, toast);
+  else cue(e as ActKnock, hole, player, toast);
 }
 
 /** Set something in motion, and wake it up. */
@@ -136,6 +139,130 @@ function cue(e: ActKnock, hole: HoleDef, player: number, toast: (s: string) => v
     const [x, y, z] = p.to;
     carry(best[1], { legs: [{ dur: 0.4, to: [t.x, t.y + 0.6, t.z], size: 0.05 }, { dur: 0.5, to: [x, y + 0.6, z], size: 0.05 }, { dur: 0.4, to: [x, y + best[1].radius, z], size: 1, sound: "pickup", toast: "...now it's over there!" }], end: [0.4, 0] });
   }
+}
+
+/** Backstage, act two and the finale. */
+function lateKnock(e: LateKnock, hole: HoleDef, player: number, at: Vec3, toast: (s: string) => void) {
+  const g = useGame.getState();
+  const them = others(player);
+  const spread = (i: number, k: number, up: number, o: (typeof them)[number][1]) => shove(o, Math.cos(i * 2.4 + 0.7) * k, up, Math.sin(i * 2.4 + 0.7) * k);
+  switch (e) {
+    case "bonked":
+      toast("Bonk! It has to be sitting still");
+      play("wood", 1);
+      break;
+    case "hooved":
+      toast("Kicked back by the horses!");
+      play("knock", 0.8);
+      break;
+    case "footed":
+      play("soft", 0.8);
+      break;
+    case "rammed":
+      toast("Ran into a cannonball!");
+      play("bang", 0.4);
+      addShake(0.08);
+      break;
+    case "lamp": {
+      // (A new round of them, if the last lot's been left.)
+      const p = findPiece(hole, "finale")!;
+      const i = Array.from({ length: p.lights.count }, (_, k) => k).reduce((a, k) => (Math.abs(lampAt(p.lights, k) - at[0]) < Math.abs(lampAt(p.lights, a) - at[0]) ? k : a), 0);
+      if (i === 0) theatreFx.lamps = 0;
+      theatreFx.lamps |= 1 << i;
+      theatreFx.lampsAt = gameRefs.physTime;
+      play("fizz", 0.5);
+      play("chime", 0.5, 523 * 2 ** (i / 12));
+      break;
+    }
+    case "asleep":
+      toast("Zzz... She won't wake till all twelve are lit");
+      play("parp", 0.4);
+      break;
+    case "locked":
+      toast("Click! He's locked a pair of doors");
+      play("wood", 0.8);
+      play("tick", 1);
+      break;
+    case "pinned":
+      toast("Pins everywhere! Ow! Ow! Ow!");
+      play("glass", 0.6);
+      them.forEach(([i, o]) => {
+        spread(i, 2.2, 3.4, o);
+        // (And one that's still blown up goes bang.)
+        if (!g.effects[i]?.big) return;
+        play("bang", 0.6);
+        useGame.setState((s) => ({ effects: s.effects.map((f, k) => (k === i ? { ...f, big: false } : f)) }));
+      });
+      break;
+    case "spilt":
+      toast("Splosh! Sticky red paint across the way");
+      play("splash", 0.9);
+      break;
+    case "levered": {
+      toast("All four traps at once!");
+      play("bang", 0.8);
+      addShake(0.14);
+      const p = findPiece(hole, "traps")!;
+      for (const [, o] of them) {
+        const t = o.body!.translation();
+        if (!p.at.some(([x, , z]) => Math.abs(t.x - x) < p.half[0] + 0.2 && Math.abs(t.z - z) < p.half[1] + 0.2)) continue;
+        carry(o, { legs: [{ dur: 0.35, to: [t.x, t.y + 2.4, t.z], sound: "wood", toast: "Bonk!" }, { dur: 1, to: [hole.tee[0], hole.tee[1] + o.radius, hole.tee[2]], arc: 1 }], end: "tee" });
+      }
+      break;
+    }
+    case "whipped": {
+      toast("Crack! Double speed on the treadmills");
+      play("bang", 0.4);
+      play("whirr", 1);
+      const q = findPiece(hole, "chariots")!;
+      const z = chariotAt(q, gameRefs.physTime).z;
+      for (const [, o] of them) {
+        const t = o.body!.translation();
+        if (t.x > q.belt.x1 && t.x < q.belt.x2 && t.z > Math.min(z, q.belt.z1) && t.z < q.belt.z2) shove(o, 0, 0.4, 7);
+      }
+      break;
+    }
+    case "dialled":
+      play("bell", 1, 1100);
+      if (g.players.length > 1) theatreFx.dazzled = g.turnId + 1;
+      toast(g.players.length > 1 ? "Ring ring! The spot swings round to dazzle whoever's next" : "Ring ring! \u201cLighting here. Who?\u201d");
+      break;
+    case "sandbagged":
+      toast("Look out below! Sandbag!");
+      play("whoosh", 0.7);
+      play("thud", 1);
+      addShake(0.12);
+      them.forEach(([i, o]) => spread(i, 3, 2.4, o));
+      break;
+    case "rumbled": {
+      toast("RUMBLE! One down the gantry steps");
+      play("bell", 0.9, 330);
+      play("bang", 0.8);
+      addShake(0.2);
+      // It goes down the way everybody plays, and takes them along: west, down a flight, east, and so on.
+      for (const [, o] of them) {
+        const t = o.body!.translation();
+        const far = t.y - hole.cup[1];
+        shove(o, (far > 2.4 || (far > 0.6 && far < 1.4) ? -1 : 1) * 5.5, 0.8, 0);
+      }
+      break;
+    }
+    case "curtained":
+      toast("Down comes the curtain!");
+      play("whoosh", 1);
+      play("soft", 1);
+      them.forEach(([, o]) => {
+        // Whoever's on stage is swept back the way they came.
+        if (o.body!.translation().y > hole.cup[1] + 0.6) shove(o, 0, 0.6, -5);
+      });
+      break;
+  }
+}
+
+/** Something's taken hold of a real ball: anything it leaves behind for whoever's next. */
+export function theatreCarry(e: TheatreEvent) {
+  // (The points flip as it goes over them.)
+  if (e === "thundered") theatreFx.flips = [...theatreFx.flips.slice(-11), gameRefs.physTime];
 }
 
 /** The drawer's going now: any ball in front of it goes over the counter. (The one that rang it, if it's still rolling, is seen to by the ball rules.) */

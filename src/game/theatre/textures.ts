@@ -333,3 +333,142 @@ export const starsTexture = () =>
     star(18, 128, 7, "#fff0cf");
     star(128, 16, 7, "#fff0cf");
   });
+
+/** The corridors backstage: brown lino with a worn green runner of diamonds. */
+export const corridorTexture = () =>
+  canvasTexture("theatre:corridor", 256, 256, (c) => {
+    c.fillStyle = "#3f6f64";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        const [cx, cy] = [x * 64 + 32, y * 64 + 32];
+        c.fillStyle = (x + y) % 2 ? "#4b8073" : "#376258";
+        c.beginPath();
+        c.moveTo(cx, cy - 30);
+        c.lineTo(cx + 30, cy);
+        c.lineTo(cx, cy + 30);
+        c.lineTo(cx - 30, cy);
+        c.fill();
+        c.fillStyle = "#e0b968";
+        c.beginPath();
+        c.arc(cx, cy, 4, 0, Math.PI * 2);
+        c.fill();
+      }
+  });
+/** Wardrobe: pink and cream lino, and a few dropped pins. */
+export const linoTexture = () =>
+  canvasTexture("theatre:lino", 256, 256, (c) => {
+    const rnd = seeded(31);
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        c.fillStyle = (x + y) % 2 ? "#f0dcd0" : "#d99aa4";
+        c.fillRect(x * 64, y * 64, 64, 64);
+      }
+    c.strokeStyle = "#8f8aa8";
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) {
+      const [x, y, a] = [20 + rnd() * 210, 20 + rnd() * 210, rnd() * 6];
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12);
+      c.stroke();
+    }
+  });
+/** The paint shop: boards nobody's ever wiped. */
+export const shopfloorTexture = () =>
+  planks("shopfloor", ["#a89a8c", "#9d8f82", "#b3a596", "#a29487"], "#6f6258", 6, (c, rnd) => {
+    const inks = ["#c9424e", "#3f7fb8", "#e2b04a", "#4f9a6a", "#f2ead8"];
+    for (let i = 0; i < 26; i++) {
+      c.fillStyle = inks[i % 5];
+      c.beginPath();
+      c.arc(12 + rnd() * 232, 12 + rnd() * 232, 1.5 + rnd() * 5, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+/** Under the stage: damp brick, laid herringbone. */
+export const cellarTexture = () =>
+  canvasTexture("theatre:cellar", 256, 256, (c) => {
+    c.fillStyle = "#4d3f4a";
+    c.fillRect(0, 0, 256, 256);
+    const tones = ["#8a6468", "#7d5a62", "#946d6c", "#836066"];
+    for (let r = 0; r < 8; r++)
+      for (let k = -1; k < 5; k++) {
+        c.fillStyle = tones[(r * 3 + k * 5 + 20) % 4];
+        c.fillRect(k * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);
+      }
+  });
+/** Coir matting. */
+export const coirTexture = () =>
+  canvasTexture("theatre:coir", 128, 128, (c) => {
+    c.fillStyle = "#b08a4a";
+    c.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        c.fillStyle = (x + y) % 2 ? "#c49c58" : "#94713a";
+        c.fillRect(x * 8 + 1, y * 8 + 1, 6, 6);
+      }
+  });
+/** The arena: a stagecloth painted as sand. */
+export const arenaTexture = () =>
+  canvasTexture("theatre:arena", 256, 256, (c) => {
+    const rnd = seeded(53);
+    c.fillStyle = "#e6c083";
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 46; i++) {
+      c.fillStyle = i % 2 ? "#efcd94" : "#d9b070";
+      c.beginPath();
+      c.ellipse(24 + rnd() * 208, 14 + rnd() * 228, 8 + rnd() * 14, 2 + rnd() * 3, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+/** The treadmills' slats. (They run south: theatre/late.ts.) */
+export const treadTexture = () =>
+  canvasTexture("theatre:tread", 128, 128, (c) => {
+    c.fillStyle = "#6a4a34";
+    c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = i % 2 ? "#b98a56" : "#a87a4a";
+      c.fillRect(0, i * 32 + 3, 128, 26);
+      c.fillStyle = "rgba(255,240,210,0.25)";
+      c.fillRect(0, i * 32 + 4, 128, 3);
+    }
+  });
+/** A black glass dance floor, with the lights in it. */
+export const glassTexture = () =>
+  canvasTexture("theatre:glass", 256, 256, (c) => {
+    c.fillStyle = "#1c1a38";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) {
+        c.fillStyle = (x + y) % 2 ? "#262350" : "#211e45";
+        c.fillRect(x * 128 + 2, y * 128 + 2, 124, 124);
+        c.fillStyle = "rgba(150,140,255,0.16)";
+        c.beginPath();
+        c.moveTo(x * 128 + 20, y * 128 + 124);
+        c.lineTo(x * 128 + 60, y * 128 + 124);
+        c.lineTo(x * 128 + 110, y * 128 + 4);
+        c.lineTo(x * 128 + 88, y * 128 + 4);
+        c.fill();
+      }
+  });
+/** Up in the flies: planks with a gap you can see down. */
+export const catwalkTexture = () => planks("catwalk", ["#a07c58", "#94714e", "#ab8762"], "#2a1c22", 8);
+/** Wet paint. */
+const wet = (name: string, a: string, b: string, shine: string) =>
+  canvasTexture(`theatre:wet${name}`, 256, 256, (c) => {
+    const rnd = seeded(name.length * 41 + 3);
+    c.fillStyle = a;
+    c.fillRect(0, 0, 256, 256);
+    c.lineCap = "round";
+    for (let i = 0; i < 22; i++) {
+      c.strokeStyle = i % 3 ? b : shine;
+      c.lineWidth = i % 3 ? 12 : 4;
+      const [x, y] = [30 + rnd() * 150, 14 + rnd() * 228];
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 46, y + 4);
+      c.stroke();
+    }
+  });
+export const wetBlueTexture = () => wet("blue", "#2f7fc4", "#3a8dd2", "#a9dcff");
+export const wetRedTexture = () => wet("red", "#c02f40", "#ae2536", "#ff9d9d");

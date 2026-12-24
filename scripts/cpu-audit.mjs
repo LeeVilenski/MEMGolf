@@ -21,7 +21,7 @@ try {
   ({ chromium } = require(`${execSync("npm root -g").toString().trim()}/playwright`));
 }
 const base = process.env.URL ?? "http://localhost:3100";
-const courses = { pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 9, space: 18 };
+const courses = { pub: 18, "wild-west": 18, haunted: 18, island: 18, theatre: 18, space: 18 };
 const only = process.argv[2] && process.argv[2] !== "all" ? process.argv[2].split(",") : Object.keys(courses);
 const rounds = Number(process.argv[3] ?? 3);
 const levels = process.env.LEVELS ? JSON.parse(process.env.LEVELS) : { easy: ["easy"], medium: ["medium"], hard: ["hard"] };

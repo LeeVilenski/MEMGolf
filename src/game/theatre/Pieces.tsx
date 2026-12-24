@@ -704,7 +704,7 @@ function CabHorse() {
 
 /** The ticket wheel, standing in for the wagon wheel: brass arms that punch holes in anything. */
 export function TicketWheel({ piece }: { piece: SpinnerPiece }) {
-  if (piece.look === "rings") return <LinkingRings piece={piece} />;
+  if (piece.look && piece.look !== "tickets") return <LinkingRings piece={piece} />;
   const R = piece.radius;
   return (
     <Static>

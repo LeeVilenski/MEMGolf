@@ -38,8 +38,8 @@ export type HauntedSurface = "drive" | "moss" | "porch" | "hall" | "flags" | "cl
 /** The island's: "beach" (raked dry sand) rolls like felt, "wetsand" is what the sea's been over, "trail" the jungle path, "mud" the river bank, "riverbed" smooth stone under ankle-deep water, "deck" a ship's planking. */
 export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" | "deck" | "temple" | "ledge" | "basalt" | "crust";
 
-/** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). */
-export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter" | "circle" | "pitboards" | "stage" | "forest" | "quay" | "stars";
+/** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). Past the stage door: "coir" (the traps' matting) is very slow, "wetblue" paint slippery and "wetred" sticky. */
+export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter" | "circle" | "pitboards" | "stage" | "forest" | "quay" | "stars" | "corridor" | "lino" | "shopfloor" | "cellar" | "coir" | "arena" | "treadmill" | "blackglass" | "catwalk" | "wetblue" | "wetred";
 
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
 export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar" | "regolith" | "dust" | "pasture" | "saucer" | "disco" | "arcade" | "goo" | "asteroid" | "walkway" | "warp" | "flightdeck";
@@ -295,7 +295,7 @@ export interface MoverPiece {
   /** Waits this long at each end before setting off again (seconds, out of `period`). */
   dwell?: number;
   size?: Vec3; // default minecart [1.1, 0.55, 0.8]
-  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "porter" | "paperboy" | "latecomer" | "carpetroll" | "usher" | "icecream" | "champagne" | "bow" | "panto" | "bowsprit" | "cards";
+  style?: "whiskey" | "minecart" | "tumbleweed" | "scorpion" | "snake" | "stagecoach" | "cow" | "hearse" | "dog" | "cat" | "barcloth" | "mouse" | "barrel" | "landlord" | "sweeper" | "clapper" | "pintarm" | "porter" | "paperboy" | "latecomer" | "carpetroll" | "usher" | "icecream" | "champagne" | "bow" | "panto" | "bowsprit" | "cards" | "bishop" | "barrelman" | "costumes" | "press" | "painter" | "sandbags" | "net" | "mirrorball" | "lightstairs" | "sandbag" | "flown" | "rainbox" | "cradle" | "weight" | "company" | "waves" | "curtain";
   /**
    * Scorpions only: a sting. A ball that touches it is flung away from the
    * cup at this speed (instead of just being batted out of its lane). A
@@ -412,7 +412,7 @@ export interface SpinnerPiece {
   arms: number;
   speed: number; // radians per second, negative = clockwise
   /** A wagon wheel, unless it says. */
-  look?: "tickets" | "rings";
+  look?: "tickets" | "rings" | "dummy" | "winch" | "capstan" | "lion" | "drum" | "sawnbox";
 }
 
 /**

@@ -49,9 +49,18 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
       .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: [] }));
   }
   // The theatre's one building, and every hole's already drawn where it really is: the front of the house, then the
-  // auditorium, with whichever act's on. (Till the show's reached the stage, that's the forest.)
-  if (here?.course === "theatre")
-    return course.flatMap((hole, i) => (i === index || hole.number < 4 !== here.number < 4 || (hole.number > 6 && (here.number > 6 || hole.number > 7)) ? [] : [{ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }]));
+  // auditorium, with whichever act's on. (Till the show's reached the stage, that's the forest.) Backstage, under the
+  // stage and in the thunder tower there's only the room you're in; from up in the flies there's the act going on below.
+  if (here?.course === "theatre") {
+    const shown = (n: number) =>
+      here.number === 16 ? n === 15
+      : here.number >= 14 && here.number !== 17 ? n === 4 || n === 5 || (n === 6 && here.number !== 18)
+      : here.number > 9 || n > 9 ? false
+      : here.number < 4 ? n < 4
+      : here.number > 6 ? n > 3 && n < 7
+      : n > 3 && n < 8;
+    return course.flatMap((hole, i) => (i === index || !shown(hole.number) ? [] : [{ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }]));
+  }
   // Underground there's nothing to see.
   if (!showable(here)) return [];
   const box = fullBox(here);
