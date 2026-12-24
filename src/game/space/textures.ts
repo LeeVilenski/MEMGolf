@@ -110,6 +110,29 @@ export const hullTexture = () =>
     ctx.fillStyle = "#c3ccdf";
     ctx.fillRect(0, 0, 3, 64);
   });
+/** Stand here. */
+export const footprintsTexture = () =>
+  canvasTexture("space:feet", 256, 256, (ctx) => {
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = "#ffcf3f";
+    ctx.beginPath();
+    ctx.arc(128, 128, 126, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = "#2a2638";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(128, 128, 112, 0, 7);
+    ctx.stroke();
+    ctx.fillStyle = "#2a2638";
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(128 + s * 34, 104, 22, 40, s * 0.12, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(128 + s * 30, 172, 17, 20, 0, 0, 7);
+      ctx.fill();
+    }
+  });
 /** Black and yellow, for things that move. */
 export const hazardTexture = () =>
   canvasTexture("space:hazard", 128, 128, (ctx) => {

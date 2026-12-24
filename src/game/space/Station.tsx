@@ -14,7 +14,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { CASES } from "./clock";
+import { CASES, sinceTest } from "./clock";
 import { sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Case, Plant, Seats, Shuttle, Tube } from "./parts";
 import { earthTexture, hazardTexture, moonTexture, panelTexture, platingTexture, unlit, windowsTexture } from "./textures";
@@ -344,7 +344,7 @@ function Cleaner() {
     const t = gameRefs.physTime * 0.09;
     const u = (t % 1) * Math.PI * 2;
     if (!g.current) return;
-    g.current.position.set(20 + Math.cos(u) * 16, GROUND_Y + lifted(0), -10.6 + Math.sin(u) * 1.5);
+    g.current.position.set(20 + Math.cos(u) * 16, GROUND_Y, -10.6 + Math.sin(u) * 1.5);
     g.current.rotation.y = -u;
   });
   return (
@@ -363,7 +363,8 @@ function Cleaner() {
 
 /** How far up the loose things are: they go when the gravity does. */
 function lifted(i: number) {
-  const t = sinceSpaceKnock("unswitched", gameRefs.physTime);
+  // (When somebody turns it off, and when the station tests it.)
+  const t = Math.min(sinceSpaceKnock("unswitched", gameRefs.physTime), sinceTest(gameRefs.physTime));
   if (t > 5.4 || t < 0) return 0;
   const k = t < 4.2 ? Math.min(1, t / 1.6) : Math.max(0, 1 - ((t - 4.2) / 0.55) ** 2);
   return k * k * (3 - 2 * k) * (1.1 + (i % 3) * 0.5) + (t < 4.2 ? Math.sin(t * 2 + i) * 0.08 * k : 0);
@@ -426,8 +427,6 @@ function useFreshHole(hole: HoleDef) {
     // (Online, whoever's turn it is picks for everybody.)
     if (watching(useGame.getState())) return;
     spaceLive.empty = Math.floor(Math.random() * CASES);
-    spaceLive.lost = 0;
-    spaceLive.haltAt = -100;
     spaceLive.messed = [];
     spaceFx.event = null;
     spaceFx.knocks = {};

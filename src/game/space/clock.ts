@@ -22,16 +22,20 @@ export function tillBlow(p: AirlockPiece, t: number) {
   return m < half ? half - m : 0;
 }
 
+// ------------------------------------------------------------------ the gravity
+
+/** Now and then the station tests it, on the luggage: how often, in seconds. (Balls stay put, but you can see how long it's off for.) */
+const TEST = 13;
+/** How long since the last test began... */
+export const sinceTest = (t: number) => ((t % TEST) + TEST) % TEST;
+/** ...and how many seconds of it are left, if it's still going on. */
+export const testLeft = (secs: number, t: number) => Math.max(0, secs - sinceTest(t));
+
 // ------------------------------------------------------------------ the carousel
 
 export const CASES = 6;
 /** How long a case is, along the belt. */
 export const CASE = 1.5;
-/** How long the belt stops for when somebody hits the button. */
-export const HALT = 4;
-
-/** How long the belt's been running (it stops now and then). */
-export const beltTime = (t: number) => t - spaceLive.lost - Math.max(0, Math.min(HALT, t - spaceLive.haltAt));
 const lengthOf = ([x1, z1, x2, z2]: CarouselPiece["loop"]) => (x2 - x1 + z2 - z1) * 2;
 
 /** `d` feet round the belt from its south-west corner: where that is (x, z), and which way it's going (a yaw). */
@@ -52,7 +56,7 @@ export const chuteAt = (p: CarouselPiece) => p.loop[3] - p.loop[1] + p.loop[2] -
 /** How far round case `i` is. */
 export const caseAt = (p: CarouselPiece, i: number, t: number) => {
   const l = lengthOf(p.loop);
-  return (((beltTime(t) * p.speed + (i * l) / CASES) % l) + l) % l;
+  return (((t * p.speed + (i * l) / CASES) % l) + l) % l;
 };
 /** The case nearest to `d` feet round, and how far past it (or, below 0, short of it) that case is. */
 export function caseNear(p: CarouselPiece, d: number, t: number) {
