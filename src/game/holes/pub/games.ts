@@ -237,7 +237,7 @@ function underTheTable(): HoleDef {
     inSight: [cup, [pad[0], CRATE_H, pad[1]]],
     shortcutHint: "Hit the upturned crate on the line of the far right pocket: you fly onto the table, roll its length, rattle down the ball return and drop out of the window into the cup.",
     pieces: [
-      { kind: "floor", center: [(X1 + X2) / 2, y, (Z1 + Z2) / 2], size: [X2 - X1, Z2 - Z1], surface: "oak" },
+      { kind: "floor", center: [(X1 + X2) / 2, y, (Z1 + Z2) / 2], size: [X2 - X1, Z2 - Z1], surface: "oak", painted: true },
       ...room([X1, Z1], [X2, Z1]),
       ...room([X2, Z1], [X2, Z2]),
       ...room([X2, Z2], [X1, Z2]),

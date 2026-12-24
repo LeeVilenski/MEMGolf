@@ -180,9 +180,10 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       const c = bellAt(p, ctx.time);
       const d = pos.x - p.at[0] - c.x;
       if (Math.hypot(d, pos.z - p.at[2]) > 0.62 + r) continue;
-      const vx = Math.sign(Math.abs(c.v) > 0.6 ? c.v : d || 1) * 5;
-      b.setLinvel({ x: vx, y: 0, z: -v.z * 0.25 }, true);
-      b.setAngvel({ x: (-v.z * 0.25) / r, y: 0, z: -vx / r }, true);
+      // (Back along the beam more than off it: a mistimed putt can often be played again from there.)
+      const vx = Math.sign(Math.abs(c.v) > 0.6 ? c.v : d || 1) * 0.9;
+      b.setLinvel({ x: vx, y: 0, z: -v.z * 0.45 }, true);
+      b.setAngvel({ x: (-v.z * 0.45) / r, y: 0, z: -vx / r }, true);
       st.kicked = 0.5;
       return "belled";
     } else if (p.kind === "slab") {

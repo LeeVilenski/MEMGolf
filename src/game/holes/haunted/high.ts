@@ -16,7 +16,7 @@ const gap = (from: Vec3, to: Vec3, width: number): StripPiece => ({ kind: "strip
 // ------------------------------------------------------------------ 16. The Belfry
 
 const B = HIGH.belfry;
-const PLANK = { half: 0.55, z1: 7 + Math.sqrt(2.5 ** 2 - 0.55 ** 2), z2: 17.9 };
+const PLANK = { half: 0.8, z1: 7 + Math.sqrt(2.5 ** 2 - 0.8 ** 2), z2: 17.9 };
 /**
  * The long way round, with the rounds at the tee and the cup, all in one piece:
  * laid one over another, a putt straight off the tee caught on the tip of the round.
@@ -29,7 +29,7 @@ const DECK: Vec2[] = [
   [28.5, 5.5], [28.5, 29.1], [15.5, 29.1], [15.5, 20.9], [9.5, 20.9],
 ];
 /** Open for the plank at both ends of it, and at the far side of the cup for anything that comes along it too hard. */
-const OPEN = [gap(at3(8, 18.6, B), at3(8, 17.2, B), 1.3), gap(at3(8, 10, B), at3(8, 9, B), 1.3), gap(at3(8, 5, B), at3(8, 4, B), 1.7)];
+const OPEN = [gap(at3(8, 18.6, B), at3(8, 17.2, B), 1.8), gap(at3(8, 10, B), at3(8, 9, B), 1.8), gap(at3(8, 5, B), at3(8, 4, B), 1.7)];
 const corner = (x: number, z: number, sx: number, sz: number): Piece[] =>
   walls([[x + sx * 1.5, z - sz * 2.2], [x + sx * 1.5, z + sz * 1.5], [x - sx * 2.2, z + sz * 1.5]], { y: B, height: 0.4, style: "ebony", chamfer: 1.7 });
 
@@ -53,7 +53,7 @@ const belfry: HoleDef = {
   flyover: [at3(9, 19.6, B), at3(17, 20, B), at3(17, 27.4, B), at3(26.6, 27.4, B), at3(27, 8, B)],
   parSign: { at: at3(11.4, 31.2, B - 0.6), rotation: -0.3 },
   powerups: [at3(17.6, 27, B), at3(27, 17, B)],
-  shortcutHint: "Straight on, along the foot-wide beam, at the one pace that meets each bell on its way out. Too hard and it's off the far end.",
+  shortcutHint: "Straight on, along the narrow beam, at the one pace that meets each bell on its way out: any other, and a bell sends it back. Too hard and it's off the far end.",
   pieces: [
     as(polyFloor(DECK, B), "attic", { thickness: 0.45 }),
     as(floor(8 - PLANK.half, PLANK.z1, 8 + PLANK.half, PLANK.z2, B), "boards", { thickness: 0.3 }),
@@ -214,7 +214,7 @@ const daybreak: HoleDef = {
       hill([15.2, 7.4], [1.9, 1.6], 0.27),
     ],
   },
-  par: 6,
+  par: 5,
   tee: at3(25.6, 33.3, R),
   cup: at3(22, 6.4, R),
   teeAim: at3(18, 32.6, R),

@@ -43,7 +43,8 @@ const staircase: HoleDef = {
     ...rail([[8 - W, 28], [8 - W, 34.4], [8 + W, 34.4], [8 + W, 30.4]], TOP),
     { kind: "stairs", from: [8, TOP, 28], to: [8, MID, 12], width: W * 2, steps: 16, slide },
     { kind: "wall", from: [8 - W, 28], to: [8 - W, 12], y: TOP, y2: MID, height: 0.7, style: "ebony" },
-    { kind: "wall", from: [8 + W, 28], to: [8 + W, 12], y: TOP, y2: MID, height: 0.45, thickness: 0.2, style: "ebony" },
+    // (High enough that nothing flies off the landing on to the banister half way down: it's hopped on to at the top.)
+    { kind: "wall", from: [8 + W, 28], to: [8 + W, 12], y: TOP, y2: MID, height: 1.5, thickness: 0.2, style: "ebony" },
     as(floor(8 - W, 6 - W, 13, 12, MID), "hall", { thickness: 0.6 }),
     ...walls([[8 - W, 12], [8 - W, 6 - W], [13, 6 - W]], { y: MID, height: 0.7, style: "ebony", chamfer: 3.4 }),
     ...rail([[8 + W, 12], [13, 12], [13, 6 + W]], MID, 0.45),
