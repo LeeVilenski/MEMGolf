@@ -45,15 +45,34 @@ export function putt(h) {
 }
 
 /**
- * A bank for every bend of the usual way: across the outside of it, square to the line that
- * halves the turn, and as far as the walls either side. So a ball down the middle of one lane
- * comes off down the middle of the next (and one that's a foot off the middle stays a foot off).
+ * The usual way as it's played off the banks. A hole's `route` is down the middle of the lanes;
+ * at each bend this aims nearer the outside corner, where the bank is. The bank then only takes
+ * up a bit over half the lane, and there's room to go by on the inside of it.
+ */
+const TUCK = 0.55;
+export function way(h) {
+  const solid = h.floors.filter((f) => !f.risky);
+  const axis = (a, b) => (Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? [Math.sign(b[0] - a[0]), 0] : [0, Math.sign(b[1] - a[1])]);
+  return h.route.map((p, i) => {
+    if (!i || i === h.route.length - 1 || h.ace.some(([, pts]) => pts.some((o) => dist(o, p) < 0.05))) return p;
+    const on = axis(h.route[i - 1], p), next = axis(p, h.route[i + 1]);
+    const wall = ([dx, dz]) => { let d = 0; while (d < 12) { const q = [p[0] + dx * (d + 0.02), p[1] + dz * (d + 0.02)]; if (!solid.some((f) => inFloor(f, q, 0)) || h.walls.some((o) => o.slice(1).some((e, j) => cross(p, q, o[j], e)))) break; d += 0.02; } return d; };
+    const [a, b] = [wall(on), wall([-next[0], -next[1]])];
+    const m = Math.min(a, b) * TUCK;
+    return [p[0] + on[0] * (a - m) - next[0] * (b - m), p[1] + on[1] * (a - m) - next[1] * (b - m)];
+  });
+}
+
+/**
+ * A bank for every bend of the usual way: tucked into the outside corner, square to the line
+ * that halves the turn, from wall to wall. A ball aimed at the middle of it comes off along `way`.
  * In the game that's bank() and mitre(), which allow for the size of the ball.
  */
 export function corners(h) {
   const solid = h.floors.filter((f) => !f.risky);
-  return h.route.slice(1, -1).map((p, i) => {
-    const a = h.route[i], b = h.route[i + 2];
+  const route = way(h);
+  return route.slice(1, -1).map((p, i) => {
+    const a = route[i], b = route[i + 2];
     const [lu, lw] = [dist(a, p), dist(p, b)];
     const u = [(p[0] - a[0]) / lu, (p[1] - a[1]) / lu], w = [(b[0] - p[0]) / lw, (b[1] - p[1]) / lw];
     const l = Math.hypot(u[0] + w[0], u[1] + w[1]);
@@ -79,8 +98,8 @@ export function check(h) {
   const bad = [];
   for (const { at, on, back, face: [x1, z1, x2, z2] } of corners(h)) {
     const [p, q] = [[x1, z1], [x2, z2]];
-    // Wide enough to catch a ball either side of the middle, and held at both ends by a wall.
-    if (Math.min(on, back) < 2) bad.push(`the bank at ${at} is too short (${on.toFixed(1)} and ${back.toFixed(1)})`);
+    // Big enough to aim at, and held at both ends by a wall.
+    if (Math.min(on, back) < 1) bad.push(`the bank at ${at} is too short (${on.toFixed(1)} and ${back.toFixed(1)})`);
     if (Math.max(on, back) > 6) bad.push(`the bank at ${at} doesn't reach a wall (${on.toFixed(1)} and ${back.toFixed(1)})`);
     const shared = h.ace.some(([, pts]) => pts.some((o) => dist(o, at) < 0.05));
     if (!shared) for (const [kind, pts] of h.ace) if (kind !== "air") pts.slice(1).forEach((b, i) => {
@@ -104,7 +123,7 @@ export function check(h) {
       if (x && !gates.some((g) => dist(g, x) < 0.35)) bad.push(`${what} through a wall at ${x.map((n) => n.toFixed(2))}`);
     }
   });
-  legs(h.route, "route", [], false);
+  legs(way(h), "route", [], false);
   if (dist(h.route[0], h.tee) > 0.01 || dist(h.route.at(-1), h.cup) > 0.01) bad.push("route ends");
   if (dist(h.ace[0][1][0], h.tee) > 0.01 || dist(h.ace.at(-1)[1].at(-1), h.cup) > 0.01) bad.push("ace ends");
   let gatesUsed = 0;
@@ -136,7 +155,7 @@ if (process.argv[1]?.endsWith("check.mjs")) {
     const bad = check(h);
     failed ||= bad.length > 0;
     const p = putt(h);
-    console.log(`${String(h.n).padStart(2)} ${h.name.padEnd(24)} par ${h.par}  ${size(h).join(" x ").padEnd(8)} way round ${length(h.route).toFixed(0).padStart(3)}  ${corners(h).length} bends  ace putt rolls ${p.d.toFixed(0).padStart(2)} at ${(p.power * 100).toFixed(0).padStart(3)}%  ${bad.length ? "FAIL " + bad.join("; ") : "ok"}`);
+    console.log(`${String(h.n).padStart(2)} ${h.name.padEnd(24)} par ${h.par}  ${size(h).join(" x ").padEnd(8)} way round ${length(way(h)).toFixed(0).padStart(3)}  ${corners(h).length} bends  ace putt rolls ${p.d.toFixed(0).padStart(2)} at ${(p.power * 100).toFixed(0).padStart(3)}%  ${bad.length ? "FAIL " + bad.join("; ") : "ok"}`);
   }
   console.log("par", HOLES.reduce((a, h) => a + h.par, 0), "bends", HOLES.reduce((a, h) => a + corners(h).length, 0));
   process.exit(failed ? 1 : 0);

@@ -1,7 +1,7 @@
 // Draws the plan: node docs/royal-albatross/build.mjs  ->  index.html beside this file.
 import { writeFileSync } from "node:fs";
 import { HOLES, PARTS } from "./holes.mjs";
-import { check, corners, extent, length, size } from "./check.mjs";
+import { check, corners, extent, length, size, way } from "./check.mjs";
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const S = 18; // pixels to the foot
@@ -54,7 +54,7 @@ function draw(h, part) {
     const dash = kind === "ride" ? 'stroke-dasharray="1 9"' : kind === "air" ? 'stroke-dasharray="14 8"' : "";
     out.push(`<path d="${d}" fill="none" stroke="#21121f" stroke-width="9" opacity=".5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#ffd83d" stroke-width="${kind === "ride" ? 6 : 5}" ${dash} stroke-linecap="round" stroke-linejoin="round"/>`);
   }
-  out.push(`<polyline points="${P(h.route)}" fill="none" stroke="#21121f" stroke-width="5" opacity=".35" stroke-linejoin="round"/><polyline points="${P(h.route)}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="9 7" stroke-linejoin="round"/>`);
+  out.push(`<polyline points="${P(way(h))}" fill="none" stroke="#21121f" stroke-width="5" opacity=".35" stroke-linejoin="round"/><polyline points="${P(way(h))}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="9 7" stroke-linejoin="round"/>`);
   for (const [what, at] of h.crates ?? []) out.push(`<rect x="${n(at[0]) - 10}" y="${n(at[1]) - 10}" width="20" height="20" rx="3" fill="#ff7a2f" stroke="#fff" stroke-width="2"/><text x="${n(at[0]) + (at[0] < 7 ? 15 : 0)}" y="${n(at[1]) + (at[0] < 7 ? 5 : 26)}" text-anchor="${at[0] < 7 ? "start" : "middle"}" class="w">${what}</text>`);
   // Tee and cup.
   const beside = [h.ace[0][1][1], h.route[1], ...h.marks].some(([x, z]) => Math.abs(x - h.tee[0]) < 0.1 && z >= h.tee[1]);
@@ -95,7 +95,7 @@ const heights = (h) => {
 function hole(h, part) {
   const [w, l] = size(h);
   const keys = h.set.filter(([, , t]) => t).map(([k, , t]) => `<li><b>${k}</b>${esc(t)}</li>`).join("");
-  return `<article id="hole-${h.n}"><header><span class="no">${h.n}</span><div><h3>${esc(h.name)}</h3><p class="intro">${esc(h.intro)}</p></div><p class="dims"><b>Par ${h.par}</b><span>${w} × ${l} ft</span><span>${Math.round(length(h.route))} ft the usual way</span><span>${heights(h)}</span></p></header>
+  return `<article id="hole-${h.n}"><header><span class="no">${h.n}</span><div><h3>${esc(h.name)}</h3><p class="intro">${esc(h.intro)}</p></div><p class="dims"><b>Par ${h.par}</b><span>${w} × ${l} ft</span><span>${Math.round(length(way(h)))} ft the usual way</span><span>${heights(h)}</span></p></header>
 <div class="two"><figure><div class="scroll">${draw(h, part)}</div><ul class="keys">${keys}</ul></figure>
 <div class="words"><p>${esc(h.place)}</p><h4>The usual way</h4><p>${esc(h.way)}</p>
 <div class="ace"><h4>The ace: ${esc(h.aceName)}</h4><ol>${h.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol><p class="needs">${h.needs.map((x) => `<span>${esc(x)}</span>`).join("")}</p></div>
@@ -133,7 +133,7 @@ const problems = HOLES.flatMap((h) => check(h).map((b) => `${h.n}: ${b}`));
 if (problems.length) throw new Error(problems.join("\n"));
 const par = HOLES.reduce((a, h) => a + h.par, 0);
 const pars = [["Wild West", 61], ["The Pub", 61], ["Haunted Mansion", 70], ["Mulligan's Island", 79], ["The Royal Albatross", par]];
-const third = [0, 6, 12].map((i) => Math.round(HOLES.slice(i, i + 6).reduce((a, h) => a + length(h.route), 0) / 6));
+const third = [0, 6, 12].map((i) => Math.round(HOLES.slice(i, i + 6).reduce((a, h) => a + length(way(h)), 0) / 6));
 
 const QUESTIONS = [
   ["Is a theatre the right world?", "The README has a Space Station pencilled in as a later course. I've planned this one ahead of it. The other way round is fine too, but the holes would be different."],
@@ -187,7 +187,7 @@ dl{margin:0}dt{font-weight:700;color:var(--red);margin-top:10px}dd{margin:0}
 <section class="band"><div class="in"><h2>How the course works</h2><div class="rules pairs">
 <div><h4>Everything runs on cues</h4><p>In a theatre a red light means stand by and green means go. Every timed set piece has a warning like that, built into the scene: a shout, a drum, a lamp, a flag. You can always work out when, if you're watching.</p></div>
 <div><h4>Aces ask for more than one thing</h4><p>Each needs three things to go right, and most from hole 10 on need four or more. Whatever helps you only does it for a first putt, as in the mansion, and the game never says it's there.</p></div>
-<div><h4>The usual way is plain to see</h4><p>You can always see where to go next. All ${HOLES.reduce((a, h) => a + corners(h).length, 0)} bends have a bank across the outside corner, set so a putt down the middle of one lane comes off down the middle of the next. It gets longer, not vaguer: about ${third[0]} ft a hole on 1 to 6, ${third[1]} on 7 to 12 and ${third[2]} on 13 to 18.</p></div>
+<div><h4>The usual way is plain to see</h4><p>You can always see where to go next. All ${HOLES.reduce((a, h) => a + corners(h).length, 0)} bends have a small bank tucked into the outside corner. Play off it to go round in one, or keep inside it and take the bend in two. It gets longer, not vaguer: about ${third[0]} ft a hole on 1 to 6, ${third[1]} on 7 to 12 and ${third[2]} on 13 to 18.</p></div>
 <div><h4>Three aces need a power-up</h4><p>Ballgrow on 11, Spring on 16 and Fire on 18, from a crate on the way that always holds the same thing. Everywhere else, crates are extras.</p></div>
 </div><h4 style="margin-top:26px">Par, next to the other courses</h4><div class="bars">${pars.map(([k, v]) => `<span>${esc(k)}</span><i class="${v === par ? "me" : ""}" style="width:${Math.round((v / par) * 100)}%">${v}</i>`).join("")}</div><p style="margin-top:12px;font-size:14px">Pars as they are in the game today. Pull request 58, still open, lowers the island to 73.</p></div></section>
 ${PARTS.map((p) => `<section><div class="band part" style="background:${p.colour}"><div class="in"><h2>${esc(p.name)}</h2><p class="key"><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#fff" stroke-width="3" stroke-dasharray="7 4"/></svg>Usual way</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4"/></svg>Ace, your putt</span><span><svg viewBox="0 0 34 12"><path d="M4 6H32" stroke="#ffd83d" stroke-width="5" stroke-dasharray="1 8" stroke-linecap="round"/></svg>Ace, carried</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd83d" stroke-width="4" stroke-dasharray="11 5"/></svg>Ace, in the air</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#ff7a2f" stroke-width="6" stroke-linecap="round"/></svg>Bank for the ace</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#5ff0f5" stroke-width="6"/></svg>Bank round a bend</span></p></div></div>
