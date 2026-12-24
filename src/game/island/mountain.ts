@@ -4,7 +4,7 @@ import type { HoleDef, Vec3 } from "../holes/types";
 import type { DominoesPiece } from "../holes/islandTypes";
 import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
-import { erupting, sway } from "./clock";
+import { sway } from "./clock";
 import { islandLive } from "./fx";
 import type { IslandKnock } from "./rules";
 import { cupOf, find, inBox, send, teeOf, thrownBack } from "./late";
@@ -19,8 +19,8 @@ export const TIMBER = { fall: 0.95, ride: 2.4 };
 export const TUMBLE = { each: 0.34, down: 0.3, last: 3.6 };
 /** Any slower than this and the crust gives. */
 const CRUST = 2.6;
-/** How far round the crater a ball has to have gone for the mountain to throw it clear (turns). */
-export const ORBIT = 0.45;
+/** How many times round the crater a ball has to go for the mountain to blow. It grumbles louder every half. */
+export const ORBIT = 1.16;
 export const ERUPT = { up: 0.4, fly: 3 };
 
 /** How far along the row of stones (x, z) is: 0 to `count`. */
@@ -50,11 +50,27 @@ export function stepMountain(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround:
   for (const p of hole.pieces) {
     if (p.kind === "logbridge") {
       if (me.lit === undefined) {
-        if (ctx.fire && Math.hypot(pos.x - p.stake[0], pos.z - p.stake[2]) < 0.75) {
+        const [a, c] = p.stakes.map((q) => Math.hypot(pos.x - q[0], pos.z - q[2]));
+        if (ctx.fire && !me.frayed && a < 1) {
+          me.frayed = true;
+          return "frayed";
+        }
+        if (ctx.fire && me.frayed && c < 0.6) {
           me.lit = time;
           return "singed";
         }
-      } else if (time - me.lit > TIMBER.fall && time - me.lit < 6 && inBox(p.mouth, pos.x, pos.z) && v.x > 0) return "logged";
+      } else if (time - me.lit > TIMBER.fall && time - me.lit < 6) {
+        // It's down: in at the hollow branch, or up against the side of it.
+        const [x, , z] = p.mouth;
+        if (pos.x > x - 0.1 && pos.x < x + 0.5 && v.x > 0 && Math.abs(pos.z - z) < 0.62) return "logged";
+        if (pos.x > x + 0.3 - r && pos.x < x + 1.9 + r && pos.z > p.way[1][2] && pos.z < z + 0.7 + r && onGround && Math.abs(pos.y - r - p.mouth[1]) < 0.3) {
+          const mid = x + 1.1;
+          if (v.x * (pos.x - mid) < 0) {
+            send(b, -v.x * 0.4, v.z, r);
+            return "clunked";
+          }
+        }
+      }
       const { from, to, width } = p.rope;
       if (onGround && speed > 0.3 && Math.abs(pos.x - from[0]) < width / 2 && pos.z < from[2] && pos.z > to[2]) {
         const mid = Math.sin(((from[2] - pos.z) / (from[2] - to[2])) * Math.PI);
@@ -111,9 +127,15 @@ export function stepMountain(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround:
       if (d < p.radius - 0.5) {
         // How far round it's been, whichever way it's going.
         me.turned = (me.turned ?? 0) + (((dx * v.z - dz * v.x) / (d * d || 1)) * dt) / (Math.PI * 2);
-        // (Computer players don't get to work out in advance when it'll go.)
-        if (erupting(time)) return Math.abs(me.turned) >= ORBIT && !ctx.blind ? "erupted" : "spewed";
-        if (d < p.throat) return "engulfed";
+        const laps = Math.abs(me.turned);
+        // (Computer players don't get to work this out in advance.)
+        if (laps >= ORBIT && !ctx.blind) return "erupted";
+        // (It doesn't mind giving back one that had a proper go.)
+        if (d < p.throat) return laps >= 1 ? "spewed" : "engulfed";
+        if (laps >= (me.stirs ?? 0) / 2 + 0.5) {
+          me.stirs = (me.stirs ?? 0) + 1;
+          return "stirred";
+        }
       }
       const i = p.vents.findIndex((q) => Math.hypot(pos.x - q[0], pos.z - q[2]) < 0.6 && Math.abs(pos.y - r - q[1]) < 0.4);
       if (i >= 0 && speed > 0.5 && time - (me.tapped ?? -9) > 2) {
@@ -130,7 +152,7 @@ export function mountainScript(hole: HoleDef, e: string, here: Vec3, r: number):
   switch (e as MountainEvent) {
     case "logged": {
       const way = find(hole, "logbridge").way;
-      const line = alongLine([here, ...way.slice(1).map(([x, y, z]): Vec3 => [x, y + 0.45, z])]);
+      const line = alongLine([here, ...way.map(([x, y, z]): Vec3 => [x, y + r + 0.05, z])]);
       const last = line(1);
       return {
         legs: [
@@ -149,7 +171,7 @@ export function mountainScript(hole: HoleDef, e: string, here: Vec3, r: number):
       return { legs: [{ dur: 1, to: [x, y - 3.2, z], toast: "Going down...", sound: "whoosh" }], end: "lost", lost: "Into the volcano!" };
     }
     case "spewed":
-      return { legs: [{ dur: 1.7, to: teeOf(hole, r), arc: 5, toast: "Coughed up! Keep it circling", sound: "bang", shake: 0.2 }], end: "tee" };
+      return { legs: [{ dur: 1.7, to: teeOf(hole, r), arc: 5, toast: "Coughed up! More laps than that", sound: "bang", shake: 0.2 }], end: "tee" };
     case "erupted": {
       const [x, y, z] = find(hole, "crater").at;
       const fly = (u: number): Vec3 => [x + (cup[0] - x) * u, y + 1 + (cup[1] - y - 1) * u + 26 * u * (1 - u), z + (cup[2] - z) * u];

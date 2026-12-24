@@ -230,10 +230,3 @@ export function jellyAt(p: JelliesPiece, i: number, t: number): Vec3 {
 
 /** The rope bridge, swinging: which way it's pushing (ft/s²). */
 export const sway = (t: number) => Math.sin(t * 2.1) * 2;
-
-/** The mountain: seconds between eruptions, how long each is, and how long it grumbles first. */
-export const MOUNTAIN = { period: 14, blow: 0.5, warn: 3 };
-export const sinceErupt = (t: number) => phase(t, MOUNTAIN.period);
-export const erupting = (t: number) => sinceErupt(t) < MOUNTAIN.blow;
-/** How hard it's grumbling (0 to 1). */
-export const grumble = (t: number) => ease((sinceErupt(t) - MOUNTAIN.period + MOUNTAIN.warn) / MOUNTAIN.warn);

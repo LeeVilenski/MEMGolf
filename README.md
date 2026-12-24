@@ -170,7 +170,7 @@ Jump to any hole for testing with `?hole=N` (and `course=pub`, `players=1..4`, `
 
 ## Mulligan's Island
 
-The fourth course, and the hardest (par 80). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
+The fourth course, and the hardest (par 79). Like the mansion's grounds it's one real place: `src/game/holes/island/plan.ts` has the shore, the lagoon and where each hole stands, and `src/game/island/Island.tsx` draws the sea, the jungle and the volcano round them.
 
 1. **Washed Up:** round your wrecked boat, or along the wet sand between it and the sea. The waves are real moving water: one coming in pushes the ball along the shore and up to the cup, one going out takes it with it.
 2. **The Shell Game:** three hermit crabs, one with a pipe under its shell. Follow a fast shuffle, and roll into the right one once they've stopped.
@@ -181,15 +181,15 @@ The fourth course, and the hardest (par 80). Like the mansion's grounds it's one
 7. **Monkey Business:** up to the treehouse by the ramps, or knock the leaning palm and be on the low end of the see-saw when its coconut lands on the other. First putt only.
 8. **Let Sleeping Snakes Lie:** through the bamboo, or off the mossy log and into the python's mouth while he's yawning. Touch any bamboo on the way and he won't open it.
 9. **Go With the Flow:** over a river by the log bridge, or in it: putt upstream and let the current bend the ball round to a calm pool that turns it out to the cup. There's a crocodile at the end of it.
-10. **Follow the Sun:** round the temple court, or across a floor of signs to the altar door. Only the sign over the door (sun, moon or star, a different one each round) will hold a ball, and the way over takes in a bank or two. Anything else drops away and the stone face spits the ball back.
-11. **The Stone Door:** a plate in the hall sets off a boulder and shuts the door at the end. Get under it with just a little to spare and the round room behind swings the ball down into the cup; too hard and it's out of the window.
-12. **Floodgate:** up the terraces and round the pool, or hit the red paddle: the wheel turns, the gate opens, and the flood takes the ball up its channel to the falls.
-13. **Thar She Blows:** three blowholes go off in turn. Be over the first as it goes and it throws the ball to the second, that one to the third, and the third to the cup.
-14. **Trade Winds:** down four ledges. Hop the rail with a Spring when the windsock's standing straight out and the wind carries the ball round the sea stack to the bottom.
+10. **Follow the Sun:** round the temple court, or across a floor of signs to the altar door. Only the sign over the door (sun, moon or star, a different one each round) will hold a ball, and each has its own bank: the right-hand wall, the left-hand wall, or the leaning stone with a star on it. Anything else drops away and the stone face spits the ball back.
+11. **The Stone Door:** a plate on one side of the hall opens the door at the end for a moment, for a first putt only, and sets off a boulder. Get under it with just a little to spare and the round room behind swings the ball down into the cup; too hard and it's out of the window. Or keep to the other side of the plate and go round.
+12. **Floodgate:** up the terraces and round (or across) the pool, or off the left-hand wall on to the red paddle and back across into the dry channel: the wheel turns, the gate opens, and the flood takes the ball up to the falls.
+13. **Thar She Blows:** three blowholes go off in turn. With a first putt, be over the first as it goes and it throws the ball to the second, that one to the third, and the third to the cup. After that they only blow you back.
+14. **Trade Winds:** down four ledges. Or jump off the end with a Spring, through the ring of wind that's only there while the windsock's standing straight out, and it carries the ball round the sea stack to the bottom.
 15. **The Glow:** round a pool in a grotto. A ball charged with Lightning wakes the jellyfish, and they bounce it one to the next to the island in the middle.
-16. **Burning Bridges:** over a gorge by a rope bridge that bucks if it's taken too fast. A ball on fire burns through the rope on the stake, and the hollow log it's holding up comes down for the ball to run through.
+16. **Burning Bridges:** over a gorge by a rope bridge that bucks if it's taken too fast. Two ropes hold up a hollow log. A ball on fire that comes off the bank by one stake and glances off the wall by the other brings it down, and can roll in at its side branch if it isn't going too fast to wait for it.
 17. **The Giants' Dominoes:** round a lake of lava, or knock down the first of nine stone giants and follow them over before they sink.
-18. **Last Boat Out:** down the mountain to the raft; or keep the ball going round the crater till it blows, and be thrown there.
+18. **Last Boat Out:** down the mountain to the raft, by the terraces or the stone slide; or keep the ball circling the crater. Go round enough times before it drops in and the mountain blows, and throws it there.
 
 - **Each other:** loose boards that flip a ball (4), a hole left behind by every putt in the diggings (5), a bell that sends everyone else sliding (6), a monkey who carries a ball back a bend (7), a python and a crocodile who can be set on whoever's next (8 and 9), tiles that stay gone (10), a boulder that sweeps the hall (11), a weathervane that turns the wind on everyone else (14), jellyfish that sting whoever's near (15), a bridge that throws off whoever's on it (16, knock one of its posts), three loose stones to block the way with (17) and vents that throw a bomb at whoever's nearest the boat (18). See `island/mess.ts`.
 - **Clockwork:** the waves, the shells, the pelican, the ship, the python, the blowholes, the wind, the jellyfish and the volcano run on physics time (`island/clock.ts`), so the game, the computer players' practice putts and the drawing agree. Computer players aren't told which shell it is, where the treasure is, that the stones can be crossed, or when the crater will blow. Everything from the tenth on is in `island/temple.ts`, `cliffs.ts` and `mountain.ts`.

@@ -23,7 +23,8 @@ export const ROLLING = { wait: 0.35, pace: 11 };
 export const FLOOD = { run: 5, ride: 3.2 };
 
 /** Does a tile marked like this hold a ball, when the mural shows `sign`? */
-export const holds = (mark: number, sign: number) => mark === sign || (mark === 4 && sign !== 1);
+const ON = [[0], [1], [2], [0, 1, 2], [0, 2], [1, 2], [0, 1]];
+export const holds = (mark: number, sign: number) => ON[mark].includes(sign);
 /** Which tile (x, z) is on, or -1. */
 export function tileAt(p: TilesPiece, x: number, z: number) {
   const c = Math.floor((x - p.at[0]) / p.size);
@@ -53,19 +54,19 @@ export function stepTemple(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
     } else if (p.kind === "boulder") {
       const [, z1, , z2] = p.hall;
       const inHall = pos.z > z1 - 0.1 && pos.z < z2 && pos.x > p.door - 0.2 && Math.abs(pos.y - r - p.plate[1]) < 1;
+      if (!inHall) continue;
+      const since = time - (me.lit ?? 1e6);
+      // The door: shut, but for a moment after a first putt's been over the plate.
+      if ((ctx.gravesShut || !(since >= 0 && since < p.shut)) && Math.abs(pos.x - p.door) < 0.2 + r && v.x * (pos.x - p.door) < 0) {
+        send(b, -v.x * 0.4, v.z, r);
+        return "clunked";
+      }
       if (me.lit === undefined) {
-        if (inHall && Math.abs(pos.x - p.plate[0]) < PLATE.half && v.x < 0 && speed > PLATE.min) {
+        if (Math.abs(pos.x - p.plate[0]) < PLATE.half && Math.abs(pos.z - p.plate[2]) < p.across / 2 && v.x < 0 && speed > PLATE.min) {
           me.lit = time;
           return "plated";
         }
         continue;
-      }
-      const since = time - me.lit;
-      // Under the door in time? Then it's behind you.
-      if (!inHall) continue;
-      if (since > p.shut && pos.x - r < p.door + 0.2 && v.x < 0) {
-        send(b, -v.x * 0.3, v.z, r);
-        return "clunked";
       }
       if (boulderAt(p, since) - p.radius - r < pos.x && since < 4.5) return "bouldered";
     } else if (p.kind === "sluice") {

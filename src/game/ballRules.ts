@@ -85,7 +85,7 @@ export interface RuleState {
   /** ...and the last wave to catch it. */
   wave?: number;
   /** ...and this putt, on the later holes: seconds in the fish crate, when the coconut lands, how much bamboo it's rattled, when it last set something off, when it lit the fuse on the big thing here, the last tile it was on, and how far round the crater it's been. */
-  isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number };
+  isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number; stirs?: number; frayed?: boolean };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */

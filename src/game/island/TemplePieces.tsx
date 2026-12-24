@@ -85,11 +85,33 @@ function Sign({ at, size, turn = 0 }: { at: Vec3; size: number; turn?: number })
   );
 }
 
+/** A wedge of stone against the wall with a star on it: the bank for the star's way across. */
+function LeaningStone({ lean: [a, b] }: { lean: TilesPiece["lean"] }) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return (
+    <group position={[(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]} rotation={[0, Math.atan2(-(b[1] - a[1]), b[0] - a[0]), 0]} userData={fades}>
+      <Static>
+        <Bit at={[0, 0.55, -0.12]} size={[l + 0.1, 1.1, 0.42]} c={blocks(0.8, 0.3)} />
+        <Bit at={[0, 1.14, -0.14]} size={[l + 0.24, 0.14, 1]} c="#c99a5e" />
+        {/* (And on top, to be seen from the tee.) */}
+        <mesh position={[0, 1.22, -0.14]} rotation={[-Math.PI / 2, 0, -0.3]} material={toonMap(signTexture(2, true))}>
+          <planeGeometry args={[0.9, 0.9]} />
+        </mesh>
+        {[-0.95, 0, 0.95].map((x) => (
+          <mesh key={x} position={[x, 0.56, 0.1]} material={toonMap(signTexture(2, true))}>
+            <planeGeometry args={[0.8, 0.8]} />
+          </mesh>
+        ))}
+      </Static>
+    </group>
+  );
+}
+
 export function Tiles({ piece }: { piece: TilesPiece }) {
   const sets = useMemo(() => {
     const box = new THREE.BoxGeometry(piece.size - 0.05, 0.4, piece.size - 0.05);
     const side = toon("#a97b48");
-    return [0, 1, 2, 3, 4].map((k) => {
+    return [0, 1, 2, 3, 4, 5, 6].map((k) => {
       const mine = piece.marks.flatMap((m, i) => (m === k ? [i] : []));
       const top = k === 3 ? blocks(0.8, 1.6) : toonMap(signTexture(k));
       const mesh = new THREE.InstancedMesh(box, [side, side, top, side, side, side], mine.length);
@@ -139,6 +161,7 @@ export function Tiles({ piece }: { piece: TilesPiece }) {
         </Static>
         <Sign at={[0, 1.35, 0]} size={1.7} />
       </group>
+      <LeaningStone lean={piece.lean} />
       <group position={piece.face} rotation={[0, Math.PI, 0]} userData={fades}>
         <group ref={puff}>
           <Static>
@@ -177,10 +200,12 @@ export function Boulder({ piece }: { piece: BoulderPiece }) {
   useFrame(() => {
     const t = sinceKnock("plated", gameRefs.physTime);
     const live = t < 6;
+    // (It only opens for a first putt.)
+    const opens = live && islandLive.doorTurn === islandLive.turn;
     if (plate.current) plate.current.position.y = live ? -0.05 : 0;
     if (door.current) {
-      // Grinding down: too low for a ball by the time it's shut on one.
-      const k = !live ? 0 : t < piece.shut + 0.15 ? (clamp(t / (piece.shut + 0.15))) ** 1.6 : 1 - clamp((t - 5) / 1);
+      // Up with a bang, and grinding down: too low for a ball by the time it's shut on one.
+      const k = !opens ? 1 : t < 0.2 ? 1 - t / 0.2 : clamp((t - 0.2) / (piece.shut - 0.05)) ** 1.6;
       door.current.position.y = y + 2.35 * (1 - k);
     }
     if (ball.current) {
@@ -192,10 +217,10 @@ export function Boulder({ piece }: { piece: BoulderPiece }) {
   });
   return (
     <>
-      <group ref={plate} position={[piece.plate[0], y, mid]} userData={scenery}>
+      <group ref={plate} position={[piece.plate[0], y, piece.plate[2]]} userData={scenery}>
         <Static>
-          <Bit at={[0, 0.012, 0]} size={[1.1, 0.05, w - 0.5]} c="#c98a4a" />
-          {[-1.3, 0, 1.3].map((z) => (
+          <Bit at={[0, 0.012, 0]} size={[1.1, 0.05, piece.across - 0.1]} c="#c98a4a" />
+          {[-0.42, 0.42].map((z) => (
             <Bit key={z} at={[0, 0.03, z]} size={[0.6, 0.03, 0.6]} rot={[0, Math.PI / 4, 0]} c="#3f9d86" />
           ))}
         </Static>

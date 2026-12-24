@@ -35,7 +35,12 @@ export const islandLive: {
   /** Tiles in the temple that have gone, and the turn the spare stones are across the path for. */
   fallen: number[];
   block: number;
-} = { turn: 0, spot: 0, digs: [], python: -1, croc: -1, fallen: [], block: -1 };
+  /** The turn the stone door opens for. */
+  doorTurn: number;
+  /** Half laps of the crater the ball that's in it has done, and which turn that was. */
+  stir: number;
+  stirTurn: number;
+} = { turn: 0, spot: 0, digs: [], python: -1, croc: -1, fallen: [], block: -1, doorTurn: -1, stir: 0, stirTurn: -1 };
 /** How big a hole a ball leaves. */
 export const DIG = 0.5;
 
@@ -45,3 +50,11 @@ export const splashAt = (x: number, z: number, t: number, big = false) => {
 
 /** Seconds since `e` last happened (big if it hasn't, or something else has since). */
 export const sinceIsland = (e: IslandEvent, now: number) => (islandFx.event === e ? now - islandFx.at : 1e6);
+
+/** How worked up the mountain is (0 to 1): the more laps of it a ball's done. */
+export function grumble(now: number) {
+  const t = sinceKnock("stirred", now);
+  return t < 4 ? Math.min(1, (0.1 + islandLive.stir * 0.45) * Math.min(1, 4 - t)) : 0;
+}
+/** Seconds since it last went off, for a good ball or a bad one. */
+export const sinceErupt = (now: number) => Math.min(sinceIsland("erupted", now), sinceIsland("spewed", now));

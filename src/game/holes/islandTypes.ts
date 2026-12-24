@@ -183,19 +183,23 @@ export interface TilesPiece {
   at: Vec2;
   n: number;
   size: number;
-  /** What's on each, row by row: 0 sun, 1 moon, 2 star, 4 both a sun and a star; 3 is solid stone. */
+  /** What's on each, row by row: 0 sun, 1 moon, 2 star; 4 sun and star, 5 moon and star, 6 sun and moon; 3 is solid stone. */
   marks: number[];
   /** The door they lead to: x, z, and half its width. */
   door: [number, number, number];
   mural: Vec3;
+  /** The face of the leaning stone (with a star on it) that the star's way comes off. */
+  lean: [Vec2, Vec2];
   /** The stone face that spits a ball out. */
   face: Vec3;
 }
 
-/** A plate in the floor that lets go a boulder and starts a door coming down. */
+/** A plate in part of the floor that lets go a boulder and opens a door for a moment (for a first putt; after that it stays shut). */
 export interface BoulderPiece {
   kind: "boulder";
   plate: Vec3;
+  /** How much of the way across the hall it is. */
+  across: number;
   radius: number;
   /** The hall (x1, z1, x2, z2), the door across the west end of it (x), and where the boulder waits (x). */
   hall: [number, number, number, number];
@@ -230,6 +234,9 @@ export interface BlowholesPiece {
 export interface TradeWindPiece {
   kind: "tradewind";
   way: Vec3[];
+  /** The ring of wind a ball has to jump through. */
+  ring: Vec3;
+  ringRadius: number;
   /** Ledges it blows along (x1, z1, x2, z2). */
   ledges: [number, number, number, number][];
   vane: Vec3;
@@ -245,12 +252,12 @@ export interface JelliesPiece {
   pool: [number, number, number, number];
 }
 
-/** A log tied up on end by a rope. Burn the rope and it comes down across the gorge, and scoops up what's coming. */
+/** A log tied up on end by two ropes. Burn both and it comes down across the gorge, and scoops up what's coming. */
 export interface LogBridgePiece {
   kind: "logbridge";
-  stake: Vec3;
-  /** Where its hollow end lands (x1, z1, x2, z2), and the way through it. */
-  mouth: [number, number, number, number];
+  stakes: Vec3[];
+  /** The open end of the hollow branch near its top, once it's down (you go in heading east), and the way through the log. */
+  mouth: Vec3;
   way: Vec3[];
   /** The rope bridge: its two ends, how wide it is, and its posts. */
   rope: { from: Vec3; to: Vec3; width: number };
