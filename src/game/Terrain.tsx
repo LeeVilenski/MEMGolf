@@ -21,6 +21,7 @@ import { flagstoneTexture, oakTexture, pubFloorTexture } from "./pub/textures";
 import { ebonyTexture, wildGrassTexture } from "./haunted/textures";
 import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
+import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
 import { roughTexture } from "./pub/gardenTextures";
 
@@ -194,6 +195,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
   const pub = hole.course === "pub";
   const haunted = hole.course === "haunted";
   const island = hole.course === "island";
+  const theatre = hole.course === "theatre";
   const indoors = hole.setting === "manor" && !hole.outdoors;
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
@@ -244,6 +246,15 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const rock = new THREE.MeshToonMaterial({ map: repeated(oakTexture(), 0.4, 1.2), gradientMap: gm, side: THREE.DoubleSide });
       return { sand, bed, rock };
     }
+    if (theatre) {
+      // (Inside, there's nothing past the walls but the dark.)
+      if (hole.number > 1) {
+        const dark = new THREE.MeshBasicMaterial({ color: "#1d0a12" });
+        return { sand: dark, bed: dark, rock: dark };
+      }
+      const road = new THREE.MeshToonMaterial({ map: repeated(cobblesTexture(), 1 / 4, 1 / 4), gradientMap: gm });
+      return { sand: road, bed: road, rock: road };
+    }
     if (island) {
       const dune = new THREE.MeshToonMaterial({ map: repeated(duneTexture(), 1 / 5, 1 / 5), gradientMap: gm });
       vary(dune, true);
@@ -266,7 +277,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     rock.polygonOffsetFactor = 2;
     rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
-  }, [pub, outdoors, haunted, indoors, island]);
+  }, [pub, outdoors, haunted, indoors, island, theatre, hole.number]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {

@@ -85,7 +85,7 @@ export function crateKind(kind: PowerUpId, solo: boolean, keep = false): PowerUp
  * Where each course starts dealing from, so the same hole number differs from
  * course to course. (Picked so that no hole has two crates alike.)
  */
-const DEAL_FROM: Record<HoleDef["course"], number> = { "wild-west": 0.33, pub: 0.81, haunted: 0.57, island: 0.96 };
+const DEAL_FROM: Record<HoleDef["course"], number> = { "wild-west": 0.33, pub: 0.81, haunted: 0.57, island: 0.96, theatre: 0.2 };
 
 /**
  * A fixed power-up for crate `i` of a hole: the same every time you play it.

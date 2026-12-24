@@ -63,6 +63,7 @@ import { gameRefs } from "./refs";
 import { role } from "./online/role";
 import { washerTexture } from "./pub/gardenPieces";
 import { lawnTexture } from "./pub/gardenTextures";
+import { counterTexture, marbleTexture, panelTexture, pavingTexture, plushTexture, terraceTexture } from "./theatre/textures";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
@@ -101,7 +102,7 @@ function behindWalls(m: THREE.Material) {
 /** Side material for floors and ramps: sandstone in the desert, dark panelled oak in the pub. */
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /** Floor outline in world (x, z). */
@@ -559,6 +560,11 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "basalt") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(basaltTexture(), 0.4, 0.4), 0.4), gradientMap });
     else if (surface === "crust") topMat = new THREE.MeshBasicMaterial({ map: worldAligned(repeated(lavaTexture(true), 0.5, 0.5), 0.5) });
     else if (surface === "deck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(deckTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface === "paving") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(pavingTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "terrace") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(terraceTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "plush") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(plushTexture(), 0.4, 0.4), 0.4), gradientMap });
+    else if (surface === "marble") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(marbleTexture(), 0.25, 0.25), 0.25), gradientMap });
+    else if (surface === "counter") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(counterTexture(), 0.3, 0.7), 0.3), gradientMap });
     else if (surface === "moss") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(mossTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "porch") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(porchTexture(), 0.25, 0.5), 0.5), gradientMap });
     else if (surface === "hall") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(hallTexture(), 0.4, 0.4), 0.4), gradientMap });
@@ -936,6 +942,8 @@ export function Sand({ piece, dug }: { piece: SandPiece; dug?: boolean }) {
   useEffect(() => () => void patch?.dispose(), [patch]);
   const spill = useMemo(() => (piece.look === "glasswasher" ? null : sandSpill(piece)), [piece]);
   useEffect(() => () => void spill?.dispose(), [spill]);
+  // (Popcorn: a prop draws it.)
+  if (piece.look === "popcorn") return null;
   // Sand kicked out over the edge, thinning into the felt, so it isn't a sticker with a hard outline.
   const edge = spill && <mesh geometry={spill} material={spillMaterial()} renderOrder={1} />;
   if (dug)
