@@ -1,6 +1,7 @@
 // Power-ups: what they are, how likely each is, and where the crates go on a hole.
 import type { HoleDef, Vec3 } from "./holes/types";
 import { pointInPoly } from "./ballRules";
+import { landRise } from "./holes/contours";
 
 export type PowerUpId =
   | "bomb"
@@ -188,7 +189,7 @@ export function cratesFor(hole: HoleDef): Crate[] {
     if (blockers.some((b) => Math.hypot(b.x - x, b.z - z) < b.r)) continue;
     if (segs.some((sg) => segDist(x, z, sg) < sg[4])) continue;
     if (out.some((c) => Math.hypot(c.at[0] - x, c.at[2] - z) < 2.5)) continue;
-    out.push({ at: [x, f.center[1], z], kind: fixedKind(hole, out.length), available: true, respawnTurn: 0 });
+    out.push({ at: [x, f.center[1] + landRise(f.land, x, z), z], kind: fixedKind(hole, out.length), available: true, respawnTurn: 0 });
   }
   return out;
 }

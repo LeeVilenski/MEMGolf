@@ -45,6 +45,7 @@ import {
   walls,
   squareCorners,
 } from "./build";
+import { contoured } from "./contours";
 import { pointInPoly } from "../ballRules";
 
 const course = "wild-west" as const;
@@ -281,6 +282,8 @@ function upTheMesa(): HoleDef {
     tee,
     cup,
     teeAim: [3.3, 0, 4],
+    // The top leans to its crumbled edge, from just beyond where the trail comes out.
+    contours: { y: 1.8, shapes: [{ shape: "bank", from: [1, -8.05], to: [0.35, -10.6], rise: -0.07 }] },
     shortcutHint: "A goat trail with wooden lips: in at the east wall of the tee tier, round the mesa and out by the cup — it needs a true line and just the right pace",
     pits: [
       [
@@ -695,6 +698,8 @@ function tumbleweedAlley(): HoleDef {
     par: 3,
     tee: [-1.8, 0, 11.4],
     cup: [1.8, 0.9, -11.4],
+    // A crowned green, with the cup on its shoulder: a putt that's weak or wide of it runs off to the side.
+    contours: { y: 0.9, shapes: [{ shape: "mound", at: [0.5, -10.55], radii: [3.1, 2.4], rise: 0.055 }] },
     shortcutHint: "The long diagonal over both rises, timing the gusts — stop it on the raised green or it runs off the back",
     pits: [
       [
@@ -1601,7 +1606,9 @@ function ghostTown(): HoleDef {
 
 // ---------------------------------------------------------------- 17
 function dustBowl(): HoleDef {
-  const down = ramp([0, 1.0, 11], [0, 0, 6], 6);
+  // The basin's rim stands this much proud of the desert, so the bowl can dip and still be above it.
+  const RIM = 0.16;
+  const down = ramp([0, 1.0, 11], [0, RIM, 6], 6);
   const basin: Vec2[] = [
     [3, 6],
     [7, 2],
@@ -1615,7 +1622,7 @@ function dustBowl(): HoleDef {
   // An old mine vent, its cover long gone, just past the flag.
   const [vx1, vx2, vz1, vz2] = [2.2, 3.0, -11.2, -10.4];
   // Bare sand where the twisters have stripped the grass (slows the ball, no lip).
-  const patch = (x: number, z: number, rx: number, rz: number, rot = 0) => ({ ...sand(x, z, rx, rz, 0, rot), depth: 0 });
+  const patch = (x: number, z: number, rx: number, rz: number, rot = 0) => ({ ...sand(x, z, rx, rz, RIM, rot), depth: 0 });
   return {
     id: "ww-17",
     course,
@@ -1624,17 +1631,19 @@ function dustBowl(): HoleDef {
     wallStyle: "adobe",
     par: 3,
     tee: [0, 1.0, 14.5],
-    cup: [2.4, 0, -9],
+    cup: [2.4, RIM, -9],
+    // A real bowl, its bottom just short of the flag.
+    contours: { y: RIM, shapes: [{ shape: "mound", at: [1.7, -7.4], radii: [6.5, 6.5], rise: -0.15 }] },
     shortcutHint: "Straight down into the bowl — the dust devils decide the rest, and there's an open vent behind the flag",
     pits: [[[vx1, vz1], [vx2, vz1], [vx2, vz2], [vx1, vz2]]],
     pieces: [
       floor(-3, 11, 3, 16.5, 1.0),
       down,
       // (The bowl in four pieces, to leave the vent open.)
-      polyFloor([[3, 6], [7, 2], [7, -8], [4.867, vz2], [-4.867, vz2], [-7, -8], [-7, 2], [-3, 6]]),
-      polyFloor([[-4.867, vz2], [vx1, vz2], [vx1, -12.5], [-3, -12.5]]),
-      polyFloor([[vx1, vz1], [vx2, vz1], [vx2, -12.1], [vx1, -12.46]]),
-      polyFloor([[vx2, vz2], [4.867, vz2], [3.6, -11.83], [vx2, -12.1]]),
+      polyFloor([[3, 6], [7, 2], [7, -8], [4.867, vz2], [-4.867, vz2], [-7, -8], [-7, 2], [-3, 6]], RIM),
+      polyFloor([[-4.867, vz2], [vx1, vz2], [vx1, -12.5], [-3, -12.5]], RIM),
+      polyFloor([[vx1, vz1], [vx2, vz1], [vx2, -12.1], [vx1, -12.46]], RIM),
+      polyFloor([[vx2, vz2], [4.867, vz2], [3.6, -11.83], [vx2, -12.1]], RIM),
       ...walls(
         [
           [-3, 11],
@@ -1645,11 +1654,11 @@ function dustBowl(): HoleDef {
         { y: 1.0, chamfer: 0.8 },
       ),
       ...rampWalls(down),
-      ...walls(basin, { chamfer: CH }),
+      ...walls(basin, { y: RIM, chamfer: CH }),
       // Three big whirlwinds, each on its own way across the bowl.
-      dustDevil([-4.8, 0, 2.2], [4.8, 0, 0.6], 8, 1.5, 6, 0),
-      dustDevil([4.8, 0, -3.2], [-4.8, 0, -4.8], 8, 1.5, 6, 0.1),
-      dustDevil([-5.2, 0, -8.2], [4.6, 0, -9.6], 9, 1.4, 5.5, 0.3),
+      dustDevil([-4.8, RIM, 2.2], [4.8, RIM, 0.6], 8, 1.5, 6, 0),
+      dustDevil([4.8, RIM, -3.2], [-4.8, RIM, -4.8], 8, 1.5, 6, 0.1),
+      dustDevil([-5.2, RIM, -8.2], [4.6, RIM, -9.6], 9, 1.4, 5.5, 0.3),
       // Patchy ground.
       patch(-3.6, 3.6, 1.6, 0.9, 0.4),
       patch(3.4, 3.4, 1.3, 0.8, -0.5),
@@ -1660,17 +1669,17 @@ function dustBowl(): HoleDef {
       patch(-3.2, -10.4, 1.4, 0.8, -0.4),
       patch(5.2, -6.4, 0.8, 1.0, 0.6),
       // Proper bunkers by the flag.
-      sand(-3.6, -6.6, 1.3, 1.0),
-      sand(0.2, -7.2, 1.1, 0.6),
-      scorpion([-5, 0, -9.2], [-1, 0, -11.2], 5),
-      rock(-5.4, 1, 0, 0.4),
-      cactus(5.4, 0.4, 0, 0.3, 1.1),
+      sand(-3.6, -6.6, 1.3, 1.0, RIM),
+      sand(0.2, -7.2, 1.1, 0.6, RIM),
+      scorpion([-5, RIM, -9.2], [-1, RIM, -11.2], 5),
+      rock(-5.4, 1, RIM, 0.4),
+      cactus(5.4, 0.4, RIM, 0.3, 1.1),
       decor("skull", 8.8, -4, -1.2, 1.2, 1.3),
       decor("windmill", -9.5, 9, -1.2, 0.5),
       decor("hay", 9.4, 6, -1.2, 0.4),
-      west("stakes", [0, 0, 0], { points: [[2.1, 0, -10.3], [3.1, 0, -10.3], [2.1, 0, -11.3], [3.1, 0, -11.3]] }),
-      west("snapped", [3.4, 0, -10.9], { rotation: 0.3, scale: 0.6 }),
-      west("scrub", [-6, 0, -3], { size: [1, 5], n: 7 }),
+      west("stakes", [0, 0, 0], { points: [[2.1, RIM, -10.3], [3.1, RIM, -10.3], [2.1, RIM, -11.3], [3.1, RIM, -11.3]] }),
+      west("snapped", [3.4, RIM, -10.9], { rotation: 0.3, scale: 0.6 }),
+      west("scrub", [-6, RIM, -3], { size: [1, 5], n: 7 }),
     ],
   };
 }
@@ -1803,7 +1812,7 @@ export const WILD_WEST: HoleDef[] = ([
   ghostTown(),
   dustBowl(),
   showdown(),
-] as HoleDef[]).map((h) => ({ ...h, pieces: squareCorners(h.pieces) }));
+] as HoleDef[]).map((h) => contoured({ ...h, pieces: squareCorners(h.pieces) }));
 
 /** Rough length of each hole (tee to cup along its bounding box), for checks. */
 export function holeLength(h: HoleDef) {
