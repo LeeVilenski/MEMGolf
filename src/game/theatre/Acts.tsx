@@ -21,6 +21,9 @@ import { repeated } from "../textures";
 import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, swell } from "./clock";
 import { Crowd, sitters } from "./Crowd";
 import { sinceCarried, sinceKnocked } from "./fx";
+import { LatePieceView } from "./ActTwo";
+import { isLate } from "./late";
+import { LatePrompt, LateSpinner, ON_FOOT, lateMover, lateProp } from "./LateProps";
 import { Person, Stood } from "./People";
 import { boardTexture, plushTexture, starsTexture } from "./textures";
 
@@ -752,7 +755,7 @@ export function actProp(p: HousePropPiece): React.ReactNode | null {
         </Static>
       );
     default:
-      return null;
+      return lateProp(p);
   }
 }
 
@@ -770,6 +773,7 @@ function Beam({ y }: { y: number }) {
 
 /** Three brass rings, linked, going round. */
 export function LinkingRings({ piece }: { piece: SpinnerPiece }) {
+  if (piece.look !== "rings") return <LateSpinner piece={piece} />;
   const R = piece.radius;
   return (
     <Static>
@@ -905,12 +909,13 @@ export function actMover(p: MoverPiece): React.ReactNode | null {
         </Static>
       );
     default:
-      return null;
+      return lateMover(p);
   }
 }
 /** The ones on foot bob along. */
-export const onFoot = (style?: string) => !!style && (style in CLOTHED || style === "panto");
+export const onFoot = (style?: string) => !!style && (style in CLOTHED || style === "panto" || ON_FOOT.has(style));
 
+const FRONT_PROMPTS = new Set(["encore", "pelted", "cymbals", "booted", "gale", "wand"]);
 export function ActPieceView({ piece }: { piece: TheatrePiece }) {
   switch (piece.kind) {
     case "rows":
@@ -926,8 +931,8 @@ export function ActPieceView({ piece }: { piece: TheatrePiece }) {
     case "sawbox":
       return <Sawbox piece={piece} />;
     case "prompt":
-      return <Prompt piece={piece} />;
+      return FRONT_PROMPTS.has(piece.does) ? <Prompt piece={piece} /> : <LatePrompt piece={piece} />;
     default:
-      return null;
+      return isLate(piece) ? <LatePieceView piece={piece} /> : null;
   }
 }

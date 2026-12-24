@@ -252,7 +252,9 @@ function Strip({ piece }: { piece: StripPiece }) {
       : piece.style === "brass"
         ? toon("#e2b33c")
         : piece.style === "board"
-          ? toon("#d9b07a")
+          ? theme === "theatre"
+            ? surfaceMaterial("plank", plankTexture)
+            : toon("#d9b07a")
           : piece.style === "stick"
             ? toon("#5a2e14")
             : surfaceMaterial("plank", plankTexture)

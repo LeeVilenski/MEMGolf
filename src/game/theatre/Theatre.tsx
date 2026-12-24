@@ -17,6 +17,7 @@ import { outside } from "./look";
 import { Cab, Trunk } from "./Pieces";
 import { House as Auditorium } from "./House";
 import { Stood } from "./People";
+import { Room, ownRoom } from "./Rooms";
 import { boardTexture, damaskTexture, facadeTexture, marbleTexture, panelTexture } from "./textures";
 
 const GOLD = "#e6b450";
@@ -393,6 +394,7 @@ const ThroughTheDoors = () => (
 );
 
 export default function Theatre({ hole }: { hole: HoleDef }) {
+  if (ownRoom(hole.number)) return <Room hole={hole} />;
   if (hole.number > 3) return <Auditorium hole={hole} />;
   return (
     <>
