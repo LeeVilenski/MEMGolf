@@ -29,19 +29,19 @@ const rake: Contour[] = [{ shape: "bank", from: at2(4, 14, 5), to: at2(4, 14, 27
 const cup4 = at3(4, 20, 3, STALLS);
 const up4 = (x: number, z: number): number => STALLS + landRise({ contours: rake, cup: [cup4[0], cup4[2]] }, ...at2(4, x, z));
 const on4 = (x: number, z: number): Vec3 => at3(4, x, z, up4(x, z));
-/** Rows (z), the back block and then the front one, and when each stands: a wave that keeps time with a well-hit ball (see scripts/shot-audit.mjs). */
+/** Rows (z), the back block and then the front one, and when each stands: a wave that keeps time with a well-hit ball, and stays up long enough that it needn't be an exact one. (Go as the back row gets up.) */
 const ROWS: { z: number; at: number }[] = [
-  { z: 24, at: 1.44 },
-  { z: 21.5, at: 1.66 },
-  { z: 19, at: 1.94 },
-  { z: 13.5, at: 2.64 },
-  { z: 11, at: 3.04 },
-  { z: 8.5, at: 3.48 },
+  { z: 24, at: 1.67 },
+  { z: 21.5, at: 1.9 },
+  { z: 19, at: 2.13 },
+  { z: 13.5, at: 2.75 },
+  { z: 11, at: 3.08 },
+  { z: 8.5, at: 3.47 },
 ];
 const rows: RowsPiece = {
   kind: "rows",
   period: 9,
-  up: 0.7,
+  up: 1.8,
   rows: ROWS.map(({ z, at }) => {
     const back = z > 16;
     const [x1, x2] = back ? [5, 27] : [1, 23];
@@ -65,7 +65,7 @@ const ovation: HoleDef = {
   contours: { y: STALLS, shapes: rake },
   powerups: [on4(3, 16.3), on4(20, 16.3), on4(25, 9)],
   parSign: { at: at3(4, 15.4, 29.4, STALLS + RAKE), rotation: -0.3 },
-  shortcutHint: "Off the back wall to miss the man in the tall hat, as the applause starts, and keep pace with the rows as they stand",
+  shortcutHint: "Off the back wall to miss the man in the tall hat, just as the back row gets up, and keep pace with the applause",
   pieces: [
     lay(4, 1, 1, 27, 31, STALLS, "plush"),
     ...rail(4, [[1, 1], [27, 1], [27, 31]], STALLS),
@@ -117,7 +117,7 @@ const wrongEnd: HoleDef = {
     { kind: "houseprop", item: "couch", at: at3(5, 22, 25, BALCONY), size: 2.1 },
     ...bank(5, 17.5, 8, 1, 1, BALCONY),
     ...bank(5, 29, 8, -1, 1, BALCONY),
-    { kind: "glasses", at: at3(5, 12.5, 23.3, BALCONY), period: 5, swing: 0.75, true: 0.2, grown: at3(5, 24.4, 23.1, BALCONY), roll: 3 },
+    { kind: "glasses", at: at3(5, 12.5, 23.3, BALCONY), period: 5, swing: 0.75, true: 0.12, grown: at3(5, 24.4, 23.1, BALCONY), roll: 3.2, aim: at3(5, 2.9, 23.7, BALCONY) },
     { kind: "mover", from: at3(5, 18.5, 15.7, BALCONY), to: at3(5, 21, 15.7, BALCONY), period: 5.5, dwell: 0.7, style: "champagne", size: [1.6, 1.1, 0.8] },
     ...thing("cherub", 5, 23.8, 10.2, BALCONY, 0.6),
     ...cue("pelted", 5, 5.6, 9, BALCONY, 0.3),
@@ -156,7 +156,7 @@ const pit: HoleDef = {
     ...bank(6, 24, 1, -1, 1, PIT),
     ...bank(6, 17, 21, 1, -1, PIT),
     ...bank(6, 31, 21, -1, -1, PIT),
-    { kind: "slide", from: at3(6, 6.2, 12.05, PIT), to: at3(6, 25, 8.872, PIT), period: 8, gentle: 5, speed: 8.2, flaps: ([[9, 11.57], [17, 10.22], [24, 9.02]] as Vec2[]).map(([x, z]) => at2(6, x, z)) },
+    { kind: "slide", from: at3(6, 6.2, 12.05, PIT), to: at3(6, 25, 8.872, PIT), period: 8, gentle: 9, flaps: ([[9, 11.57], [17, 10.22], [24, 9.02]] as Vec2[]).map(([x, z]) => at2(6, x, z)) },
     ...thing("drum", 6, 14.4, 7.8, PIT, 0.9, 0, "bumper"),
     ...thing("drum", 6, 20.5, 15.8, PIT, 0.9, 0, "bumper"),
     { kind: "mover", from: at3(6, 19.6, 12.2, PIT), to: at3(6, 21.4, 12.2, PIT), period: 3.6, style: "bow", size: [3.4, 0.35, 0.24] },

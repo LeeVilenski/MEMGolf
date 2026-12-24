@@ -76,31 +76,47 @@ export function ringAt(p: Pick<ChandelierPiece, "period" | "down">, time: number
 
 /** The seats take this long to tip up and down, either side of being out of a ball's way. */
 const RISE = 0.22;
-/** Is row `i` standing, and how far up they are (0 to 1). */
+/** Is row `i` out of a ball's way, and how far up they are (0 to 1). What you see is what counts: once there's room for a ball under the seats, it goes under. */
 export function rowAt(p: Pick<RowsPiece, "rows" | "period" | "up">, i: number, time: number): { open: boolean; k: number } {
   const t = wrap(time - p.rows[i].at + RISE, p.period) - RISE;
-  if (t < 0) return { open: false, k: smooth(1 + t / RISE) };
-  if (t < p.up) return { open: true, k: 1 };
-  return { open: false, k: t < p.up + RISE ? smooth(1 - (t - p.up) / RISE) : 0 };
+  const k = t < 0 ? smooth(1 + t / RISE) : t < p.up ? 1 : t < p.up + RISE ? smooth(1 - (t - p.up) / RISE) : 0;
+  return { open: k > 0.36, k };
 }
 
 // ------------------------------------------------------------------ the opera glasses
 
+/** How much of each swing she holds them straight for, having a good look. */
+const STARE = 0.4;
 /** Which way they point (radians; 0: straight along the circle). */
-export const glassesAt = (p: Pick<GlassesPiece, "swing" | "period">, time: number) => p.swing * Math.sin((time / p.period) * Math.PI * 2);
+export function glassesAt(p: Pick<GlassesPiece, "swing" | "period">, time: number) {
+  const s = Math.sin((time / p.period) * Math.PI * 2);
+  return p.swing * Math.sign(s) * smooth(Math.max(0, (Math.abs(s) - STARE) / (1 - STARE)));
+}
 
 // ------------------------------------------------------------------ the trombone
 
-export const SLIDE = { out: 0.4, hold: 0.7, back: 1.1, tell: 1.5 };
-/** How far out the slide is (0 to 1); `tell` counts up to 1 as he gets ready to play it. */
-export function slideAt(p: Pick<SlidePiece, "period">, time: number): { k: number; tell: number; t: number } {
+/** Out: it gets up to full speed, slows to `last` of that by the end, and stops dead. */
+export const SLIDE = { start: 0.25, out: 1.54, last: 0.456, hold: 0.4, back: 1.2, tell: 1.5 };
+const RUN = SLIDE.start / 2 + ((SLIDE.out - SLIDE.start) * (1 + SLIDE.last)) / 2;
+/** How far out the slide is (0 to 1) `t` seconds into the note. */
+function slid(t: number) {
+  const u = t - SLIDE.start;
+  return (u < 0 ? t ** 2 / (2 * SLIDE.start) : SLIDE.start / 2 + u - ((1 - SLIDE.last) * u ** 2) / (2 * (SLIDE.out - SLIDE.start))) / RUN;
+}
+/** How fast it leaves a ball going, for a slide this long. */
+export const slideSpeed = (l: number) => (SLIDE.last / RUN) * l;
+/** How far out the slide is (0 to 1), and whether it's pushing; `tell` counts up to 1 as he gets ready to play it. */
+export function slideAt(p: Pick<SlidePiece, "period">, time: number): { k: number; tell: number; t: number; push: boolean } {
   const t = wrap(time, p.period);
   const left = p.period - t;
   const tell = left < SLIDE.tell ? 1 - left / SLIDE.tell : 0;
-  if (t < SLIDE.out) return { k: 1 - (1 - t / SLIDE.out) ** 2, tell: 1, t };
-  if (t < SLIDE.out + SLIDE.hold) return { k: 1, tell: 0, t };
-  return { k: 1 - smooth(Math.min(1, (t - SLIDE.out - SLIDE.hold) / SLIDE.back)), tell, t };
+  if (t < SLIDE.out) return { k: slid(t), tell: 1, t, push: true };
+  return { k: 1 - smooth(Math.min(1, Math.max(0, (t - SLIDE.out - SLIDE.hold) / SLIDE.back))), tell, t, push: false };
 }
+/** The slide's drawn (and gets in the way) as it lies: from his mouth, `reach` back and `mouth` up, down to `low` off the floor at the end. */
+export const TROMBONE = { reach: 6.4, mouth: 1.75, low: 0.15, half: 0.52 };
+/** How high its tubes are over a point this far along the line, with the end `out` along. */
+export const slideOver = (along: number, out: number) => TROMBONE.low + (TROMBONE.mouth - TROMBONE.low) * Math.max(0, 1 - (TROMBONE.reach + along) / (TROMBONE.reach + out));
 
 // ------------------------------------------------------------------ the wicked baron
 
