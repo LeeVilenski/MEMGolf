@@ -361,7 +361,7 @@ export function mirrorBall(player: number, b: RapierRigidBody, rt: BallRuntime) 
       const space = g.hole.course === "space";
       const [x, y, z] = theatre ? theatreFx.from : space ? spaceFx.from : island ? islandFx.from : hauntFx.from;
       const script = theatre
-        ? theatreFx.event && theatreScript(g.hole, theatreFx.event, { x, y, z }, rt.radius)
+        ? theatreFx.event && theatreScript(g.hole, theatreFx.event, { x, y, z }, rt.radius, { t: theatreFx.at, v: theatreFx.v })
         : space
         ? spaceFx.event && spaceScript(g.hole, spaceFx.event, { x, y, z }, rt.radius, spaceFx.at)
         : island

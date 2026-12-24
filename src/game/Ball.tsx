@@ -709,7 +709,8 @@ export default function Ball({ player }: { player: number }) {
       theatreFx.event = event;
       theatreFx.at = gameRefs.physTime;
       theatreFx.from = [t.x, t.y, t.z];
-      rt.haunt = { script: theatreScript(hole, event, t, radius), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      theatreFx.v = Math.hypot(b.linvel().x, b.linvel().z);
+      rt.haunt = { script: theatreScript(hole, event, t, radius, { t: gameRefs.physTime, v: theatreFx.v }), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
     if (isSpaceKnock(event)) spaceKnock(event, hole, player);
@@ -952,6 +953,13 @@ export default function Ball({ player }: { player: number }) {
     // The real ball steps aside while a replay plays, and while the hound has it (he draws it in his teeth).
     const carried = player === useGame.getState().current && !!runtime(player).haunt && inJaws(sinceHaunt("fetched", gameRefs.physTime));
     if (look.current) look.current.visible = !useGame.getState().replaying && !carried;
+    if (look.current) {
+      // (Something that's carrying it may have shrunk it.)
+      const h = runtime(player).haunt;
+      const [was, will] = h ? [h.script.legs[h.leg - 1]?.size ?? 1, h.script.legs[h.leg]?.size ?? 1] : [1, 1];
+      const u = h ? Math.min(1, h.t / (h.script.legs[h.leg]?.dur || 1)) : 1;
+      look.current.scale.setScalar((radius / BALL_RADIUS) * (was + (will - was) * u));
+    }
     const m = marker.current;
     const b = body.current;
     if (!m || !b) return;

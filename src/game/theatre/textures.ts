@@ -233,3 +233,103 @@ export function boardTexture(lines: string[], ground = "#7d1229", ink = "#ffe39a
     });
   });
 }
+
+/** Long boards, end to end: `tones` for the planks, `gap` between them. */
+const planks = (name: string, tones: string[], gap: string, rows: number, extra?: (c: CanvasRenderingContext2D, rnd: () => number) => void) =>
+  canvasTexture(`theatre:${name}`, 256, 256, (c) => {
+    const rnd = seeded(name.length * 17 + 5);
+    c.fillStyle = gap;
+    c.fillRect(0, 0, 256, 256);
+    const h = 256 / rows;
+    for (let r = 0; r < rows; r++)
+      for (let k = 0; k < 2; k++) {
+        c.fillStyle = tones[(r * 5 + k * 3) % tones.length];
+        const x = ((r * 91 + k * 128) % 256) + 2;
+        for (const o of [0, -256]) c.fillRect(x + o, r * h + 1.5, 125, h - 3);
+        c.fillStyle = "rgba(40,20,20,0.10)";
+        for (let i = 0; i < 3; i++) c.fillRect(rnd() * 200, r * h + 4 + rnd() * (h - 9), 30 + rnd() * 26, 1.5);
+      }
+    extra?.(c, rnd);
+  });
+/** The stage: scrubbed boards. */
+export const stageTexture = () => planks("stage", ["#c98f55", "#bf8549", "#d29a60", "#c48a50"], "#8a5a30", 8);
+/** The floor of the pit. */
+export const pitTexture = () => planks("pit", ["#a87a62", "#9c7058", "#b3846a"], "#6a463a", 8);
+/** The quay: grey old timbers, wet in places. */
+export const quayTexture = () =>
+  planks("quay", ["#8d9aa8", "#82909f", "#98a5b2", "#879584"], "#4a5868", 6, (c, rnd) => {
+    c.fillStyle = "rgba(60,110,140,0.16)";
+    for (let i = 0; i < 5; i++) {
+      c.beginPath();
+      c.ellipse(40 + rnd() * 176, 30 + rnd() * 196, 26, 9, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+
+/** The dress circle's carpet: midnight blue, with gold fans. */
+export const circleTexture = () =>
+  canvasTexture("theatre:circle", 256, 256, (c) => {
+    c.fillStyle = "#233a78";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 5; y++)
+      for (let x = -1; x < 5; x++) {
+        const [cx, cy] = [x * 64 + (y % 2) * 32 + 32, y * 64];
+        c.strokeStyle = "#1a2c60";
+        c.lineWidth = 5;
+        for (const r of [30, 21]) {
+          c.beginPath();
+          c.arc(cx, cy, r, Math.PI, 0);
+          c.stroke();
+        }
+        c.strokeStyle = "#c99a3f";
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(cx, cy, 11, Math.PI, 0);
+        c.stroke();
+      }
+  });
+
+/** A stagecloth painted to look like a forest floor. */
+export const forestTexture = () =>
+  canvasTexture("theatre:forest", 256, 256, (c) => {
+    const rnd = seeded(77);
+    c.fillStyle = "#4f8f56";
+    c.fillRect(0, 0, 256, 256);
+    const tones = ["#5c9f60", "#458350", "#69ab68", "#3d784a"];
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = tones[i % 4];
+      c.beginPath();
+      c.ellipse(20 + rnd() * 216, 20 + rnd() * 216, 5 + rnd() * 13, 4 + rnd() * 7, rnd() * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = i % 3 ? "#fff0cf" : "#ff9db0";
+      c.beginPath();
+      c.arc(16 + rnd() * 224, 16 + rnd() * 224, 3, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+
+/** The magician's: midnight, and gold stars. */
+export const starsTexture = () =>
+  canvasTexture("theatre:stars", 256, 256, (c) => {
+    c.fillStyle = "#33307e";
+    c.fillRect(0, 0, 256, 256);
+    const star = (x: number, y: number, r: number, ink: string) => {
+      c.fillStyle = ink;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const d = i % 2 ? r * 0.45 : r;
+        c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+      }
+      c.fill();
+    };
+    star(64, 64, 26, "#f2c34e");
+    star(192, 192, 26, "#f2c34e");
+    star(192, 60, 12, "#c9b8ff");
+    star(60, 196, 12, "#c9b8ff");
+    star(128, 128, 8, "#fff0cf");
+    star(18, 128, 7, "#fff0cf");
+    star(128, 16, 7, "#fff0cf");
+  });

@@ -354,7 +354,7 @@ function play(
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // Carried off by something in the mansion, on the island, in the theatre or up at the station.
       if (isCarried(ev) || isIslandCarried(ev) || isTheatreCarried(ev) || isSpaceCarried(ev)) {
-        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : isIslandCarried(ev) ? islandScript(hole, ev, pos, extras.radius) : isTheatreCarried(ev) ? theatreScript(hole, ev, pos, extras.radius) : spaceScript(hole, ev, pos, extras.radius, extras.time0 + lead + simT);
+        const s = isCarried(ev) ? hauntScript(hole, ev, pos, extras.radius) : isIslandCarried(ev) ? islandScript(hole, ev, pos, extras.radius) : isTheatreCarried(ev) ? theatreScript(hole, ev, pos, extras.radius, { t: extras.time0 + lead + simT, v: Math.hypot(b.linvel().x, b.linvel().z) }) : spaceScript(hole, ev, pos, extras.radius, extras.time0 + lead + simT);
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
         if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };

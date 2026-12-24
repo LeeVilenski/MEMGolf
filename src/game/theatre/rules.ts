@@ -4,14 +4,15 @@
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
 import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
-import type { CarpetPiece } from "../holes/theatreTypes";
+import type { CarpetPiece, TheatrePiece } from "../holes/theatreTypes";
+import { ACT_CARRIED, ACT_KNOCKS, actScript, stepAct, type ActEvent, type How } from "./acts";
 import { carpetAt, ringAt, rollRadius, type CarpetNow } from "./clock";
 
 /** What can take the ball away (theatreScript says where to)... */
-const CARRIED = ["drawn", "spilled", "winched"] as const;
+const CARRIED = ["drawn", "spilled", "winched", ...ACT_CARRIED] as const;
 export type TheatreEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or that it only sets off. */
-const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked", "clipped"] as const;
+const KNOCKS = ["bundled", "stepped", "flashed", "rang", "cranked", "clipped", ...ACT_KNOCKS] as const;
 export type TheatreKnock = (typeof KNOCKS)[number];
 export const isTheatreCarried = (e: string | null): e is TheatreEvent => CARRIED.includes(e as TheatreEvent);
 export const isTheatreKnock = (e: string | null): e is TheatreKnock => KNOCKS.includes(e as TheatreKnock);
@@ -41,6 +42,9 @@ export function atDrawer(p: Extract<Piece, { kind: "till" }>, pos: { x: number; 
   if (pos.x < p.at[0] - 0.2 || pos.x > p.at[0] + p.reach + r || off > p.half + r || pos.y - r > p.at[1] + 0.6) return null;
   return off < p.true ? "true" : "wide";
 }
+
+/** The auditorium's and the stage's (theatre/acts.ts). */
+const ACTS = new Set<Piece["kind"]>(["rows", "glasses", "slide", "baron", "boat", "sawbox", "prompt"]);
 
 export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): TheatreEvent | TheatreKnock | null {
   const { hole, radius: r, time } = ctx;
@@ -141,6 +145,9 @@ export function stepTheatreRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       if (lift.left < 0.05) return "winched";
       // (Lying on the platform, it's aboard: it waits to go up.)
       if (speed < 0.3) b.setLinvel({ x: Math.sin(time * 40) * 0.3, y: v.y, z: 0 }, true);
+    } else if (ACTS.has(p.kind)) {
+      const e = stepAct(p as TheatrePiece, b, st, ctx, onGround, dt);
+      if (e) return e;
     }
   }
   return null;
@@ -156,8 +163,9 @@ export function rideAt(p: Extract<Piece, { kind: "chandelier" }>, t: number): Ve
 }
 
 /** Where the ball goes once something has taken hold of it at `pos`. */
-export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; y: number; z: number }, r: number): HauntScript {
+export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; y: number; z: number }, r: number, how: How): HauntScript {
   const here: Vec3 = [pos.x, pos.y, pos.z];
+  if (ACT_CARRIED.includes(e as ActEvent)) return actScript(hole, e as ActEvent, here, r, how);
   const cup: Vec3 = [hole.cup[0], hole.cup[1] + r * 0.2, hole.cup[2]];
   if (e === "winched") {
     const p = findPiece(hole, "chandelier")!;

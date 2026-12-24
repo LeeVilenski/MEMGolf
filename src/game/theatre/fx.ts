@@ -7,12 +7,14 @@ export const theatreFx: {
   /** The last thing to take hold of a ball, when, and where the ball was. */
   event: TheatreEvent | null;
   at: number;
+  /** How fast the ball was going. */
+  v: number;
   from: Vec3;
   /** When each thing that can be knocked last was, and where. */
   knocks: Partial<Record<TheatreKnock, { t: number; at: Vec3 }>>;
   /** The turn somebody's still seeing stars from the photographer's flash. */
   dazzled: number;
-} = { event: null, at: -100, from: [0, 0, 0], knocks: {}, dazzled: -1 };
+} = { event: null, at: -100, v: 0, from: [0, 0, 0], knocks: {}, dazzled: -1 };
 
 /** Seconds since something was last knocked. */
 export const sinceKnocked = (k: TheatreKnock, now: number) => now - (theatreFx.knocks[k]?.t ?? -1e6);

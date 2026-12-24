@@ -1,6 +1,6 @@
 // When things happen in the theatre, as plain functions of physics time: the
 // game, the computer players' practice putts and the drawing all go by these.
-import type { CarpetPiece, ChandelierPiece } from "../holes/theatreTypes";
+import type { BaronPiece, BoatPiece, CarpetPiece, ChandelierPiece, GlassesPiece, RowsPiece, SawboxPiece, SlidePiece } from "../holes/theatreTypes";
 
 const wrap = (t: number, period: number) => ((t % period) + period) % period;
 const smooth = (u: number) => u * u * (3 - 2 * u);
@@ -70,4 +70,89 @@ export function ringAt(p: Pick<ChandelierPiece, "period" | "down">, time: number
   if (t < p.down + WINCH.raise) return { down: false, h: WINCH.high * smooth((t - p.down) / WINCH.raise), left: 0 };
   if (t > p.period - WINCH.lower) return { down: false, h: WINCH.high * (1 - smooth((t - p.period + WINCH.lower) / WINCH.lower)), left: 0, coming: true };
   return { down: false, h: WINCH.high, left: 0 };
+}
+
+// ------------------------------------------------------------------ the stalls: a wave of applause
+
+/** The seats take this long to tip up and down, either side of being out of a ball's way. */
+const RISE = 0.22;
+/** Is row `i` standing, and how far up they are (0 to 1). */
+export function rowAt(p: Pick<RowsPiece, "rows" | "period" | "up">, i: number, time: number): { open: boolean; k: number } {
+  const t = wrap(time - p.rows[i].at + RISE, p.period) - RISE;
+  if (t < 0) return { open: false, k: smooth(1 + t / RISE) };
+  if (t < p.up) return { open: true, k: 1 };
+  return { open: false, k: t < p.up + RISE ? smooth(1 - (t - p.up) / RISE) : 0 };
+}
+
+// ------------------------------------------------------------------ the opera glasses
+
+/** Which way they point (radians; 0: straight along the circle). */
+export const glassesAt = (p: Pick<GlassesPiece, "swing" | "period">, time: number) => p.swing * Math.sin((time / p.period) * Math.PI * 2);
+
+// ------------------------------------------------------------------ the trombone
+
+export const SLIDE = { out: 0.4, hold: 0.7, back: 1.1, tell: 1.5 };
+/** How far out the slide is (0 to 1); `tell` counts up to 1 as he gets ready to play it. */
+export function slideAt(p: Pick<SlidePiece, "period">, time: number): { k: number; tell: number; t: number } {
+  const t = wrap(time, p.period);
+  const left = p.period - t;
+  const tell = left < SLIDE.tell ? 1 - left / SLIDE.tell : 0;
+  if (t < SLIDE.out) return { k: 1 - (1 - t / SLIDE.out) ** 2, tell: 1, t };
+  if (t < SLIDE.out + SLIDE.hold) return { k: 1, tell: 0, t };
+  return { k: 1 - smooth(Math.min(1, (t - SLIDE.out - SLIDE.hold) / SLIDE.back)), tell, t };
+}
+
+// ------------------------------------------------------------------ the wicked baron
+
+/** Is he looking, and how far round he's turned (0: his back to the glade, 1: facing it). */
+export function baronAt(p: Pick<BaronPiece, "period" | "looks" | "look" | "stare">, time: number): { looking: boolean; k: number } {
+  const t = wrap(time, p.period);
+  const turn = 0.25;
+  if (t >= p.stare) return { looking: true, k: 1 };
+  if (t < turn) return { looking: false, k: 1 - smooth(t / turn) };
+  let k = smooth(Math.max(0, 1 - (p.stare - t) / turn));
+  for (const at of p.looks) {
+    if (t >= at && t < at + p.look) return { looking: true, k: 1 };
+    if (t < at) k = Math.max(k, smooth(Math.max(0, 1 - (at - t) / turn)));
+    else k = Math.max(k, smooth(Math.max(0, 1 - (t - at - p.look) / turn)));
+  }
+  return { looking: false, k };
+}
+
+// ------------------------------------------------------------------ the boat
+
+export const boatPeriod = (p: Pick<BoatPiece, "way">) => p.way.reduce((a, q) => a + q.secs, 0);
+/** Where the boat is, which leg of its way it's on, and how much of that's left (seconds). */
+export function boatAt(p: Pick<BoatPiece, "way">, time: number): { x: number; z: number; leg: number; left: number } {
+  let t = wrap(time, boatPeriod(p));
+  for (let i = 0; i < p.way.length; i++) {
+    const { at: a, secs } = p.way[i];
+    if (t < secs) {
+      const b = p.way[(i + 1) % p.way.length].at;
+      const u = t / secs;
+      return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, leg: i, left: secs - t };
+    }
+    t -= secs;
+  }
+  return { x: p.way[0].at[0], z: p.way[0].at[1], leg: 0, left: 0 };
+}
+/** Up and down with the waves. */
+export const swell = (x: number, time: number) => 0.13 * Math.sin(x * 0.9 + time * 2.4);
+
+// ------------------------------------------------------------------ the magician's box
+
+/** Which way the feet half is pointing, and whether it's stopped. */
+export function feetAt(p: Pick<SawboxPiece, "stops">, time: number): { a: number; stopped: boolean } {
+  let t = wrap(time, p.stops.reduce((s, q) => s + q.wait + q.move, 0));
+  for (let i = 0; i < p.stops.length; i++) {
+    const s = p.stops[i];
+    if (t < s.wait) return { a: s.a, stopped: true };
+    t -= s.wait;
+    if (t < s.move) {
+      const next = i + 1 < p.stops.length ? p.stops[i + 1].a : p.stops[0].a + Math.PI * 2;
+      return { a: s.a + (next - s.a) * smooth(t / s.move), stopped: false };
+    }
+    t -= s.move;
+  }
+  return { a: p.stops[0].a, stopped: true };
 }

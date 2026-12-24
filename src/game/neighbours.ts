@@ -48,9 +48,10 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
       .filter((h) => h?.throughRoom && (h.storey ?? 0) === (here.storey ?? 0) && !(here.number === 11 && h.number === 10))
       .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: [] }));
   }
-  // The theatre's one building, and every hole's already drawn where it really is.
+  // The theatre's one building, and every hole's already drawn where it really is: the front of the house, then the
+  // auditorium, with whichever act's on. (Till the show's reached the stage, that's the forest.)
   if (here?.course === "theatre")
-    return course.flatMap((hole, i) => (i === index ? [] : [{ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }]));
+    return course.flatMap((hole, i) => (i === index || hole.number < 4 !== here.number < 4 || (hole.number > 6 && (here.number > 6 || hole.number > 7)) ? [] : [{ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }]));
   // Underground there's nothing to see.
   if (!showable(here)) return [];
   const box = fullBox(here);
