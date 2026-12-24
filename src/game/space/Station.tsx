@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { DECK, HULL, MOON, RING, flat, spot } from "../holes/space/plan";
+import { DECK, HULL, MOON, RING, decksOf, flat, spot } from "../holes/space/plan";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { toon, toonGradient, toonMap } from "../materials";
 import { watching } from "../online/role";
@@ -15,6 +15,7 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
 import { CASES, sinceDawn, sinceTest } from "./clock";
+import { Far } from "./Far";
 import { sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Astronaut } from "./HullPieces";
 import { Bit, Blob, Case, Plant, Seats, Shuttle, Tube } from "./parts";
@@ -558,6 +559,7 @@ function Jinx() {
   useFrame(() => {
     const g = useGame.getState();
     if (watching(g)) return;
+    if (g.phase !== "rolling") spaceLive.notes = 0;
     const { by, from, to } = spaceLive.jinx;
     spaceLive.jinxed = g.turnId > from && g.turnId <= to && g.current !== by && !g.effects[g.current]?.shield;
   });
@@ -584,6 +586,16 @@ export default function Station({ hole }: { hole: HoleDef }) {
   useFreshHole(hole);
   // (Only the furniture near enough to see.)
   const n = hole.number;
+  // (And none of it from the last nine.)
+  if (n > 9)
+    return (
+      <group>
+        <Stars />
+        <Jinx />
+        {n > 16 && <Edge deck={decksOf(n)[0]} rail={false} />}
+        <Far n={n} />
+      </group>
+    );
   return (
     <group>
       <Stars />

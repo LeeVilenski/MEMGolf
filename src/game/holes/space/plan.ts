@@ -6,7 +6,10 @@ import type { SpaceBankLook, SpacePropPiece } from "../spaceTypes";
 import { polyFloor } from "../build";
 
 /** Where each hole's own 0, 0 is. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [18, -6], 3: [39, -13], 4: [86, -8], 5: [112, -9], 6: [140, -9], 7: [88, 34], 8: [118, 34], 9: [146, 31] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [18, -6], 3: [39, -13], 4: [86, -8], 5: [112, -9], 6: [140, -9], 7: [88, 34], 8: [118, 34], 9: [146, 31],
+  // (Nowhere near the station: the Moon, somebody else's spaceship, an asteroid, the edge of a black hole, and the bridge.)
+  10: [0, 600], 11: [44, 606], 12: [86, 604], 13: [0, -600], 14: [42, -598], 15: [82, -600], 16: [0, 900], 17: [300, 600], 18: [400, 900],
+};
 
 export const flat = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
 export const spot = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
@@ -19,7 +22,24 @@ export const DECK: Vec2[] = [[-9, -11], [-3, -17], [56, -21], [66, -21], [70, -1
 export const RING: Vec2[] = [[78, -14], [82, -18], [164, -18], [168, -14], [168, 14], [164, 18], [82, 18], [78, 14]];
 /** Outside, on top of the hull. There's nothing round the edge of this one. */
 export const HULL: Vec2[] = [[82, 32], [86, 28], [174, 28], [178, 32], [178, 63], [174, 67], [86, 67], [82, 63]];
-export const DECKS = [DECK, RING, HULL];
+const disc = (x: number, z: number, r: number, n = 48, wob = 0): Vec2[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    const k = r * (1 + wob * (Math.sin(a * 3 + 1) * 0.6 + Math.sin(a * 7) * 0.4));
+    return [x + Math.cos(a) * k, z + Math.sin(a) * k] as Vec2;
+  });
+/** As much of the Moon as you can see. */
+export const MOONLAND = disc(58, 614, 175, 64);
+/** The deck of the saucer. */
+export const SAUCER = disc(56, -585, 66, 72);
+/** The asteroid. */
+export const ROCK = disc(17.2, 916, 27.5, 44, 0.05);
+/** What's left of space round the black hole. */
+export const BRINK: Vec2[] = [[297, 597], [333.5, 597], [333.5, 634], [297, 634]];
+export const BRIDGE: Vec2[] = [[393, 896], [397, 892], [437, 892], [441, 896], [441, 932], [437, 936], [397, 936], [393, 932]];
+
+/** The ground a hole's on. (None of the last nine's anywhere near the rest.) */
+export const decksOf = (n: number) => (n < 10 ? [DECK, RING, HULL] : n < 13 ? [MOONLAND] : n < 16 ? [SAUCER] : n === 16 ? [ROCK] : n === 17 ? [BRINK] : [BRIDGE]);
 
 export const as = (hole: number, pts: Vec2[], surface: FloorPiece["surface"]): FloorPiece => ({ ...polyFloor(place(hole, pts)), surface });
 export const box = (x1: number, z1: number, x2: number, z2: number): Vec2[] => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
@@ -54,3 +74,11 @@ export function bank([x, z]: Vec2, sx: 1 | -1, sz: 1 | -1, size: number, look: S
     { kind: "spaceprop", item: "bank", at: [x, 0, z], rotation: (turns * Math.PI) / 2, size, look },
   ];
 }
+
+/** A padded rail that gives a ball its pace back, like a bank, wherever it's needed. */
+export const buffer = (hole: number, a: Vec2, b: Vec2): Piece[] => [
+  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y: 0, height: 0.6, thickness: 0.2, hidden: true, style: "shield" },
+  { kind: "spaceprop", item: "buffer", at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
+];
+/** Something round and flat on the floor. */
+export const patch = (x: number, z: number, rx: number, rz = rx, n = 20): Vec2[] => Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * rx, z + Math.sin((i / n) * Math.PI * 2) * rz] as Vec2);

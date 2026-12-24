@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { faceOf } from "../faces";
 import { canvasTexture } from "../textures";
 import { CASES } from "./clock";
+import { FAR_SURFACES } from "./farTextures";
 
 function rng(seed: number) {
   let s = seed;
@@ -451,7 +452,7 @@ const solarTexture = () =>
     ctx.strokeRect(1, 1, 254, 254);
   });
 /** What each of these surfaces looks like. */
-export const STATION = { canteen: canteenTexture, farm: farmTexture, soil: soilTexture, compost: compostTexture, cryo: cryoTexture, matting: mattingTexture, hullplate: hullplateTexture, solar: solarTexture };
+export const STATION = { canteen: canteenTexture, farm: farmTexture, soil: soilTexture, compost: compostTexture, cryo: cryoTexture, matting: mattingTexture, hullplate: hullplateTexture, solar: solarTexture, ...FAR_SURFACES };
 
 /** The ring's own floor. */
 export const galleyTexture = () =>
