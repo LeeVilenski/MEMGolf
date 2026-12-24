@@ -139,14 +139,29 @@ export function AimControls() {
 export function AimArrow() {
   const group = useRef<THREE.Group>(null);
   const shaft = useRef<THREE.Mesh>(null);
-  const head = useRef<THREE.Mesh>(null);
+  const head = useRef<THREE.Group>(null);
   const dots = useRef<THREE.Group>(null);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffb020" }), []);
-  const glowMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: "#ffd45a", transparent: true, opacity: 0.35, depthWrite: false }),
-    [],
-  );
-  const glow = useRef<THREE.Mesh>(null);
+  // A dark edge round it, so it reads on sand, stone and pale boards as well as on felt.
+  const edgeMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3a1c06" }), []);
+  const shaftEdge = useRef<THREE.Mesh>(null);
+  const shapes = useMemo(() => {
+    // The shaft widens towards the head; it's a unit long, and stretched with the power.
+    const shaftShape = (a: number, b: number) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([-a, 0, 0, a, 0, 0, b, 0, 1, -b, 0, 1], 3));
+      g.setIndex([0, 3, 1, 1, 3, 2]);
+      return g;
+    };
+    // The head: swept-back barbs and a notch, the point along +z.
+    const headShape = (k: number) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.34 + k * 1.9, 0.21 + k * 1.5, 0, -0.07 - k * 0.8, 0, 0, -k * 0.9, -0.21 - k * 1.5, 0, -0.07 - k * 0.8], 3));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      return g;
+    };
+    return { shaft: shaftShape(0.035, 0.08), shaftEdge: shaftShape(0.058, 0.103), head: headShape(0), headEdge: headShape(0.025) };
+  }, []);
   const dotMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8 }),
     [],
@@ -193,15 +208,8 @@ export function AimArrow() {
     g.position.set(p.x, ground0 + 0.03, p.z);
     g.rotation.set(-pitch, Math.atan2(aim.x, aim.z), 0, "YXZ");
     mat.color.copy(low).lerp(high, aim.power);
-    if (shaft.current) {
-      shaft.current.scale.set(1, 1, len);
-      shaft.current.position.set(0, 0, BALL_RADIUS + len / 2);
-    }
-    if (head.current) head.current.position.set(0, 0, BALL_RADIUS + len + 0.15);
-    if (glow.current) {
-      glow.current.scale.set(1, 1, len + 0.4);
-      glow.current.position.set(0, -0.005, BALL_RADIUS + (len + 0.4) / 2);
-    }
+    for (const m of [shaft.current, shaftEdge.current]) m?.scale.set(1, 1, len);
+    if (head.current) head.current.position.z = BALL_RADIUS + 0.03 + len;
     const ds = dots.current;
     if (ds) {
       ds.visible = true;
@@ -232,15 +240,12 @@ export function AimArrow() {
       ))}
     </group>
     <group ref={group} visible={false} userData={{ noFade: true }}>
-      <mesh ref={glow} material={glowMat}>
-        <boxGeometry args={[0.5, 0.01, 1]} />
-      </mesh>
-      <mesh ref={shaft} material={mat}>
-        <boxGeometry args={[0.2, 0.03, 1]} />
-      </mesh>
-      <mesh ref={head} material={mat} rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.26, 0.4, 3]} />
-      </mesh>
+      <mesh ref={shaftEdge} geometry={shapes.shaftEdge} material={edgeMat} position={[0, 0, BALL_RADIUS + 0.03]} />
+      <mesh ref={shaft} geometry={shapes.shaft} material={mat} position={[0, 0.006, BALL_RADIUS + 0.03]} />
+      <group ref={head}>
+        <mesh geometry={shapes.headEdge} material={edgeMat} />
+        <mesh geometry={shapes.head} material={mat} position={[0, 0.006, 0]} />
+      </group>
     </group>
     </>
   );

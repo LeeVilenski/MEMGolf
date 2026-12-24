@@ -475,7 +475,7 @@ export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) 
       {[-0.55, 0.55].map((x, k) => (
         <group key={x} position={[x, 5.2, 0]} rotation={[(k ? -1 : 1) * legSwing, 0, 0]}>
           <mesh position={[0, -2.55, 0]} material={legs} castShadow>
-            <cylinderGeometry args={[0.5, 0.42, 5.1, 10]} />
+            <cylinderGeometry args={[0.5, 0.42, 5.1, 18]} />
           </mesh>
           <mesh position={[0, -5.05, 0.3]} material={toon("#2a1a12")} castShadow>
             <boxGeometry args={[0.85, 0.35, 1.5]} />
@@ -484,11 +484,11 @@ export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) 
       ))}
       {look.skirt && (
         <mesh position={[0, 4.6, 0]} material={legs} castShadow>
-          <cylinderGeometry args={[1.25, 1.75, 2.6, 14]} />
+          <cylinderGeometry args={[1.25, 1.75, 2.6, 24]} />
         </mesh>
       )}
       <mesh position={[0, 6.8, 0]} material={shirt} castShadow>
-        <cylinderGeometry args={[1.35, 1.25, 3.4, 14]} />
+        <cylinderGeometry args={[1.35, 1.25, 3.4, 24]} />
       </mesh>
       {look.apron && (
         <mesh position={[0, 5.5, 1.2]} material={toon(look.apron)} castShadow>
@@ -497,16 +497,16 @@ export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) 
       )}
       {/* Shoulders: a dome sunk a little into the top of the shirt, so there's no gap at the chest. */}
       <mesh position={[0, 8.35, 0]} material={shirt} castShadow>
-        <sphereGeometry args={[1.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <sphereGeometry args={[1.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
       <mesh position={[0, 9.2, 0]} material={skin}>
         <cylinderGeometry args={[0.4, 0.45, 0.6, 10]} />
       </mesh>
       <mesh position={[0, 10.2, 0]} material={skin} castShadow>
-        <sphereGeometry args={[0.95, 16, 12]} />
+        <sphereGeometry args={[0.95, 26, 18]} />
       </mesh>
       <mesh position={[0, 10.55, -0.12]} material={hair} castShadow>
-        <sphereGeometry args={[1.0, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1]} />
+        <sphereGeometry args={[1.0, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2.1]} />
       </mesh>
       {/* Eyes and a ruddy nose. */}
       {[-0.32, 0.32].map((x) => (
@@ -526,6 +526,7 @@ export function useArm() {
   const upper = useRef<THREE.Mesh>(null);
   const lower = useRef<THREE.Mesh>(null);
   const hand = useRef<THREE.Mesh>(null);
+  const joints = useRef<THREE.Group>(null);
   const elbow = useMemo(() => new THREE.Vector3(), []);
   const set = (shoulder: THREE.Vector3, to: THREE.Vector3, bendDown = true) => {
     // Elbow: halfway, dropped (or raised) so the arm reads as bent.
@@ -537,21 +538,34 @@ export function useArm() {
     if (upper.current) aim(upper.current, shoulder, elbow);
     if (lower.current) aim(lower.current, elbow, to);
     if (hand.current) hand.current.position.copy(to);
+    if (joints.current) {
+      joints.current.children[0].position.copy(shoulder);
+      joints.current.children[1].position.copy(elbow);
+    }
   };
-  return { upper, lower, hand, set };
+  return { upper, lower, hand, joints, set };
 }
 
 export function Arm({ arm, sleeve, skin }: { arm: ReturnType<typeof useArm>; sleeve: string; skin: string }) {
   return (
     <>
+      {/* Round at the shoulder and the elbow, so there's no edge or gap where he bends. */}
+      <group ref={arm.joints}>
+        <mesh material={toon(sleeve)} castShadow>
+          <sphereGeometry args={[0.5, 16, 12]} />
+        </mesh>
+        <mesh material={toon(sleeve)}>
+          <sphereGeometry args={[0.39, 16, 12]} />
+        </mesh>
+      </group>
       <mesh ref={arm.upper} material={toon(sleeve)} castShadow>
-        <cylinderGeometry args={[0.38, 0.34, 1, 10]} />
+        <cylinderGeometry args={[0.42, 0.38, 1, 16]} />
       </mesh>
       <mesh ref={arm.lower} material={toon(skin)} castShadow>
-        <cylinderGeometry args={[0.3, 0.26, 1, 10]} />
+        <cylinderGeometry args={[0.34, 0.28, 1, 16]} />
       </mesh>
       <mesh ref={arm.hand} material={toon(skin)} castShadow>
-        <sphereGeometry args={[0.36, 10, 8]} />
+        <sphereGeometry args={[0.4, 16, 12]} />
       </mesh>
     </>
   );
@@ -641,10 +655,10 @@ export function TrayMesh({ L, W, H, T }: { L: number; W: number; H: number; T: n
   return (
     <group>
       <mesh position={[0, -H + 0.02, 0]} material={tin} receiveShadow castShadow>
-        <boxGeometry args={[L, 0.04, W]} />
+        <boxGeometry args={[L - T, 0.04, W - T]} />
       </mesh>
       {[1, -1].map((s) => (
-        <mesh key={`s${s}`} position={[0, -H / 2, s * (W / 2 - T / 2)]} material={rim} castShadow>
+        <mesh key={`s${s}`} position={[0, -H / 2 - 0.004, s * (W / 2 - T / 2)]} material={rim} castShadow>
           <boxGeometry args={[L, H, T]} />
         </mesh>
       ))}
@@ -742,10 +756,10 @@ export function SeatedRegular({ seat, yaw, look }: { seat: V3; yaw: number; look
           <group key={x}>
             {/* Thigh along the seat, shin hanging to the footrest, boot. */}
             <mesh position={[x, 0.65, 1.1]} rotation={[Math.PI / 2, 0, 0]} material={legs} castShadow>
-              <cylinderGeometry args={[0.62, 0.6, 2.6, 10]} />
+              <capsuleGeometry args={[0.61, 2.4, 6, 16]} />
             </mesh>
             <mesh position={[x, -1.0, 2.35]} material={legs} castShadow>
-              <cylinderGeometry args={[0.55, 0.48, 3.3, 10]} />
+              <cylinderGeometry args={[0.55, 0.48, 3.3, 16]} />
             </mesh>
             <mesh position={[x, -2.6, 2.75]} material={toon("#2a1a12")} castShadow>
               <boxGeometry args={[0.9, 0.5, 1.6]} />
@@ -753,16 +767,16 @@ export function SeatedRegular({ seat, yaw, look }: { seat: V3; yaw: number; look
           </group>
         ))}
         <mesh position={[0, 2.9, -0.2]} material={shirt} castShadow>
-          <capsuleGeometry args={[1.65, 2.6, 4, 12]} />
+          <capsuleGeometry args={[1.65, 2.6, 8, 24]} />
         </mesh>
         <mesh position={[0, 5.0, -0.1]} material={toon(look.skin)}>
           <cylinderGeometry args={[0.5, 0.55, 0.7, 10]} />
         </mesh>
         <mesh position={[0, 6.0, 0]} material={toon(look.skin)} castShadow>
-          <sphereGeometry args={[1.3, 16, 12]} />
+          <sphereGeometry args={[1.3, 26, 18]} />
         </mesh>
         <mesh position={[0, 6.45, -0.15]} material={toon(look.hair)} castShadow>
-          <sphereGeometry args={[1.34, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
+          <sphereGeometry args={[1.34, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
         </mesh>
         {[-0.42, 0.42].map((x) => (
           <mesh key={x} position={[x, 6.2, 1.18]} material={toon("#1b120a")}>

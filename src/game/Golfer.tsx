@@ -12,6 +12,7 @@ import { buildGolfer } from "./avatar/golfer";
 import { address, BALL_AT, CELEBRATIONS, pickCelebration, PUTTER, type CelebrationName } from "./avatar/golfPoses";
 import { golfGrips } from "./avatar/hand";
 import { toon } from "./materials";
+import type { HoleDef } from "./holes/types";
 
 /**
  * The golfer: one of the table tennis game's characters (or a look of the player's own,
@@ -37,6 +38,26 @@ const SWING = 0.6;
 const AIM_FADE = 0.38;
 /** How solid they are standing in front of something the hole wants kept in sight from the tee. */
 const SIGHT_FADE = 0.45;
+
+/** The tallest thing they'll put a foot up on (course units). */
+const STEP_MAX = 0.62;
+
+/** How far above `y` the top of a wall is under a foot at (x, z): what the golfer has to stand on when the ball's up against one. */
+function stepAt(hole: HoleDef, x: number, y: number, z: number) {
+  let up = 0;
+  for (const p of hole.pieces) {
+    if (p.kind !== "wall") continue;
+    const dx = p.to[0] - p.from[0];
+    const dz = p.to[1] - p.from[1];
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - p.from[0]) * dx + (z - p.from[1]) * dz) / l2));
+    if (Math.hypot(x - p.from[0] - dx * t, z - p.from[1] - dz * t) > (p.thickness ?? 0.34) / 2 + 0.16) continue;
+    const base = (p.y ?? 0) + ((p.y2 ?? p.y ?? 0) - (p.y ?? 0)) * t;
+    const top = base + (p.height ?? 0.45) + 0.05 - y;
+    if (base < y + 0.3 && top > up && top < STEP_MAX) up = top;
+  }
+  return up;
+}
 
 function easeOutBack(t: number) {
   const c1 = 1.70158;
@@ -75,21 +96,29 @@ function makePutter(batHand: 1 | -1) {
   const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.8, metalness: metal });
   const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.28, 12), mat("#222228"));
   gripMesh.position.y = -PUTTER.top + 0.14;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, PUTTER.low - 0.05, 8), mat("#d4d7de", 0.6));
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, PUTTER.low - 0.05, 8), mat("#aeb6c2", 0.3));
   shaft.position.y = 0.06 + (PUTTER.low - 0.05) / 2 - 0.03;
   // The head: a rounded blade out from the shaft at its heel to its toe, away from the golfer
   // (the putter's +x, or −x for a left-hander), its face toward +z; turned so its sole lies flat at address.
   const head = new THREE.Group();
   head.position.y = PUTTER.low;
   head.rotation.z = batHand * PUTTER.lie;
-  const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 6, 12).rotateZ(Math.PI / 2), mat("#b4bac4", 0.6));
+  const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 8, 18).rotateZ(Math.PI / 2), mat("#4a5364", 0.3));
   blade.scale.set(1, 1, 0.8);
-  const line = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.03), mat("#ffffff"));
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.032), mat("#ffffff"));
   // On top (the putter's y runs down the shaft), at the middle of the blade, pointing at the target.
   line.position.y = -0.025;
   blade.position.x = line.position.x = batHand * PUTTER.heel;
-  head.add(blade, line);
-  g.add(gripMesh, shaft, head);
+  // A pale milled face, and brass where the shaft goes in and at the end of the grip.
+  const face = new THREE.Mesh(new THREE.BoxGeometry(PUTTER.head * 0.8, 0.03, 0.004), mat("#dfe4ea", 0.3));
+  face.position.set(batHand * PUTTER.heel, 0, 0.0205);
+  head.add(blade, line, face);
+  const brass = mat("#e0b040", 0.2);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.035, 12), brass);
+  ferrule.position.y = PUTTER.low - 0.045;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 12), brass);
+  collar.position.y = -PUTTER.top + 0.285;
+  g.add(gripMesh, shaft, ferrule, collar, head);
   g.traverse((o) => (o.castShadow = true));
   return g;
 }
@@ -166,6 +195,8 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     celebratedId: -1,
     routine: "salute" as CelebrationName,
     fade: 1,
+    /** How far up each foot is standing (m). */
+    steps: [0, 0] as [number, number],
   });
 
   // Let the aim controls hand shots to the golfer, who swings and *then* hits.
@@ -326,7 +357,16 @@ export default function Golfer({ look = DEFAULT_LOOK }: { look?: GolferLook }) {
     } else {
       // Watch the ball: at address and as it rolls away.
       const gaze = b ? tmp.gaze.set(b.translation().x, b.translation().y, b.translation().z) : null;
-      rig.pose(address(a.angle * SWING, BALL_RADIUS / k, gaze, rig.seated), dt);
+      // With the ball up against a wall, a foot goes up on it rather than into it.
+      const back = -BALL_AT.z * k * (flip ? -1 : 1) - 0.12 * (flip ? -1 : 1);
+      for (const i of [0, 1] as const) {
+        const along = (i ? 0.21 : -0.21) * k * (flip ? 1 : -1);
+        const x = a.anchored.x - Math.sin(a.heading) * back + Math.cos(a.heading) * along;
+        const z = a.anchored.z - Math.cos(a.heading) * back - Math.sin(a.heading) * along;
+        const want = rig.seated ? 0 : stepAt(g.hole, x, a.anchored.y, z) / k;
+        a.steps[i] += (want - a.steps[i]) * (1 - Math.exp(-dt * 14));
+      }
+      rig.pose(address(a.angle * SWING, BALL_RADIUS / k, gaze, rig.seated, a.steps), dt);
     }
     turn.current.rotation.y = (flip ? 0 : Math.PI) + spin;
     // The ball (or the cup) sits in front of the feet.

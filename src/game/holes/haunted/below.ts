@@ -35,7 +35,7 @@ const staircase: HoleDef = {
   storey: -1,
   wallStyle: "ebony",
   flyover: [[8, TOP, 28], [8, MID, 11.5], [8.6, MID, 6], [13, MID, 6], [24, Y, 6], [28, Y, 7]],
-  parSign: { at: [3.5, TOP - 0.6, 29.4], rotation: 0.4 },
+  parSign: { at: [4.9, TOP + 0.6, 26.6], rotation: 0.6, post: 1.5 },
   powerups: [[9.6, MID, 5.2], [27.4, Y, 5.8]],
   shortcutHint: "Hop on to the brass banister at the top and ride it all the way down, round the bend and into the skull on the last post: he swallows the ball and it drops out by the cup.",
   pieces: [
@@ -114,7 +114,7 @@ const crypt: HoleDef = {
   storey: -1,
   wallStyle: "graveyard",
   flyover: [[28.6, Y, 29.4], [36, Y, 30.4], [41.2, Y, 28.6], [47.2, Y, 30.4], [47.2, Y, 40], [38, Y, 41]],
-  parSign: { at: [31.3, Y - 0.6, 25.4], rotation: 2.6 },
+  parSign: { at: [26.1, Y + 0.58, 23.4], rotation: 2.6, post: 1.5, side: -1 },
   powerups: [[47.6, Y, 29], [42, Y, 41.4]],
   shortcutHint: "When the clock strikes, three coffin lids slide out over the crack, one after another. Hit straight across while they're out: they go back one after another, too.",
   pits: [[[LANE - HALF - 0.2, LIP.n - 0.2], [LIP.x + 0.2, LIP.n - 0.2], [LIP.x + 0.2, LIP.s + 0.2], [LANE - HALF - 0.2, LIP.s + 0.2]]],

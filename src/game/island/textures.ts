@@ -443,3 +443,38 @@ export function blocksTexture() {
     specks(ctx, r, 200, ["rgba(120,84,50,0.3)", "rgba(110,140,80,0.35)"], 1, 4);
   });
 }
+
+/** Leaves, thick on top of each other. Nearly white, to be tinted whichever green. */
+export function leavesTexture() {
+  return canvasTexture("isle:leaves", 256, 256, (ctx) => {
+    const r = rng(57);
+    ctx.fillStyle = "#8f9c8a";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 420; i++) {
+      const [x, y, a, l] = [r() * 256, r() * 256, r() * 7, 13 + r() * 13];
+      // (The later, the nearer the light.)
+      const k = 150 + (i / 420) * 95 + r() * 10;
+      for (const ox of [0, 256, -256])
+        for (const oy of [0, 256, -256]) {
+          if (x + ox < -30 || x + ox > 286 || y + oy < -30 || y + oy > 286) continue;
+          ctx.save();
+          ctx.translate(x + ox, y + oy);
+          ctx.rotate(a);
+          ctx.fillStyle = `rgb(${k * 0.97},${k},${k * 0.88})`;
+          ctx.strokeStyle = "rgba(40,60,40,0.35)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-l, 0);
+          ctx.quadraticCurveTo(0, -l * 0.62, l, 0);
+          ctx.quadraticCurveTo(0, l * 0.62, -l, 0);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-l, 0);
+          ctx.lineTo(l * 0.8, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+    }
+  });
+}

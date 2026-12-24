@@ -60,7 +60,7 @@ const passage: HoleDef = {
   throughRoom: true,
   wallStyle: "ebony",
   flyover: [lib3(13.2, 17.2), lib3(13.4, 9.6), lib3(3, 9.4), lib3(2.6, 4)],
-  parSign: { at: lib3(17.4, 19.6, Y - 0.6), rotation: -0.5 },
+  parSign: { at: lib3(7.6, 20.85, Y + 0.58), rotation: -2.2, post: 1.5, side: -1 },
   // Between the two banks: it has to be used on the way across to the far wall.
   fixedPowerups: [{ at: lib3(13.8, 12.6), kind: "spring", keep: true }],
   powerups: [lib3(2.4, 5), lib3(5.6, 11.8)],
@@ -135,7 +135,7 @@ const gallery: HoleDef = {
   storey: 1,
   wallStyle: "ebony",
   flyover: [gal3(2.1, 13.6), gal3(14, 14.2), gal3(23, 14.4), gal3(23, 6)],
-  parSign: { at: gal3(6, 22.4, Y - 0.6), rotation: -0.4 },
+  parSign: { at: gal3(4.6, 21.6, Y + 0.58), rotation: -0.4, post: 1.5, side: -1 },
   powerups: [gal3(12.4, 13.6), gal3(22.3, 8.6)],
   shortcutHint: "Every portrait watches the ball but one: he's a door, and the bust is his latch. Come off the right-hand wall on to the front of the bust, and off that into him before he shuts again.",
   pieces: [
@@ -185,7 +185,7 @@ const nursery: HoleDef = {
   storey: 1,
   wallStyle: "ebony",
   flyover: [nur3(16, 17.8), nur3(16.4, 10.6), nur3(3.4, 10), nur3(3, 4)],
-  parSign: { at: nur3(20.3, 18.6, Y - 0.6), rotation: -0.4 },
+  parSign: { at: nur3(5.8, 20.5, Y + 0.58), rotation: -2, post: 1.5, side: -1 },
   powerups: [nur3(16.6, 17.8), nur3(2.6, 6.6)],
   shortcutHint: "Roll into the jack-in-the-box just as he springs up. He throws the ball right over the room and down the dolls' house chimney.",
   pieces: [

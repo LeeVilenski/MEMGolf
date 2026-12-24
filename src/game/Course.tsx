@@ -3,6 +3,7 @@
 import { landRise } from "./holes/contours";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { useFrame } from "@react-three/fiber";
 import {
   BallCollider,
@@ -37,6 +38,7 @@ import { canvasTexture,
   bandTexture,
   barkTexture,
   checkerTexture,
+  desertTexture,
   ironTexture,
   logEndTexture,
   plankTexture,
@@ -55,6 +57,8 @@ import { BarrelMesh, Keg, WindFans } from "./Contraptions";
 import { Cannon, Revolver } from "./Guns";
 import { Cow, Horse, Prop } from "./Props";
 import { CushionRail } from "./pub/GamesRoom";
+import { CactusMesh } from "./west/Cactus";
+import { bankTexture, copingTexture, riverTexture, roadTexture, teeMatTexture, washTexture } from "./groundTextures";
 
 const PROP_ITEMS = new Set<string>([
   "cow", "horse", "miner", "outhouse", "well", "hay", "campfire", "train", "anvil", "wanted",
@@ -119,6 +123,7 @@ import { ShowcaseContext, ThemeContext } from "./showcase";
 import { brassTexture, oakTexture, towelTexture, leatherTexture } from "./pub/textures";
 import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
 import { PubPieceView } from "./pub/Pieces";
+import { carpetAt, rollRadius } from "./theatre/clock";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
@@ -162,8 +167,8 @@ function Strip({ piece }: { piece: StripPiece }) {
     const sloped = stripSloped(piece);
     // Short segments: long thin triangles are what the physics engine trips over.
     const n = sloped ? Math.max(8, Math.ceil(l / 0.12)) : Math.max(2, Math.ceil(l / 0.3));
-    // Planks are drawn a hair above their collider, so they never flicker against felt they lie on.
-    const lift = plank ? PLANK_LIFT : 0;
+    // Planks (and runners) are drawn a hair above their collider, so they never flicker against felt they lie on.
+    const lift = plank || piece.style === "runner" ? PLANK_LIFT : 0;
     const tv: number[] = [];
     const vv: number[] = [];
     const uv: number[] = [];
@@ -367,6 +372,9 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
     const pitch = Math.atan2(y2 - y1, flat);
     return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, "YXZ"));
   }, [x1, z1, x2, z2, y1, y2, flat]);
+  // Where two walls meet, their tops and faces would lie in exactly the same plane and flicker through
+  // each other: each is drawn a few millimetres off the next.
+  const shim = Math.abs(Math.round(x1 * 7.3 + z1 * 11.9 + x2 * 17.7 + z2 * 5.1)) % 5;
   const sand = useSandstone();
   const mat = useMemo(() => {
     if (style === "sandstone") return sand;
@@ -421,9 +429,7 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       <Static>
         <mesh geometry={wallBox(thickness, height + 0.08, len)} position={[0, -0.04, 0]} material={mat as THREE.Material} castShadow receiveShadow />
         {cap && (
-          <mesh position={[0, height / 2 + 0.02, 0]} material={toon(style === "gilt" ? "#f0c257" : style === "graveyard" ? "#9095a6" : style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#8a7d6e")} castShadow>
-            <boxGeometry args={[thickness + 0.06, 0.06, len + 0.04]} />
-          </mesh>
+          <mesh position={[0, height / 2 + 0.02, 0]} geometry={wallBox(thickness + 0.06, 0.06, len + 0.04)} material={style === "gilt" ? toon("#f0c257") : toonMap(copingTexture(style === "graveyard" ? "#9095a6" : style === "adobe" ? "#e8c9a0" : style === "brick" ? "#9a8f80" : "#978a7a"))} castShadow receiveShadow />
         )}
         {Array.from({ length: posts && posts + 1 }, (_, k) => (
           <mesh key={k} position={[0, 0.03, -len / 2 + (len * k) / posts]} material={toon(PALETTE.woodDark)} castShadow>
@@ -443,7 +449,9 @@ function Wall({ piece, style: holeStyle }: { piece: WallPiece; style?: WallStyle
       restitution={piece.bounce ?? BUMPER.restitution}
     >
       <CuboidCollider args={[thickness / 2, height / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
-      {visual}
+      <group position={[0, shim * 0.0035, 0]} scale={[1 + (shim * 0.006) / thickness, 1, 1]}>
+        {visual}
+      </group>
     </RigidBody>
   );
 }
@@ -839,6 +847,15 @@ function Mover({ piece }: { piece: MoverPiece }) {
   );
 }
 
+let wheelGeometry: THREE.BufferGeometry | null = null;
+/** A spoked cart wheel, 1 in radius, standing up and facing along z, with a stub of its axle reaching in behind. */
+function cartWheel() {
+  if (wheelGeometry) return wheelGeometry;
+  const parts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(0.9, 0.1, 6, 22), new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10).rotateX(Math.PI / 2), new THREE.CylinderGeometry(0.08, 0.08, 0.9, 6).rotateX(Math.PI / 2)];
+  for (let i = 0; i < 4; i++) parts.push(new THREE.BoxGeometry(0.1, 1.8, 0.1).rotateZ((i / 4) * Math.PI));
+  return (wheelGeometry = mergeGeometries(parts)!);
+}
+
 /** A stagecoach and its horse (local +x = the way it's heading). */
 function StagecoachMesh({ w, h }: { w: number; h: number }) {
   const body = toon("#7a2e22");
@@ -868,9 +885,7 @@ function StagecoachMesh({ w, h }: { w: number; h: number }) {
             <boxGeometry args={[1.4, 0.06, 0.02]} />
           </mesh>
           {[cx - 0.5, cx + 0.5].map((x, i) => (
-            <mesh key={x} position={[x, base + (i ? 0.3 : 0.38), s * 0.6]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
-              <torusGeometry args={[i ? 0.28 : 0.36, 0.04, 5, 14]} />
-            </mesh>
+            <mesh key={x} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
           ))}
         </group>
       ))}
@@ -933,9 +948,7 @@ function HearseMesh({ w, h }: { w: number; h: number }) {
       )}
       {[-1, 1].map((s) =>
         [cx - 0.5, cx + 0.5].map((x, i) => (
-          <mesh key={`w${s}${x}`} position={[x, base + (i ? 0.3 : 0.38), s * 0.56]} rotation={[Math.PI / 2, 0, 0]} material={wheel} castShadow>
-            <torusGeometry args={[i ? 0.28 : 0.36, 0.045, 5, 14]} />
-          </mesh>
+          <mesh key={`w${s}${x}`} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
         )),
       )}
       <mesh position={[cx + 0.85, base + 1.05, 0]} material={body}>
@@ -1234,32 +1247,6 @@ function Tunnel({ piece }: { piece: TunnelPiece }) {
   );
 }
 
-function CactusMesh({ radius, height }: { radius: number; height: number }) {
-  const m = toon(PALETTE.cactus);
-  return (
-    <group>
-      <mesh position={[0, height / 2, 0]} material={m} castShadow>
-        <cylinderGeometry args={[radius, radius, height, 8]} />
-      </mesh>
-      <mesh position={[0, height, 0]} material={m} castShadow>
-        <sphereGeometry args={[radius, 8, 6]} />
-      </mesh>
-      <mesh position={[radius * 1.6, height * 0.62, 0]} material={m} castShadow>
-        <cylinderGeometry args={[radius * 0.55, radius * 0.55, height * 0.38, 8]} />
-      </mesh>
-      <mesh position={[radius * 1.05, height * 0.45, 0]} rotation={[0, 0, Math.PI / 2]} material={m}>
-        <cylinderGeometry args={[radius * 0.5, radius * 0.5, radius * 1.2, 8]} />
-      </mesh>
-      <mesh position={[-radius * 1.5, height * 0.48, 0]} material={m} castShadow>
-        <cylinderGeometry args={[radius * 0.5, radius * 0.5, height * 0.3, 8]} />
-      </mesh>
-      <mesh position={[-radius * 1.0, height * 0.35, 0]} rotation={[0, 0, Math.PI / 2]} material={m}>
-        <cylinderGeometry args={[radius * 0.45, radius * 0.45, radius * 1.1, 8]} />
-      </mesh>
-    </group>
-  );
-}
-
 function Post({ piece }: { piece: PostPiece }) {
   const [x, y, z] = piece.at;
   const { radius, height } = piece;
@@ -1493,6 +1480,96 @@ function Railway({ piece }: { piece: DecorPiece }) {
   );
 }
 
+/** A strip of ground laid along z, its texture running across it once and repeating every `long` down its length. */
+function Along({ w, d, y, map, long, flow = 0, solid = false }: { w: number; d: number; y: number; map: THREE.Texture; long: number; flow?: number; solid?: boolean }) {
+  const mat = useMemo(() => {
+    const t = repeated(map, 1, d / long);
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.anisotropy = 8;
+    return new THREE.MeshToonMaterial({ map: t, gradientMap: toonGradient(), transparent: !solid, depthWrite: solid });
+  }, [map, d, long, solid]);
+  useEffect(() => () => void (mat.map?.dispose(), mat.dispose()), [mat]);
+  useFrame((_, dt) => {
+    if (flow && mat.map) mat.map.offset.y = (mat.map.offset.y + (dt * flow) / long) % 1;
+  });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y, 0]} material={mat} receiveShadow>
+      <planeGeometry args={[w, d]} />
+    </mesh>
+  );
+}
+
+/** A river: damp banks with reeds and stones on them, and the water running between. */
+function River({ piece }: { piece: DecorPiece }) {
+  const [w, d] = piece.size ?? [6, 6];
+  const reach = Math.min(d, 90);
+  const n = Math.round(reach / 2.2);
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      <Along w={w + 2.6} d={d} y={0.012} map={bankTexture()} long={(w + 2.6) * 2} />
+      <Along w={w} d={d} y={0.03} map={riverTexture()} long={w * 2} flow={0.9} solid />
+      <Static>
+        {Array.from({ length: n }, (_, i) => {
+          const side = i % 2 ? 1 : -1;
+          const z = ((i + 0.5) / n - 0.5) * reach + Math.sin(i * 7.7) * 1.2;
+          const x = side * (w / 2 + 0.15 + Math.abs(Math.sin(i * 3.3)) * 0.5);
+          if (i % 3 === 0) {
+            const r = 0.18 + Math.abs(Math.sin(i * 1.9)) * 0.22;
+            return (
+              <mesh key={i} position={[x, r * 0.3, z]} rotation={[i, i * 2, 0]} scale={[1.2, 0.8, 1]} material={toon(i % 2 ? "#9c8468" : "#b39a7a")} castShadow>
+                <dodecahedronGeometry args={[r, 1]} />
+              </mesh>
+            );
+          }
+          return (
+            <group key={i} position={[x, 0, z]}>
+              {[0, 1, 2, 3, 4].map((k) => {
+                const h = 0.6 + Math.abs(Math.sin(i * 2.7 + k * 1.7)) * 0.7;
+                return (
+                  <group key={k} position={[Math.sin(k * 2.4) * 0.16, 0, Math.cos(k * 2.4) * 0.2]} rotation={[Math.sin(k + i) * 0.14, 0, Math.cos(k * 2 + i) * 0.14]}>
+                    <mesh position={[0, h / 2, 0]} material={toon(k % 2 ? "#6f9440" : "#88aa4c")} castShadow>
+                      <coneGeometry args={[0.035, h, 4]} />
+                    </mesh>
+                    {k % 2 === 0 && (
+                      <mesh position={[0, h * 0.86, 0]} material={toon("#6e4322")}>
+                        <cylinderGeometry args={[0.035, 0.035, 0.2, 6]} />
+                      </mesh>
+                    )}
+                  </group>
+                );
+              })}
+            </group>
+          );
+        })}
+      </Static>
+    </group>
+  );
+}
+
+/** A low swell of sand, running out to nothing all round so it grows out of the desert rather than sitting on it. */
+const duneShape = new Map<string, THREE.BufferGeometry>();
+function duneGeometry(s: number) {
+  const key = s.toFixed(1);
+  let g = duneShape.get(key);
+  if (g) return g;
+  g = new THREE.RingGeometry(0.001, 1, 40, 9);
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const z = p.getZ(i);
+    const r = Math.hypot(x, z);
+    const c = Math.cos((r * Math.PI) / 2);
+    // Steeper on the lee side, as the wind leaves them.
+    p.setXYZ(i, (x + 0.16 * c) * s, (c * c * 0.19 - 0.004) * s, z * s * 0.8);
+    uv.setXY(i, (p.getX(i) + s) / 16, p.getZ(i) / 16);
+  }
+  g.computeVertexNormals();
+  duneShape.set(key, g);
+  return g;
+}
+
 /** Overhead beams, out of the way of a camera that's up among them or looking down through them. */
 function SeenFromBelow({ under, children }: { under: number; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null);
@@ -1531,45 +1608,18 @@ function LiveDecor({ piece }: { piece: DecorPiece }) {
       </group>
     );
   }
-  if (piece.item === "water") {
-    const [w, d] = piece.size ?? [6, 6];
-    return (
-      <group position={piece.at} rotation={[0, rot, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={toon("#f0d7a4")} receiveShadow>
-          <planeGeometry args={[w + 1.6, d + 1.6]} />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={toon(PALETTE.water)}>
-          <planeGeometry args={[w, d]} />
-        </mesh>
-      </group>
-    );
-  }
+  if (piece.item === "water") return <River piece={piece} />;
   if (piece.item === "road" || piece.item === "wash") {
     const [w, d] = piece.size ?? [4, 60];
     const road = piece.item === "road";
-    const bands: [number, number, string][] = road
-      ? [
-          [0, w, "#d3a267"],
-          [-w * 0.22, 0.42, "#b98650"],
-          [w * 0.22, 0.42, "#b98650"],
-        ]
-      : [
-          [0, w + 1.4, "#d8aa6c"],
-          [0.3, w - 0.6, "#e9c78e"],
-          [-0.5, w * 0.45, "#f1d6a4"],
-        ];
     return (
       <group position={piece.at} rotation={[0, rot, 0]}>
-        {bands.map(([x, bw, c], i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01 + i * 0.012, 0]} material={toon(c)} receiveShadow>
-            <planeGeometry args={[bw, d]} />
-          </mesh>
-        ))}
+        <Along w={w + 1.6} d={d} y={0.012} map={road ? roadTexture() : washTexture()} long={(w + 1.6) * 2} />
         {!road &&
-          Array.from({ length: 26 }, (_, i) => {
+          Array.from({ length: 34 }, (_, i) => {
             const z = ((i * 37.7) % 90) - 45;
-            const x = Math.sin(i * 5.1) * w * 0.42;
-            const r = 0.16 + ((i * 7) % 5) * 0.07;
+            const x = Math.sin(i * 5.1) * w * 0.46;
+            const r = 0.16 + ((i * 7) % 5) * 0.09;
             return (
               <mesh key={`r${i}`} position={[x, r * 0.3, z]} rotation={[i, i * 2.1, 0]} scale={[1, 0.6, 1]} material={toon(i % 2 ? "#b89a78" : "#cdb08a")} castShadow>
                 <dodecahedronGeometry args={[r, 0]} />
@@ -1716,9 +1766,7 @@ function LiveDecor({ piece }: { piece: DecorPiece }) {
   }
   if (piece.item === "dune") {
     return (
-      <mesh position={piece.at} scale={[s, s * 0.22, s * 0.8]} rotation={[0, rot, 0]} material={toon("#d9a96a")}>
-        <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      </mesh>
+      <mesh geometry={duneGeometry(s)} position={piece.at} rotation={[0, rot, 0]} material={toonMap(desertTexture())} receiveShadow />
     );
   }
   if (piece.item === "cactus") {
@@ -1747,13 +1795,13 @@ function Decor({ piece }: { piece: DecorPiece }) {
   return STILL_DECOR.has(piece.item) ? <StillDecor piece={piece} /> : <LiveDecor piece={piece} />;
 }
 
-function Signpost({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
+function Signpost({ at, rotation = 0, text, post, side }: { at: [number, number, number]; rotation?: number; text: string; post?: number; side?: number }) {
   const theme = useContext(ThemeContext);
   if (theme === "pub") return <Chalkboard at={at} rotation={rotation} text={text} />;
-  return <WoodenSign at={at} rotation={rotation} text={text} />;
+  return <WoodenSign at={at} rotation={rotation} text={text} post={post} side={side} />;
 }
 
-function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; rotation?: number; text: string }) {
+function WoodenSign({ at, rotation = 0, text, post = 2.5, side = 0 }: { at: [number, number, number]; rotation?: number; text: string; post?: number; side?: number }) {
   const theme = useGame((s) => s.hole.course);
   const { board, wood } = useMemo(() => {
     const face = toonMap(theme === "space" ? screenTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : signTexture(text, theme));
@@ -1762,10 +1810,10 @@ function WoodenSign({ at, rotation = 0, text }: { at: [number, number, number]; 
   }, [text, theme]);
   return (
     <group position={at} rotation={[0, rotation, 0]}>
-      <mesh position={[0, 1.25, -0.06]} material={wood} castShadow>
-        <boxGeometry args={[0.16, 2.5, 0.16]} />
+      <mesh position={[0, post / 2, -0.06]} material={wood} castShadow>
+        <boxGeometry args={[0.16, post, 0.16]} />
       </mesh>
-      <mesh position={[0, 2.25, 0.04]} material={board} castShadow>
+      <mesh position={[side * 0.68, post - 0.25, 0.04]} material={board} castShadow>
         <boxGeometry args={[1.6, 0.8, 0.1]} />
       </mesh>
     </group>
@@ -1812,11 +1860,52 @@ function flagCloth() {
   return cloth;
 }
 
+/** Dark at the inside, nothing by the outside. */
+let worn: THREE.MeshBasicMaterial | null = null;
+function wornRim() {
+  if (worn) return worn;
+  const map = canvasTexture("wornrim", 128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 64 * ((CUP_RADIUS + 0.03) / (CUP_RADIUS + 0.16)), 64, 64, 63);
+    g.addColorStop(0, "rgba(30,18,8,0.42)");
+    g.addColorStop(1, "rgba(30,18,8,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  return (worn = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }));
+}
+
+let ringed: THREE.MeshToonMaterial | null = null;
+/** The white rim. It shows over whatever the green's been covered with: a towel, spilt beer, a dartboard. */
+const cupRing = () => (ringed ??= new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: toonGradient(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+
+/** The flagstick: white, banded low down in the flag's colour, with a brass ferrule and knob. */
+const PoleMesh = asStatic(function PoleMesh({ stripe }: { stripe: string }) {
+  return (
+    <>
+      <mesh position={[0, 1.1 - CUP_DEPTH / 2, 0]} material={toon("#fff8ec")} castShadow>
+        <cylinderGeometry args={[0.024, 0.024, 2.2 + CUP_DEPTH, 10]} />
+      </mesh>
+      {[0.42, 0.78].map((y) => (
+        <mesh key={y} position={[0, y, 0]} material={toon(stripe)}>
+          <cylinderGeometry args={[0.0255, 0.0255, 0.16, 10]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.22, 0]} material={toon("#e0b040")} castShadow>
+        <sphereGeometry args={[0.048, 12, 8]} />
+      </mesh>
+      <mesh position={[0, 1.59, 0]} material={toon("#e0b040")}>
+        <cylinderGeometry args={[0.031, 0.031, 0.05, 10]} />
+      </mesh>
+    </>
+  );
+});
+
 function Cup({ at, course, number }: { at: [number, number, number]; course: HoleDef["course"]; number: number }) {
   const showcase = useContext(ShowcaseContext);
   const flag = useRef<THREE.Group>(null);
   const pole = useRef<THREE.Group>(null);
   const lift = useRef(0);
+  const carpet = useGame((s) => (course === "theatre" ? s.hole.pieces.find((p) => p.kind === "carpet") : undefined));
   const colours = useMemo(() => {
     const m = new THREE.MeshToonMaterial({ map: flagTexture(course, number), gradientMap: toonGradient(), side: THREE.DoubleSide, emissive: "#ffffff", emissiveMap: flagTexture(course, number), emissiveIntensity: 0.22 });
     return m;
@@ -1834,17 +1923,26 @@ function Cup({ at, course, number }: { at: [number, number, number]; course: Hol
       if (near && phase === "rolling") want = 1.6;
     }
     lift.current += (want - lift.current) * (1 - Math.exp(-dt * 8));
-    if (pole.current) pole.current.position.y = lift.current;
+    // ...and out of the way of the red carpet, whenever the roll's going over it.
+    let over = 0;
+    if (carpet) {
+      const c = carpetAt(carpet, gameRefs.physTime);
+      const R = rollRadius(c);
+      over = (2 * R + CUP_DEPTH + 0.06) * (1 - THREE.MathUtils.smoothstep(Math.abs(c.at - at[2]), R + 0.05, R + 0.7));
+    }
+    if (pole.current) pole.current.position.y = Math.max(lift.current, over);
   });
   return (
     <group position={at}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={toon("#ffffff")}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={cupRing()}>
         <ringGeometry args={[CUP_RADIUS, CUP_RADIUS + 0.035, 48]} />
       </mesh>
+      {/* The turf worn a little darker round the rim. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]} material={wornRim()}>
+        <ringGeometry args={[CUP_RADIUS + 0.03, CUP_RADIUS + 0.16, 48, 1]} />
+      </mesh>
       <group ref={pole}>
-        <mesh position={[0, 1.1 - CUP_DEPTH / 2, 0]} material={toon("#fff8ec")}>
-          <cylinderGeometry args={[0.025, 0.025, 2.2 + CUP_DEPTH, 6]} />
-        </mesh>
+        <PoleMesh stripe={FLAGS[course][0]} />
         <group ref={flag} position={[0, 1.95, 0]}>
           <mesh geometry={flagCloth()} material={colours} castShadow />
         </group>
@@ -1877,10 +1975,12 @@ function PubTee({ hole }: { hole: HoleDef }) {
   );
 }
 
-function TeeMat({ at }: { at: [number, number, number] }) {
+/** The turf mat you tee off from, in the course's colours. */
+function TeeMat({ hole }: { hole: HoleDef }) {
+  const [x, y, z] = hole.tee;
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[at[0], at[1] + 0.006, at[2]]} material={toon(PALETTE.feltDark)}>
-      <planeGeometry args={[1.2, 1.2]} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, y + 0.008, z]} material={toonMap(teeMatTexture(hole.course))} receiveShadow>
+      <planeGeometry args={[1.25, 1.25]} />
     </mesh>
   );
 }
@@ -1943,6 +2043,35 @@ function teeAimDir(hole: HoleDef): [number, number] {
   return [dx / l, dz / l];
 }
 
+/** Ground already spoken for: [x, z, how far out it reaches]. */
+type Taken = [number, number, number][];
+
+/** How far a piece of decor reaches from where it stands. */
+function reachOf(d: DecorPiece) {
+  const s = d.scale ?? 1;
+  const [w, l] = d.size ?? [3, 3];
+  if (d.item === "building") return Math.hypot(w, 3) / 2 + 0.7;
+  if (d.item === "mesa") return s * 2.2;
+  if (d.item === "cactus") return s * 0.75;
+  if (d.item === "train") return 5;
+  if (d.item === "arch") return s * 6;
+  if (d.item === "cliff" || d.item === "rockwall" || d.item === "pool" || d.item === "trough") return Math.hypot(w, l) / 2;
+  if (d.item === "minearch" || d.item === "timber") return w / 2 + 0.3;
+  return BIG_PROPS.has(d.item) ? 2.4 * s : 1.2 * s;
+}
+
+/** Things that lie flat, or run the length of the desert, and so don't take up a spot. */
+const FLAT = new Set<string>(["dune", "water", "road", "wash", "railway", "pitfloor", "wallglow", "straw"]);
+
+/** Where the hole's own scenery stands. */
+function ownGround(hole: HoleDef): Taken {
+  const out: Taken = [];
+  for (const p of hole.pieces) if (p.kind === "decor" && !FLAT.has(p.item)) out.push([p.at[0], p.at[2], reachOf(p)]);
+  return out;
+}
+
+const free = (taken: Taken, x: number, z: number, room: number) => !taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + room);
+
 /**
  * Par sign up ahead of the tee, off to one side of the fairway and facing the
  * player, so it's in view as you line up rather than standing between the
@@ -1974,10 +2103,11 @@ function autoParSign(hole: HoleDef, rects: Rect[]) {
     [10.5, 9],
     [-10.5, 9],
   ];
+  const taken = ownGround(hole);
   for (const [side, ahead] of tries) {
     const x = hole.tee[0] + rx * side + ax * ahead;
     const z = hole.tee[2] + rz * side + az * ahead;
-    if (clear(rects, x, z, 0.8)) return { at: [x, DESERT_Y, z] as [number, number, number], rotation };
+    if (clear(rects, x, z, 0.8) && free(taken, x, z, 0.8)) return { at: [x, DESERT_Y, z] as [number, number, number], rotation };
   }
   return null;
 }
@@ -1996,7 +2126,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 }
 
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
-function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece[] {
+function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = [], sign: { at: [number, number, number] } | null = null): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
   if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "theatre" || hole.course === "space") return [];
   // Keep the desert dressing off the neighbouring holes too.
@@ -2009,6 +2139,9 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
   let seed = hole.number * 9973 + 17;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out: DecorPiece[] = [];
+  // Nothing is stood where something else already is: not the hole's own scenery, nor the par sign.
+  const taken = ownGround(hole);
+  if (sign) taken.push([sign.at[0], sign.at[2], 1]);
   if (hole.setting === "mine") {
     // Underground: a dark rock floor, rough rock walls close in all round, and
     // timber support sets marching over the course with lamps hung from them.
@@ -2035,7 +2168,8 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     for (let i = 0; i < 80 && placed < 4; i++) {
       const x = box.x1 - 2 + rnd() * (w - 6);
       const z = box.z1 - 2 + rnd() * (d - 6);
-      if (!clear(rects, x, z, 0.9)) continue;
+      if (!clear(rects, x, z, 0.9) || !free(taken, x, z, 1.5)) continue;
+      taken.push([x, z, 1.5]);
       out.push({ kind: "decor", item: placed % 2 ? "lantern" : "timber", at: [x, DESERT_Y, z], rotation: rnd() * 6, size: [2.4, 0], height: 2.2 });
       placed++;
     }
@@ -2048,7 +2182,9 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const at: [number, number, number] = [cx + Math.cos(a) * r, DESERT_Y, cz + Math.sin(a) * r];
     const scale = 2.5 + rnd() * 2.5;
     const rotation = rnd() * 6;
-    if (open(at[0], at[2], scale * 2.2)) out.push({ kind: "decor", item: "mesa", at, scale, rotation });
+    if (!open(at[0], at[2], scale * 2.2) || !free(taken, at[0], at[2], scale * 2.2)) continue;
+    taken.push([at[0], at[2], scale * 2.2]);
+    out.push({ kind: "decor", item: "mesa", at, scale, rotation });
   }
   // Dunes.
   for (let i = 0; i < 5; i++) {
@@ -2059,17 +2195,6 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const rotation = rnd() * 6;
     if (open(at[0], at[2], scale * 0.6)) out.push({ kind: "decor", item: "dune", at, scale, rotation });
   }
-  // Cacti near the course (but never on it).
-  let placed = 0;
-  for (let i = 0; i < 60 && placed < 9; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = radius * 0.4 + 2 + rnd() * (radius + 8);
-    const x = cx + Math.cos(a) * r;
-    const z = cz + Math.sin(a) * r;
-    if (!clear(rects, x, z, 1.6) || behindTee(hole, x, z, 0.4)) continue;
-    out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale: 0.9 + rnd() * 0.8, rotation: rnd() * 6 });
-    placed++;
-  }
   // Buildings and odds and ends just off the course, so the hole sits in a place.
   const theme = THEME_PROPS[hole.scenery ?? THEME_BY_HOLE[(hole.number - 1) % THEME_BY_HOLE.length]];
   let built = 0;
@@ -2079,7 +2204,8 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const x = cx + Math.cos(a) * r;
     const z = cz + Math.sin(a) * r;
     const w = 3 + rnd() * 2;
-    if (!clear(rects, x, z, w * 0.8 + 1.2) || behindTee(hole, x, z, w * 0.6)) continue;
+    if (!clear(rects, x, z, w * 0.8 + 1.2) || behindTee(hole, x, z, w * 0.6) || !free(taken, x, z, Math.hypot(w, 3) / 2 + 0.7)) continue;
+    taken.push([x, z, Math.hypot(w, 3) / 2 + 0.7]);
     // Face the course.
     out.push({
       kind: "decor",
@@ -2091,9 +2217,22 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     });
     built++;
   }
+  // Cacti near the course (but never on it).
+  let placed = 0;
+  const cacti: Taken = [];
+  for (let i = 0; i < 60 && placed < 9; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = radius * 0.4 + 2 + rnd() * (radius + 8);
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    if (!clear(rects, x, z, 1.6) || behindTee(hole, x, z, 0.4) || !free(taken, x, z, 1.3)) continue;
+    cacti.push([x, z, 0.9 + rnd() * 0.8]);
+    taken.push([x, z, 1.3]);
+    placed++;
+  }
+  for (const [x, z, scale] of cacti) out.push({ kind: "decor", item: "cactus", at: [x, DESERT_Y, z], scale, rotation: rnd() * 6 });
   const props = theme.props;
   let propped = 0;
-  const taken: [number, number, number][] = out.filter((d) => d.item === "building").map((d) => [d.at[0], d.at[2], 4]);
   for (let i = 0; i < 200 && propped < props.length; i++) {
     const a = rnd() * Math.PI * 2;
     const r = radius * 0.5 + 2.5 + rnd() * (radius + 9);
@@ -2103,7 +2242,7 @@ function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = []): DecorPiece
     const big = BIG_PROPS.has(item);
     const room = item === "train" ? 5 : big ? 3 : 1.6;
     if (!clear(rects, x, z, room) || behindTee(hole, x, z, room)) continue;
-    if (taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + room)) continue;
+    if (!free(taken, x, z, room)) continue;
     taken.push([x, z, room]);
     // Animals and folk face somewhere sensible; trains and boardwalks line up with the course.
     const rotation = item === "train" || item === "boardwalk" ? Math.atan2(cx - x, cz - z) + Math.PI / 2 : rnd() * 6;
@@ -2167,11 +2306,11 @@ function grounded<T extends { at: [number, number, number] }>(hole: HoleDef, p: 
  */
 export default function Course({ hole, around = [], showcase = false }: { hole: HoleDef; around?: Neighbour[]; showcase?: boolean }) {
   const rects = useMemo(() => footprint(hole), [hole]);
-  const scenery = useMemo(
-    () => (showcase ? [] : autoScenery(hole, rects, around.map((n) => n.box))),
-    [hole, rects, around, showcase],
-  );
   const parSign = useMemo(() => autoParSign(hole, rects), [hole, rects]);
+  const scenery = useMemo(
+    () => (showcase ? [] : autoScenery(hole, rects, around.map((n) => n.box), parSign)),
+    [hole, rects, around, showcase, parSign],
+  );
   // Bunkers dug into the floor they sit on.
   const { bunkersOn, dug } = useMemo(() => {
     const bunkersOn = new Map<Piece, SandPiece[]>();
@@ -2342,8 +2481,8 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
       {scenery.map((p, i) => (
         <Decor key={`s${i}`} piece={grounded(hole, p)} />
       ))}
-      {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} />}
-      {hole.course === "pub" ? <PubTee hole={hole} /> : <TeeMat at={hole.tee} />}
+      {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} post={parSign.post} side={parSign.side} />}
+      {hole.course === "pub" ? <PubTee hole={hole} /> : <TeeMat hole={hole} />}
       <Cup at={hole.cup} course={hole.course} number={hole.number} />
     </group>
     </ThemeContext.Provider>
