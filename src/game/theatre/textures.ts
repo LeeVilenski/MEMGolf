@@ -1,0 +1,235 @@
+// The theatre's surfaces, painted on canvases like the rest of the game's (nothing to download).
+import { canvasTexture } from "../textures";
+import { faceOf } from "../faces";
+
+const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/** Big pale paving slabs. */
+export const pavingTexture = () =>
+  canvasTexture("theatre:paving", 256, 256, (c) => {
+    const rnd = seeded(7);
+    c.fillStyle = "#6f7288";
+    c.fillRect(0, 0, 256, 256);
+    const tones = ["#9a9cb0", "#8f92a8", "#a3a4b6", "#94979f"];
+    for (let row = 0; row < 4; row++)
+      for (let k = -1; k < 3; k++) {
+        c.fillStyle = tones[(row * 3 + k + 5) % 4];
+        c.fillRect(k * 112 + (row % 2) * 56 + 2, row * 64 + 2, 108, 60);
+      }
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(40,40,70,0.12)";
+      c.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 3, 2);
+    }
+  });
+
+/** The terrace: honey stone with a darker border line. */
+export const terraceTexture = () =>
+  canvasTexture("theatre:terrace", 256, 256, (c) => {
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) {
+        c.fillStyle = (x + y) % 2 ? "#dcc7a4" : "#cfb78f";
+        c.fillRect(x * 128, y * 128, 128, 128);
+        c.strokeStyle = "#a88f68";
+        c.lineWidth = 4;
+        c.strokeRect(x * 128 + 2, y * 128 + 2, 124, 124);
+      }
+  });
+
+/** Setts, for the road. */
+export const cobblesTexture = () =>
+  canvasTexture("theatre:cobbles", 256, 256, (c) => {
+    const rnd = seeded(31);
+    c.fillStyle = "#26283a";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 9; x++) {
+        const k = 62 + rnd() * 22;
+        c.fillStyle = `rgb(${k},${k + 3},${k + 24})`;
+        c.beginPath();
+        c.roundRect(x * 32 - (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 9);
+        c.fill();
+      }
+  });
+
+/** Theatre carpet: crimson, with gold lyres in a lattice. */
+export const plushTexture = () =>
+  canvasTexture("theatre:plush", 256, 256, (c) => {
+    c.fillStyle = "#a81f38";
+    c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = "#861329";
+    c.lineWidth = 16;
+    for (const o of [-256, 0, 256]) {
+      c.beginPath();
+      c.moveTo(o, 0);
+      c.lineTo(o + 256, 256);
+      c.moveTo(o + 256, 0);
+      c.lineTo(o, 256);
+      c.stroke();
+    }
+    const lyre = (x: number, y: number) => {
+      c.strokeStyle = "#e2ab4a";
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(x - 20, y - 26);
+      c.bezierCurveTo(x - 34, y + 6, x - 10, y + 26, x, y + 26);
+      c.bezierCurveTo(x + 10, y + 26, x + 34, y + 6, x + 20, y - 26);
+      c.stroke();
+      c.lineWidth = 3;
+      for (const k of [-7, 0, 7]) {
+        c.beginPath();
+        c.moveTo(x + k, y - 16);
+        c.lineTo(x + k, y + 20);
+        c.stroke();
+      }
+      c.fillStyle = "#e2ab4a";
+      c.fillRect(x - 22, y - 19, 44, 5);
+      c.fillRect(x - 13, y + 27, 26, 6);
+    };
+    for (const [x, y] of [[128, 0], [128, 256], [0, 128], [256, 128]]) lyre(x, y);
+    for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]]) {
+      c.fillStyle = "#f0c565";
+      c.beginPath();
+      c.arc(x, y, 9, 0, 7);
+      c.fill();
+    }
+  });
+
+/** Black and cream marble, with veins. */
+export const marbleTexture = () =>
+  canvasTexture("theatre:marble", 256, 256, (c) => {
+    const rnd = seeded(12);
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) {
+        const pale = (x + y) % 2 === 0;
+        c.save();
+        c.beginPath();
+        c.rect(x * 128, y * 128, 128, 128);
+        c.clip();
+        c.fillStyle = pale ? "#efe4d2" : "#8d5660";
+        c.fillRect(x * 128, y * 128, 128, 128);
+        c.strokeStyle = pale ? "rgba(150,120,110,0.35)" : "rgba(255,225,215,0.28)";
+        for (let i = 0; i < 6; i++) {
+          c.lineWidth = 1 + rnd() * 2;
+          c.beginPath();
+          let [px, py] = [x * 128 + rnd() * 128, y * 128];
+          c.moveTo(px, py);
+          for (let k = 0; k < 6; k++) c.lineTo((px += rnd() * 50 - 25), (py += 26));
+          c.stroke();
+        }
+        c.restore();
+      }
+  });
+
+export const counterTexture = () =>
+  canvasTexture("theatre:counter", 256, 128, (c) => {
+    const rnd = seeded(5);
+    c.fillStyle = "#8a3f22";
+    c.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 46; i++) {
+      c.strokeStyle = rnd() > 0.5 ? "rgba(60,20,10,0.35)" : "rgba(235,150,90,0.25)";
+      c.lineWidth = 1 + rnd() * 2;
+      const y = rnd() * 128;
+      c.beginPath();
+      c.moveTo(0, y);
+      c.bezierCurveTo(80, y + rnd() * 14 - 7, 170, y + rnd() * 14 - 7, 256, y);
+      c.stroke();
+    }
+  });
+
+/** Kerbs and skirtings: dark red wood under a gold bead. (One repeat's as high as a wall.) */
+export const giltTexture = () =>
+  canvasTexture("theatre:gilt", 128, 64, (c) => {
+    c.fillStyle = "#6e2321";
+    c.fillRect(0, 0, 128, 64);
+    c.fillStyle = "#8a332b";
+    c.fillRect(8, 24, 112, 30);
+    c.fillStyle = "#e6b450";
+    c.fillRect(0, 0, 128, 12);
+    c.fillStyle = "#fbe08c";
+    c.fillRect(0, 2, 128, 4);
+    c.fillStyle = "#c48f36";
+    c.fillRect(0, 56, 128, 5);
+  });
+
+/** Panelling, for the sides of anything raised. */
+export const panelTexture = () =>
+  canvasTexture("theatre:panel", 128, 128, (c) => {
+    c.fillStyle = "#5d1d22";
+    c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = "#d9a441";
+    c.lineWidth = 4;
+    c.strokeRect(16, 16, 96, 96);
+    c.fillStyle = "#74272b";
+    c.fillRect(22, 22, 84, 84);
+  });
+
+/** Damask wallpaper. */
+export const damaskTexture = (a = "#7d1c35", b = "#93293f") =>
+  canvasTexture(`theatre:damask:${a}`, 128, 192, (c) => {
+    c.fillStyle = a;
+    c.fillRect(0, 0, 128, 192);
+    c.fillStyle = b;
+    const leaf = (x: number, y: number) => {
+      c.beginPath();
+      c.moveTo(x, y - 54);
+      c.bezierCurveTo(x + 46, y - 22, x + 30, y + 26, x, y + 50);
+      c.bezierCurveTo(x - 30, y + 26, x - 46, y - 22, x, y - 54);
+      c.fill();
+    };
+    for (const [x, y] of [[64, 96], [0, 0], [128, 0], [0, 192], [128, 192]]) leaf(x, y);
+    c.fillStyle = a;
+    for (const [x, y] of [[64, 96], [0, 0], [128, 0], [0, 192], [128, 192]]) {
+      c.beginPath();
+      // (Three slim petals: one oval in there looks like an eye.)
+      for (const a of [-0.5, 0, 0.5]) {
+        c.moveTo(x, y + 34);
+        c.ellipse(x + Math.sin(a) * 18, y + 32 - Math.cos(a) * 34, 3.5, 26, a, 0, 7);
+      }
+      c.fill();
+    }
+  });
+
+/** The outside: cream stone blocks. */
+export const facadeTexture = () =>
+  canvasTexture("theatre:facade", 256, 128, (c) => {
+    c.fillStyle = "#a88b74";
+    c.fillRect(0, 0, 256, 128);
+    for (let y = 0; y < 2; y++)
+      for (let x = -1; x < 2; x++) {
+        c.fillStyle = (x + y) % 2 ? "#e2c9a8" : "#d8bd9b";
+        c.fillRect(x * 128 + (y % 2) * 64 + 2, y * 64 + 2, 124, 60);
+      }
+  });
+
+/** The red carpet, with its gold edges (one repeat along it). */
+export const redCarpetTexture = () =>
+  canvasTexture("theatre:redcarpet", 128, 64, (c) => {
+    c.fillStyle = "#d11f36";
+    c.fillRect(0, 0, 128, 64);
+    c.fillStyle = "#e0384b";
+    for (let i = 0; i < 4; i++) c.fillRect(0, i * 16, 128, 6);
+    c.fillStyle = "#f2c34e";
+    c.fillRect(3, 0, 8, 64);
+    c.fillRect(117, 0, 8, 64);
+  });
+
+/** Lettering on a board. */
+export function boardTexture(lines: string[], ground = "#7d1229", ink = "#ffe39a", w = 512, h = 256) {
+  return canvasTexture(`theatre:board:${lines.join("|")}:${ground}:${w}x${h}`, w, h, (c) => {
+    c.fillStyle = ground;
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#e2ab4a";
+    c.lineWidth = 10;
+    c.strokeRect(9, 9, w - 18, h - 18);
+    c.fillStyle = ink;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const row = (h - 40) / lines.length;
+    lines.forEach((s, i) => {
+      let size = row * 0.8;
+      do c.font = `${size}px ${faceOf("theatre")}`;
+      while (c.measureText(s).width > w - 60 && (size -= 3) > 10);
+      c.fillText(s, w / 2, 20 + row * (i + 0.55));
+    });
+  });
+}
