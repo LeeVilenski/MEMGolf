@@ -366,15 +366,17 @@ function play(
         rollTime = 0.1;
         rest = 0;
       }
-      // The yard of ale: straight to the end of it (or back out, out of bounds).
-      if (ev === "tube") {
-        const tube = hole.pieces.find((p) => p.kind === "tube");
+      // The yard of ale: straight to whichever end of it the ball comes out of.
+      const tube = ev === "tube" && hole.pieces.find((p) => p.kind === "tube");
+      if (tube && tube.kind === "tube") {
         const v = b.linvel();
-        const o = tube && tube.kind === "tube" ? tubeExit(tube, Math.hypot(v.x, v.z), extras.radius) : { back: true as const };
-        if (o.back) return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
+        const o = tubeExit(tube, Math.hypot(v.x, v.z), extras.radius);
         b.setTranslation(o.pos, true);
         b.setLinvel(o.vel, true);
         b.setAngvel({ x: o.vel.z / extras.radius, y: 0, z: -o.vel.x / extras.radius }, true);
+        clearImpact(st);
+        rollTime = 0.1;
+        rest = 0;
       }
       // A ride in a cart: out at the far end with the speed and line it went in with.
       for (const c of carts) {

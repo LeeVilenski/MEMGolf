@@ -68,6 +68,7 @@ const MOVERS: Record<Style<"mover">, Sfx> = {
   barcloth: "soft",
   landlord: "soft",
   porter: "wood",
+  sweeper: "soft",
   paperboy: "soft",
   latecomer: "soft",
   carpetroll: "soft",

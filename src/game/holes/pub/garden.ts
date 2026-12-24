@@ -4,7 +4,7 @@
 //
 // Coordinates as everywhere else: x = east, y = up, z = south (towards the tee).
 import type { FloorPiece, HoleDef, Piece, PostPiece, Vec2, Vec3, WallPiece } from "../types";
-import { door, floor, kicker, polyFloor, sand, wall, walls } from "../build";
+import { arcPoints, door, floor, kicker, polyFloor, ramp, rampWalls, sand, wall, walls } from "../build";
 import { hill } from "../contours";
 
 const course = "pub" as const;
@@ -118,14 +118,31 @@ export const GARDEN_PROPS = (() => {
       crateDir: [-0.33, -0.944] as Vec2,
       bell: [6.8, 2.6, -6.4] as Vec3,
     },
-    hole18: {
-      barY: 0.9,
-      bell: [-0.4, 0.9, -9.7] as Vec3,
-      pool: [-1.8, -1.2] as Vec2,
-      fire: [-7.9, 3.3] as Vec2,
-      chairs: [3.6, -0.4] as Vec2,
-      dog: [-4.7, 7.4] as Vec2,
-    },
+    hole18: (() => {
+      const cup: Vec3 = [-5, 0, 11];
+      /** The rug at the foot of the slope off the bar, and the way from it to the cup: the pool table lies along it. */
+      const rug: Vec2 = [6.3, -2.8];
+      const l = Math.hypot(cup[0] - rug[0], cup[2] - rug[1]);
+      const dir: Vec2 = [(cup[0] - rug[0]) / l, (cup[2] - rug[1]) / l];
+      return {
+        barY: 0.9,
+        cup,
+        rug,
+        bell: [-0.4, 0.9, -9.7] as Vec3,
+        /** The pool table: its middle, the way it runs, half its length and width, the height of its cloth, and how long the ramp up it is. */
+        pool: { at: [rug[0] + dir[0] * 7.6, rug[1] + dir[1] * 7.6] as Vec2, dir, half: [2.8, 1.5] as Vec2, y: 0.8, ramp: 2.3 },
+        fire: [-7.9, 0] as Vec2,
+        /** The settle across the corner by the front windows. */
+        settle: [
+          [8.6, 5.2],
+          [4.4, 9.4],
+        ] as Vec2[],
+        pints: [
+          [1.3, -9.05],
+          [3.3, -9.02],
+        ] as Vec2[],
+      };
+    })(),
   };
 })();
 
@@ -332,14 +349,28 @@ function lockIn(): HoleDef {
 }
 
 // ---------------------------------------------------------------- 18
+// Off the end of the bar, down into the room, and over to the front door on the
+// far side: across the pool table, round past the broom, or round by the fire.
 function timeGentlemen(): HoleDef {
   const P = GARDEN_PROPS.hole18;
   const barY = P.barY;
-  const tee: Vec3 = [-7.5, barY, -9.7];
-  const cup: Vec3 = [5.0, 0, 11.0];
-  const [px, pz] = P.pool;
+  const tee: Vec3 = [-7.5, barY, -9.6];
   const [fx, fz] = P.fire;
-  const [chx, chz] = P.chairs;
+  const [ux, uz] = P.pool.dir;
+  const [half, wide] = P.pool.half;
+  const cloth = P.pool.y;
+  /** A spot on the pool table: this far along it towards the door, and this far across it (towards the front of the pub). */
+  const on = (along: number, across: number): Vec2 => [P.pool.at[0] + ux * along + uz * across, P.pool.at[1] + uz * along - ux * across];
+  const on3 = (along: number, across: number, y: number): Vec3 => {
+    const [x, z] = on(along, across);
+    return [x, y, z];
+  };
+  const pockets = [-1, 1].flatMap((side) => [-half + 0.34, 0, half - 0.34].map((k) => on3(k, side * (wide - (k ? 0.34 : 0.27)), cloth)));
+  /** How wide the gaps in the cushions are, where the ramp comes up and where the ball drops off. */
+  const gap = 0.62;
+  const rail = (from: Vec2, to: Vec2) => wall(from, to, { y: cloth, height: 0.17, thickness: 0.2, style: "cushion" });
+  const [k, e] = [wide - 0.1, half - 0.1];
+  const slope = ramp([6.4, barY, -8.65], [6.4, 0, -5.7], 2.5);
   return {
     id: "pub-18",
     course,
@@ -347,74 +378,118 @@ function timeGentlemen(): HoleDef {
     name: "Time, Gentlemen, Please",
     par: 5,
     tee,
-    cup,
-    teeAim: [6, barY, -9.7],
+    cup: P.cup,
+    teeAim: [6, barY, -9.6],
+    inSight: [[4.9, barY, -10.25]],
     wallStyle: "oak",
     parSign: { at: [9.6, 0, -11], rotation: -Math.PI / 2 },
-    shortcutHint: "Putt into the yard of ale's funnel beside the tee at just the right pace: it carries you the length of the pub to the doormat",
+    shortcutHint: "Past the swinging clapper into the yard of ale's funnel at the far end of the bar: it carries you over the whole room to the doormat. Too hard and you're out of the door",
     powerups: [],
+    // Worn old boards: a hump by the ramp up the table, one in front of the fire and one beside the door.
+    contours: {
+      y: 0,
+      shapes: [hill([1.0, -3.4], [2.1, 1.8], 0.32), hill([-4.3, -0.8], [2.1, 2.2], 0.36), hill([-6.8, 7.5], [1.5, 1.7], 0.28)],
+    },
     pieces: [
-      // The bar top, the tee at its far end.
-      surfaced(floor(-8.4, -10.8, 6.2, -8.6, barY), "oak"),
-      // Brass rail along the front of the bar; the back drops away behind the bar.
-      ...wall([-8.4, -8.6], [4.6, -8.6], { y: barY, height: 0.2, thickness: 0.1, style: "brass" }),
+      // The bar top, the tee at its far end. There's a rail along the back of it too, till just
+      // short of the funnel: from there on it drops away behind the bar.
+      surfaced(floor(-8.4, -10.8, 7.65, -8.6, barY), "oak"),
+      ...wall([-8.4, -8.6], [5.15, -8.6], { y: barY, height: 0.2, thickness: 0.1, style: "brass" }),
       ...wall([-8.4, -10.8], [-8.4, -8.6], { y: barY, height: 0.2, thickness: 0.1, style: "brass" }),
-      // Crate steps down at the east end.
-      surfaced(floor(4.6, -8.6, 7.4, -7.4, 0.6), "oak"),
-      surfaced(floor(4.6, -7.4, 7.4, -6.2, 0.3), "oak"),
-      // The floor of the pub.
-      { ...surfaced(floor(-8.6, -8.6, 8.6, 9.4), "oak"), painted: true },
+      ...wall([-8.4, -10.8], [2.2, -10.8], { y: barY, height: 0.2, thickness: 0.1, style: "brass" }),
+      // Its near end is cut off at an angle, which turns a ball down the slope into the room.
+      ...walls(
+        [
+          [5.75, -10.8],
+          [7.65, -8.9],
+          [7.65, -8.6],
+        ],
+        { y: barY, height: 0.45, thickness: 0.2 },
+      ),
+      // Empties nobody's collected.
+      ...P.pints.map(([x, z]): PostPiece => ({ kind: "post", at: [x, barY, z], radius: 0.17, height: 0.6, style: "pint" })),
+      { ...slope, cover: "wood", sided: true },
+      ...rampWalls(slope, 0.3),
+      // The floor of the pub, with a rug where the slope comes down to stop a gentle one.
+      { ...surfaced(floor(-8.6, -5.8, 8.6, 9.4), "oak"), painted: true },
+      surfaced(polyFloor(arcPoints(0, 0, 1, 0, Math.PI * 2, 28).map(([x, z]) => [P.rug[0] + x * 1.7, P.rug[1] + z * 1.45] as Vec2), 0.004), "rug"),
       // The entrance flagstones and, by the door, the doormat where the round began.
-      surfaced(floor(1.8, 9.4, 8.6, 10.0), "stone"),
-      surfaced(floor(1.8, 10.0, 3.6, 12.6), "stone"),
-      surfaced(floor(6.4, 10.0, 8.6, 12.6), "stone"),
-      surfaced(floor(3.6, 10.0, 6.4, 12.6), "mat"),
+      surfaced(floor(-8.6, 9.4, -1.8, 10.0), "stone"),
+      surfaced(floor(-8.6, 10.0, -6.4, 12.6), "stone"),
+      surfaced(floor(-3.6, 10.0, -1.8, 12.6), "stone"),
+      surfaced(floor(-6.4, 10.0, -3.6, 12.6), "mat"),
+      // (The front door's wide open: hit it too hard and you're out in the lane.)
       ...walls(
         [
-          [4.6, -8.6],
-          [-8.6, -8.6],
-          [-8.6, 9.4],
-          [1.8, 9.4],
-          [1.8, 12.6],
-          [3.6, 12.6],
+          [5.1, -5.8],
+          [-8.6, -5.8],
+          [-8.6, 12.6],
+          [-6.4, 12.6],
         ],
         { chamfer: 0.6, height: 0.6 },
       ),
       ...walls(
         [
-          [6.4, 12.6],
-          [8.6, 12.6],
-          [8.6, -8.6],
-          [7.4, -8.6],
+          [-3.6, 12.6],
+          [-1.8, 12.6],
+          [-1.8, 9.4],
+          [4.4, 9.4],
         ],
         { chamfer: 0.6, height: 0.6 },
       ),
-      // Pool table, fireplace, stacked chairs and the sleeping dog (drawn by the dressing).
-      ...solidBox(px - 2.7, pz - 1.8, px + 2.7, pz + 1.8, 0.8),
+      ...wall([8.6, 5.2], [8.6, -5.8], { height: 0.6 }),
+      ...wall([8.6, -5.8], [7.7, -5.8], { height: 0.6 }),
+      // A settle across the corner (drawn by the dressing): a hard one down the slope comes off it towards the door.
+      ...wall(P.settle[0], P.settle[1], { height: 1.15, thickness: 0.42 }).map((w) => ({ ...w, hidden: true })),
       ...solidBox(fx - 0.7, fz - 2.9, fx + 0.7, fz + 2.9, 0.5),
-      ...solidBox(chx - 1.1, chz - 1.0, chx + 1.1, chz + 1.0, 0.75),
-      hiddenPost(P.dog[0], P.dog[1], 0.5, 0.5),
+      // The pool table, end on to the door: up the ramp, between the balls and off the far end at the doormat.
+      { ...surfaced(polyFloor([on(-half, -wide), on(half, -wide), on(half, wide), on(-half, wide)], cloth), "baize"), holes: pockets.map(([x, , z]) => [x, z, 0.2] as Vec3) },
+      ...pockets.map((at): Piece => ({ kind: "pocket", at, radius: 0.2 })),
+      // (Its sides, down to the floor: open where the ramp comes up.)
+      ...[
+        [on(-half, -gap), on(-half, -wide)],
+        [on(-half, -wide), on(half, -wide)],
+        [on(half, -wide), on(half, wide)],
+        [on(half, wide), on(-half, wide)],
+        [on(-half, wide), on(-half, gap)],
+      ].flatMap(([a, b]) => wall(a, b, { height: cloth - 0.02, thickness: 0.12 }).map((w) => ({ ...w, hidden: true }))),
+      ...rail(on(-e, -k), on(e, -k)),
+      ...rail(on(-e, k), on(e, k)),
+      ...[-e, e].flatMap((end) => [-1, 1].flatMap((side) => rail(on(end, side * k), on(end, side * (gap + 0.1))))),
+      { ...ramp(on3(-half - P.pool.ramp, 0, 0), on3(-half + 0.04, 0, cloth), 1.15), cover: "wood", sided: true },
+      ...(
+        [
+          [-1.1, 0.5, "#e8c020", 1],
+          [0.3, -0.48, "#c0302a", 3],
+          [1.5, 0.55, "#111111", 8],
+        ] as const
+      ).map(([along, across, colour, number]): Piece => ({ kind: "poolball", at: on3(along, across, cloth + 0.12), radius: 0.12, colour, number })),
+      // The barmaid, sweeping up between the table and the front windows.
+      { kind: "mover", from: [0.2, 0, 6.95], to: [0.2, 0, 8.6], period: 4.6, size: [1.2, 1.9, 0.5], style: "sweeper" },
+      // The pub dog by the fire, its tail across the long way round.
+      { kind: "dog", at: [-6.9, 0, 4.7], facing: Math.PI / 2, tail: 1.7, sweep: 0.8, period: 2.4, scale: 0.42 },
       // The last-orders bell's clapper, swinging across the bar.
-      { kind: "mover", from: [P.bell[0], barY, -10.5], to: [P.bell[0], barY, -8.9], period: 2.6, size: [0.22, 0.5, 0.22], style: "clapper" },
-      // The yard of ale, hanging from the beam the length of the pub.
+      // (Deep enough along the bar that the hardest putt can't sink past its middle and out of the far side.)
+      { kind: "mover", from: [P.bell[0], barY, -10.5], to: [P.bell[0], barY, -8.9], period: 2.6, size: [0.22, 0.5, 0.34], style: "clapper" },
+      // The yard of ale, slung from the beams right across the pub.
       {
         kind: "tube",
         points: [
-          [-6.4, barY, -10.3],
-          [-6.2, barY + 0.5, -10.9],
-          [-5.4, 2.6, -10.6],
-          [-2.0, 2.9, -7.0],
-          [2.6, 2.4, 1.0],
-          [4.7, 1.4, 5.6],
-          [5.08, 0.25, 7.3],
-          [5.1, 0.12, 8.0],
+          [4.9, barY, -10.25],
+          [5.7, barY + 0.45, -10.35],
+          [6.9, 2.4, -9.3],
+          [6.6, 3.1, -6.2],
+          [2.6, 3.1, -0.6],
+          [-2.2, 2.3, 5.0],
+          [-4.6, 1.0, 7.6],
+          [-5, 0.25, 8.7],
+          [-5, 0.12, 9.2],
         ],
-        mouth: 0.22,
-        inDir: [0, -1],
+        mouth: 0.24,
+        inDir: [1, 0],
         exitDir: [0, 1],
-        minSpeed: 6,
-        maxSpeed: 7.2,
-        keep: 10,
+        minSpeed: 2.5,
+        keep: 0.7,
       },
     ] as Piece[],
   };

@@ -7,6 +7,9 @@ import type { TubePiece } from "../holes/pubTypes";
 import type { BallRuntime } from "../refs";
 import { tubeExit, tubeLength, tubePoint, tubeRideSpeed } from "./yard";
 
+/** How far along the glass (0..1) a ball without the pace for it climbs. */
+const TOO_SLOW_GETS = 0.14;
+
 /** Start a ride (the ball has just dropped into the funnel). */
 export function enterTube(b: RapierRigidBody, rt: BallRuntime) {
   const v = b.linvel();
@@ -16,7 +19,7 @@ export function enterTube(b: RapierRigidBody, rt: BallRuntime) {
 /**
  * One physics step of the ride. Returns "out" when the ball leaves the bulb
  * (it's a normal rolling ball again), "back" when it has rolled back out of
- * the funnel (out of bounds), or null while it's still in the glass.
+ * the funnel (likewise), or null while it's still in the glass.
  */
 export function rideTube(b: RapierRigidBody, rt: BallRuntime, hole: HoleDef, radius: number, dt: number): "out" | "back" | null {
   const t = rt.tube!;
@@ -29,29 +32,25 @@ export function rideTube(b: RapierRigidBody, rt: BallRuntime, hole: HoleDef, rad
   const outcome = tubeExit(p, t.speed, radius);
   const ride = tubeRideSpeed(t.speed);
   const prev = tubePoint(p, t.s);
+  /** Out of one end or the other: a normal rolling ball again. */
+  const leave = () => {
+    rt.tube = undefined;
+    b.setTranslation(outcome.pos, true);
+    b.setLinvel(outcome.vel, true);
+    b.setAngvel({ x: outcome.vel.z / radius, y: 0, z: -outcome.vel.x / radius }, true);
+    return outcome.back ? "back" : "out";
+  };
   if (!t.back) {
-    // Slows as it nears the bulb if it hasn't the pace to climb out.
-    const k = outcome.back ? Math.max(0.25, 1 - t.s / len) : 1;
+    // One that hasn't the pace slows on the first climb, and stops before the top of it.
+    const top = len * TOO_SLOW_GETS;
+    const k = outcome.back ? Math.max(0.25, 1 - t.s / top) : 1;
     t.s += ride * k * dt;
-    if (t.s >= len) {
-      if (outcome.back) {
-        t.back = true;
-        t.s = len;
-      } else {
-        rt.tube = undefined;
-        b.setTranslation(outcome.pos, true);
-        b.setLinvel(outcome.vel, true);
-        b.setAngvel({ x: outcome.vel.z / radius, y: 0, z: -outcome.vel.x / radius }, true);
-        return "out";
-      }
-    }
+    if (outcome.back && t.s >= top) t.back = true;
+    else if (t.s >= len) return leave();
   } else {
-    // Rolling back down the length of the glass, picking up speed.
+    // Rolling back down the glass, picking up speed.
     t.s -= Math.max(2.5, ride * 0.7) * dt;
-    if (t.s <= 0) {
-      rt.tube = undefined;
-      return "back";
-    }
+    if (t.s <= 0) return leave();
   }
   const q = tubePoint(p, t.s);
   b.setTranslation({ x: q.x, y: q.y + radius, z: q.z }, true);
