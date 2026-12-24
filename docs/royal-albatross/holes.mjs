@@ -347,7 +347,7 @@ export const HOLES = [
     marks: [[5, 33], [5, 23.8], [7, 13.5]],
     crates: [["Spring", [5, 29.5]]],
     set: [["A", l([3.8, 21], [6.2, 21]), "First trapeze: over and back every 3 seconds"], ["B", l([6.2, 12.5], [8.8, 12.5]), "Second trapeze: every 4 seconds. They only meet in the middle once in 12"], ["C", c(29, 27.5, 0.9), "Sandbags, dropping and being hauled up"], ["C", c(23, 22, 0.9), ""], ["D", b(15.4, 16.6, 18.6, 17.6), "Backcloth, flown in and out across the catwalk"], ["E", b(22, 11, 23.2, 14), "Loose plank: tips if you stop on it"], ["F", c(19, 4, 0.7), "Pin rail"]],
-    way: "Round the catwalks: time the sandbags and the backcloth, and don't stop on the loose plank. There are rails on the bends but not on the straights.",
+    way: "Round the catwalks: time the sandbags and the backcloth, and don't stop on the loose plank. There are rails on the bends and down the outside of the first and last straights, but nothing on the ones between.",
     aceName: "Caught it",
     steps: ["Off the end of the pin rail and on to the springboard plank, through the Spring crate.", "Jump at the very end, as the first flyer swings in. She catches a ball at the top of its hop, not one still going up.", "She'll only let go if her brother's there to catch it, and that's one swing in four. Count them. He drops it on the far catwalk, into the cup."],
     needs: ["Counting", "Timing", "Bank", "Spring"],

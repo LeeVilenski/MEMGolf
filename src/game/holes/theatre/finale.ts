@@ -46,7 +46,9 @@ const flying: HoleDef = {
       const [cx, cz] = [x + sx * WALK, z + sz * WALK];
       return [...rail(16, [[cx - sx * 4.4, cz], [cx, cz], [cx, cz - sz * 4.4]], F), ...bank(16, cx, cz, -sx as 1 | -1, -sz as 1 | -1, F, 1.5)];
     }),
-    ...rail(16, [[13, 4 - WALK], [9 - WALK, 4 - WALK], [9 - WALK, 4 + WALK], [13, 4 + WALK]], F),
+    ...rail(16, [[29 + WALK - 4.4, 4 - WALK], [9 - WALK, 4 - WALK], [9 - WALK, 4 + WALK], [13, 4 + WALK]], F),
+    // (The first and last straights have a rail down the outside. The ones in the middle have nothing.)
+    ...rail(16, [[9, 33 + WALK], [29 + WALK - 4.4, 33 + WALK]], F),
     // The pin rail that turns a ball on to the springboard. (A hair off square: it keeps a little of what hits it.)
     { kind: "wall", from: at2(16, 3.080, 31.277), to: at2(16, 6.677, 34.966), y: F, height: 0.9, thickness: 0.2, hidden: true, style: "shield" },
     { kind: "houseprop", item: "bank", at: at3(16, 5 - WALK - 0.243, 33 + WALK + 0.243, F), rotation: Math.PI, size: 2 * WALK + 0.243 },
