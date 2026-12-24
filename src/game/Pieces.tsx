@@ -32,7 +32,7 @@ import type { LieOfLand } from "./holes/types";
 import { landRise } from "./holes/contours";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
-import { baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
+import { STATION, baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
 import {
@@ -583,13 +583,14 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     else if (surface === "baggage") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(baggageTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "gravdeck") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gravdeckTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "airlock") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(platingTexture(), 0.5, 0.5), 0.5), gradientMap });
+    else if (surface && surface in STATION) topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(STATION[surface as keyof typeof STATION](), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "grip") topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(gripTexture(), 0.5, 0.5), 0.5), gradientMap });
     else if (surface === "water") topMat = new THREE.MeshToonMaterial({ color: "#2f86c4", gradientMap });
     else if (surface === "steel")
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip") {
+    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost") {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;

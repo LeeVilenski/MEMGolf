@@ -27,7 +27,7 @@ const NOVEL = [
   "haunted-5", "haunted-6", "haunted-9", "haunted-10", "haunted-12", "haunted-13", "haunted-14", "haunted-15", "haunted-16", "haunted-17",
   "island-2", "island-4", "island-6", "island-7", "island-9", "island-10", "island-11", "island-13", "island-15", "island-17",
   "theatre-2", "theatre-3",
-  "space-1", "space-2", "space-3",
+  "space-1", "space-2", "space-3", "space-4", "space-5", "space-6", "space-8", "space-9",
 ];
 
 export const MIXES: Record<MixId, Mix> = {

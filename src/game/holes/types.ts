@@ -41,8 +41,8 @@ export type IslandSurface = "beach" | "wetsand" | "trail" | "mud" | "riverbed" |
 /** The theatre's: "paving" (the pavement outside), "terrace" (its scrubbed top step), "plush" (red and gold carpet), "marble" (the foyer) and "counter" (polished mahogany, a touch quicker than felt). */
 export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counter";
 
-/** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. */
-export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip";
+/** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
+export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {

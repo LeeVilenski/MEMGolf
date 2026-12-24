@@ -6,7 +6,7 @@ import { FLOOR_Y } from "./holes/haunted/plan";
 import { stairClock, stairsSurface } from "./haunted/stairs";
 import { stepTheatreRules, type TheatreEvent, type TheatreKnock } from "./theatre/rules";
 import { stepIslandRules, type IslandEvent, type IslandKnock } from "./island/rules";
-import { floating, stepSpaceRules, type SpaceEvent, type SpaceKnock } from "./space/rules";
+import { SHOVED, spaceDrag, stepSpaceRules, type SpaceEvent, type SpaceKnock } from "./space/rules";
 import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
 import type { Camber, CurrentPiece, FloorPiece, HoleDef, PathPiece, Piece, RideCartPiece, StripPiece, Vec2 } from "./holes/types";
@@ -94,7 +94,7 @@ export interface RuleState {
   /** The theatre, this putt: when it rang the till, and when it last set something off. */
   house?: { rung?: number; tapped?: number };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
-  space?: { float?: number; wait?: number; out?: boolean };
+  space?: { float?: number; wait?: number; out?: boolean; ice?: number; rolled?: number };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */
@@ -133,6 +133,8 @@ export const SURFACE_RESISTANCE: Partial<Record<NonNullable<FloorPiece["surface"
   paving: 1.05,
   counter: 0.85,
   grip: 9,
+  matting: 9,
+  compost: 9,
 };
 
 /** How much of the body's air drag spilt beer gives back (1 = none left). */
@@ -1090,9 +1092,11 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       }
     }
     // Adrift with the gravity off: nothing slows it at all.
-    if (floating(st)) {
-      resist = 0;
-      damp = Math.exp(BALL_LINEAR_DAMPING * dt);
+    // (Or frozen solid, in the corn, or on something somebody's spilt.)
+    const drag = hole.course === "space" ? spaceDrag(st, hole, pos) : null;
+    if (drag) {
+      resist = drag.resist;
+      damp = Math.exp(drag.back * dt);
     }
     const newH = grabbed ? 0 : Math.max(0, hSpeed * damp - resist * dt);
     const k = newH / hSpeed;
@@ -1139,7 +1143,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   if (hole.course === "space" && !ctx.riding) {
     const e = stepSpaceRules(b, st, ctx, onGround, dt);
     if (e) {
-      if (e === "doored" || e === "obstructed" || e === "occupied" || e === "missed" || e === "closed") clearImpact(st);
+      if (SHOVED.has(e)) clearImpact(st);
       return e;
     }
   }

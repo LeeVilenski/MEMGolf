@@ -1,17 +1,7 @@
 // Holes 1 to 3: the arrivals hall of Eagle Station. (See plan.ts for how they fit together.)
-import type { FloorPiece, HoleDef, Piece, Vec2 } from "../types";
-import { polyFloor, walls } from "../build";
-import { bank, flat, mitre, place, spot } from "./plan";
-
-const as = (hole: number, pts: Vec2[], surface: FloorPiece["surface"]): FloorPiece => ({ ...polyFloor(place(hole, pts)), surface });
-const box = (x1: number, z1: number, x2: number, z2: number): Vec2[] => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
-const solid = (hole: number, x: number, z: number, radius: number, height: number): Piece => ({ kind: "post", at: spot(hole, x, z), radius, height, style: "pump", hidden: true });
-
-/** A trough of plants across a lane, to go round. */
-const planter = (hole: number, a: Vec2, b: Vec2): Piece[] => [
-  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y: 0, height: 0.7, thickness: 0.5, hidden: true },
-  { kind: "spaceprop", item: "planter", at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
-];
+import type { HoleDef, Vec2 } from "../types";
+import { walls } from "../build";
+import { as, bank, box, flat, mitre, place, planter, solid, spot } from "./plan";
 
 // ------------------------------------------------------------------ 1. Mind the Doors
 
@@ -49,7 +39,7 @@ const mindTheDoors: HoleDef = {
     solid(1, 5.75, 9.95, 0.48, 1),
     { kind: "spaceprop", item: "trolley", at: [3.75, 0, 10], rotation: 0.5 },
     { kind: "spaceprop", item: "trolley", at: [5.75, 0, 9.95], rotation: -0.35 },
-    { kind: "button", at: [0.17, 0, 2.2], facing: [1, 0], text: "BOTH DOORS", colour: "#ff7a3d" },
+    { kind: "button", at: [0.17, 0, 2.2], facing: [1, 0], text: "BOTH DOORS", does: "called", colour: "#ff7a3d" },
   ],
 };
 
@@ -90,7 +80,7 @@ const nothingToDeclare: HoleDef = {
     // The queue starts here.
     solid(2, 3.55, 10.2, 0.35, 1.1),
     { kind: "spaceprop", item: "stanchion", at: spot(2, 3.55, 10.2) },
-    { kind: "button", at: spot(2, 14.7, 13.83), facing: [0, -1], text: "SEND BAG", colour: "#ff4d4d" },
+    { kind: "button", at: spot(2, 14.7, 13.83), facing: [0, -1], text: "SEND BAG", does: "sent", colour: "#ff4d4d" },
   ],
 };
 

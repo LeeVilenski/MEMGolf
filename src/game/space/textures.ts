@@ -336,3 +336,162 @@ export const windowsTexture = () =>
   });
 
 export const unlit = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });
+
+// ------------------------------------------------------------------ the ring, and outside
+
+/** The canteen: coral and cream lino. */
+const canteenTexture = () =>
+  deck("canteen", "#ffe9d2", "#ffbfa3", (ctx, x, y, light) => {
+    ctx.fillStyle = light ? "rgba(255,170,130,0.5)" : "rgba(255,240,220,0.55)";
+    for (const [u, v] of [[32, 32], [96, 32], [32, 96], [96, 96]]) {
+      ctx.beginPath();
+      ctx.arc(x + u, y + v, 5, 0, 7);
+      ctx.fill();
+    }
+  });
+/** The farm's path: springy green matting. */
+const farmTexture = () =>
+  deck("farm", "#c4ec9c", "#a4dc7c", (ctx, x, y, light) => {
+    ctx.strokeStyle = light ? "rgba(120,190,80,0.45)" : "rgba(225,255,190,0.5)";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 16 + i * 32, y + 12);
+      ctx.lineTo(x + 16 + i * 32, y + 116);
+      ctx.stroke();
+    }
+  });
+/** What the corn's growing in, with straw trodden into it. */
+const soilTexture = () =>
+  canvasTexture("space:soil", 256, 256, (ctx) => {
+    const r = rng(31);
+    ctx.fillStyle = "#d9b566";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 420; i++) {
+      ctx.strokeStyle = ["#eccf86", "#c49c4c", "#f5dea0"][i % 3];
+      const [x, y, a] = [r() * 256, r() * 256, (r() - 0.5) * 1.2];
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20);
+      ctx.stroke();
+    }
+  });
+/** Compost: dark, lumpy, and best not walked in. */
+const compostTexture = () =>
+  canvasTexture("space:compost", 256, 256, (ctx) => {
+    const r = rng(13);
+    ctx.fillStyle = "#5b3d2e";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = ["#74503c", "#462e22", "#8a6248", "#6f8f45"][i % 9 === 0 ? 3 : i % 3];
+      ctx.beginPath();
+      ctx.ellipse(r() * 256, r() * 256, 4 + r() * 9, 3 + r() * 6, r() * 3, 0, 7);
+      ctx.fill();
+    }
+  });
+/** The freezer: frosty tiles. */
+const cryoTexture = () =>
+  deck("cryo", "#def4ff", "#b7dffa", (ctx, x, y, light) => {
+    ctx.strokeStyle = light ? "rgba(130,190,235,0.6)" : "rgba(245,253,255,0.8)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 64 - Math.cos(a) * 17, y + 64 - Math.sin(a) * 17);
+      ctx.lineTo(x + 64 + Math.cos(a) * 17, y + 64 + Math.sin(a) * 17);
+      ctx.stroke();
+    }
+  });
+/** Rubber safety matting, with studs. */
+const mattingTexture = () =>
+  canvasTexture("space:matting", 256, 256, (ctx) => {
+    ctx.fillStyle = "#3a3d55";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 8; j++) {
+        ctx.fillStyle = "#262940";
+        ctx.beginPath();
+        ctx.arc(17 + i * 32, 18 + j * 32, 10, 0, 7);
+        ctx.fill();
+        ctx.fillStyle = "#5f6488";
+        ctx.beginPath();
+        ctx.arc(15 + i * 32, 15 + j * 32, 9, 0, 7);
+        ctx.fill();
+      }
+  });
+/** The walkway outside. */
+const hullplateTexture = () =>
+  deck("hullplate", "#e3ebfb", "#c3d1ee", (ctx, x, y) => {
+    ctx.strokeStyle = "rgba(110,130,180,0.5)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, 126, 126);
+    ctx.fillStyle = "rgba(96,116,170,0.6)";
+    for (const [u, v] of [[12, 12], [116, 12], [12, 116], [116, 116]]) ctx.fillRect(x + u - 3, y + v - 3, 6, 6);
+  });
+/** Solar panels. */
+const solarTexture = () =>
+  canvasTexture("space:solar", 256, 256, (ctx) => {
+    ctx.fillStyle = "#2f5fc4";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = (i + j) % 2 ? "#3a70dc" : "#3468d0";
+        ctx.fillRect(i * 64 + 3, j * 64 + 3, 58, 58);
+        ctx.fillStyle = "rgba(190,220,255,0.28)";
+        ctx.beginPath();
+        ctx.moveTo(i * 64 + 3, j * 64 + 40);
+        ctx.lineTo(i * 64 + 40, j * 64 + 3);
+        ctx.lineTo(i * 64 + 54, j * 64 + 3);
+        ctx.lineTo(i * 64 + 3, j * 64 + 54);
+        ctx.fill();
+      }
+    ctx.strokeStyle = "#a9c6f5";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1, 1, 254, 254);
+  });
+/** What each of these surfaces looks like. */
+export const STATION = { canteen: canteenTexture, farm: farmTexture, soil: soilTexture, compost: compostTexture, cryo: cryoTexture, matting: mattingTexture, hullplate: hullplateTexture, solar: solarTexture };
+
+/** The ring's own floor. */
+export const galleyTexture = () =>
+  canvasTexture("space:galley", 512, 512, (ctx) => {
+    ctx.fillStyle = "#3f6a72";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = (i + j) % 2 ? "#44727a" : "#3b646c";
+        ctx.fillRect(i * 128 + 3, j * 128 + 3, 122, 122);
+      }
+    ctx.fillStyle = "rgba(255,170,90,0.35)";
+    ctx.fillRect(0, 250, 512, 10);
+  });
+/** The outside of the hull. */
+export const outsideTexture = () =>
+  canvasTexture("space:outside", 512, 512, (ctx) => {
+    const r = rng(23);
+    ctx.fillStyle = "#59638a";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = ["#626d96", "#5c668e", "#68739e"][Math.floor(r() * 3)];
+        ctx.fillRect(i * 128 + 2, j * 128 + 2, 124, 124);
+        if (r() < 0.3) {
+          ctx.fillStyle = "#4a5377";
+          ctx.fillRect(i * 128 + 24, j * 128 + 24, 50 + r() * 40, 30 + r() * 40);
+        }
+      }
+  });
+/** A mirror, with a sky in it. */
+export const mirrorTexture = () =>
+  canvasTexture("space:mirror", 128, 128, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 128, 128);
+    g.addColorStop(0, "#f4fbff");
+    g.addColorStop(0.5, "#a7dcff");
+    g.addColorStop(1, "#e8f7ff");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillRect(18, 0, 14, 128);
+    ctx.fillRect(40, 0, 5, 128);
+  });

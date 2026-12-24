@@ -25,7 +25,7 @@ export const CODE_LENGTH = 4;
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const PREFIX = "memgolf-";
 /** Change this if what's sent changes, so that an old page and a new one don't try to play each other. */
-const PROTOCOL = 3;
+const PROTOCOL = 4;
 
 const PING_MS = 2000;
 /** Not a word for this long: they've lost touch. */
