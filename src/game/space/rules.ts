@@ -7,14 +7,13 @@ import type { HauntScript } from "../haunted/rules";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { GRAVITY } from "../constants";
 import { send } from "../island/late";
-import { spaceLive } from "./fx";
-import { CASE, HALT, airlockAt, beltPoint, caseAt, caseNear, chuteAt, contentsOf, hatchAt, tillBlow } from "./clock";
+import { CASE, airlockAt, beltPoint, caseAt, caseNear, chuteAt, contentsOf, hatchAt, tillBlow } from "./clock";
 
 /** What can take the ball away (spaceScript says where to)... */
 const CARRIED = ["aired", "packed", "vented", "flattened", "drifted"] as const;
 export type SpaceEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["doored", "obstructed", "occupied", "missed", "closed", "called", "halted", "unswitched"] as const;
+const KNOCKS = ["doored", "obstructed", "occupied", "missed", "closed", "called", "sent", "unswitched"] as const;
 export type SpaceKnock = (typeof KNOCKS)[number];
 export const isSpaceCarried = (e: string | null): e is SpaceEvent => CARRIED.includes(e as SpaceEvent);
 export const isSpaceKnock = (e: string | null): e is SpaceKnock => KNOCKS.includes(e as SpaceKnock);
@@ -108,7 +107,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       const into = -(v.x * nx + v.z * nz);
       if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || pos.y - r > 0.6) continue;
       me.wait = 1;
-      return hole.number === 1 ? "called" : "halted";
+      return hole.number === 1 ? "called" : "sent";
     }
   }
   return null;
@@ -142,6 +141,12 @@ export function backAlong(hole: HoleDef, x: number, z: number, d: number, r: num
   return [hole.tee[0], hole.tee[1] + r + 0.02, hole.tee[2]];
 }
 
+/** How long a bag somebody's sent takes to land on you. */
+export const BAG_FLIGHT = 0.5;
+
+/** How close to the airlock's mark a ball has to stop. */
+export const ON_MARK = 0.45;
+
 /** How long each part of a ride takes: the drawing keeps the same time. */
 export const BLOW = 0.75;
 export const PACK = 0.3;
@@ -156,24 +161,28 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     const [x1, z1, x2] = p.room;
     const mid = (x1 + x2) / 2;
     const wait = tillBlow(p, time);
+    // Straight out from where it's standing, which is only at the cup from the mark. (Too near or too far back and it swirls.)
+    const dx = here[0] - p.mark[0];
+    const on = Math.hypot(dx, here[2] - p.mark[1]) < ON_MARK;
+    const wide = (dx < 0 ? -1 : 1) * Math.max(0.6, Math.abs(dx));
     const settle = (u: number): Vec3 => [here[0], here[1], here[2] - Math.sin(u * 90) * 0.012 * u];
     const view = { from: [mid - 3.6, 3.4, z1 + 6.4] as Vec3, look: [mid, 0.2, z1 + 0.6] as Vec3 };
     return {
       legs: [
         { dur: Math.max(0.05, wait), view, to: here, path: settle, toast: "Please wait for the doors...", sound: "soft" },
         { dur: 0.35, view, to: [here[0], here[1], here[2] + 0.12], sound: "whoosh", shake: 0.05 },
-        { dur: BLOW, view, to: cup, arc: 0.25, toast: "Mind the gap!", sound: "whoosh" },
+        on
+          ? { dur: BLOW, view, to: cup, arc: 0.25, toast: "Mind the gap!", sound: "whoosh" }
+          : { dur: BLOW * 0.6, view, to: [p.mark[0] + wide, hole.cup[1] + r + 0.02, hole.cup[2] + 1.3], arc: 0.25, toast: "Blown wide!", sound: "whoosh" },
       ],
-      end: "cup",
+      end: on ? "cup" : [0, -5],
     };
   }
   if (e === "packed") {
     const p = hole.pieces.find((q) => q.kind === "carousel") as CarouselPiece;
     const { i } = caseNear(p, hatchAt(p), time);
     const l = (p.loop[2] - p.loop[0] + p.loop[3] - p.loop[1]) * 2;
-    // (If somebody's stopped the belt, it waits for that to get going again.)
-    const stuck = Math.max(0, spaceLive.haltAt + HALT - time - PACK);
-    const from = caseAt(p, i, time + PACK + stuck);
+    const from = caseAt(p, i, time + PACK);
     const go = (((chuteAt(p) - from) % l) + l) % l;
     const ride = (u: number): Vec3 => {
       const { at } = beltPoint(p, from + go * u);
@@ -184,7 +193,6 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     return {
       legs: [
         { dur: PACK, to: ride(0), arc: 0.3, toast: "Checked in!", sound: "wood" },
-        ...(stuck ? [{ dur: stuck, view, to: ride(0) }] : []),
         { dur: go / p.speed, view, to: ride(1), path: ride },
         { dur: TIP, view, to: cup, arc: 0.7, toast: "Baggage reclaim!", sound: "boing" },
       ],
@@ -192,7 +200,7 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     };
   }
   if (e === "vented") return { legs: [{ dur: 1.1, to: backAlong(hole, here[0], here[2], 6, r), arc: 0.6, toast: "Whoosh!", sound: "whoosh" }], end: [0, 0] };
-  if (e === "flattened") return { legs: [{ dur: 0.9, to: backAlong(hole, here[0], here[2], 5, r), arc: 1.1, sound: "thud", shake: 0.1 }], end: [0, 0] };
+  if (e === "flattened") return { legs: [{ dur: BAG_FLIGHT, to: [here[0], here[1], here[2]] }, { dur: 0.9, to: backAlong(hole, here[0], here[2], 5, r), arc: 1.1, sound: "thud", shake: 0.1 }], end: [0, 0] };
   // Up, along and down again.
   const to = backAlong(hole, here[0], here[2], 4, r);
   const drift = (u: number): Vec3 => {

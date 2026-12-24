@@ -11,11 +11,13 @@ import { toon, toonGradient, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { repeated } from "../textures";
-import { CASE, CASES, HALT, airlockAt, beltPoint, beltTime, caseAt, chuteAt, contentsOf, hatchAt, xrayAt } from "./clock";
+import { CASE, CASES, airlockAt, beltPoint, caseAt, chuteAt, contentsOf, hatchAt, testLeft, xrayAt } from "./clock";
 import { firstPutt } from "./first";
-import { sinceSpace, sinceSpaceKnock, spaceLive } from "./fx";
+import { useGame } from "../store";
+import { sinceSpace, sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Case, Plant, Tube } from "./parts";
-import { beltTexture, hazardTexture, hullTexture, panelTexture, platingTexture, unlit, xrayStrip } from "./textures";
+import { BAG_FLIGHT, ON_MARK } from "./rules";
+import { beltTexture, footprintsTexture, hazardTexture, panelTexture, platingTexture, unlit, xrayStrip } from "./textures";
 
 const GREEN = "#4dff9a";
 const RED = "#ff4a5e";
@@ -36,6 +38,7 @@ function Airlock({ piece }: { piece: AirlockPiece }) {
   const gap = useRef([0, 0]);
   const board = useMemo(() => ["GATE OPEN", "GATE CLOSED"].map((s) => unlit(panelTexture(s, 512, 128, [{ text: s, size: 74, colour: s === "GATE OPEN" ? GREEN : RED }]))), []);
   const sign = useRef<THREE.Mesh>(null);
+  const feet = useMemo(() => new THREE.MeshToonMaterial({ map: footprintsTexture(), gradientMap: toonGradient(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }), []);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const s = airlockAt(piece, t);
@@ -90,6 +93,10 @@ function Airlock({ piece }: { piece: AirlockPiece }) {
           ))}
         </group>
       ))}
+      {/* Where to stand. */}
+      <mesh position={[piece.mark[0], 0.02, piece.mark[1]]} renderOrder={1} rotation={[-Math.PI / 2, 0, 0]} material={feet}>
+        <planeGeometry args={[ON_MARK * 2, ON_MARK * 2]} />
+      </mesh>
       <mesh ref={sign} position={[mid, 2.28, z2]} material={board[0]}>
         <planeGeometry args={[1.9, 0.48]} />
       </mesh>
@@ -108,7 +115,9 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
   const cases = useRef<(THREE.Group | null)[]>([]);
   const lids = useRef<(THREE.Group | null)[]>([]);
   const shutter = useRef<THREE.Group>(null);
-  const stop = useMemo(() => glow(GREEN), []);
+  const bag = useRef<THREE.Group>(null);
+  const lamp = useMemo(() => glow(GREEN), []);
+  const chute = beltPoint(piece, chuteAt(piece)).at;
   const screen = useRef<THREE.Mesh>(null);
   const xray = useMemo(
     () =>
@@ -131,7 +140,7 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
   const at = beltPoint(piece, xrayAt(piece));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const run = beltTime(t) * piece.speed;
+    const run = t * piece.speed;
     for (const b of belts) b.t.offset.y = -((run / 0.6) % 1);
     const riding = sinceSpace("packed", t);
     for (let i = 0; i < CASES; i++) {
@@ -150,7 +159,15 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
       if (lid) lid.rotation.z = ease(lid.rotation.z, contentsOf(i) === 0 && riding < 8 ? 1.9 : 0, dt);
     }
     if (shutter.current) shutter.current.position.y = ease(shutter.current.position.y, firstPutt() ? 1.02 : 0, dt, 7);
-    stop.color.set(t - spaceLive.haltAt < HALT ? RED : GREEN);
+    // The bag somebody's sent, on its way.
+    const thrown = sinceSpaceKnock("sent", t);
+    if (bag.current) {
+      const u = Math.min(1, thrown / BAG_FLIGHT);
+      bag.current.visible = thrown < 1.6 && spaceFx.hit[0] !== 0;
+      const [bx, , bz] = spaceFx.hit;
+      bag.current.position.set(chute[0] + (bx - chute[0]) * u, Math.sin(Math.PI * u) * 2.4 + (1 - u) * 0.4 - Math.max(0, thrown - 1.1) * 2, chute[1] + (bz - chute[1]) * u);
+      bag.current.rotation.set(u * 6.28, 0.4, 0);
+    }
     if (screen.current) {
       const m = xray[spaceLive.empty % CASES];
       screen.current.material = m;
@@ -163,7 +180,6 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
       <planeGeometry args={[BELT_W, l + BELT_W]} />
     </mesh>
   );
-  const chute = beltPoint(piece, chuteAt(piece)).at;
   return (
     <group>
       <Static>
@@ -194,7 +210,7 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
         ))}
         <Bit at={[0, 0, 0]} size={[2.5, 1, 0.14]} c="#2a3260" />
       </group>
-      <mesh position={[at.at[0], 1.58, at.at[1]]} material={stop}>
+      <mesh position={[at.at[0], 1.58, at.at[1]]} material={lamp}>
         <sphereGeometry args={[0.13, 12, 8]} />
       </mesh>
       {side(1, x1, cz, z2 - z1, 0)}
@@ -213,6 +229,9 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
           </group>
         </group>
       ))}
+      <group ref={bag} visible={false}>
+        <Case at={[0, 0, 0]} c="#ff4d4d" s={0.8} />
+      </group>
       <group ref={shutter} position={[0, 1.02, 0]}>
         <Bit at={[piece.edge - 0.12, 0.5, piece.hatch[1]]} size={[0.1, 1, piece.width - 0.02]} c={toonMap(hazardTexture())} />
       </group>
@@ -242,13 +261,53 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
 function Gravity({ piece }: { piece: GravityPiece }) {
   const lever = useRef<THREE.Group>(null);
   const lamp = useMemo(() => glow(GREEN), []);
+  const board = useRef<THREE.Mesh>(null);
+  const lights = useRef<(THREE.Mesh | null)[]>([]);
+  const [lit, trial, dark] = useMemo(() => [glow(AMBER), glow("#6ee2e0"), toon("#5b6690")], []);
+  // On, then off with 1 to 5 seconds to go, then the same for a test.
+  const boards = useMemo(
+    () => [
+      unlit(panelTexture("grav-on", 512, 256, [{ text: "GRAVITY", size: 78 }, { text: "ON", size: 104, colour: GREEN }])),
+      ...[1, 2, 3, 4, 5].map((n) => unlit(panelTexture(`grav-off-${n}`, 512, 256, [{ text: "BACK ON IN", size: 58, colour: AMBER }, { text: String(n), size: 128, colour: RED }]))),
+      ...[1, 2, 3, 4, 5].map((n) => unlit(panelTexture(`grav-test-${n}`, 512, 256, [{ text: "LUGGAGE TEST", size: 50, colour: "#6ee2e0" }, { text: String(n), size: 128 }]))),
+    ],
+    [],
+  );
+  const spots = useMemo(() => {
+    const [cx, cz] = [0, 1].map((k) => piece.shaft.reduce((a, p) => a + p[k], 0) / piece.shaft.length);
+    // (Starting nearest the switch, and going out one by one.)
+    return Array.from({ length: 16 }, (_, i) => {
+      const a = ((i + 0.5) / 16) * Math.PI * 2;
+      const r = 5 / Math.cos(a - Math.round(a / (Math.PI / 4)) * (Math.PI / 4));
+      return [cx + Math.cos(a) * r, cz + Math.sin(a) * r] as const;
+    });
+  }, [piece.shaft]);
   useFrame((_, dt) => {
-    const off = sinceSpaceKnock("unswitched", gameRefs.physTime) < piece.secs;
+    const t = gameRefs.physTime;
+    const left = Math.max(0, piece.secs - sinceSpaceKnock("unswitched", t));
+    const off = left > 0;
+    const test = off ? 0 : testLeft(piece.secs, t);
+    // How long there is to go: on the board, and in lights round the shaft.
+    const n = Math.ceil(left || test);
+    if (board.current) board.current.material = boards[n ? (off ? n : n + 5) : 0];
+    lights.current.forEach((l, i) => {
+      if (l) l.material = (left || test) > (i / 16) * piece.secs ? (off ? lit : trial) : dark;
+    });
     if (lever.current) lever.current.rotation.z = ease(lever.current.rotation.z, off ? -0.7 : 0.7, dt, 14);
-    lamp.color.set(off ? (Math.floor(gameRefs.physTime * 5) % 2 ? RED : AMBER) : GREEN);
+    lamp.color.set(off ? (Math.floor(t * 5) % 2 ? RED : AMBER) : GREEN);
   });
   return (
+    <>
+    {spots.map(([x, z], i) => (
+      <mesh key={i} ref={(m) => void (lights.current[i] = m)} position={[x, 0.52, z]} material={dark}>
+        <sphereGeometry args={[0.13, 12, 8]} />
+      </mesh>
+    ))}
     <group position={piece.at}>
+      <mesh ref={board} position={[0.09, 2.5, 0]} rotation={[0, -Math.PI / 2, 0]} material={boards[0]}>
+        <planeGeometry args={[2.2, 1.1]} />
+      </mesh>
+      <Bit at={[0.18, 2.5, 0]} size={[0.14, 1.24, 2.34]} c="#eef2fb" />
       <Static>
         <Bit at={[0.02, 0.24, 0]} size={[0.06, 0.46, piece.width]} c={toonMap(hazardTexture())} />
         <Bit at={[0.26, 1.15, 0]} size={[0.3, 1.5, piece.width]} c="#eef2fb" />
@@ -261,28 +320,31 @@ function Gravity({ piece }: { piece: GravityPiece }) {
         <Tube at={[-0.05, 0.2, 0]} r={0.045} h={0.44} c="#c3ccdf" n={8} />
         <Blob at={[-0.05, 0.44, 0]} r={0.1} c="#ff4d4d" />
       </group>
-      <mesh position={[0.26, 2, 0]} material={lamp}>
+      <mesh position={[0.26, 3.25, 0]} material={lamp}>
         <sphereGeometry args={[0.15, 14, 10]} />
       </mesh>
     </group>
+    </>
   );
 }
 
 function Button({ piece }: { piece: ButtonPiece }) {
   const knob = useRef<THREE.Mesh>(null);
+  const others = useGame((s) => s.players.length > 1);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const down = Math.min(sinceSpaceKnock("called", t), sinceSpaceKnock("halted", t)) < 0.6;
+    const down = Math.min(sinceSpaceKnock("called", t), sinceSpaceKnock("sent", t)) < 0.6;
     if (knob.current) knob.current.position.z = ease(knob.current.position.z, down ? 0 : 0.09, dt, 20);
   });
   const yaw = Math.atan2(piece.facing[0], piece.facing[1]);
+  if (!others) return null;
   return (
     <group position={piece.at} rotation={[0, yaw, 0]}>
       <Bit at={[0, 0.24, 0]} size={[1.05, 0.44, 0.05]} c={toonMap(hazardTexture())} />
       <mesh ref={knob} position={[0, 0.24, 0.09]} rotation={[Math.PI / 2, 0, 0]} material={toon(piece.colour)} castShadow>
         <cylinderGeometry args={[0.17, 0.19, 0.12, 20]} />
       </mesh>
-      <mesh position={[0, 0.78, -0.02]} material={unlit(panelTexture(`button-${piece.text}`, 256, 112, [{ text: piece.text, size: 68 }]))}>
+      <mesh position={[0, 0.78, -0.02]} material={unlit(panelTexture(`button-${piece.text}`, 256, 112, [{ text: piece.text, size: piece.text.length > 6 ? 40 : 68 }]))}>
         <planeGeometry args={[0.95, 0.42]} />
       </mesh>
       <Bit at={[0, 0.66, -0.06]} size={[1.02, 0.72, 0.06]} c="#eef2fb" />
@@ -396,6 +458,48 @@ function Stanchion({ piece }: { piece: SpacePropPiece }) {
   );
 }
 
+/** A trough of something hardy, `size` long. */
+function Planter({ piece }: { piece: SpacePropPiece }) {
+  const l = piece.size ?? 2;
+  const n = Math.max(2, Math.round(l / 0.55));
+  return (
+    <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
+      <Static>
+        <Bit at={[0, 0.24, 0]} size={[0.5, 0.48, l + 0.5]} c="#eef2fb" />
+        <Bit at={[0, 0.28, 0]} size={[0.53, 0.1, l + 0.53]} c="#ff8a3d" />
+        {Array.from({ length: n }, (_, i) => {
+          const z = ((i + 0.5) / n - 0.5) * l;
+          return (
+            <group key={i}>
+              <Blob at={[0, 0.62, z]} r={0.27} c={i % 2 ? "#3fae6c" : "#58c77f"} />
+              <Blob at={[0.1 * (i % 2 ? 1 : -1), 0.88, z]} r={0.08} c={["#ff8fc0", "#ffd23f", "#ffffff"][i % 3]} />
+            </group>
+          );
+        })}
+      </Static>
+    </group>
+  );
+}
+
+/** The wedge on the second's left-hand wall (its two faces are hidden walls: see arrivals.ts). */
+function Wedge({ piece }: { piece: SpacePropPiece }) {
+  const g = useMemo(() => {
+    const s = new THREE.Shape(([[0, 9.47], [0.13, 9.43], [1.04, 7.86], [1, 7.72], [0, 7.2]] as const).map(([x, z]) => new THREE.Vector2(x, -z)));
+    return new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  }, []);
+  return (
+    <group position={piece.at}>
+      <Static>
+        <mesh geometry={g} material={toon("#ff8a3d")} castShadow receiveShadow />
+        <group position={[0.59, 0.25, 8.64]} rotation={[0, Math.atan2(0.9, -1.56), 0]}>
+          <Bit at={[0, 0, 0]} size={[0.02, 0.44, 1.75]} c={toonMap(hazardTexture())} />
+        </group>
+        <Case at={[0.36, 0.5, 8.1]} c="#3fa7e0" turn={1} s={0.55} />
+      </Static>
+    </group>
+  );
+}
+
 export function SpacePieceView({ piece }: { piece: SpacePiece }) {
   switch (piece.kind) {
     case "airlock":
@@ -410,10 +514,6 @@ export function SpacePieceView({ piece }: { piece: SpacePiece }) {
       if (piece.item === "bank") return <BankProp piece={piece} />;
       if (piece.item === "trolley") return <Trolley piece={piece} />;
       if (piece.item === "stanchion") return <Stanchion piece={piece} />;
-      return (
-        <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
-          <Bit at={[0, 1, 0]} size={[0.12, 2, 0.12]} c={toonMap(hullTexture())} />
-        </group>
-      );
+      return piece.item === "wedge" ? <Wedge piece={piece} /> : <Planter piece={piece} />;
   }
 }

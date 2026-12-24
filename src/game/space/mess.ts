@@ -5,7 +5,7 @@ import { gameRefs } from "../refs";
 import { play } from "../online/role";
 import { addShake } from "../sfx";
 import { useGame } from "../store";
-import { CONTENTS, HALT, caseNear, contentsOf, hatchAt } from "./clock";
+import { CONTENTS, caseNear, contentsOf, hatchAt } from "./clock";
 import { spaceFx, spaceLive } from "./fx";
 import { spaceScript, type SpaceEvent, type SpaceKnock } from "./rules";
 
@@ -38,6 +38,8 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     spaceLive.messed = [...spaceLive.messed, player];
     return true;
   };
+  // (Nobody to upset: the buttons aren't there.)
+  if ((e === "called" || e === "sent") && g.players.length < 2) return;
   if (e === "doored") {
     play("metal", 0.7);
   } else if (e === "obstructed") {
@@ -68,18 +70,14 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
       addShake(0.1);
       for (const o of near) grab(hole, o.i, "vented");
     } else toast("Your call is important to us");
-  } else if (e === "halted") {
-    if (now - spaceLive.haltAt > HALT) {
-      spaceLive.lost += HALT;
-      spaceLive.haltAt = now;
-    }
+  } else if (e === "sent") {
     play("bell", 0.7, 294);
-    play("creak", 0.8);
     const front = others.sort((a, b) => Math.hypot(a.p.x - hole.cup[0], a.p.z - hole.cup[2]) - Math.hypot(b.p.x - hole.cup[0], b.p.z - hole.cup[2]))[0];
     if (front && turn()) {
-      toast("Belt stopped. A case hasn't");
+      toast("Bag sent!");
+      spaceFx.hit = [front.p.x, 0, front.p.z];
       grab(hole, front.i, "flattened");
-    } else toast("Belt stopped!");
+    } else toast("No bags left");
   } else if (e === "unswitched") {
     toast("Gravity off!");
     play("zap", 0.5);
