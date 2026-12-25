@@ -1,5 +1,6 @@
 // Under the stage, and act two on top of it: the trap room, the chariot race and the song and dance.
 import type { HoleDef, Piece, Vec2 } from "../types";
+import { hill } from "../contours";
 import { AT, CELLAR, STAGE, at2, at3, bank, lay, mirrorRail, rail } from "./plan";
 import { cue, thing } from "./house";
 
@@ -16,6 +17,8 @@ const starTrap: HoleDef = {
   course: "theatre",
   number: 13,
   name: "Star Trap",
+  // The stage is raked, down from the wings: a putt along it swings away from the wall.
+  contours: { y: TOP, shapes: [hill([20, -309], [7, 5.5], 0.17)] },
   par: 6,
   tee: at3(13, 4, 28, CELLAR),
   cup: at3(13, 27, 4, TOP),

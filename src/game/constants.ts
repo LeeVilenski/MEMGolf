@@ -35,9 +35,23 @@ export const CUP_DEPTH = 0.3;
  * so slightly-too-firm putts can still drop. Scaled by the player's cup-pull
  * multiplier (1 = normal; power-ups like a Magnet can raise it).
  */
-export const CUP_PULL_RADIUS = CUP_RADIUS * 2.7;
-export const CUP_PULL_DRAG = 15; // per second, at the centre
-export const CUP_PULL_ACCEL = 5; // units/s², at the centre
+export interface CupSuck {
+  /** How far out from the middle of the cup it reaches. */
+  radius: number;
+  /** Braking, per second, at the centre. (More of it and pace stops mattering: anything on line drops.) */
+  drag: number;
+  /** Pull towards the centre, units/s², at the centre. */
+  accel: number;
+  /** Extra pull on a slow ball hanging over the lip, so it drops instead of stalling. */
+  lip: number;
+}
+/** Every putt but the first: enough to tidy up a slow ball on the lip, while a firm one runs on by. */
+export const CUP_SUCK: CupSuck = { radius: 0.25, drag: 6, accel: 2.5, lip: 10 };
+/**
+ * The first putt (and any with a Magnet on, before its multiplier): it reaches further and stops a ball far
+ * harder. The shortcuts were built round it: a lot of aces come in quick, and wouldn't drop without it.
+ */
+export const ACE_SUCK: CupSuck = { radius: CUP_RADIUS * 2.7, drag: 15, accel: 5, lip: 14 };
 /** Cup-pull multiplier while a Magnet is on. */
 export const MAGNET_PULL = 4;
 /**
@@ -47,8 +61,6 @@ export const MAGNET_PULL = 4;
 export const MAGNET_RADIUS = 3.2;
 export const MAGNET_ACCEL = 7; // units/s² towards the cup (strongest close in)
 export const MAGNET_STEER = 5; // per second: how fast sideways drift is bent away
-/** Extra pull on a slow ball hanging over the lip, so it drops instead of stalling. */
-export const CUP_LIP_ACCEL = 14;
 
 /** Sand bunkers: extra rolling resistance (units/s²) and drag (per second). */
 export const SAND_RESISTANCE = 7;

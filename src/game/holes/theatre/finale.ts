@@ -1,5 +1,6 @@
 // Over the stage and all over it: the catwalks, the thunder runs and the curtain call.
 import type { HoleDef, Piece, Vec2 } from "../types";
+import { hill } from "../contours";
 import { AT, FLIES, GANTRY, STAGE, STALLS, at2, at3, bank, lay, mirrorRail, rail } from "./plan";
 import { cue, thing } from "./house";
 
@@ -84,6 +85,8 @@ const thunder: HoleDef = {
   course: "theatre",
   number: 17,
   name: "Cue Thunder",
+  // This catwalk hangs a bit crooked: it falls away from the back rail.
+  contours: { y: G, shapes: [hill([21, -359], [7, 5], 0.16)] },
   par: 6,
   tee: at3(17, 20, 33, HIGH[0]),
   cup: at3(17, 31, 3.5, G),
@@ -140,6 +143,8 @@ const curtainCall: HoleDef = {
   course: "theatre",
   number: 18,
   name: "Curtain Call",
+  // The stalls run down towards the stage, so nothing across them goes straight.
+  contours: { y: LOW, shapes: [hill([10.5, -89], [8, 6.5], 0.21)] },
   par: 7,
   tee: at3(18, 4.5, 4.5, Y),
   cup: at3(18, 20, 42, LOW),

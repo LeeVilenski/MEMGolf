@@ -1,5 +1,6 @@
 // Holes 4 to 6: the ring, where the crew eat, grow lunch and get frozen. (See plan.ts for how they fit together.)
 import type { HoleDef, Vec2 } from "../types";
+import { hill } from "../contours";
 import { walls } from "../build";
 import { as, bank, box, flat, mitre, place, planter, solid, spot } from "./plan";
 
@@ -14,6 +15,8 @@ const floatingLunch: HoleDef = {
   course: "space",
   number: 4,
   name: "Floating Lunch",
+  // The ring curves, and so does its floor: up to the outside wall by the cup.
+  contours: { y: 0, shapes: [hill([91, -8], [3.8, 5], 0.16)] },
   par: 3,
   tee: spot(4, 2.5, 14.3),
   cup: spot(4, 4.5, 2.5),

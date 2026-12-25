@@ -47,7 +47,7 @@ const gates: HoleDef = {
   course: "haunted",
   number: 1,
   name: "The Gates",
-  par: 2,
+  par: 3,
   tee: [12, 0, 20.5],
   cup: [20.4, 0, 5],
   teeAim: [12, 0, 10],

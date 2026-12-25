@@ -309,6 +309,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.isle = undefined;
   rt.house = undefined;
   rt.space = undefined;
+  rt.inWeb = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);
