@@ -15,7 +15,7 @@ import { layoutOf } from "../savedRound";
 import { ALL_HOLES, holesById } from "../holes/courses";
 import { DEFAULT_PLAYERS, HAIR_STYLES, PLAYER_COLOURS, type Player } from "../players";
 import { STYLES } from "../avatar/styles";
-import { REWARDS } from "../challenges";
+import { PRIZES, wear, wearing } from "../challenges";
 import { driver, role, watching } from "./role";
 import { aheadOf, applySnapshot, beginSync, pending, receive, snapshot, startSync, stepIn, type Frame, type Patch, type Snap } from "./sync";
 
@@ -105,9 +105,10 @@ function tidyPlayer(p: unknown, seat: number, taken: string[]): Player {
   const l = from.look;
   if (l && !undressed && HAIR_STYLES.includes(l.hairStyle)) look.hairStyle = l.hairStyle;
   if (l?.character && Object.prototype.hasOwnProperty.call(STYLES, l.character)) look.character = l.character;
-  if (l?.outfit && REWARDS.some((r) => "outfit" in r && r.outfit === l.outfit)) look.outfit = l.outfit;
-  const ball = REWARDS.some((r) => "ball" in r && r.ball === from.ball) ? from.ball : undefined;
-  return { name: nameFor(from.name, base.name, taken), colour: PLAYER_COLOURS[seat], look, ball };
+  const plain: Player = { name: nameFor(from.name, base.name, taken), colour: PLAYER_COLOURS[seat], look };
+  // Anything they've unlocked and put on, as long as it's something there is.
+  const dressed = { ...plain, ...from, look: l ?? look };
+  return PRIZES.filter((r) => wearing(dressed, r.kind) === r.id).reduce((p, r) => wear(p, r.kind, r.id), plain);
 }
 
 // ---------------------------------------------------------------- joining up

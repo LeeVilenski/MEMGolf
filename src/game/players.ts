@@ -2,9 +2,17 @@
 
 import type { StyleId } from "./avatar/styles";
 
-/** Outfits and ball designs unlocked with stars (challenges.ts). */
-export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion";
-export type BallDesign = "stripe" | "beach" | "eight" | "marble" | "gold" | "poncho" | "pint";
+/** Things to wear and play with, unlocked with stars, aces and badges (challenges.ts has the list). */
+export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion" | "plusfours" | "vampire" | "pirate" | "magician" | "astronaut";
+/** "bare": nothing on the head, whatever the golfer or their outfit came with. */
+export type HatId = "bare" | "visor" | "party" | "bobble" | "topper" | "propeller" | "halo" | "stetson" | "boater" | "viking" | "cone" | "laurel";
+export type SpecsId = "shades" | "aviators" | "rose";
+export type PutterId = "hickory" | "candy" | "neon" | "gold" | "cue" | "copper" | "rosegold";
+export type TrailId = "sparkle" | "bubbles" | "petals" | "confetti" | "rainbow" | "mist" | "comet";
+export type BallDesign =
+  | "stripe" | "beach" | "eight" | "marble" | "gold" | "melon" | "football" | "galaxy"
+  | "poncho" | "pint" | "spook" | "coconut" | "glitterball" | "planet"
+  | "pinball" | "duck";
 
 export interface GolferLook {
   skin: string;
@@ -19,6 +27,10 @@ export interface GolferLook {
   character?: StyleId;
   /** Dressed up in an unlocked outfit, over either. */
   outfit?: OutfitId;
+  /** Unlocked too: a hat and glasses (instead of the outfit's or the character's own) and a putter. */
+  hat?: HatId;
+  specs?: SpecsId;
+  putter?: PutterId;
 }
 
 export type CpuLevel = "easy" | "medium" | "hard";
@@ -31,6 +43,8 @@ export interface Player {
   colour: string;
   /** An unlocked design for the ball (plain in their colour by default). */
   ball?: BallDesign;
+  /** What the ball leaves behind it as it rolls (nothing by default). Only for show. */
+  trail?: TrailId;
   look: GolferLook;
   /** Online: has left the game, and is being played on without. */
   gone?: boolean;

@@ -25,7 +25,7 @@ import type { HoleDef } from "./holes/types";
 
 export type { GolferLook } from "./players";
 import type { GolferLook } from "./players";
-import { DEFAULT_PLAYERS } from "./players";
+import { DEFAULT_PLAYERS, type PutterId } from "./players";
 
 export const DEFAULT_LOOK: GolferLook = DEFAULT_PLAYERS[0].look;
 
@@ -87,38 +87,74 @@ function toToon(m: THREE.Material): THREE.Material {
   return t;
 }
 
+interface PutterLook {
+  grip: string;
+  shaft: string;
+  head: string;
+  face: string;
+  trim: string;
+  /** Bands of this colour down the shaft. */
+  bands?: string;
+  /** Shiny all over. */
+  metal?: boolean;
+  /** A thicker shaft (1 = the usual steel). */
+  thick?: number;
+}
+const PUTTER_LOOK: PutterLook = { grip: "#222228", shaft: "#aeb6c2", head: "#4a5364", face: "#dfe4ea", trim: "#e0b040" };
+/** Unlocked ones (challenges.ts). */
+const PUTTERS: Record<PutterId, PutterLook> = {
+  hickory: { grip: "#5a3418", shaft: "#b98146", head: "#7b858f", face: "#c9d0d6", trim: "#3a2416", thick: 1.35 },
+  candy: { grip: "#c8202f", shaft: "#ffffff", head: "#c8202f", face: "#ffffff", trim: "#2f9a4a", bands: "#d8243a", thick: 1.5 },
+  neon: { grip: "#17131f", shaft: "#39ffb0", head: "#ff3fa4", face: "#fff36b", trim: "#36d6ff", thick: 1.3 },
+  gold: { grip: "#ffffff", shaft: "#f4c430", head: "#f7b412", face: "#ffe58a", trim: "#d0243a", metal: true, thick: 1.2 },
+  cue: { grip: "#1d1a20", shaft: "#d9ad6c", head: "#6b3a1c", face: "#2f7fd6", trim: "#f6f1e4", thick: 1.5 },
+  copper: { grip: "#3a2416", shaft: "#c9743c", head: "#b8622e", face: "#f0b184", trim: "#3f8f7c", metal: true, thick: 1.15 },
+  rosegold: { grip: "#fff1ec", shaft: "#eeb0a0", head: "#e59a8c", face: "#ffd9cf", trim: "#ffffff", metal: true, thick: 1.15 },
+};
+
 /** A putter in the bat hand's frame: grip, shaft and a blade head. */
-function makePutter(batHand: 1 | -1) {
+function makePutter(batHand: 1 | -1, id?: PutterId) {
+  const look = (id && PUTTERS[id]) || PUTTER_LOOK;
+  const shine = look.metal ? 0.7 : 0.3;
+  const thick = 0.008 * (look.thick ?? 1);
   const g = new THREE.Group();
   const grip = golfGrips().low;
   // The middle of the lower hand's grip, in the hand joint's frame (as body.ts places the hand round a bat's handle).
   g.position.set(-batHand * grip.wrist.x, -grip.wrist.y, -grip.wrist.z);
   const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.35 : 0.8, metalness: metal });
-  const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.28, 12), mat("#222228"));
+  const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.28, 12), mat(look.grip));
   gripMesh.position.y = -PUTTER.top + 0.14;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, PUTTER.low - 0.05, 8), mat("#aeb6c2", 0.3));
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(thick, thick, PUTTER.low - 0.05, 8), mat(look.shaft, shine));
   shaft.position.y = 0.06 + (PUTTER.low - 0.05) / 2 - 0.03;
   // The head: a rounded blade out from the shaft at its heel to its toe, away from the golfer
   // (the putter's +x, or −x for a left-hander), its face toward +z; turned so its sole lies flat at address.
   const head = new THREE.Group();
   head.position.y = PUTTER.low;
   head.rotation.z = batHand * PUTTER.lie;
-  const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 8, 18).rotateZ(Math.PI / 2), mat("#4a5364", 0.3));
+  const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, PUTTER.head, 8, 18).rotateZ(Math.PI / 2), mat(look.head, shine));
   blade.scale.set(1, 1, 0.8);
   const line = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.032), mat("#ffffff"));
   // On top (the putter's y runs down the shaft), at the middle of the blade, pointing at the target.
   line.position.y = -0.025;
   blade.position.x = line.position.x = batHand * PUTTER.heel;
   // A pale milled face, and brass where the shaft goes in and at the end of the grip.
-  const face = new THREE.Mesh(new THREE.BoxGeometry(PUTTER.head * 0.8, 0.03, 0.004), mat("#dfe4ea", 0.3));
+  const face = new THREE.Mesh(new THREE.BoxGeometry(PUTTER.head * 0.8, 0.03, 0.004), mat(look.face, 0.3));
   face.position.set(batHand * PUTTER.heel, 0, 0.0205);
   head.add(blade, line, face);
-  const brass = mat("#e0b040", 0.2);
-  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.035, 12), brass);
+  const brass = mat(look.trim, 0.2);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(thick + 0.0035, thick + 0.0035, 0.035, 12), brass);
   ferrule.position.y = PUTTER.low - 0.045;
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 12), brass);
   collar.position.y = -PUTTER.top + 0.285;
   g.add(gripMesh, shaft, ferrule, collar, head);
+  if (look.bands) {
+    const paint = mat(look.bands);
+    for (let y = 0.16; y < PUTTER.low - 0.08; y += 0.07) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(thick * 1.06, thick * 1.06, 0.03, 10), paint);
+      band.position.y = y;
+      g.add(band);
+    }
+  }
   g.traverse((o) => (o.castShadow = true));
   return g;
 }
@@ -127,7 +163,7 @@ function makePutter(batHand: 1 | -1) {
 export function useToonGolfer(look: GolferLook) {
   const golfer = useMemo(() => {
     const g = buildGolfer(look, 1);
-    const putter = makePutter(g.rig.batHand);
+    const putter = makePutter(g.rig.batHand, look.putter);
     g.rig.arm.hand.add(putter);
     const real = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("shading") === "real";
     const swapped = new Map<THREE.Material, THREE.Material>();

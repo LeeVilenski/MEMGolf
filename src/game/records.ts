@@ -3,8 +3,9 @@
 // CPUs), so passing the phone round doesn't muddle whose they are; and, like
 // the best round, not practice.
 import type { HoleDef } from "./holes/types";
-import { ALL_HOLES } from "./holes/courses";
-import { ACE_REWARDS, REWARDS, countStars, hasAce, holeStars, type Reward } from "./challenges";
+import { ALL_HOLES, COURSES } from "./holes/courses";
+import { CHALLENGES, PRIZES, countStars, earned, hasAce, holeStars, type Progress, type Reward } from "./challenges";
+import type { BadgeId } from "./badges";
 
 export interface HoleRecord {
   best: number;
@@ -27,7 +28,7 @@ export interface RecordNews {
   /** The hole's challenges (challenges.ts): done by now, and done for the first time with this score. */
   stars: boolean[];
   fresh: boolean[];
-  /** What the new stars unlocked. */
+  /** What the new stars (or a full set of aces) unlocked. */
   unlocked: Reward[];
 }
 
@@ -47,7 +48,8 @@ export function recordHole(hole: HoleDef, strokes: number, clean: boolean, assis
   const id = hole.id;
   const old = all[id];
   const had = holeStars(old, hole);
-  const before = countStars(all, ALL_HOLES);
+  const soFar = progress(all);
+  const yours = new Set(PRIZES.filter((r) => earned(r, soFar)));
   const now: HoleRecord = { best: Math.min(old?.best ?? strokes, strokes), aces: (old?.aces ?? 0) + (strokes === 1 && !assisted ? 1 : 0), clean: !!old?.clean || clean };
   all[id] = now;
   try {
@@ -56,7 +58,7 @@ export function recordHole(hole: HoleDef, strokes: number, clean: boolean, assis
     /* no room, or private browsing: just don't keep it */
   }
   const stars = holeStars(now, hole);
-  const after = countStars(all, ALL_HOLES);
+  const has = progress(all);
   const first = now.aces === 1 && !old?.aces;
   const mates = ALL_HOLES.filter((h) => h.course === hole.course);
   const have = holesAced(all, mates);
@@ -68,12 +70,17 @@ export function recordHole(hole: HoleDef, strokes: number, clean: boolean, assis
     assisted: strokes === 1 && assisted,
     firstAce: first ? { have, of: mates.length } : undefined,
     fresh: stars.map((s, i) => s && !had[i]),
-    unlocked: [
-      ...REWARDS.filter((r) => r.stars > before && r.stars <= after),
-      ...(first && have === mates.length ? ACE_REWARDS.filter((r) => r.aces === hole.course) : []),
-    ],
+    unlocked: PRIZES.filter((r) => !yours.has(r) && earned(r, has)),
   };
 }
 
 /** How many of these holes have been aced at least once. */
 export const holesAced = (records: HoleRecords, holes: HoleDef[]) => holes.filter((h) => hasAce(records[h.id])).length;
+
+/** How far along these records get you towards the rewards (with these badges). */
+export const progress = (records: HoleRecords, badges: ReadonlySet<BadgeId> = new Set()): Progress => ({
+  stars: countStars(records, ALL_HOLES),
+  courseStars: (c) => ({ have: countStars(records, COURSES[c].holes), half: Math.ceil((COURSES[c].holes.length * CHALLENGES.length) / 2) }),
+  acedAll: (c) => holesAced(records, COURSES[c].holes) === COURSES[c].holes.length,
+  badges,
+});

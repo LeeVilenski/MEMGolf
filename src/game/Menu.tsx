@@ -11,8 +11,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRound, roundHoles, type SavedRound } from "./savedRound";
 import { ALL_HOLES, COURSES, COURSE_ORDER, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
-import { holesAced, loadRecords, type HoleRecords } from "./records";
-import { ACE_REWARDS, CHALLENGES, REWARDS, countStars, earned, holeStars, rewardKind, type Reward } from "./challenges";
+import { holesAced, progress as progressFrom, type HoleRecords } from "./records";
+import { ACE_REWARDS, CHALLENGES, HALF_REWARDS, PRIZES, REWARDS, earned, fullName, holeStars, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
+import { BADGES, BADGE_GROUPS, badgePrize, prizesWon, rewardHow, rewardPrice, whereYouStand } from "./badges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -30,9 +31,14 @@ import {
 const HAIR_LABEL = { quiff: "Quiff", spiky: "Spiky", bun: "Bun" } as const;
 const SHIRTS = ["#e23b3b", "#2f7fd6", "#f2b81f", "#8e44c9", "#2bb673", "#ff7a2f", "#222831", "#f4f1e8"];
 const TRAINERS = ["#e6463a", "#f4f1e8", "#2bb673", "#222831", "#2f7fd6", "#f2b81f"];
+const SLEEVES = ["#f4f1e8", ...SHIRTS.filter((c) => c !== "#f4f1e8")];
+const TROUSERS = ["#33364a", "#222831", "#4a6a8a", "#8a6d47", "#e9dcc0", "#5a6b3c", "#7a2f3a", "#f4f1e8"];
 
 /** How long each hole shows behind the menu before the next one. */
 const PREVIEW_SECONDS = 12;
+
+const NO_RECORDS: HoleRecords = {};
+const NO_PROGRESS = progressFrom(NO_RECORDS);
 
 /** "holes": choosing what to play, after "single" or "pass". */
 type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "online";
@@ -150,132 +156,172 @@ function Swatches({ colours, value, onPick }: { colours: string[]; value: string
   );
 }
 
-/** Outfits or ball designs: plain, then each one; tapping a locked one only tries it on in the preview. */
-/** Every hole of a course aced? */
-const acedAll = (course: CourseId) => holesAced(loadRecords(), COURSES[course].holes) === COURSES[course].holes.length;
-
-function Unlocks({ rewards, on, plain, stars, trying, onPick, onTry }: { trying: Reward | null; onTry: (r: Reward) => void; rewards: Reward[]; on: (r: Reward | null) => boolean; plain: string; stars: number; onPick: (r: Reward | null) => void }) {
+/** Each thing for one slot: plain, then what there is to unlock. Tapping a locked one only tries it on in the preview. */
+function Unlocks({
+  label,
+  kind,
+  plain,
+  player,
+  progress,
+  trying,
+  extra,
+  onPick,
+  onTry,
+}: {
+  label: string;
+  kind: ItemKind;
+  /** What it's called with nothing picked. */
+  plain: string;
+  player: Player;
+  progress: Progress;
+  trying: Reward | null;
+  /** One more that's always there. */
+  extra?: { id: string; name: string };
+  onPick: (kind: ItemKind, id: string | null) => void;
+  onTry: (r: Reward) => void;
+}) {
+  const on = wearing(player, kind);
+  const all = PRIZES.filter((r) => r.kind === kind);
+  const [yours, locked] = [all.filter((r) => earned(r, progress)), all.filter((r) => !earned(r, progress))];
+  const free: { id: string | null; name: string }[] = [{ id: null, name: plain }, ...(extra ? [extra] : [])];
   return (
-    <div className="mchoice small look-who">
-      <button className={`mchoice-opt ${on(null) ? "on" : ""}`} onClick={() => onPick(null)}>
-        {plain}
-      </button>
-      {rewards.map((r) =>
-        earned(r, stars, acedAll) ? (
-          <button key={r.name} className={`mchoice-opt ${on(r) ? "on" : ""}`} onClick={() => onPick(r)}>
-            {r.name}
+    <div className="look-row">
+      <span>
+        {label}
+        <small>
+          {yours.length}/{all.length}
+        </small>
+      </span>
+      <div className="mchoice small look-who">
+        {[...free, ...yours].map((o) => (
+          <button key={o.id ?? "plain"} className={`mchoice-opt ${(on ?? null) === o.id ? "on" : ""}`} aria-pressed={(on ?? null) === o.id} onClick={() => onPick(kind, o.id)}>
+            {o.name}
           </button>
-        ) : (
-          <button
-            key={r.name}
-            className={`mchoice-opt locked ${trying === r ? "trying" : ""}`}
-            aria-label={`Try ${r.name}: ${r.aces ? `unlocks when every ${COURSES[r.aces].name} hole has been aced` : `unlocks at ${r.stars} stars`}`}
-            onClick={() => onTry(r)}
-          >
-            {r.name} · {r.aces ? "all aces" : `${r.stars}★`}
+        ))}
+        {locked.map((r) => (
+          <button key={r.id} className={`mchoice-opt locked ${trying === r ? "trying" : ""}`} aria-label={`Try ${r.name}. Locked: ${rewardHow(r, progress)}`} onClick={() => onTry(r)}>
+            {r.name} · {rewardPrice(r)}
           </button>
-        ),
-      )}
+        ))}
+      </div>
     </div>
   );
 }
 
-function LookEditor({ player, stars, onChange: change }: { stars: number; player: Player; onChange: (f: (p: Player) => Player) => void }) {
-  // A locked outfit or ball being tried on: shown in the preview, never kept.
+type LookTab = "golfer" | "clothes" | "extras" | "kit";
+const LOOK_TABS: { v: LookTab; label: string }[] = [
+  { v: "golfer", label: "Golfer" },
+  { v: "clothes", label: "Clothes" },
+  { v: "extras", label: "Hats" },
+  { v: "kit", label: "Kit" },
+];
+
+function LookEditor({ player, progress, onChange: change }: { progress: Progress; player: Player; onChange: (f: (p: Player) => Player) => void }) {
+  const [tab, setTab] = useState<LookTab>("golfer");
+  // Something locked being tried on: shown in the preview, never kept.
   const [trying, setTrying] = useState<Reward | null>(null);
   const onChange = (f: (p: Player) => Player) => {
     setTrying(null);
     change(f);
   };
-  const shown = useMemo(
-    () => (trying && "outfit" in trying ? { ...player.look, outfit: trying.outfit } : player.look),
-    [player.look, trying],
-  );
+  const shown = useMemo(() => (trying ? wear(player, trying.kind, trying.id) : player), [player, trying]);
   const look = (patch: Partial<Player["look"]>) => onChange((pl) => ({ ...pl, look: { ...pl.look, ...patch } }));
   const own = !player.look.character;
-  const outfits = REWARDS.filter((r) => "outfit" in r);
-  const balls = [...REWARDS, ...ACE_REWARDS].filter((r) => "ball" in r);
+  const slot = { player, progress, trying, onTry: setTrying, onPick: (kind: ItemKind, id: string | null) => onChange((pl) => wear(pl, kind, id)) };
   return (
     <div className="look-editor">
       <GolferPreview
-        look={shown}
-        colour={player.colour}
-        ball={trying && "ball" in trying ? trying.ball : player.ball}
-        caption={
-          trying
-            ? `${trying.name} ${rewardKind(trying)}: ${trying.aces ? `ace every ${COURSES[trying.aces].name} hole` : `${trying.stars - stars} more star${trying.stars - stars === 1 ? "" : "s"}`}`
-            : undefined
-        }
+        look={shown.look}
+        colour={shown.colour}
+        ball={shown.ball}
+        trail={shown.trail}
+        view={tab === "extras" ? "head" : tab === "kit" ? "ball" : "all"}
+        caption={trying ? `${fullName(trying)}: ${rewardHow(trying, progress)}` : undefined}
       />
-      <div className="look-row">
-        <span>Golfer</span>
-        <div className="mchoice small look-who">
-          <button className={`mchoice-opt ${own ? "on" : ""}`} onClick={() => look({ character: undefined })}>
-            My look
-          </button>
-          {CHARACTERS.map((c) => (
-            <button key={c.id} className={`mchoice-opt ${player.look.character === c.id ? "on" : ""}`} onClick={() => look({ character: c.id })}>
-              {c.name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="look-row">
-        <span>Outfit</span>
-        <Unlocks
-          rewards={outfits}
-          trying={trying}
-          onTry={setTrying}
-          plain="Own clothes"
-          stars={stars}
-          on={(r) => player.look.outfit === (r && "outfit" in r ? r.outfit : undefined)}
-          onPick={(r) => look({ outfit: r && "outfit" in r ? r.outfit : undefined })}
-        />
-      </div>
-      <div className="look-row">
-        <span>Ball</span>
-        <Unlocks
-          rewards={balls}
-          trying={trying}
-          onTry={setTrying}
-          plain="Plain"
-          stars={stars}
-          on={(r) => player.ball === (r && "ball" in r ? r.ball : undefined)}
-          onPick={(r) => onChange((pl) => ({ ...pl, ball: r && "ball" in r ? r.ball : undefined }))}
-        />
-      </div>
-      {own && (
+      <Choice
+        options={LOOK_TABS}
+        value={tab}
+        onPick={(t) => {
+          setTab(t);
+          setTrying(null);
+        }}
+        label={(t) => LOOK_TABS.find((x) => x.v === t)!.label}
+      />
+      {tab === "golfer" && (
         <>
           <div className="look-row">
-            <span>Shirt</span>
-            <Swatches colours={SHIRTS} value={player.look.shirt} onPick={(c) => look({ shirt: c })} />
-          </div>
-          <div className="look-row">
-            <span>Skin</span>
-            <Swatches colours={SKIN_TONES} value={player.look.skin} onPick={(c) => look({ skin: c })} />
-          </div>
-          <div className="look-row">
-            <span>Hair</span>
-            <Swatches colours={HAIR_COLOURS} value={player.look.hair} onPick={(c) => look({ hair: c })} />
-          </div>
-          <div className="look-row">
-            <span>Style</span>
-            <div className="mchoice small">
-              {HAIR_STYLES.map((h) => (
-                <button
-                  key={h}
-                  className={`mchoice-opt ${player.look.hairStyle === h ? "on" : ""}`}
-                  onClick={() => look({ hairStyle: h })}
-                >
-                  {HAIR_LABEL[h]}
+            <span>Golfer</span>
+            <div className="mchoice small look-who">
+              <button className={`mchoice-opt ${own ? "on" : ""}`} onClick={() => look({ character: undefined })}>
+                My look
+              </button>
+              {CHARACTERS.map((c) => (
+                <button key={c.id} className={`mchoice-opt ${player.look.character === c.id ? "on" : ""}`} onClick={() => look({ character: c.id })}>
+                  {c.name}
                 </button>
               ))}
             </div>
           </div>
-          <div className="look-row">
-            <span>Trainers</span>
-            <Swatches colours={TRAINERS} value={player.look.shoes} onPick={(c) => look({ shoes: c })} />
-          </div>
+          {own && (
+            <>
+              <div className="look-row">
+                <span>Skin</span>
+                <Swatches colours={SKIN_TONES} value={player.look.skin} onPick={(c) => look({ skin: c })} />
+              </div>
+              <div className="look-row">
+                <span>Hair</span>
+                <Swatches colours={HAIR_COLOURS} value={player.look.hair} onPick={(c) => look({ hair: c })} />
+              </div>
+              <div className="look-row">
+                <span>Style</span>
+                <div className="mchoice small">
+                  {HAIR_STYLES.map((h) => (
+                    <button key={h} className={`mchoice-opt ${player.look.hairStyle === h ? "on" : ""}`} onClick={() => look({ hairStyle: h })}>
+                      {HAIR_LABEL[h]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {tab === "clothes" && (
+        <>
+          <Unlocks {...slot} label="Outfit" kind="outfit" plain="Own clothes" />
+          {own && !shown.look.outfit && (
+            <>
+              <div className="look-row">
+                <span>Shirt</span>
+                <Swatches colours={SHIRTS} value={player.look.shirt} onPick={(c) => look({ shirt: c })} />
+              </div>
+              <div className="look-row">
+                <span>Sleeves</span>
+                <Swatches colours={SLEEVES} value={player.look.sleeve} onPick={(c) => look({ sleeve: c })} />
+              </div>
+              <div className="look-row">
+                <span>Trousers</span>
+                <Swatches colours={TROUSERS} value={player.look.trousers} onPick={(c) => look({ trousers: c })} />
+              </div>
+              <div className="look-row">
+                <span>Trainers</span>
+                <Swatches colours={TRAINERS} value={player.look.shoes} onPick={(c) => look({ shoes: c })} />
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {tab === "extras" && (
+        <>
+          <Unlocks {...slot} label="Hat" kind="hat" plain={player.look.outfit ? "Outfit's own" : "Own"} extra={{ id: "bare", name: "None" }} />
+          <Unlocks {...slot} label="Glasses" kind="specs" plain="Own" />
+        </>
+      )}
+      {tab === "kit" && (
+        <>
+          <Unlocks {...slot} label="Ball" kind="ball" plain="Plain" />
+          <Unlocks {...slot} label="Trail" kind="trail" plain="None" />
+          <Unlocks {...slot} label="Putter" kind="putter" plain="Steel" />
         </>
       )}
     </div>
@@ -292,6 +338,52 @@ function Sheet({ title, colour, onBack, children }: { title: string; colour: str
         <span className="msheet-title">{title}</span>
       </div>
       <div className="msheet-body">{children}</div>
+    </div>
+  );
+}
+
+/** Every badge, how far along it is, and what comes with it. */
+function BadgeList({ stand }: { stand: ReturnType<typeof whereYouStand> }) {
+  const { facts, badges, progress } = stand;
+  return (
+    <div className="mbadges">
+      <div className="mhint">
+        {prizesWon(progress)} of {PRIZES.length} prizes won, from stars, aces and badges. Playing on your own or against the CPUs counts; practice doesn&apos;t.
+      </div>
+      {BADGE_GROUPS.map((g) => (
+        <section key={g.name}>
+          <h3 className="mlabel">{g.name}</h3>
+          <div className="mbadge-grid">
+            {g.badges.map((b) => {
+              const won = badges.has(b.id);
+              const { have, of } = b.count(facts);
+              const prize = badgePrize(b.id);
+              const secret = !won && !!b.hint;
+              return (
+                <div key={b.id} className={`mbadge ${won ? "won" : ""}`}>
+                  <span className="badge-icon" aria-hidden="true">
+                    {secret ? "?" : b.icon}
+                  </span>
+                  <span className="mbadge-text">
+                    <b>{b.name}</b>
+                    <span>{secret ? `Secret: “${b.hint}”` : b.how}</span>
+                    {prize && <span className="mbadge-prize">Prize: {fullName(prize)}</span>}
+                    {!won && of > 1 && (
+                      <span className="mbadge-bar">
+                        <i style={{ width: `${(100 * Math.min(have, of)) / of}%` }} />
+                        <em>
+                          {Math.min(have, of)}/{of}
+                        </em>
+                      </span>
+                    )}
+                    {won && <span className="sr-only">Earned</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -381,8 +473,12 @@ export default function Menu() {
     savePick(p);
   };
 
-  const [records, setRecords] = useState<HoleRecords>({});
-  useEffect(() => setRecords(loadRecords()), []);
+  // (Read once the page is up: there's no knowing what's on the device before then.)
+  const [stand, setStand] = useState<ReturnType<typeof whereYouStand> | null>(null);
+  useEffect(() => setStand(whereYouStand()), []);
+  const records = stand?.facts.records ?? NO_RECORDS;
+  const progress = stand?.progress ?? NO_PROGRESS;
+  const [tab, setTab] = useState<"stars" | "badges">("stars");
   /** A round left part way through. */
   const [left, setLeft] = useState<SavedRound | null>(null);
   useEffect(() => setLeft(loadRound()), []);
@@ -467,9 +563,13 @@ export default function Menu() {
     remember(count);
     startGame(named([me]), { holes: course, hole });
   };
-  const stars = countStars(records, ALL_HOLES);
+  const { stars } = progress;
   const starsMax = ALL_HOLES.length * CHALLENGES.length;
   const nextUp = REWARDS.find((r) => r.stars > stars);
+  const badgesWon = progress.badges.size;
+  /** This course's own prizes: for half its stars, and for all its aces. */
+  const half = HALF_REWARDS.find((r) => r.half === courseId);
+  const acePrize = ACE_REWARDS.find((r) => r.aces === courseId);
 
   const carryOn = () => {
     if (!left) return;
@@ -521,7 +621,7 @@ export default function Menu() {
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub="Just you, or against the CPUs" onClick={() => go("single")} />
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
-              <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars`} onClick={() => go("challenges")} />
+              <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars · ${badgesWon}/${BADGES.length} badges`} onClick={() => go("challenges")} />
               <Tile colour="blue" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => go("online")} />
             </div>
 
@@ -598,7 +698,7 @@ export default function Menu() {
                   <button className="mmini" onClick={() => setEditing(editing === i ? null : i)}>
                     {editing === i ? "Done" : "Look"}
                   </button>
-                  {editing === i && <LookEditor player={p} stars={stars} onChange={(f) => update(i, f)} />}
+                  {editing === i && <LookEditor player={p} progress={progress} onChange={(f) => update(i, f)} />}
                 </div>
               ))}
             </div>
@@ -664,41 +764,59 @@ export default function Menu() {
 
         {screen === "challenges" && (
           <Sheet title="Challenges" colour="purple" onBack={() => go("home")}>
-            <div className="mstars">
-              <b>
-                ★ {stars}/{starsMax}
-              </b>
-              <span>
-                {nextUp
-                  ? `${nextUp.name} ${rewardKind(nextUp)} in ${nextUp.stars - stars} more star${nextUp.stars - stars === 1 ? "" : "s"}`
-                  : "Everything unlocked!"}
-              </span>
-              <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
-            </div>
-            <CourseTabs value={courseId} onPick={pickCourse} />
-            <div className="mhint">
-              Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go. A gold ring means you&apos;ve aced it
-              {" "}({aced}/{course.length}
-              {ACE_REWARDS.some((r) => r.aces === courseId) && `; ace them all for the ${ACE_REWARDS.find((r) => r.aces === courseId)!.name} ball`}).
-            </div>
-            <div className="mholes">
-              {course.map((h, i) => (
-                <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
-                  <span className={`mhole-n ${records[h.id]?.aces ? "aced" : ""}`} title={records[h.id]?.aces ? "Aced" : undefined}>
-                    {h.number}
+            <Choice
+              options={[
+                { v: "stars", label: "Stars" },
+                { v: "badges", label: `Badges ${badgesWon}/${BADGES.length}` },
+              ]}
+              value={tab}
+              onPick={setTab}
+              label={(t) => (t === "stars" ? "Stars" : "Badges")}
+            />
+            {tab === "badges" && stand && <BadgeList stand={stand} />}
+            {tab === "stars" && (
+              <>
+                <div className="mstars">
+                  <b>
+                    ★ {stars}/{starsMax}
+                  </b>
+                  <span>
+                    {nextUp
+                      ? `${fullName(nextUp)} in ${rewardHow(nextUp, progress)}`
+                      : "Every star there is!"}
                   </span>
-                  <span className="mhole-name">{h.name}</span>
-                  <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
-                    {holeStars(records[h.id], h).map((s, k) => (
-                      <i key={k} className={s ? "on" : ""} title={CHALLENGES[k].label(h)}>
-                        ★
-                      </i>
-                    ))}
-                    <small>Par {h.par}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
+                  <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
+                </div>
+                <CourseTabs value={courseId} onPick={pickCourse} />
+                <div className="mhint">
+                  Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go. A gold ring means you&apos;ve aced it
+                  {" "}({aced}/{course.length}
+                  {acePrize && `; ace them all for the ${fullName(acePrize)}`}).
+                  {half &&
+                    (earned(half, progress)
+                      ? ` Half this course's stars won you: ${fullName(half)}.`
+                      : ` Half this course's stars (${progress.courseStars(courseId).have}/${progress.courseStars(courseId).half}) wins: ${fullName(half)}.`)}
+                </div>
+                <div className="mholes">
+                  {course.map((h, i) => (
+                    <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
+                      <span className={`mhole-n ${records[h.id]?.aces ? "aced" : ""}`} title={records[h.id]?.aces ? "Aced" : undefined}>
+                        {h.number}
+                      </span>
+                      <span className="mhole-name">{h.name}</span>
+                      <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
+                        {holeStars(records[h.id], h).map((s, k) => (
+                          <i key={k} className={s ? "on" : ""} title={CHALLENGES[k].label(h)}>
+                            ★
+                          </i>
+                        ))}
+                        <small>Par {h.par}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </Sheet>
         )}
 
@@ -716,7 +834,7 @@ export default function Menu() {
                 aria-label="Your name"
               />
             </div>
-            <LookEditor player={draft} stars={stars} onChange={change} />
+            <LookEditor player={draft} progress={progress} onChange={change} />
             <button className="mgo navy" onClick={saveGolfer}>
               Save
             </button>
@@ -749,7 +867,7 @@ export default function Menu() {
                 <b>Online</b> — one of you hosts and sends the others the code. Watch each other&apos;s shots as they happen, wherever you are.
               </li>
               <li>
-                <b>Challenges</b> — three stars on every hole. Stars unlock outfits and ball designs: put them on under <b>Golfer</b>.
+                <b>Challenges</b> — three stars on every hole. And <b>badges</b> for all sorts. They unlock outfits, hats, putters, balls and trails: put them on under <b>Golfer</b>.
               </li>
               <li>
                 <b>Holes</b> — play a whole course, have a mix dealt out for you, or pick your own holes from any course and put them in any order.
