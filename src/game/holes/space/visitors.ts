@@ -1,5 +1,6 @@
 // Holes 13 to 15: aboard a flying saucer. They've been very welcoming. (See plan.ts for how they fit together.)
 import type { HoleDef, Vec2 } from "../types";
+import { hill } from "../contours";
 import { walls } from "../build";
 import { as, bank, box, buffer, flat, mitre, patch, place, planter, spot } from "./plan";
 
@@ -14,6 +15,8 @@ const holyCow: HoleDef = {
   course: "space",
   number: 13,
   name: "Holy Cow",
+  // (They never did land it level.)
+  contours: { y: 0, shapes: [hill([0.5, -579], [5, 5.5], 0.18)], tilted: 1 },
   par: 5,
   tee: spot(13, 27, 3),
   cup: spot(13, 3, 22),

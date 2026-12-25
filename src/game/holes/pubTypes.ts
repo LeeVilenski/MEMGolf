@@ -171,7 +171,7 @@ export interface FlapPiece {
 }
 
 /**
- * Cobweb: grabs and holds a ball (a stuck ball has a horrible next shot),
+ * Cobweb: grabs and holds a ball (its next putt tears it loose, clinging a little),
  * unless the ball is Lightning-charged, which burns it away until the next turn.
  */
 export interface CobwebPiece {

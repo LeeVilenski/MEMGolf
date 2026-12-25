@@ -16,13 +16,11 @@ import { lipHeight } from "./holes/pubCornerTypes";
 import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
 import { SPIKE_SPEED, cannonSays, flapStops, horseSays, shaftAt, shuttle, spinesAt } from "./west/rules";
 import {
+  ACE_SUCK,
   BALL_LINEAR_DAMPING,
   BALL_RADIUS,
   CUP_DEPTH,
-  CUP_LIP_ACCEL,
-  CUP_PULL_ACCEL,
-  CUP_PULL_DRAG,
-  CUP_PULL_RADIUS,
+  CUP_SUCK,
   MAGNET_ACCEL,
   MAGNET_RADIUS,
   MAGNET_STEER,
@@ -73,8 +71,12 @@ export interface RuleState {
   inSand: boolean;
   /** Seconds before a revolver can knock this ball again. */
   shotCooldown: number;
-  /** Held fast in a cobweb (last step). */
+  /** Held fast in a cobweb (last step). (Not known yet on a fresh putt: that's how it tells one struck from inside a web.) */
   inWeb?: boolean;
+  /** Which web this putt was struck from inside of (its index in hole.pieces): it tears loose of that one. */
+  torn?: number;
+  /** On something that's about to be pulled out from under it (a coffin lid over the crack), so it can't be left there: it hasn't stopped. */
+  perched?: boolean;
   /** Came into an open grave too fast to be welcome. */
   ducked?: boolean;
   /** Come off a wall (or anything else) since it left the tee: the bride only takes one rolled straight to her. */
@@ -166,8 +168,8 @@ export function currentUntilNext(p: CurrentPiece, t: number) {
 
 export const newRuleState = (): RuleState => ({ air: 0, padCooldown: 0, stuckInWater: 0, pv: null, pp: null, climb: 0, inSand: false, shotCooldown: 0 });
 
-/** Is the ball slow enough to count as stopped? (A ball held by a bunker always is.) */
-export const restingSpeed = (st: RuleState, speed: number, restSpeed: number) => speed < restSpeed || st.inSand;
+/** Is the ball slow enough to count as stopped? (A ball held by a bunker always is; one on a lid that's about to slide away never is.) */
+export const restingSpeed = (st: RuleState, speed: number, restSpeed: number) => !st.perched && (speed < restSpeed || st.inSand);
 
 /** Forget the last step's velocity (after a teleport, a reset or a power-up shove). */
 export function clearImpact(st: RuleState) {
@@ -705,7 +707,7 @@ export interface RuleCtx {
   fire?: boolean;
   /** Carrying a Bomb that's about to go off. */
   bomb?: boolean;
-  /** Not this player's first putt: the open graves have been filled in. */
+  /** Not this player's first putt: the open graves have been filled in (and the cup's less forgiving). */
   gravesShut?: boolean;
   /** A computer player's practice putt, which mustn't find out what a player couldn't know (which shell it is). */
   blind?: boolean;
@@ -1048,6 +1050,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
   let event: RuleEvent = null;
 
   st.inSand = false;
+  st.perched = false;
   // Rolling resistance (and sand) on the horizontal velocity.
   const hSpeed = Math.hypot(v.x, v.z);
   if (hSpeed > 0.0001 && Math.abs(v.y) < 1.5 && !ctx.riding) {
@@ -1449,11 +1452,12 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // Spin to match, or the old spin grips the felt and drags it back off line.
       rollWith(b, nx, nz, r);
     }
-    if (dist < CUP_PULL_RADIUS && onGreen && ctx.cupPull > 0) {
-      const w = (1 - dist / CUP_PULL_RADIUS) * ctx.cupPull;
+    const suck = ctx.cupPull > 1 || !ctx.gravesShut ? ACE_SUCK : CUP_SUCK;
+    if (dist < suck.radius && onGreen && ctx.cupPull > 0) {
+      const w = (1 - dist / suck.radius) * ctx.cupPull;
       const vv = b.linvel();
-      const k = Math.exp(-CUP_PULL_DRAG * w * dt);
-      const pull = dist > 1e-4 ? (CUP_PULL_ACCEL * w * dt) / dist : 0;
+      const k = Math.exp(-suck.drag * w * dt);
+      const pull = dist > 1e-4 ? (suck.accel * w * dt) / dist : 0;
       b.setLinvel({ x: vv.x * k + cdx * pull, y: vv.y, z: vv.z * k + cdz * pull }, true);
       // Bleed off spin too, or the leftover spin grips the felt and speeds the ball back up.
       scaleSpin(b, k);
@@ -1461,7 +1465,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       const vh = Math.hypot(vv.x, vv.z);
       if (dist < CUP_RADIUS + r * 0.9 && dist > 1e-4 && vh < 1.4 && pos.y > hole.cup[1] - r * 0.6) {
         const vv2 = b.linvel();
-        const a = (CUP_LIP_ACCEL * ctx.cupPull * dt) / dist;
+        const a = (suck.lip * ctx.cupPull * dt) / dist;
         b.setLinvel({ x: vv2.x + cdx * a, y: Math.min(vv2.y, 0), z: vv2.z + cdz * a }, true);
         if (vh < 0.35 && dist < CUP_RADIUS + r * 0.5) {
           // Teeter, then topple: rolled over the edge, not moved there.

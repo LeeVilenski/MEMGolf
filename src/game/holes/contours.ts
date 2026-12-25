@@ -49,8 +49,8 @@ export function landRise(land: LieOfLand | undefined, x: number, z: number): num
 /** Fit a hole's pieces to its contours: floors and bunkers bend, what stands on them goes up and down, walls reach the ground. */
 export function contoured(hole: HoleDef): HoleDef {
   if (!hole.contours) return hole;
-  const { y, shapes } = hole.contours;
-  const land: LieOfLand = { contours: shapes, cup: [hole.cup[0], hole.cup[2]] };
+  const { y, shapes, tilted } = hole.contours;
+  const land: LieOfLand = { contours: shapes, cup: [hole.cup[0], hole.cup[2]], tilted };
   const rise = (x: number, z: number) => landRise(land, x, z);
   /** Moved with the ground, if it stands on it (or within `over` of it). */
   const put = (p: Vec3, over = 0.02): Vec3 => (Math.abs(p[1] - y) <= over ? [p[0], p[1] + rise(p[0], p[2]), p[2]] : p);
@@ -77,6 +77,7 @@ export function contoured(hole: HoleDef): HoleDef {
       case "coffin":
       case "isleprop":
       case "houseprop":
+      case "spaceprop":
       case "prompt":
         return { ...p, at: put(p.at) };
       case "baron":

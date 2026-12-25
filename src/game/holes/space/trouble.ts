@@ -1,5 +1,6 @@
 // Holes 16 to 18: an asteroid, a black hole and a big red button. (See plan.ts for how they fit together.)
 import type { HoleDef, Vec2 } from "../types";
+import { hill } from "../contours";
 import { arcPoints, walls } from "../build";
 import { GHOSTS } from "./ghosts";
 import { as, bank, buffer, flat, mitre, patch, place, planter, spot } from "./plan";
@@ -88,6 +89,8 @@ const doNotPress: HoleDef = {
   course: "space",
   number: 18,
   name: "Do Not Press",
+  // The bridge has a list to it, by the cup.
+  contours: { y: 0, shapes: [hill([433.5, 922.8], [5, 5.5], 0.18)], tilted: 1 },
   par: 6,
   tee: spot(18, 15, 28.5),
   cup: spot(18, 31, 23.4),

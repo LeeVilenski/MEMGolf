@@ -314,10 +314,14 @@ export function inWeb(p: CobwebPiece, x: number, y: number, z: number, r: number
 const WEB_DRAG = 40;
 const WEB_RESIST = 6;
 const WEB_GRAB = 1.1;
+/** What's left of the drag (per second) on a putt struck from inside the web: it clings a bit, but it lets go. */
+const TORN_DRAG = 4;
 
-/** Cobwebs grab a ball and hold it fast, unless it's Lightning-charged: then they burn away. */
+/** Cobwebs grab a ball and hold it fast, unless it's Lightning-charged (then they burn away) or it was hit from in there (then it tears loose). */
 function cobwebs(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): PubRuleEvent | null {
   const was = st.inWeb;
+  const fresh = was === undefined;
+  if (fresh) st.torn = undefined;
   const pos = b.translation();
   const r = ctx.radius;
   let event: PubRuleEvent | null = null;
@@ -332,6 +336,16 @@ function cobwebs(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): PubRuleE
     }
     const v = b.linvel();
     const h = Math.hypot(v.x, v.z);
+    // Stuck in here, and hit again: out it comes.
+    if (fresh) st.torn = i;
+    if (st.torn === i) {
+      const k = Math.exp(-TORN_DRAG * dt);
+      b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+      const w = b.angvel();
+      b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true);
+      st.inWeb = false;
+      return event;
+    }
     const nh = Math.max(0, h * Math.exp(-WEB_DRAG * dt) - WEB_RESIST * dt);
     const held = nh < WEB_GRAB;
     const k = held || h < 1e-6 ? 0 : nh / h;
@@ -347,7 +361,9 @@ function cobwebs(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): PubRuleE
     st.inWeb = held;
     return event;
   }
+  // (Once it's clear of the web it was in, that one's as sticky as the rest.)
   st.inWeb = false;
+  st.torn = undefined;
   return event;
 }
 

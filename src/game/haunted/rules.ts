@@ -295,7 +295,11 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.72 && h > p.mouth - 0.3 && h < p.mouth + 0.6 && v.x > 0) return "jawed";
     } else if (p.kind === "lids") {
       // Over the crack, with no lid under it.
-      if (Math.abs(pos.x - p.x) < p.width / 2 && pos.z > p.z1 && pos.z < p.z2 && onGround && lidOut(p, lidAt(p, pos.z), ctx.time) < 0.45) return "swallowed";
+      if (Math.abs(pos.x - p.x) < p.width / 2 && pos.z > p.z1 && pos.z < p.z2 && onGround) {
+        if (lidOut(p, lidAt(p, pos.z), ctx.time) < 0.45) return "swallowed";
+        // On a lid: that's no place to stop. It goes when the lid does.
+        st.perched = true;
+      }
     } else if (p.kind === "ferry") {
       const deck = p.dock[1] + 0.3;
       if (!ctx.gravesShut && speed < p.maxSpeed && ferryAt(p, ctx.time).k === 0 && pos.y - r < deck + 0.15 && Math.abs(pos.x - p.dock[0]) < p.size[0] / 2 && Math.abs(pos.z - p.dock[2]) < p.size[1] / 2) return Math.abs(pos.x - p.dock[0]) > p.steady ? "swept" : "ferried";

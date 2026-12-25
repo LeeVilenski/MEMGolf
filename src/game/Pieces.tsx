@@ -195,6 +195,18 @@ function lay(v: number[], land: LieOfLand | undefined, ox: number, oz: number, r
  */
 function shade(land: LieOfLand, v: ArrayLike<number>, ox: number, oz: number) {
   const out: number[] = [];
+  if (land.tilted) {
+    // A tilt's too gentle for that to show: a shadow along the foot of it, and light at the top.
+    // (Leaving out the level bit round the cup, which would be a blot in the middle.)
+    const plain = { ...land, cup: [1e6, 1e6] as Vec2 };
+    const top = land.contours.reduce((m, c) => Math.max(m, c.rise), 0.01);
+    for (let i = 0; i < v.length; i += 3) {
+      const u = Math.min(1, Math.max(0, landRise(plain, v[i] + ox, v[i + 2] + oz) / top));
+      const k = Math.max(0.3, 1 + 0.45 * u - 0.65 * land.tilted * Math.sin(Math.PI * Math.min(1, u / 0.6)));
+      out.push(k, k, k);
+    }
+    return out;
+  }
   const e = 0.08;
   for (let i = 0; i < v.length; i += 3) {
     const [x, z] = [v[i] + ox, v[i + 2] + oz];
