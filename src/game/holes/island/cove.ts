@@ -113,7 +113,7 @@ const xMarks: HoleDef = {
     pit(12, 10.3, 0.9),
     pit(5.1, 13.4, 0.85),
     pit(16.3, 18.4, 0.8),
-    { kind: "treasure", map: spot(5, 9.9, 6.9), rotation: -0.2, marks: MARKS.map(([mark, x, z]) => ({ mark, at: flat(5, x, z) })), lines: [[[0, 1], [2, 3]], [[4, 1], [2, 5]], [[6, 3], [0, 5]]], radius: 0.68, field: [...flat(5, FIELD[0], FIELD[1]), ...flat(5, FIELD[2], FIELD[3])] as [number, number, number, number], mouth: spot(5, 27, 14.9) },
+    { kind: "treasure", map: spot(5, 9.9, 6.9), rotation: -0.2, marks: MARKS.map(([mark, x, z]) => ({ mark, at: flat(5, x, z) })), lines: [[[0, 1], [2, 3]], [[4, 1], [2, 5]], [[6, 3], [0, 5]]], radius: 0.42, field: [...flat(5, FIELD[0], FIELD[1]), ...flat(5, FIELD[2], FIELD[3])] as [number, number, number, number], mouth: spot(5, 27, 14.9) },
     ...MARKS.map(([mark, x, z]) => ({ kind: "isleprop" as const, item: "landmark" as const, mark, at: spot(5, x, z, -0.07) })),
     { kind: "isleprop", item: "chest", at: spot(5, 27, 14.9), rotation: Math.PI },
   ],

@@ -160,6 +160,8 @@ export interface PythonPiece {
   /** His mouth, how wide it is, and the length of him (x, z) to the end that's by the cup. */
   mouth: Vec3;
   width: number;
+  /** Any faster than this and it's back out of his mouth before he can shut it. */
+  gentle: number;
   body: Vec2[];
   /** Bamboo that rattles if it's touched. */
   bamboo: Vec2[];
@@ -232,6 +234,8 @@ export interface BlowholesPiece {
   kind: "blowholes";
   at: Vec3[];
   radius: number;
+  /** Any faster than this and a ball's over it before it's thrown up. */
+  gentle: number;
 }
 
 /** The wind off the sea: it blows a rolling ball off the ledges, and carries one that's in the air along `way`. */

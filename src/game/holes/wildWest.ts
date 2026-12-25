@@ -219,6 +219,13 @@ function barrelRun(): HoleDef {
       barrel(0, 0, 0, 0.34),
       barrel(1.5, 5.4),
       barrel(-1.4, 4.0),
+      // (By the tee, so nobody banks it round backwards; and a pair the bank has to go between.)
+      barrel(1.35, 9.2),
+      barrel(-1.35, 9.2),
+      barrel(0.62, -4.4, 0, 0.26),
+      barrel(1.62, -4.4, 0, 0.26),
+      // (And no coming back off the end wall.)
+      barrel(0.5, -9.35, 0, 0.24),
       barrel(-1.0, -4.6),
       barrel(1.7, -5.7, 0, 0.26),
       barrel(-1.6, -8.6, 0, 0.26),
@@ -262,7 +269,7 @@ function upTheMesa(): HoleDef {
       [3.75, 1.8, -8.01],
     ],
     0.62,
-    { lip: 0.1, slick: true, widths: [0.34, 0.34, 0.48, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62] },
+    { lip: 0.1, slick: true, widths: [0.24, 0.24, 0.48, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62] },
   );
   // The back of the mesa has crumbled away behind the cup, with no wall, right
   // on the line out of the trail: come out too hard and you're over the cliff.
@@ -754,8 +761,7 @@ function tumbleweedAlley(): HoleDef {
         { y: 0.9, chamfer: 0.6 },
       ),
       ...wall([3.5, -8], [3.5, -13], { y: 0.9 }),
-      // A hitching rail behind the flag: a touch firm and it's there to save you, much more and there's no missing the drop.
-      ...wall([1.2, -12.35], [2.5, -12.35], { y: 0.9, height: 0.2, thickness: 0.14, style: "planks" }),
+      // (Nothing behind the flag: a touch firm down the alley and there's no missing the drop.)
       ...walls(
         [
           [-1.8, -17],
@@ -1358,7 +1364,7 @@ function horseshoe(): HoleDef {
   const fenceX = Math.sqrt(r * r - fenceZ * fenceZ);
   const gap = 0.42;
   // Tickle him and he only flicks his tail. Startle him and he boots it clean over the cup, into the gap.
-  const horse = { ...kickHorse(0, -1.65, [0, -1], 0.55), temper: [2.5, 6.5] as [number, number], over: [0.9, 0, 5.4] as Vec3 };
+  const horse = { ...kickHorse(0, -1.65, [0, -1], 0.55), temper: [3.4, 5] as [number, number], over: [0.9, 0, 5.4] as Vec3 };
   const nails = [165, 200, 235, 270, 305, 340, 15].map((a) => rock(mid * Math.cos(a * deg), mid * Math.sin(a * deg), 0, 0.3));
   const spring = { style: "spring" as const, thickness: 0.22, height: 0.4, hidden: true };
   return {
@@ -1585,7 +1591,7 @@ function ghostTown(): HoleDef {
       // The mine's boarded ledge behind the wall, over the gulch.
       { ...floor(-3.6, -3.1, 0.4, -2), surface: "boards" },
       rampC,
-      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true, mouth: 0.2, drift: { by: 0.35, period: 14 } },
+      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true, mouth: 0.11, drift: { by: 0.35, period: 14 } },
       ...walls(
         [
           [-3, 2],
@@ -1668,7 +1674,7 @@ function dustBowl(): HoleDef {
     contours: {
       y: RIM,
       shapes: [
-        hill([1.7, -7.4], [6.5, 6.5], -0.15),
+        hill([1.7, -7.4], [6.5, 6.5], -0.09),
         hill([4.2, -8.6], [1.6, 1.6], 0.3),
         hill([0.1, -8.85], [1.9, 1.5], 0.3),
         hill([3.7, -4.9], [1.8, 1.7], 0.3),
@@ -1713,6 +1719,9 @@ function dustBowl(): HoleDef {
       sand(0.2, -7.2, 1.1, 0.6, RIM),
       scorpion([-5, RIM, -9.2], [-1, RIM, -11.2], 5),
       rock(-5.4, 1, RIM, 0.4),
+      // (Behind the tee, so nobody banks it round backwards.)
+      rock(-1.15, 15.7, 1.0, 0.32),
+      rock(1.15, 15.7, 1.0, 0.32),
       cactus(5.4, 0.4, RIM, 0.3, 1.1),
       decor("skull", 8.8, -4, -1.2, 1.2, 1.3),
       decor("windmill", -9.5, 9, -1.2, 0.5),
@@ -1807,10 +1816,13 @@ function showdown(): HoleDef {
         width: 2.6,
         overhang: 0.1,
         period: 3.2,
-        pulse: 0.55,
-        strength: 9,
+        pulse: 0.7,
+        strength: 12,
         fans: [[6.3, 0, -6.3]],
       },
+      // A pair of posts to go between, just over the top.
+      { kind: "post", at: [-0.42, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
+      { kind: "post", at: [0.48, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
       ...walls([
         [-0.8, 10],
         [-5, 10],

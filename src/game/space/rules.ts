@@ -8,7 +8,7 @@ import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { BALL_LINEAR_DAMPING, GRAVITY } from "../constants";
 import { send } from "../island/late";
 import { backAlong, bounceBack, inside, offFace, turnOff } from "./bounce";
-import { CASE, FACE, TRODDEN, airlockAt, beltPoint, bubbleAt, bubbleTrip, caseAt, caseNear, chuteAt, contentsOf, facesOf, gateOpen, hatchAt, mirrorTurn, offLine, onTether, podOpen, radarCurve, radarTurn, tetherAngle, tillBlow, trodden, type Face } from "./clock";
+import { BOARD, CASE, FACE, TRODDEN, airlockAt, beltPoint, bubbleAt, bubbleTrip, caseAt, caseNear, chuteAt, contentsOf, facesOf, gateOpen, hatchAt, mirrorTurn, offLine, onTether, podOpen, radarCurve, radarTurn, tetherAngle, tillBlow, trodden, type Face } from "./clock";
 import { FAR_CARRIED, FAR_KNOCKS, FAR_SHOVED, farScript, isFarCarried, onWarp, stepFarRules, within } from "./far";
 import { spaceLive } from "./fx";
 
@@ -28,7 +28,7 @@ const FLOAT = 0.62;
 /** ...and gets there about this fast. */
 const RISE = 2.4;
 /** What the gravity switch gives back of a ball's pace (straight on, and along it), and how much it turns one towards the cup. */
-const SWITCH = { off: 0.62, along: 0.96, dish: 0.6 };
+const SWITCH = { off: 0.62, along: 0.96, dish: 0.1 };
 /** How long it's still up for once it's across (long enough to clear the kerb). */
 const ACROSS = 0.05;
 /** How much of its pace a ball keeps when the gravity comes back on under it. */
@@ -38,13 +38,15 @@ const SENSOR = { from: 1.3, out: 5 };
 /** A ball slower than this in the airlock has as good as stopped. */
 const SETTLED = 0.7;
 
+/** How near the middle of the empty case a ball has to be to go in it, and not off the end of it (of its length). */
+const SQUARE = 0.1;
 /** A bubble only holds on to a ball slower than this. */
-const SINKS = 2.7;
+const SINKS = 1.4;
 /** A ball of ice thaws if it's this slow, or after this long. */
-const RUNNERS = 0.35;
+const RUNNERS = 0.7;
 const THAW = { speed: 0.3, secs: 16, sneezed: 6 };
 /** How close to the end of the jetty the astronaut can reach a ball: this far off it, and with this far to go round. */
-const REACH = { off: 0.6, round: 1.15 };
+const REACH = { off: 0.3, round: 0.25 };
 
 /** What slows a ball down here, if it isn't just the floor: a steady drag, and a share of its pace (above 0, that gives back what the air takes). */
 export function spaceDrag(st: RuleState, hole: HoleDef, pos: { x: number; y: number; z: number }): { resist: number; back: number } | null {
@@ -128,7 +130,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       const near = caseNear(p, p.loop[3] - pos.z, time);
       const hit = Math.abs(near.off) < CASE / 2 + r;
       // (A computer player doesn't know which one's empty.)
-      if (hit && contentsOf(near.i) === 0 && !ctx.blind) return "packed";
+      if (hit && Math.abs(near.off) < CASE * SQUARE && contentsOf(near.i) === 0 && !ctx.blind) return "packed";
       bounceBack(b, r, -1, 0, 0.6);
       return hit ? "occupied" : "missed";
     } else if (p.kind === "gravity") {
@@ -156,14 +158,14 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       if (!offFace(b, r, pos, { at: [(p.from[0] + p.to[0]) / 2 + (side * dz * 0.1) / l, (p.from[1] + p.to[1]) / 2 - (side * dx * 0.1) / l], n: [(side * dz) / l, (-side * dx) / l] }, l / 2, dt, 0.5)) continue;
       return speed > 0.8 ? "gated" : null;
     } else if (p.kind === "bubble") {
-      if (bubbleTrip(p, time) || ctx.gravesShut || me.wait || pos.y - r > 0.5 || Math.hypot(pos.x - p.dip[0], pos.z - p.dip[1]) > 0.55) continue;
+      if (bubbleTrip(p, time) || ctx.gravesShut || me.wait || pos.y - r > 0.5 || Math.hypot(pos.x - p.dip[0], pos.z - p.dip[1]) > 0.28) continue;
       if (speed < SINKS) return "bubbled";
       me.wait = 1;
       send(b, v.x * 0.8, v.z * 0.8, r);
       return "splashed";
     } else if (p.kind === "crops") {
       const line = trodden(p);
-      if (pos.y - r < 0.8) for (const [i, f] of facesOf(line).entries()) if (offFace(b, r, pos, f, 0.95, dt, FACE.off, line[i + 2])) return "clanged";
+      if (pos.y - r < 0.8) for (const [i, f] of facesOf(line).entries()) if (offFace(b, r, pos, f, BOARD.crops, dt, FACE.off, line[i + 2], false, -0.85)) return "clanged";
     } else if (p.kind === "pod") {
       if (!me.ice && spaceLive.jinxed && (me.rolled ?? 0) < 0.1 && speed > 0.5) {
         // Somebody's been sneezing.
@@ -191,7 +193,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
         const turn = mirrorTurn(p, i, time);
         const [c, s] = [Math.cos(turn), Math.sin(turn)];
         const face: Face = { at: f.at, n: [f.n[0] * c - f.n[1] * s, f.n[0] * s + f.n[1] * c] };
-        if (offFace(b, r, pos, face, 0.95, dt, FACE.off, turn ? undefined : p.line[i + 2], true)) return "glinted";
+        if (offFace(b, r, pos, face, BOARD.mirror, dt, FACE.off, turn ? undefined : p.line[i + 2], true, 0)) return "glinted";
       }
     } else if (p.kind === "tether") {
       if (ctx.gravesShut || me.wait || speed < 1.5) continue;
@@ -232,12 +234,12 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
 export const BAG_FLIGHT = 0.5;
 
 /** How close to the airlock's mark a ball has to stop. */
-export const ON_MARK = 0.65;
+export const ON_MARK = 0.28;
 /**
  * The air going out of the far door: how fast it sends a ball that's on the mark, how much less for every foot
  * further back, and how much of the way a ball's off to one side it still is by the time it's level with the cup.
  */
-const GUST = { speed: 4.4, back: 1.6, wide: 0.32, most: 7, least: 1.6 };
+const GUST = { speed: 4.4, back: 1.6, wide: 1.1, most: 7, least: 1.6 };
 
 /** The bubble's ride. */
 export const BUBBLE = { sink: 0.5, ride: 2.8, drop: 0.4 };

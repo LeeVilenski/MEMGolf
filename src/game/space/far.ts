@@ -7,7 +7,7 @@ import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { BALL_LINEAR_DAMPING, GRAVITY } from "../constants";
 import { find, send } from "../island/late";
 import { backAlong, bounceBack, inside, offFace } from "./bounce";
-import { BURN, CLOAK, FACE, FLAG_ON, SAUCER_UP, beamOn, coverUp, crackTurn, facesOf, flagTurn, marching, raftAt, roamerAt, saucerAt, sinceZero, trodden, wellAt } from "./clock";
+import { BOARD, BURN, CLOAK, FACE, FLAG_ON, SAUCER_UP, beamOn, coverUp, crackTurn, facesOf, flagTurn, marching, raftAt, roamerAt, saucerAt, sinceZero, trodden, wellAt } from "./clock";
 import { spaceLive } from "./fx";
 
 /** What can take the ball away... */
@@ -39,7 +39,7 @@ export const FUSE = 1.5;
 /** An alien, half as wide and half as deep as this. */
 export const ALIEN = { x: 0.6, z: 0.4 };
 /** How near the red saucer has to be to a ball in the air. */
-const SCOOP = 1.2;
+const SCOOP = 0.28;
 /** A ball faster than this isn't standing still enough to be beamed up. */
 const GRAZING = 3;
 
@@ -101,7 +101,7 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
     const [dx, dz] = [pos.x - f.at[0] + f.n[0] * CLOAK.back, pos.z - f.at[1] + f.n[1] * CLOAK.back];
     if (Math.hypot(dx, dz) > CLOAK.r + 0.4) return null;
     if (Math.abs(dx * f.n[1] - dz * f.n[0]) < CLOAK.half && dx * f.n[0] + dz * f.n[1] > 0)
-      return offFace(b, r, pos, f, CLOAK.half, dt, FACE.off, line[2], false, 0.5) ? "decloaked" : null;
+      return offFace(b, r, pos, f, CLOAK.half, dt, FACE.off, line[2], false, 0) ? "decloaked" : null;
     const d = Math.hypot(dx, dz) || 1;
     if (d > CLOAK.r || v.x * dx + v.z * dz >= 0) return null;
     bounceBack(b, r, dx / d, dz / d, 0.7);
@@ -137,7 +137,7 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
     if (low < 1)
       for (const [i, f] of facesOf(line).entries()) {
         const right = (me.tune ?? 0) === i;
-        if (!offFace(b, r, pos, f, 0.85, dt, 0.97, right ? line[i + 2] : undefined, true, 0.42)) continue;
+        if (!offFace(b, r, pos, f, BOARD.tune, dt, 0.97, right ? line[i + 2] : undefined, true, 0.05)) continue;
         me.tune = right ? i + 1 : -1;
         return right ? "noted" : "offkey";
       }
@@ -193,7 +193,7 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
     if (low > 1) return null;
     const f = facesOf(p.line)[0];
     const into = -(v.x * f.n[0] + v.z * f.n[1]);
-    if (offFace(b, r, pos, f, 0.6, dt, FACE.off, p.line[2], false, 0.35)) {
+    if (offFace(b, r, pos, f, BOARD.alarm, dt, FACE.off, p.line[2], false, 0)) {
       if (!coverUp(p, time) || into < p.push) return speed > 0.6 ? "covered" : null;
       me.alarm = time + p.hatch.secs;
       return "pressed";
@@ -213,7 +213,7 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
 }
 
 /** How wide of the way the shot went still counts, and how firmly it's drawn in. */
-const TRACK = { wide: 0.3, turn: 0.97, pull: 3, hold: 1.2, pace: 0.35 };
+const TRACK = { wide: 0.22, turn: 0.97, pull: 3, hold: 1.2, pace: 0.35 };
 /** Where a ball going like this is on the ghost's way, if it's near enough to it: how far to one side, which way it goes there, and how fast. */
 function onTrack(way: Vec2[], x: number, z: number, vx: number, vz: number) {
   const s = Math.hypot(vx, vz) || 1;
@@ -241,13 +241,13 @@ export function onWarp(hole: HoleDef, x: number, z: number) {
 export const BEAM = { up: 1.6, across: 1.7, down: 1.3 };
 export const EXHAUST = 0.8;
 /** How near the middle of the pad a ball wants to be (it's marked). */
-export const BULLSEYE = 0.75;
+export const BULLSEYE = 0.35;
 /** Out of the exhaust: how far a ball flies and how high, how fast it rolls on (and how much more for every foot nearer the pipe), and how far round it's sent (radians) for every foot from the middle. */
-const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.023 };
+const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.046 };
 export const POD = { in: 0.45, lap: 5.2, land: 0.9 };
 export const SPLIT = 0.9;
 /** Out of the crack: how fast a ball's rolling when it comes down, how far on to the course that is, and how much of the way it was off the middle counts. */
-const SHARD = { speed: 3.2, on: 0.9, askew: 0.12 };
+const SHARD = { speed: 3.2, on: 0.9, askew: 0.5 };
 /** The crack's as good as pointing at the cup if it's this near (radians). */
 export const LINED_UP = 0.022;
 

@@ -83,7 +83,7 @@ const followTheSun: HoleDef = {
     as(box(10, 10.3, 5.9, 12.7, 9), "temple", { rock: STONE }),
     ...walls(place(10, [[10.3, 5.9], [10.3, 8.9]])),
     ...walls(place(10, [[12.7, 5.9], [12.7, 8.9]])),
-    { kind: "tiles", at: flat(10, TILES.x, TILES.z), n: TILES.n, size: TILES.size, marks: MARKS, lean: [flat(10, ...LEAN[0]), flat(10, ...LEAN[1])], door: [...flat(10, ...DOOR10), 1.05], mural: spot(10, 1.4, 27.6), face: spot(10, 6, 29.7) },
+    { kind: "tiles", at: flat(10, TILES.x, TILES.z), n: TILES.n, size: TILES.size, marks: MARKS, lean: [flat(10, ...LEAN[0]), flat(10, ...LEAN[1])], door: [...flat(10, ...DOOR10), 0.22], mural: spot(10, 1.4, 27.6), face: spot(10, 6, 29.7) },
     { kind: "isleset", set: "court", at: spot(10, 0, 0) },
   ],
 };
@@ -116,7 +116,7 @@ const theStoneDoor: HoleDef = {
     ...lane(11, SIDE, 4.2, { surface: "temple", look: "carved", y: RIM, rock: STONE, gaps: [[15.9, 17.5, 20.1, 17.9], [2.35, 14.5, 6.45, 14.7]] }),
     as(box(11, 0.8, 14.6, 8.6, 22.3), "temple", { rock: STONE, camber: { crown: 0, left: 0, right: 0, bowl: { at: flat(11, ...BOWL), radius: 3.6, rise: RIM } } }),
     ...rails(11, [[0.8, 14.6], [8.6, 14.6], [8.6, 22.3], [0.8, 22.3]], [[2.4, 14, 6.4, 15.2], [8, 17.9, 9, 22.1], [0, 16.2, 1, 22.1]], RIM),
-    { kind: "boulder", plate: spot(11, 23.2, 18.85, RIM), across: 1.9, radius: 0.75, hall: [...flat(11, 9, 17.7), ...flat(11, 30.3, 22.3)] as [number, number, number, number], door: flat(11, 8.7, 0)[0], from: flat(11, 33.4, 0)[0], shut: 2.3, corner: spot(11, 27.8, 21.6, RIM) },
+    { kind: "boulder", plate: spot(11, 23.2, 18.85, RIM), across: 1, radius: 0.75, hall: [...flat(11, 9, 17.7), ...flat(11, 30.3, 22.3)] as [number, number, number, number], door: flat(11, 8.7, 0)[0], from: flat(11, 33.4, 0)[0], shut: 2, corner: spot(11, 27.8, 21.6, RIM) },
     { kind: "isleset", set: "halls", at: spot(11, 0, 0) },
   ],
 };
@@ -127,7 +127,7 @@ const theStoneDoor: HoleDef = {
 const WET = 4.6;
 const CHANNEL: Vec2[] = [[30.9, 24.1], [30.2, 23.85], [29, 23.45], [26.8, 23], [25.2, 22], [24.6, 20], [24.6, 17.2], [24.2, 15.4], [23, 13.6], [22, 12.9], [21.2, 12.5]];
 /** Flat against the right-hand wall: straight at it, and the ball goes on past the channel. */
-const PADDLE: [Vec2, Vec2] = [[35.2, 26.6], [35.2, 27.1]];
+const PADDLE: [Vec2, Vec2] = [[35.2, 26.7], [35.2, 27]];
 const RISE = [0, 0, 0.12, 0.9, 1.15, 1.2, 1.15, 0.75, 0.04, 0, 0];
 
 const floodgate: HoleDef = {
@@ -158,7 +158,7 @@ const floodgate: HoleDef = {
     as(box(12, 6.9, 14.3, 13.7, 26.1), "riverbed", { rock: "#a99a86" }),
     { kind: "current", from: flat(12, 6.9, 14.3), to: flat(12, 13.7, 26.1), y: 0, dir: [0, 1], speed: 2, drag: 0.7 },
     { kind: "path", points: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, lip: 0.18, style: "rock" },
-    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 10, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
+    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 13.8, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
     { ...face(flat(12, ...PADDLE[0]), flat(12, ...PADDLE[1])), thickness: 0.2 },
     { kind: "isleset", set: "falls", at: spot(12, 0, 0) },
   ],

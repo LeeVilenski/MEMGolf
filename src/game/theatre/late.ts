@@ -98,7 +98,7 @@ export function stepLate(p: BackstagePiece, b: RuleBody, st: RuleState, ctx: Rul
       const [x, y, z] = p.at[now.next];
       if (Math.abs(pos.x - x) > p.half[0] || Math.abs(pos.z - z) > p.half[1] || pos.y - r > y + 0.2) return null;
       if (now.left < dt * 1.5) {
-        if (speed < 0.9) return "sprung";
+        if (speed < 0.5) return "sprung";
         go(v.x * 0.3, 9, v.z * 0.3 + 1);
         return "bonked";
       }
@@ -152,8 +152,8 @@ export function stepLate(p: BackstagePiece, b: RuleBody, st: RuleState, ctx: Rul
     case "trapeze": {
       const her = flyerAt(p, "first", time);
       const [x, y, z] = her.at;
-      if (her.k > 0.16 || pos.y < p.back[1] + 0.8 || Math.abs(v.y) > 3.4) return null;
-      return Math.hypot(pos.x - x, pos.z - z) < 1 && Math.abs(pos.y - y) < 0.9 ? "swung" : null;
+      if (her.k > 0.06 || pos.y < p.back[1] + 0.8 || Math.abs(v.y) > 3.4) return null;
+      return Math.hypot(pos.x - x, pos.z - z) < 0.2 && Math.abs(pos.y - y) < 0.26 ? "swung" : null;
     }
     case "tipplank":
       if (speed > 0.3 || !onGround || Math.abs(pos.x - p.at[0]) > p.size[0] / 2 || Math.abs(pos.z - p.at[2]) > p.size[1] / 2) return null;
@@ -162,7 +162,7 @@ export function stepLate(p: BackstagePiece, b: RuleBody, st: RuleState, ctx: Rul
       const [x, y, z] = p.way[0];
       if (Math.abs(pos.x - x) > p.mouth || pos.z > z + 0.1 || pos.z < z - 0.8 || v.z >= 0 || Math.abs(pos.y - r - y) > 0.5) return null;
       const { since } = cannonballAt(p, time);
-      if (speed < p.gentle && since > 0.45 && since < p.every - 0.3) return "thundered";
+      if (speed < p.gentle && since > 0.45 && since < p.behind) return "thundered";
       go(v.x * 0.4, 0.8, 4);
       return say("rammed");
     }

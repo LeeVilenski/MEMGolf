@@ -51,7 +51,7 @@ const washedUp: HoleDef = {
     ...bank([21.3, 0.7], -1, 1, mitre(LANE1), "driftwood"),
     ...bank([16.7, 10.3], 1, -1, mitre(LANE1), "nest"),
     { kind: "isleprop", item: "boat", at: [14.5, 0, 8.1] },
-    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], lee: [7.9, 5.3, 21.1, 11.2], cove: [24.4, 9.2], soak: [0.7, 7, 25.8, 14.4], drag: [2.2, 9.2] },
+    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], lee: [7.9, 5.3, 21.1, 11.2], cove: [24.4, 9.42], soak: [0.7, 7, 25.8, 14.4], drag: [2.2, 9.2] },
     { kind: "buoy", at: [24.6, 0, 13.1], radius: 0.42 },
     { kind: "post", at: [24.6, 0, 13.1], radius: 0.42, height: 1, style: "bumper", hidden: true },
   ],
@@ -96,7 +96,9 @@ const shellGame: HoleDef = {
     ...bank(corner(2, 18.8, 12.3), -1, -1, mitre(LANE2) + 0.7, "castle"),
     ...bank(corner(2, 14.2, 0.7), 1, 1, mitre(LANE2) + 0.5, "nest"),
     ...castle(10.6, 10.3),
-    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.5, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, gentle: 5, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
+    // (So nobody rolls in off all the banks in one.)
+    { kind: "post", at: pt(2, 20, 3.75), radius: 0.25, height: 0.6, style: "barrel" },
+    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.34, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, gentle: 2.4, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
     { kind: "isleprop", item: "pipe", at: pt(2, 24.3, 1.7), rotation: -0.6 },
     { kind: "isleprop", item: "starfish", at: pt(2, 8.1, 6.2), rotation: 0.4 },
   ],
@@ -138,12 +140,14 @@ const skippingStones: HoleDef = {
   pieces: [
     as(polyFloor(place(3, BAR)), "beach"),
     ...walls(place(3, [[6.2, 0.8], [1.8, 0.8], [1.8, 18.2], [21.2, 18.2], [21.2, 6.4], [16.8, 6.4]])),
+    // (So nobody rolls in the long way round in one.)
+    { kind: "post", at: pt(3, 18.9, 10.5), radius: 0.36, height: 0.6, style: "barrel" },
     ...bank(corner(3, 1.8, 18.2), 1, -1, mitre(LANE3), "reef"),
     ...bank(corner(3, 21.2, 18.2), -1, -1, mitre(LANE3), "driftwood"),
     { kind: "lagoon", outline: LAGOON },
     { kind: "strip", from: pt(3, ...ROCK.from), to: pt(3, ...ROCK.to, 0.16), width: 1.5, launch: true, hidden: true },
     { kind: "isleprop", item: "flatrock", at: pt(3, ...ROCK.from), rotation: Math.atan2(SKIM[0], SKIM[1]) },
-    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 1.2, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
+    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 0.2, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
     hiddenWall(corner(3, BOARD[0] - SKIM[1] * 0.7, BOARD[1] + SKIM[0] * 0.7), corner(3, BOARD[0] + SKIM[1] * 0.7, BOARD[1] - SKIM[0] * 0.7), 1.3, 0.12),
   ],
 };

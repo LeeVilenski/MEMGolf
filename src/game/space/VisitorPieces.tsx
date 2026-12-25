@@ -12,7 +12,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { GREEN, clear, ease, glow } from "./bits";
-import { SAUCER_UP, beamAt, beamOn, facesOf, marching, saucerAt, trodden } from "./clock";
+import { BOARD, SAUCER_UP, beamAt, beamOn, facesOf, marching, saucerAt, trodden } from "./clock";
 import { BEAM } from "./far";
 import { cowTexture } from "./farTextures";
 import { sinceSpace, spaceFx, spaceLive } from "./fx";
@@ -167,11 +167,11 @@ export function Tune({ piece }: { piece: TunePiece }) {
       {NOTES.map((c, i) => (
         <group key={c} ref={(g) => void (pads.current[i] = g)}>
           <mesh position={[0, 0.36, -0.1]} material={lamps[i]}>
-            <boxGeometry args={[1.7, 0.6, 0.1]} />
+            <boxGeometry args={[BOARD.tune * 2 - 0.1, 0.6, 0.1]} />
           </mesh>
           <Static>
-            <Bit at={[0, 0.36, -0.19]} size={[1.9, 0.72, 0.09]} c="#f4f0ff" />
-            {[-0.8, 0.8].map((x) => (
+            <Bit at={[0, 0.36, -0.19]} size={[BOARD.tune * 2, 0.72, 0.09]} c="#f4f0ff" />
+            {[-0.55, 0.55].map((x) => (
               <Tube key={x} at={[x, 0.5, -0.2]} r={0.09} h={1} c="#f4f0ff" n={10} />
             ))}
           </Static>

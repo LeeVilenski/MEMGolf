@@ -13,7 +13,7 @@ export const TEMPLE_CARRIED = ["tiled", "blessed", "bouldered", "rafted", "flood
 export type TempleEvent = (typeof TEMPLE_CARRIED)[number];
 
 /** Seconds on the wrong tiles, all told, before one goes from under you: enough to clip a corner at a gallop. */
-export const GIVE = 0.1;
+export const GIVE = 0.06;
 export const FALL = { drop: 0.5, under: 1.1, spit: 0.9 };
 /** The plate only goes down under a ball with some weight behind it: anything gentler can creep over. */
 export const PLATE = { min: 6, half: 0.55 };

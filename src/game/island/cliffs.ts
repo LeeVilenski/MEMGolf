@@ -27,7 +27,7 @@ export function stepCliffs(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
     if (p.kind === "blowholes") {
       const i = p.at.findIndex((q) => Math.hypot(pos.x - q[0], pos.z - q[2]) < p.radius);
       // (Only straight off the tee do they throw it on. After that it's just a soaking.)
-      if (i >= 0 && onGround && blowing(i, time)) return ctx.gravesShut ? "puffed" : "blown";
+      if (i >= 0 && onGround && speed < p.gentle && blowing(i, time)) return ctx.gravesShut ? "puffed" : "blown";
     } else if (p.kind === "tradewind") {
       const g = gust(time);
       const [x, y, z] = p.ring;

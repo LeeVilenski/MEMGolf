@@ -618,6 +618,8 @@ export function Pipes({ piece }: { piece: PipesPiece }) {
     const behind = b ? b.z < piece.z - 1.4 && b.y < piece.y + 1 : !showcase && !!g.balls[g.current]?.holed;
     if (all.current) all.current.visible = !(behind && camera.position.z > piece.z - 2.2 && now - hauntFx.at > PIPE.suck + PIPE.up + PIPE.blow);
   });
+  /** As wide as what breathes in, and a ball either side. */
+  const MOUTH = (piece.half + 0.16) / 0.54;
   const between = useMemo(() => {
     const out: { x: number; h: number; r: number }[] = [];
     for (let i = 0; i < piece.xs.length - 1; i++)
@@ -660,8 +662,8 @@ export function Pipes({ piece }: { piece: PipesPiece }) {
                 <Beam at={[0, 3.3, 0.66]} size={[0.72, 0.5, 0.18]} c="#2a1f35" />
                 <Beam at={[0, 3.02, 0.72]} size={[0.8, 0.09, 0.2]} c="#a5946a" />
                 {/* The mouth the ball goes in at. */}
-                <mesh geometry={lip} position={[0, -0.02, 0.72]} material={toon(BRASS)} castShadow />
-                <mesh geometry={throat} position={[0, 0, 0.745]} material={shining("#160f20")} />
+                <mesh geometry={lip} scale={[MOUTH, MOUTH, 1]} position={[0, -0.02, 0.72]} material={toon(BRASS)} castShadow />
+                <mesh geometry={throat} scale={[MOUTH, MOUTH, 1]} position={[0, 0, 0.745]} material={shining("#160f20")} />
               </group>
             );
           })}

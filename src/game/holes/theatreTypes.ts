@@ -107,6 +107,8 @@ export interface SlidePiece {
   period: number;
   /** Faster than this across the end of it and the ball gets by. */
   gentle: number;
+  /** It only has the push to carry a ball off if it meets it this near the start: further out, it just knocks it aside. */
+  near: number;
   /** Where the doors are. */
   flaps: Vec2[];
 }
@@ -292,6 +294,8 @@ export interface ThunderPiece {
   mouth: number;
   /** Faster than this into it and a ball runs into the cannonball in front. */
   gentle: number;
+  /** How long after a cannonball's gone by there's still room to follow it (seconds). */
+  behind: number;
 }
 
 /** Twelve footlights and, asleep on her nest at the end of them, the Royal Albatross with a rocket under her. */

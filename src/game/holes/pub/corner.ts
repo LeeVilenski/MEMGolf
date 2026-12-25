@@ -193,7 +193,7 @@ function oneArmedBandit(): HoleDef {
         facing: [0, 1],
         size: [4.8, 12, 3.6],
         slot: [-6, 1.0, -6.5],
-        step: 0.4,
+        step: 0.24,
         lemons: { at: [-3.1, 0, -7.4], dir: [0.6, 0.8], speed: 2.4 },
         tray: [7.7, 0, -9.3],
         bin: [-10.6, 0, -4.6],

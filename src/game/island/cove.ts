@@ -16,7 +16,7 @@ export const FISHED = { up: 0.9, fly: 2, gasp: 0.7, drop: 0.55 };
 const CREEP = 0.45;
 
 /** How far the coil of rope round the ship's cup reaches. */
-export const COIL = 0.8;
+export const COIL = 0.38;
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 

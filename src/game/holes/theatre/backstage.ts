@@ -91,7 +91,7 @@ const quickChange: HoleDef = {
     ...bank(11, 12.5, 20.5, 1, -1, Y),
     ...bank(11, 12.5, 9, 1, 1, Y),
     ...bank(11, 29, 1, -1, 1, Y),
-    { kind: "rails", way: [at3(11, RAILS, 23, Y), at3(11, RAILS, 18.5, Y), at3(11, 7, 12.5, Y), at3(11, 7, 7.2, Y)], gap: 0.25, pace: [2, 8] },
+    { kind: "rails", way: [at3(11, RAILS, 23, Y), at3(11, RAILS, 18.5, Y), at3(11, 7, 12.5, Y), at3(11, 7, 7.2, Y)], gap: 0.25, pace: [3.6, 5] },
     ...thing("pincushion", 11, 7, 7.1, Y, 0.55),
     { kind: "mover", from: at3(11, 20.4, 16.5, Y), to: at3(11, 20.4, 19.4, Y), period: 5, dwell: 0.4, style: "costumes", size: [1.4, 1.5, 0.9] },
     { kind: "spinner", at: at3(11, 15, 14.7, Y), radius: 1.35, arms: 2, speed: 1.1, look: "dummy" },
