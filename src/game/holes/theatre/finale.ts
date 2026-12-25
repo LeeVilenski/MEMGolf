@@ -86,7 +86,7 @@ const thunder: HoleDef = {
   number: 17,
   name: "Cue Thunder",
   // This catwalk hangs a bit crooked: it falls away from the back rail.
-  contours: { y: G, shapes: [hill([21, -359], [7, 5], 0.16)] },
+  contours: { y: G, shapes: [hill([21, -359], [7, 5], 0.175)], tilted: 1 },
   par: 6,
   tee: at3(17, 20, 33, HIGH[0]),
   cup: at3(17, 31, 3.5, G),
@@ -144,7 +144,7 @@ const curtainCall: HoleDef = {
   number: 18,
   name: "Curtain Call",
   // The stalls run down towards the stage, so nothing across them goes straight.
-  contours: { y: LOW, shapes: [hill([10.5, -89], [8, 6.5], 0.21)] },
+  contours: { y: LOW, shapes: [hill([10.5, -89], [8, 6.5], 0.24)], tilted: 1.7 },
   par: 7,
   tee: at3(18, 4.5, 4.5, Y),
   cup: at3(18, 20, 42, LOW),

@@ -16,7 +16,7 @@ const floatingLunch: HoleDef = {
   number: 4,
   name: "Floating Lunch",
   // The ring curves, and so does its floor: up to the outside wall by the cup.
-  contours: { y: 0, shapes: [hill([91, -8], [3.8, 5], 0.16)] },
+  contours: { y: 0, shapes: [hill([91, -8], [3.8, 5], 0.175)], tilted: 1 },
   par: 3,
   tee: spot(4, 2.5, 14.3),
   cup: spot(4, 4.5, 2.5),

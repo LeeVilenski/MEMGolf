@@ -631,6 +631,8 @@ export type Contour =
 export interface LieOfLand {
   contours: Contour[];
   cup: Vec2;
+  /** Drawn with a shadow at the foot of the slope and light along the top (see HoleDef.contours). */
+  tilted?: number;
 }
 
 export interface HoleDef {
@@ -646,8 +648,9 @@ export interface HoleDef {
    * Slopes laid over every floor whose top is at `y`. They must come to nothing where such a
    * floor meets a ramp, plank or path. The cup, bunkers, posts and critters go up and down with
    * the ground. On a floor at ground level only go up (the desert is just underneath).
+   * `tilted`: a long gentle slope rather than a hump, so it's shaded by height, or you'd never see it. How strongly: 1, or more on a floor so bright the shadow's lost.
    */
-  contours?: { y: number; shapes: Contour[] };
+  contours?: { y: number; shapes: Contour[]; tilted?: number };
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
   /**

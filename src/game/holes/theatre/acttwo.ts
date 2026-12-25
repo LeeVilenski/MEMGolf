@@ -18,7 +18,7 @@ const starTrap: HoleDef = {
   number: 13,
   name: "Star Trap",
   // The stage is raked, down from the wings: a putt along it swings away from the wall.
-  contours: { y: TOP, shapes: [hill([20, -309], [7, 5.5], 0.17)] },
+  contours: { y: TOP, shapes: [hill([20, -309], [7, 5.5], 0.19)], tilted: 1 },
   par: 6,
   tee: at3(13, 4, 28, CELLAR),
   cup: at3(13, 27, 4, TOP),

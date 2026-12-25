@@ -16,7 +16,7 @@ const holyCow: HoleDef = {
   number: 13,
   name: "Holy Cow",
   // (They never did land it level.)
-  contours: { y: 0, shapes: [hill([0.5, -579], [5, 5.5], 0.16)] },
+  contours: { y: 0, shapes: [hill([0.5, -579], [5, 5.5], 0.18)], tilted: 1 },
   par: 5,
   tee: spot(13, 27, 3),
   cup: spot(13, 3, 22),

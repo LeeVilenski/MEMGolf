@@ -90,7 +90,7 @@ const doNotPress: HoleDef = {
   number: 18,
   name: "Do Not Press",
   // The bridge has a list to it, by the cup.
-  contours: { y: 0, shapes: [hill([433.5, 922.8], [5, 5.5], 0.16)] },
+  contours: { y: 0, shapes: [hill([433.5, 922.8], [5, 5.5], 0.18)], tilted: 1 },
   par: 6,
   tee: spot(18, 15, 28.5),
   cup: spot(18, 31, 23.4),
