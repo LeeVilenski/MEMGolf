@@ -96,7 +96,7 @@ export function coveScript(hole: HoleDef, e: string, here: Vec3, r: number): Hau
       const view: Leg["view"] = { from: [cup[0] - 4.6, cup[1] + 2.6, cup[2] + 5.6], look: [cup[0], cup[1] + 1.4, cup[2]] };
       return {
         legs: [
-          { dur: FISHED.up, to: top, toast: "Gulp!", sound: "whoosh" },
+          { dur: FISHED.up, to: top, toast: "Gulp!", sound: "glug" },
           { dur: FISHED.fly, to: over, path: way },
           { dur: FISHED.gasp, to: over, view, toast: "That's no fish!", sound: "soft" },
           { dur: FISHED.drop, to: cup, view, path: (u) => [cup[0], over[1] + (cup[1] - over[1]) * u * u, cup[2]] },
@@ -119,7 +119,7 @@ export function coveScript(hole: HoleDef, e: string, here: Vec3, r: number): Hau
       const boards = hole.pieces.filter((p) => p.kind === "looseboard");
       const near = boards.sort((a, b) => Math.hypot(a.from[0] - here[0], a.from[2] - here[2]) - Math.hypot(b.from[0] - here[0], b.from[2] - here[2]))[0];
       const land: Vec3 = near?.kind === "looseboard" ? [near.land[0], near.land[1] + r + 0.02, near.land[2]] : tee;
-      return { legs: [{ dur: 1, to: land, arc: 2.4, toast: "Flipped!", sound: "boing" }], end: [0, 0] };
+      return { legs: [{ dur: 1, to: land, arc: 2.4, toast: "Flipped!", sound: "twang" }], end: [0, 0] };
     }
     case "buried": {
       const p = find(hole, "treasure");

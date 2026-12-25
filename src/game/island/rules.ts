@@ -208,7 +208,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     return {
       legs: [
         { dur: BOARD.bend, to: lean, toast: "Cowabunga!", sound: "wood", shake: 0.08 },
-        { dur: BOARD.flight, to: cup, arc: 1.7, sound: "boing" },
+        { dur: BOARD.flight, to: cup, arc: 1.7, sound: "twang" },
       ],
       end: "cup",
     };

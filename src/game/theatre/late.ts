@@ -354,7 +354,7 @@ export function lateScript(hole: HoleDef, e: LateEvent, here: Vec3, r: number, h
         return [a, b + r + 0.04, c];
       };
       const view = { from: [4, 7, 9] as Vec3, look: [-1.5, -0.6, -1.5] as Vec3, along: true };
-      const roll: HauntScript["legs"][number] = { dur: p.ride * stop, to: at(1), path: at, toast: "Cue thunder!", sound: "thud", shake: 0.06, view };
+      const roll: HauntScript["legs"][number] = { dur: p.ride * stop, to: at(1), path: at, toast: "Cue thunder!", sound: "thunder", shake: 0.06, view };
       const on: HauntScript["legs"][number] = { dur: 0.15, to: at(0) };
       if (where === 0) return { legs: [on, roll], end: [0, -2.7] };
       if (where === 1) return { legs: [on, roll, { dur: 0.5, to: [p.net[0], p.net[1] - 0.8, p.net[2]], toast: "Wrong turning! Into the net", sound: "soft", view }, { dur: 1.3, to: tee, arc: 2.5, sound: "whirr" }], end: "tee" };

@@ -3,23 +3,41 @@
 // with pints being pulled and a quiet murmur (pub/sounds.ts); dripping cellars and the mine. Like the sound
 // effects (sfx.ts) it's all synthesised, so there's nothing to download.
 //
-// A scene is a few "beds" that run all the time (wind, chatter, a hum) and some
-// "events" that turn up now and then (a chirp, a chink of glasses, a drip).
+// A scene is a few "beds" that run all the time (wind, chatter, a hum), some
+// "events" that turn up now and then (a chirp, a chink of glasses, a drip;
+// music/passing.ts has the livelier ones), and a band. Each course has a tune of
+// its own, played differently in every place (music/styles.ts); the Haunted
+// Mansion's is in haunted/score.ts.
 import type { HoleDef } from "./holes/types";
 import { bumps, music, type Kit } from "./haunted/score";
+import { passing as passBy } from "./music/passing";
+import { band } from "./music/styles";
 import { crackle, murmur, pubSound, roomEcho } from "./pub/sounds";
 import { pubAreaOf } from "./pub/time";
 import { timeOfDay } from "./timeOfDay";
 
-export type Scene = "morning" | "noon" | "sunset" | "mine" | "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders" | "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak" | "beach" | "foyer" | "street" | "station" | "house" | "storm";
+type West = "morning" | "noon" | "sunset" | "mine" | "standoff" | "showdown" | "saloon" | "boothill" | "rapids";
+type Pub = "fireside" | "bar" | "games" | "corner" | "cellar" | "kitchen" | "garden" | "lastOrders";
+type Haunted = "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery" | "crypt" | "river" | "lab" | "attic" | "chapel" | "belfry" | "clock" | "daybreak";
+type Island = "beach" | "wreck" | "jungle" | "temple" | "cliffs" | "grotto" | "volcano";
+type Theatre = "street" | "foyer" | "house" | "panto" | "storm" | "magic" | "backstage" | "acttwo" | "bigtop" | "thunder" | "finale";
+type Space = "station" | "cornfield" | "freezer" | "hull" | "moon" | "visitors" | "invaders" | "blackHole" | "bridge";
+export type Scene = West | Pub | Haunted | Island | Theatre | Space;
+
+/** Which scene each hole gets, in order. */
+const ISLAND: Island[] = ["beach", "beach", "beach", "beach", "beach", "wreck", "jungle", "jungle", "jungle", "temple", "temple", "temple", "cliffs", "cliffs", "grotto", "volcano", "volcano", "volcano"];
+const THEATRE: Theatre[] = ["street", "foyer", "foyer", "house", "house", "house", "panto", "storm", "magic", "backstage", "backstage", "backstage", "backstage", "acttwo", "acttwo", "bigtop", "thunder", "finale"];
+const SPACE: Space[] = ["station", "station", "station", "station", "cornfield", "freezer", "hull", "hull", "hull", "moon", "moon", "moon", "visitors", "visitors", "invaders", "blackHole", "blackHole", "bridge"];
+/** (The rest go by the time of day.) */
+const WEST: Record<number, West> = { 9: "standoff", 12: "boothill", 13: "rapids", 15: "saloon", 16: "boothill", 18: "showdown" };
 
 export function sceneFor(hole: HoleDef): Scene {
   if (hole.setting === "mine") return "mine";
   if (hole.course === "haunted") return hole.id === "haunted-6" ? "ballroom" : hole.id === "haunted-9" ? "nursery" : hole.id === "haunted-11" ? "crypt" : hole.id === "haunted-12" ? "river" : hole.id === "haunted-13" ? "lab" : hole.id === "haunted-14" ? "attic" : hole.id === "haunted-15" ? "chapel" : hole.id === "haunted-16" ? "belfry" : hole.id === "haunted-17" ? "clock" : hole.id === "haunted-18" ? "daybreak" : hole.setting === "manor" ? "manor" : (["gates", "graveyard", "porch"] as const)[Math.min(2, hole.number - 1)];
-  if (hole.course === "island") return "beach";
-  if (hole.course === "theatre") return hole.number === 1 ? "street" : hole.number < 4 ? "foyer" : hole.number === 8 ? "storm" : "house";
-  if (hole.course === "space") return "station";
-  if (hole.course !== "pub") return timeOfDay(hole.number);
+  if (hole.course === "island") return ISLAND[hole.number - 1] ?? "beach";
+  if (hole.course === "theatre") return THEATRE[hole.number - 1] ?? "house";
+  if (hole.course === "space") return SPACE[hole.number - 1] ?? "station";
+  if (hole.course !== "pub") return WEST[hole.number] ?? timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
     case "front":
@@ -110,10 +128,15 @@ export interface Playing {
 
 /** Evens the scenes out by ear-level (measured above 200 Hz): a busy bar louder than a cellar, but no jumps between holes. */
 const TRIM: Record<Scene, number> = {
-  morning: 0.7,
-  noon: 0.5,
-  sunset: 0.75,
-  mine: 1.9,
+  morning: 1.1,
+  noon: 0.87,
+  sunset: 1,
+  mine: 1.4,
+  standoff: 0.95,
+  showdown: 1.2,
+  saloon: 1,
+  boothill: 1.1,
+  rapids: 1.2,
   fireside: 0.95,
   bar: 1.15,
   games: 1.4,
@@ -136,12 +159,33 @@ const TRIM: Record<Scene, number> = {
   belfry: 1.49,
   clock: 1.49,
   daybreak: 1.35,
-  beach: 0.75,
-  foyer: 1.2,
-  street: 0.9,
-  station: 1.1,
-  house: 1,
-  storm: 0.9,
+  beach: 0.88,
+  wreck: 1,
+  jungle: 1.6,
+  temple: 1.5,
+  cliffs: 0.86,
+  grotto: 1.1,
+  volcano: 1.1,
+  street: 1.4,
+  foyer: 1.3,
+  house: 1.5,
+  panto: 1.8,
+  storm: 1.3,
+  magic: 1.6,
+  backstage: 1.7,
+  acttwo: 1.5,
+  bigtop: 1.4,
+  thunder: 1.6,
+  finale: 1.3,
+  station: 1.4,
+  cornfield: 1.7,
+  freezer: 1.3,
+  hull: 1.2,
+  moon: 1.3,
+  visitors: 1.4,
+  invaders: 1.5,
+  blackHole: 1,
+  bridge: 1.4,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -398,70 +442,204 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
   /** Wind finding its way round a chimney: a hollow note that wanders. */
   const moan = (vol: number, f: number) => bed(brown(ctx), vol, "bandpass", f, { q: 14, sway: 1, period: 8, sweep: f * 0.35 });
 
+  /** The sea on the sand: a slow heave with a hiss on top of it. */
+  const surf = (vol: number) => {
+    bed(brown(ctx), vol, "lowpass", 520, { sway: 1, period: 3.5, sweep: 260 });
+    bed(white(ctx), vol * 0.1, "bandpass", 2600, { q: 0.6, sway: 1, period: 3.5, sweep: 900 });
+  };
+  const gulls = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      const n = Math.floor(rnd(2, 5));
+      for (let i = 0; i < n; i++) note(t + i * 0.34, "sawtooth", rnd(1250, 1400), 860, 0.26, 0.006, pan, 0.04);
+    });
+  /** The whole undergrowth, going like a sewing machine. */
+  const insects = (vol: number) => {
+    bed(white(ctx), vol, "bandpass", 5600, { q: 12, sway: 0.8, period: 3.1 });
+    bed(white(ctx), vol * 0.8, "bandpass", 4300, { q: 14, sway: 1, period: 4.7 });
+  };
+  /** A man with a sheet of tin, being thunder. */
+  const tin = (every: [number, number]) =>
+    often(every, (t) => {
+      const pan = side();
+      for (let i = 0; i < 9; i++) puff(t + i * 0.1, "bandpass", rnd(170, 420), 0.24, 0.07 * (1 - i / 11), pan, 0.02, 1.4);
+    });
+  /** Air conditioning, and something large turning over a long way off. */
+  const aircon = (vol: number) => {
+    bed(brown(ctx), vol, "lowpass", 300, { sway: 0.4, period: 9, sweep: 60 });
+    bed(white(ctx), vol * 0.06, "bandpass", 1500, { q: 0.5, sway: 0.5, period: 7, sweep: 200 });
+  };
+
   const kit: Kit = { ctx, place, often, note, puff, record: (name, seconds, fill) => recording(ctx, name, seconds, fill) };
 
   switch (scene) {
+    // ---- Mulligan's Island. The sea's never far off.
     case "beach":
-      // Surf: a slow heave with a hiss on top of it.
-      bed(brown(ctx), 0.2, "lowpass", 520, { sway: 1, period: 3.5, sweep: 260 });
-      bed(white(ctx), 0.02, "bandpass", 2600, { q: 0.6, sway: 1, period: 3.5, sweep: 900 });
-      birds([5, 12], 0.012);
-      // Gulls.
-      often([8, 19], (t) => {
-        const pan = side();
-        const n = Math.floor(rnd(2, 5));
-        for (let i = 0; i < n; i++) note(t + i * 0.34, "sawtooth", rnd(1250, 1400), 860, 0.26, 0.006, pan, 0.04);
-      });
+      surf(0.2);
+      birds([7, 15], 0.01);
+      gulls([9, 21]);
+      band(kit, "beach");
+      passBy(kit, [18, 36], ["parrot", "conch", "parrot"], 0.8);
       break;
-    case "foyer":
-      // Everybody arriving at once, a glass or two, and the band tuning up behind the doors.
-      talk(0.17);
-      often([7, 15], (t) => note(t, "sine", rnd(1900, 2600), 1800, 0.5, 0.008, side(), 0.002));
-      tuneUp(0.007);
+    case "wreck":
+      surf(0.15);
+      gulls([8, 18]);
+      band(kit, "shanty");
+      passBy(kit, [6, 13], ["timbers", "timbers", "parrot"]);
       break;
+    case "jungle":
+      insects(0.012);
+      bed(brown(ctx), 0.06, "lowpass", 420, { sway: 0.6, period: 9 });
+      birds([5, 12], 0.01);
+      band(kit, "jungle");
+      passBy(kit, [6, 13], ["monkeys", "parrot", "frogs", "parrot", "frogs"]);
+      break;
+    case "temple":
+      moan(0.2, 260);
+      insects(0.004);
+      drips([3, 8]);
+      band(kit, "temple");
+      passBy(kit, [11, 24], ["frogs", "parrot", "monkeys"], 0.6);
+      break;
+    case "cliffs":
+      surf(0.19);
+      wind(0.1, 520);
+      gulls([6, 15]);
+      band(kit, "cliffs");
+      break;
+    case "grotto":
+      surf(0.07);
+      moan(0.12, 340);
+      drips([1.5, 4]);
+      band(kit, "grotto");
+      break;
+    case "volcano":
+      bed(brown(ctx), 0.2, "lowpass", 230, { sway: 0.8, period: 6, sweep: 60 });
+      // Something on the boil.
+      bed(brown(ctx), 0.09, "bandpass", 480, { q: 3, sway: 0.8, period: 2.6, sweep: 160 });
+      band(kit, "volcano");
+      passBy(kit, [7, 15], ["rumble", "rumble", "parrot", "conch"]);
+      break;
+    // ---- The Royal Albatross, from the pavement to the finale.
     case "street":
       wind(0.05, 380);
       talk(0.09);
-      // A cab going by over the setts.
-      often([10, 22], (t) => {
-        const pan = side();
-        for (let i = 0; i < 12; i++) note(t + i * 0.19 + (i % 2) * 0.05, "square", i % 2 ? 520 : 640, 380, 0.05, 0.012 * Math.sin((Math.PI * (i + 1)) / 13), pan, 0.002);
-      });
-      tuneUp(0.004);
+      band(kit, "pavement");
+      passBy(kit, [9, 19], ["hooves", "dog", "hooves", "callBell"]);
+      break;
+    case "foyer":
+      // Everybody arriving at once, a glass or two, and a trio that nobody's listening to.
+      talk(0.15);
+      often([7, 15], (t) => note(t, "sine", rnd(1900, 2600), 1800, 0.5, 0.008, side(), 0.002));
+      band(kit, "foyer");
+      passBy(kit, [16, 32], ["callBell", "laughter", "cough"], 0.7);
       break;
     case "house":
-      // The lights going down: whispering, sweet papers, somebody with a cough, and the band.
-      talk(0.07);
-      tuneUp(0.012);
-      often([9, 21], (t) => [0, 0.22].forEach((d) => note(t + d, "triangle", rnd(190, 260), 120, 0.12, 0.012, side(), 0.01)));
-      often([6, 14], (t) => { for (let i = 0; i < 5; i++) note(t + i * 0.07, "square", rnd(3000, 5200), 2600, 0.02, 0.002, 0.3, 0.001); });
+      // Whispering, sweet papers, somebody with a cough, and the band.
+      talk(0.06);
+      often([9, 20], (t) => { for (let i = 0; i < 5; i++) note(t + i * 0.07, "square", rnd(3000, 5200), 2600, 0.02, 0.002, 0.3, 0.001); });
+      tuneUp(0.005);
+      band(kit, "pit");
+      passBy(kit, [9, 19], ["cough", "clapping", "laughter", "cough"]);
+      break;
+    case "panto":
+      talk(0.05);
+      band(kit, "villain");
+      passBy(kit, [8, 17], ["laughter", "clapping", "laughter", "cough"]);
       break;
     case "storm":
       // A wind machine, dried peas in a drum, and a man with a sheet of tin.
       wind(0.09, 520);
       bed(white(ctx), 0.012, "bandpass", 2600, { q: 0.6, sway: 0.7, period: 5, sweep: 500 });
-      talk(0.03);
-      often([8, 17], (t) => { for (let i = 0; i < 7; i++) note(t + i * 0.09, "sawtooth", rnd(48, 80), 40, 0.22, 0.012, side(), 0.01); });
+      tin([8, 17]);
+      band(kit, "tempest");
+      passBy(kit, [14, 28], ["timbers", "timbers", "cough"]);
       break;
+    case "magic":
+      talk(0.05);
+      band(kit, "conjuror");
+      passBy(kit, [10, 21], ["clapping", "cough", "laughter"]);
+      break;
+    case "backstage":
+      // The show, through the back wall. On this side, everybody's running.
+      talk(0.06, 350);
+      band(kit, "farce");
+      passBy(kit, [5, 11], ["slam", "carpenter", "slam", "laughter", "callBell", "timbers"]);
+      break;
+    case "acttwo":
+      talk(0.05);
+      band(kit, "chariots");
+      passBy(kit, [8, 17], ["hooves", "clapping", "hooves", "cough"]);
+      break;
+    case "bigtop":
+      talk(0.06);
+      band(kit, "bigtop");
+      passBy(kit, [8, 17], ["clapping", "laughter", "timbers"]);
+      break;
+    case "thunder":
+      wind(0.05, 420);
+      tin([5, 11]);
+      band(kit, "tempest");
+      passBy(kit, [8, 17], ["rumble", "carpenter", "rumble", "slam"], 0.8);
+      break;
+    case "finale":
+      talk(0.05);
+      band(kit, "finale");
+      passBy(kit, [8, 16], ["clapping"]);
+      break;
+    // ---- One Small Putt.
     case "station":
-      // Air conditioning, and something large turning over a long way off.
-      bed(brown(ctx), 0.1, "lowpass", 300, { sway: 0.4, period: 9, sweep: 60 });
-      bed(white(ctx), 0.006, "bandpass", 1500, { q: 0.5, sway: 0.5, period: 7, sweep: 200 });
-      // Bing-bong. (Nobody can ever make out the rest.)
-      often([14, 30], (t) => {
-        [659, 523, 587, 392].forEach((f, i) => {
-          note(t + i * 0.34, "sine", f, f, 0.9, 0.028, 0.15, 0.005);
-          note(t + i * 0.34, "sine", f * 2, f * 2, 0.4, 0.006, 0.15, 0.005);
-        });
-      });
-      // Something with a light on it.
-      often([5, 13], (t) => {
-        const pan = side();
-        const f = rnd(1100, 1700);
-        for (let i = 0; i < 2; i++) note(t + i * 0.16, "sine", f, f, 0.07, 0.008, pan, 0.01);
-      });
-      // A shuttle going by.
-      often([20, 45], (t) => puff(t, "lowpass", 420, 3.2, 0.05, side(), 1.2, 1));
+      aircon(0.1);
+      talk(0.05);
+      band(kit, "lounge");
+      passBy(kit, [9, 19], ["tannoy", "blips", "airlock", "tannoy", "clank"]);
+      break;
+    case "cornfield":
+      // Corn, a cow, and air conditioning.
+      aircon(0.06);
+      insects(0.006);
+      band(kit, "lounge", 0.9);
+      passBy(kit, [8, 17], ["moo", "airlock", "saucer", "blips"]);
+      break;
+    case "freezer":
+      aircon(0.12);
+      hum(116, 0.012);
+      drips([5, 12]);
+      band(kit, "frozen");
+      passBy(kit, [13, 27], ["airlock", "clank", "blips"], 0.8);
+      break;
+    case "hull":
+      aircon(0.04);
+      band(kit, "spacewalk");
+      passBy(kit, [5, 9], ["breathing", "breathing", "blips", "clank"]);
+      break;
+    case "moon":
+      aircon(0.03);
+      band(kit, "moon");
+      passBy(kit, [5, 10], ["breathing", "breathing", "blips"]);
+      break;
+    case "visitors":
+      insects(0.004);
+      aircon(0.05);
+      band(kit, "visitors");
+      passBy(kit, [7, 15], ["saucer", "moo", "blips", "moo"]);
+      break;
+    case "invaders":
+      aircon(0.05);
+      band(kit, "arcade");
+      passBy(kit, [8, 17], ["saucer", "blips"]);
+      break;
+    case "blackHole":
+      bed(brown(ctx), 0.24, "bandpass", 190, { q: 5, sway: 0.8, period: 10, sweep: 90 });
+      band(kit, "void");
+      passBy(kit, [9, 19], ["clank", "blips", "breathing", "tannoy"], 0.8);
+      break;
+    case "bridge":
+      aircon(0.08);
+      // An alarm nobody's got round to.
+      often([2.6, 2.6], (t) => [0, 0.22].forEach((d) => note(t + d, "square", 620, 470, 0.18, 0.0035, -0.5, 0.01)));
+      band(kit, "redalert");
+      passBy(kit, [8, 16], ["blips", "airlock", "clank", "blips"]);
       break;
     case "gates":
       wind(0.14, 380);
@@ -566,32 +744,73 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       waltz(0.034);
       bumps(kit, [7, 14], ["ghost", "whispers", "chuckle", "boards"], 0.8);
       break;
+    // ---- Wild West.
     case "morning":
-      wind(0.3);
-      birds([3, 8], 0.02);
-      birds([6, 14], 0.01);
+      wind(0.14);
+      birds([4, 10], 0.016);
+      band(kit, "trail");
+      passBy(kit, [11, 23], ["hooves", "anvil", "gate", "hooves", "spurs"]);
       break;
     case "noon":
-      wind(0.45, 520);
+      wind(0.2, 520);
       cicada();
       hawk();
+      band(kit, "standoff");
+      passBy(kit, [11, 24], ["rattler", "gate", "train", "rattler"]);
+      break;
+    case "standoff":
+      wind(0.17, 480);
+      cicada();
+      band(kit, "standoff");
+      passBy(kit, [7, 15], ["spurs", "gate", "rattler"]);
       break;
     case "sunset":
-      wind(0.28, 360);
-      crickets(0.011);
+      wind(0.14, 360);
+      crickets(0.009);
+      band(kit, "campfire");
+      passBy(kit, [11, 24], ["coyote", "train", "hooves", "coyote"]);
+      break;
+    case "rapids":
+      bed(brown(ctx), 0.17, "bandpass", 460, { q: 0.5, sway: 0.2, period: 7 });
+      bed(white(ctx), 0.016, "bandpass", 1500, { q: 0.6, sway: 0.4, period: 5, sweep: 500 });
+      crickets(0.006);
+      band(kit, "campfire", 1.1);
+      passBy(kit, [14, 30], ["coyote", "train", "frogs"]);
+      break;
+    case "saloon":
+      wind(0.08, 360);
+      talk(0.16);
+      band(kit, "saloon");
+      passBy(kit, [7, 15], ["spurs", "laughter", "gate", "laughter", "slam"], 0.9);
+      break;
+    case "boothill":
+      wind(0.15, 340);
+      moan(0.2, 300);
+      crow([14, 30]);
+      band(kit, "boothill");
+      passBy(kit, [9, 20], ["gate", "coyote", "spurs", "gate"]);
+      break;
+    case "showdown":
+      wind(0.14, 380);
+      band(kit, "showdown");
+      passBy(kit, [8, 17], ["spurs", "gate", "coyote", "rattler"]);
       break;
     case "mine":
-      bed(brown(ctx), 0.35, "lowpass", 150, { sway: 0.5, period: 14 });
-      drips([2, 6]);
+      bed(brown(ctx), 0.24, "lowpass", 150, { sway: 0.5, period: 14 });
+      drips([3, 8]);
       creak([12, 28]);
+      band(kit, "diggings");
+      passBy(kit, [14, 30], ["rumble", "timbers"], 0.6);
       break;
-    // The pub. The fire's the main thing, near or far; the rest happens one at a time.
+    // ---- The Pub. The fire's the main thing, near or far; the rest happens one at a
+    // time, and the music's across the room.
     case "fireside":
       room(0.5);
       fire(0.3);
       talk(0.1);
       pubSound(kit, "putDown", [14, 32], 0.12);
       pubSound(kit, "pint", [35, 70], 0.09, -0.75);
+      band(kit, "air", 0.75);
       break;
     case "bar":
       room(0.5);
@@ -601,6 +820,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       pubSound(kit, "cheers", [15, 35], 0.07);
       pubSound(kit, "putDown", [9, 22], 0.16);
       pubSound(kit, "shot", [30, 65], 0.08, 0.75);
+      band(kit, "session", 0.6);
       break;
     case "games":
       room(0.5);
@@ -609,6 +829,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       pubSound(kit, "shot", [9, 21], 0.24);
       pubSound(kit, "putDown", [20, 45], 0.1);
       pubSound(kit, "pint", [40, 80], 0.08, -0.75);
+      band(kit, "jukebox", 0.8);
       break;
     case "corner":
       room(0.5);
@@ -618,6 +839,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       pubSound(kit, "shot", [22, 48], 0.1, -0.75);
       pubSound(kit, "pint", [32, 65], 0.1, 0.75);
       pubSound(kit, "cheers", [25, 55], 0.05);
+      band(kit, "jukebox", 0.85);
       break;
     case "cellar":
       hum(58, 0.035);
@@ -625,6 +847,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       talk(0.1, 300); // through the floorboards
       drips([2, 7]);
       creak([10, 24]);
+      band(kit, "downstairs", 1);
       break;
     case "kitchen":
       hum(98, 0.012);
@@ -636,6 +859,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
         note(t, "triangle", f, f * 0.99, 0.3, 0.014, side(), 0.001);
       });
       talk(0.05, 500);
+      band(kit, "wireless", 0.6);
       break;
     case "garden":
       wind(0.18, 500);
@@ -644,6 +868,8 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       talk(0.08);
       pubSound(kit, "cheers", [18, 40], 0.05);
       pubSound(kit, "putDown", [18, 40], 0.1);
+      band(kit, "garden", 0.9);
+      passBy(kit, [12, 26], ["pigeon", "dog", "pigeon"], 0.8);
       break;
     case "lastOrders":
       // Rain on the windows.
@@ -661,6 +887,7 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
           note(t, "triangle", tock ? 1150 : 900, tock ? 1000 : 800, 0.03, 0.013, -0.5, 0.001);
         });
       }
+      band(kit, "closing", 0.8);
       break;
   }
 
@@ -694,6 +921,16 @@ const TICK = 0.5;
 
 let now: Playing | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Turn the background down for a moment, so a fanfare has the place to itself. */
+export function hush(ctx: AudioContext, seconds: number) {
+  if (!now) return;
+  const g = now.out.gain;
+  const t = ctx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(LEVEL * 0.25, t, 0.08);
+  g.setTargetAtTime(LEVEL, t + seconds, 0.7);
+}
 
 /** Change what's playing in the background, one fading into the other. Null for quiet. */
 export function setScene(ctx: AudioContext, dest: AudioNode, scene: Scene | null) {

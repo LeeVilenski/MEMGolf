@@ -113,7 +113,7 @@ export function templeScript(hole: HoleDef, e: string, here: Vec3, r: number): H
       return {
         legs: [
           { dur: 0.35, to: [here[0] - 0.6, here[1], here[2]], toast: "Flattened!", sound: "thud", shake: 0.14 },
-          { dur: 1.7, to, sound: "stone" },
+          { dur: 1.7, to, sound: "rumble" },
         ],
         end: [0, 0],
       };

@@ -213,7 +213,7 @@ export default function Game() {
 
   useEffect(watchRound, []);
   useEffect(watchBadges, []);
-  useEffect(() => setPlace(sceneFor(hole)), [hole]);
+  useEffect(() => setPlace(sceneFor(hole), hole.course), [hole]);
 
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players (see testLink.ts).
   useEffect(() => {

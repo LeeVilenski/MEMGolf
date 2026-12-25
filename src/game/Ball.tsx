@@ -81,7 +81,7 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   if (c.t === dt || c.t - dt < 0) {
     useGame.getState().showToast(c.toast ?? (c.kick ? "KICKED!" : c.keg ? "KABOOM!" : "BANG!"), "event");
     if (!c.keg && !c.kick && !c.toast) gameRefs.cannonFired = gameRefs.physTime;
-    play(c.sound ?? (c.kick ? "thud" : "bang"));
+    play(c.sound ?? (c.kick ? "whinny" : "bang"));
     addShake(c.toast ? 0.08 : c.kick ? 0.2 : c.keg ? 0.4 : 0.3);
     buzz([40, 30, 60]);
   }
@@ -467,9 +467,9 @@ export default function Ball({ player }: { player: number }) {
       // A hole-in-one: the works. Under par: a little chime.
       const st = useGame.getState().balls[player];
       if (st?.strokes === 1) {
-        play("fanfare");
+        play("ace");
         buzz([40, 60, 40, 60, 40, 60, 200]);
-      } else if (st && st.strokes < g.hole.par) play("chime");
+      } else if (st && st.strokes < g.hole.par) play("birdie");
       return;
     }
 
@@ -783,7 +783,7 @@ export default function Ball({ player }: { player: number }) {
       const fm = hole.pieces.find((p) => p.kind === "fruitmachine");
       if (fm && fm.kind === "fruitmachine") {
         const t = b.translation();
-        rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "JACKPOT!", sound: "boing" };
+        rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "JACKPOT!", sound: "coins" };
         g.showToast("Spinning...", "event");
         return;
       }
@@ -818,19 +818,19 @@ export default function Ball({ player }: { player: number }) {
     }
     if (event === "shot") {
       g.showToast("Shot down!", "event");
-      play("bang", 0.6);
+      play("gunshot");
       addShake(0.15);
       buzz(40);
     }
     if (event === "stung") {
       g.showToast("Stung! Sent packing", "event");
-      play("whoosh", 0.8);
+      play("rattle");
       addShake(0.12);
       buzz(40);
     }
     if (event === "grazed") {
       g.showToast("Took a bullet — still rolling!", "event");
-      play("bang", 0.4);
+      play("ricochet");
       buzz(20);
     }
     if (event === "spiked") {
@@ -860,7 +860,7 @@ export default function Ball({ player }: { player: number }) {
     if (event === "tube") {
       enterTube(b, rt);
       g.showToast("Down the yard of ale...", "event");
-      play("whoosh");
+      play("glug");
       return;
     }
     if (event === "keg") {

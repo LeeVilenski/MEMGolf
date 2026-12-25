@@ -46,21 +46,23 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     for (const o of others) grab(hole, o.i, "slid");
   } else if (e === "shaken") {
     toast("Look out below!");
-    play("thud", 0.9);
+    play("wood", 0.9);
+    play("rumble", 0.4);
     addShake(0.08);
   } else if (e === "bananaed") {
-    play("thud", 0.7);
+    play("monkey");
     const near = others.filter((o) => !g.balls[o.i]?.holed && o.p.y > -1).sort((a, b) => Math.hypot(a.p.x - at[0], a.p.z - at[2]) - Math.hypot(b.p.x - at[0], b.p.z - at[2]))[0];
     if (near) grab(hole, near.i, "pinched");
     else toast("Ook!");
   } else if (e === "rattled") {
     toast("Rattle! Careful...");
-    play("wood", 0.8);
+    play("wood", 0.5);
+    play("rattle", 0.7);
   } else if (e === "woken") {
     islandLive.python = g.turnId + 1;
     toast("Now you've woken him!");
     play("wood", 0.9);
-    play("whoosh", 0.6);
+    play("hiss");
   } else if (e === "snaked") {
     toast("Boing! Mind the snake");
     play("boing", 0.6);
@@ -74,6 +76,7 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     if (first) islandLive.doorTurn = g.turnId;
     toast(first ? "The door! Run!" : "Click. Uh oh...");
     play("stone", 1);
+    play("rumble", 0.7);
     addShake(0.1);
     const p = hole.pieces.find((q) => q.kind === "boulder");
     if (p?.kind === "boulder")
@@ -82,6 +85,7 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     toast("The gate's open! Here comes the river");
     play("wood", 1);
     play("splash", 0.9);
+    play("rumble", 0.5);
     for (const o of others) if (floodable(hole, o.p.x, o.p.z)) grab(hole, o.i, "flooded");
   } else if (e === "clunked") {
     play("stone", 0.8);
@@ -95,10 +99,11 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
     play("whoosh", 0.7);
   } else if (e === "singed") {
     toast("That's the other! Timber!");
+    play("hiss", 0.7);
     play("whoosh", 0.9);
   } else if (e === "twanged") {
     toast("Twang!");
-    play("boing", 0.9);
+    play("twang");
     const p = hole.pieces.find((q) => q.kind === "logbridge");
     if (p?.kind === "logbridge") {
       const { from, to, width } = p.rope;
@@ -107,20 +112,23 @@ export function islandKnock(e: IslandKnock, hole: HoleDef, player: number, at: V
   } else if (e === "toppled") {
     toast("Down they go! After them!");
     play("stone", 1);
+    play("rumble", 0.6);
     addShake(0.12);
   } else if (e === "spared") {
     islandLive.block = g.turnId + 1;
     toast("CRASH! Mind the path");
     play("stone", 1);
+    play("rumble", 0.8);
     addShake(0.1);
   } else if (e === "stirred") {
     islandLive.stir = islandLive.stirTurn === g.turnId ? islandLive.stir + 1 : 1;
     islandLive.stirTurn = g.turnId;
     toast(ORBIT - islandLive.stir / 2 < 0.5 ? "She's about to go! Don't stop!" : "It's stirring! Keep going round");
-    play("stone", 0.3 + islandLive.stir * 0.2);
+    play("rumble", 0.3 + islandLive.stir * 0.2);
     addShake(0.03 + islandLive.stir * 0.03);
   } else if (e === "vented") {
     play("bang", 0.7);
+    play("hiss", 0.8);
     addShake(0.12);
     const lead = others.filter((o) => !g.balls[o.i]?.holed && o.p.y > -1 && Math.hypot(o.p.x - hole.tee[0], o.p.z - hole.tee[2]) > 3).sort((a, b) => Math.hypot(a.p.x - hole.cup[0], a.p.z - hole.cup[2]) - Math.hypot(b.p.x - hole.cup[0], b.p.z - hole.cup[2]))[0];
     if (lead) grab(hole, lead.i, "bombed");

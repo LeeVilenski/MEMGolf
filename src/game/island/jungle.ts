@@ -90,7 +90,7 @@ export function jungleScript(hole: HoleDef, e: string, here: Vec3, r: number): H
       return {
         legs: [
           { dur: 0.12, to: [here[0], 0.35, here[2]], sound: "wood", shake: 0.12 },
-          { dur: 1.35, to: cup, arc: 3.6, toast: "Coconut express!", sound: "boing" },
+          { dur: 1.35, to: cup, arc: 3.6, toast: "Coconut express!", sound: "twang" },
         ],
         end: "cup",
       };
@@ -104,7 +104,7 @@ export function jungleScript(hole: HoleDef, e: string, here: Vec3, r: number): H
         const [x, y, z] = way(u);
         return [x, y + Math.abs(Math.sin(u * 22)) * 0.3 * Math.sin(u * Math.PI), z];
       };
-      return { legs: [{ dur: 1.9, to, path: run, toast: "Pinched by a monkey!", sound: "whoosh" }], end: [0, 0] };
+      return { legs: [{ dur: 1.9, to, path: run, toast: "Pinched by a monkey!", sound: "monkey" }], end: [0, 0] };
     }
     case "gulped": {
       const p = find(hole, "python");
@@ -114,7 +114,7 @@ export function jungleScript(hole: HoleDef, e: string, here: Vec3, r: number): H
       const view: Leg["view"] = { from: [mid[0] + 1, 7.4, mid[1] + 8.4], look: [mid[0], 0.2, mid[1]] };
       return {
         legs: [
-          { dur: GULP.in, to: line(0.02), toast: "Gulp!", sound: "soft" },
+          { dur: GULP.in, to: line(0.02), toast: "Gulp!", sound: "glug" },
           { dur: GULP.down, view, to: tail, path: (u) => line(0.02 + u * 0.98) },
           { dur: GULP.out, to: cup, arc: 0.5, toast: "Better out than in!", sound: "boing" },
         ],
@@ -124,7 +124,7 @@ export function jungleScript(hole: HoleDef, e: string, here: Vec3, r: number): H
     case "flicked":
       return {
         legs: [
-          { dur: 0.35, to: [here[0], 0.3, here[2] + 0.15], toast: "Mouth's shut!", sound: "thud" },
+          { dur: 0.35, to: [here[0], 0.3, here[2] + 0.15], toast: "Mouth's shut!", sound: "snap" },
           { dur: 1.1, to: tee, arc: 2.2, sound: "whoosh" },
         ],
         end: "tee",
@@ -133,7 +133,7 @@ export function jungleScript(hole: HoleDef, e: string, here: Vec3, r: number): H
       return {
         legs: [
           { dur: 0.35, to: [here[0] + 0.7, 0.15, here[2]], sound: "splash" },
-          { dur: 0.25, to: [here[0] + 1.1, 0.1, here[2]], toast: "SNAP!", sound: "thud", shake: 0.12 },
+          { dur: 0.25, to: [here[0] + 1.1, 0.1, here[2]], toast: "SNAP!", sound: "snap", shake: 0.12 },
           { dur: 0.9, to: [here[0] + 1.6, -0.5, here[2]] },
         ],
         end: "lost",
