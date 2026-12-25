@@ -15,6 +15,7 @@ import { loadSavedPlayers } from "./players";
 import { readTestLink } from "./testLink";
 import { sceneFor } from "./ambience";
 import { KeyAim } from "./KeyAim";
+import { watchBadges } from "./badges";
 import { watchRound } from "./savedRound";
 import CameraRig, { CameraShake, SeeThrough } from "./CameraRig";
 import Quality from "./Quality";
@@ -211,6 +212,7 @@ export default function Game() {
   const sky: SkyLook = theatre ?? space ?? island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
+  useEffect(watchBadges, []);
   useEffect(() => setPlace(sceneFor(hole)), [hole]);
 
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players (see testLink.ts).

@@ -1,7 +1,7 @@
 "use client";
 
 import { lostText } from "./misses";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { BallCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from "@react-three/rapier";
@@ -9,6 +9,7 @@ import { useGame } from "./store";
 import { KEG_GONE, ballInCart, gameRefs, runtime } from "./refs";
 import { toon } from "./materials";
 import { ballMaterial } from "./ballDesigns";
+import BallTrail from "./BallTrail";
 import { BALL_GROUPS, GHOST_BALL_GROUPS, SHADOW_RAY_GROUPS, obstacleAhead, obstacleNormal } from "./groups";
 import {
   BALL_LINEAR_DAMPING,
@@ -953,6 +954,13 @@ export default function Ball({ player }: { player: number }) {
   // Little colour marker floating over other players' balls so you can tell them apart.
   const markerMat = useMemo(() => toon(colour), [colour]);
   const look = useRef<THREE.Group>(null);
+  // An unlocked trail follows the ball as it's drawn, while it's on the course.
+  const trail = useGame((s) => s.players[player]?.trail);
+  const drawnAt = useCallback((at: THREE.Vector3) => {
+    if (!look.current?.visible || !body.current?.isEnabled()) return false;
+    look.current.getWorldPosition(at);
+    return true;
+  }, []);
   useFrame(({ clock }) => {
     // The real ball steps aside while a replay plays, and while the hound has it (he draws it in his teeth).
     const carried = player === useGame.getState().current && !!runtime(player).haunt && inJaws(sinceHaunt("fetched", gameRefs.physTime));
@@ -1006,6 +1014,7 @@ export default function Ball({ player }: { player: number }) {
       </RigidBody>
       <BallStatus player={player} radius={radius} />
       <BlobShadow source={look} radius={radius} />
+      {trail && <BallTrail trail={trail} radius={radius * TRAIL_SIZE} where={drawnAt} />}
       <group ref={marker} visible={false}>
         <mesh material={markerMat} rotation={[Math.PI, 0, 0]}>
           <coneGeometry args={[0.1, 0.22, 4]} />
@@ -1014,6 +1023,9 @@ export default function Ball({ player }: { player: number }) {
     </>
   );
 }
+
+/** Trails are drawn bigger than the ball would have them, to show up from the camera. */
+const TRAIL_SIZE = 1.8;
 
 let blobTexture: THREE.Texture | null = null;
 /** Soft-edged dark disc. */

@@ -2,7 +2,7 @@
 
 import { COURSES, roundName } from "./holes/courses";
 import { introOf } from "./holes/intros";
-import { CHALLENGES, isClean, rewardKind } from "./challenges";
+import { CHALLENGES, fullName, isClean } from "./challenges";
 import { useGame, type Toast, scoreName, scoreTone } from "./store";
 import { OOB } from "./misses";
 import Menu from "./Menu";
@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
+import { useNotices } from "./badges";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
 import { FREEZE_RUSH } from "./constants";
@@ -18,7 +19,7 @@ import { keysBusy, tabbedTo } from "./KeyAim";
 import { handsOff, role, watching } from "./online/role";
 import { hostSteps, useOnline } from "./online/session";
 import { OnlineStatus } from "./online/Status";
-import { isAmbienceOn, isMuted, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
+import { isAmbienceOn, isMuted, play, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
 
 /** How long the "X's turn" banner stays up before play carries on by itself. */
 const TURN_BANNER_MS = 750;
@@ -502,6 +503,8 @@ function Handover() {
 function ChallengeLine() {
   const news = useGame((s) => s.lastHoled?.news);
   const hole = useGame((s) => s.hole);
+  // (Against the CPUs, unlocks are announced as they happen: badges.ts.)
+  const solo = useGame((s) => s.players.length === 1);
   if (!news) return null;
   return (
     <>
@@ -512,12 +515,39 @@ function ChallengeLine() {
           </span>
         ))}
       </div>
-      {news.unlocked.map((r) => (
-        <div key={r.name} className="unlock-line">
-          <b>{r.name}</b> {rewardKind(r)} unlocked! Put it on from Golfer on the menu.
+      {solo && news.unlocked.map((r) => (
+        <div key={`${r.kind}-${r.id}`} className="unlock-line">
+          <b>{fullName(r)}</b> unlocked! Put it on from Golfer on the menu.
         </div>
       ))}
     </>
+  );
+}
+
+/** How long each notice stays up (ms). */
+const NOTICE_MS = 5000;
+
+/** A badge just earned, dropping in at the top: one at a time, tap to put it away. */
+function Notices() {
+  const notice = useNotices((s) => s.queue[0]);
+  const next = useNotices((s) => s.next);
+  const id = notice?.id;
+  useEffect(() => {
+    if (id === undefined) return;
+    play("pickup");
+    const t = setTimeout(next, NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [id, next]);
+  if (!notice) return null;
+  return (
+    <button key={notice.id} className="notice-card" onClick={next}>
+      <span className="badge-icon">{notice.icon}</span>
+      <span role="status">
+        <b>{notice.title}</b>
+        <small>{notice.text}</small>
+        {notice.prize && <small className="notice-prize">Prize: {notice.prize}</small>}
+      </span>
+    </button>
   );
 }
 
@@ -1047,6 +1077,7 @@ export default function Hud() {
       {flyover && !showScorecard && <Flyover />}
       {phase === "holeDone" && !showScorecard && !replaying && <HoleSummary />}
       {showScorecard && <Scorecard />}
+      <Notices />
       <OnlineStatus />
     </div>
   );

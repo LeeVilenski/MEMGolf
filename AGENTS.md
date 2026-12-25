@@ -19,4 +19,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## When you add holes or a course
 
 - **Novel holes:** the *Novel* random round deals from a list kept by hand, `NOVEL` in `src/game/holes/mixes.ts`. Whenever holes are added, go through the new ones and add the ids of any built round something you won't find on another hole (a one-off machine, creature, trick or ride). An ordinary hole with a new coat of paint doesn't count. Tell the user which you added.
+- **A new course** needs its own prizes: an entry in `COURSE_PRIZES` (`src/game/challenges.ts`: one for half its stars, a ball for all its aces) and in `COURSE_BADGES` (`src/game/badges.ts`). The type checker asks for both. More holes also mean more stars: move the last of `REWARDS` up to the new total.
 - **Reviewed so far:** Wild West, The Pub, Haunted Mansion, Mulligan's Island, The Royal Albatross and One Small Putt (all 18 each). Update this line when you've been through more.
