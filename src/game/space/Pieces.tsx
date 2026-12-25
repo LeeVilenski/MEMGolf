@@ -23,7 +23,7 @@ import { Abductor, Invaders, Tune } from "./VisitorPieces";
 import { Bubble, Crops, Gate, Pod, Spill } from "./RingPieces";
 import { sinceSpace, sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Case, Plant, Tube } from "./parts";
-import { BAG_FLIGHT, ON_MARK } from "./rules";
+import { BAG_FLIGHT, CHUTE, ON_MARK } from "./rules";
 import { beltTexture, footprintsTexture, hazardTexture, panelTexture, platingTexture, unlit, xrayStrip } from "./textures";
 
 // ------------------------------------------------------------------ the airlock
@@ -119,6 +119,8 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
   const bag = useRef<THREE.Group>(null);
   const lamp = useMemo(() => glow(GREEN), []);
   const chute = beltPoint(piece, chuteAt(piece)).at;
+  const slope = Math.atan2(CHUTE.up, CHUTE.foot - CHUTE.top);
+  const slide = Math.hypot(CHUTE.up, CHUTE.foot - CHUTE.top);
   const screen = useRef<THREE.Mesh>(null);
   const xray = useMemo(
     () =>
@@ -197,7 +199,15 @@ function Carousel({ piece }: { piece: CarouselPiece }) {
         <Bit at={[at.at[0], 1.25, at.at[1]]} size={[1.98, 0.22, 1.52]} c="#ff8a3d" />
         <Bit at={[at.at[0], 1.43, at.at[1]]} size={[1.2, 0.14, 0.9]} c="#eef2fb" />
         {/* The drop at the end of it, down to the cup. */}
-        <Bit at={[chute[0] + 0.72, 0.42, chute[1]]} size={[0.7, 0.08, 0.8]} rot={[0, 0, -0.3]} c={toonMap(hazardTexture())} />
+        <group position={[chute[0] + (CHUTE.top + CHUTE.foot) / 2, CHUTE.up / 2, chute[1]]} rotation={[0, 0, -slope]}>
+          <Bit at={[0, -0.03, 0]} size={[slide, 0.07, 0.74]} c="#c3ccdf" />
+          {[-1, 1].map((s) => (
+            <Bit key={s} at={[0, 0.07, s * 0.38]} size={[slide, 0.24, 0.08]} c={toonMap(repeated(hazardTexture(), 2, 1))} />
+          ))}
+        </group>
+        {[-1, 1].map((s) => (
+          <Bit key={s} at={[chute[0] + 1.1, 0.16, chute[1] + s * 0.38]} size={[0.1, 0.32, 0.08]} c="#eef2fb" />
+        ))}
         {/* The hood over the hatch. */}
         {[-1, 1].map((s) => (
           <Bit key={s} at={[(piece.edge + piece.hatch[0]) / 2 - 0.2, 0.55, piece.hatch[1] + s * (piece.width / 2 + 0.08)]} size={[1.1, 1.1, 0.16]} c="#eef2fb" />

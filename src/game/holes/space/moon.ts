@@ -64,7 +64,7 @@ const ignition: HoleDef = {
   parSign: { at: spot(11, 6.4, 16.4, -0.07), rotation: 0.2 },
   powerups: [spot(11, 26.2, 16), spot(11, 19, 10.6)],
   fixedPowerups: [{ at: spot(11, 6.3, 20.57), kind: "fire", keep: true }],
-  shortcutHint: "Pick up the Fire on the way past it and light it, off the drum, up the gangway and under the rocket as the count gets to nothing. A ball on fire sets it off, and the exhaust blows it down the trench to the cup.",
+  shortcutHint: "Pick up the Fire on the way past it and light it, off the drum, up the gangway and under the rocket as the count gets to nothing. A ball on fire sets it off, and the exhaust blows it down the trench: straight at the cup, if it was on the target in the middle of the pad.",
   pieces: [
     as(11, [[0, 18], [22.5, 18], [22.5, 14.5], [8, 14.5], [8, 1], [23, 1], [23, 6], [13, 6], [13, 9.5], [27.5, 9.5], [27.5, 23], [0, 23]], "regolith"),
     { ...as(11, box(1.3, 6, 4.3, 18), "hullplate"), risky: true },

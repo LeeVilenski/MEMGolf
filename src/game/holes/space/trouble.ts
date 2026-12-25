@@ -25,7 +25,7 @@ const crackShot: HoleDef = {
   parSign: { at: spot(16, 9.4, 24.6, -0.07), rotation: 0 },
   powerups: [spot(16, 4.9, 14), spot(16, 32.2, 12)],
   fixedPowerups: [{ at: spot(16, 8.6, 28.04), kind: "bomb", keep: true }],
-  shortcutHint: "Pick up the Bomb on the way past, off the drilling rig and into the soft bit in the middle of the asteroid. It goes off a moment after the ball stops. If the crack's pointing at the cup, that's the way the ball comes out.",
+  shortcutHint: "Pick up the Bomb on the way past, off the drilling rig and into the soft bit in the middle of the asteroid. It goes off a moment after the ball stops. The ball comes out whichever way the crack's pointing, so have it pointing at the cup.",
   pieces: [
     as(16, [[0.8, 0.8], [33.6, 0.8], [33.6, 23.2], [23, 23.2], [23, 18], [28.4, 18], [28.4, 6.2], [6.2, 6.2], [6.2, 30.8], [0.8, 30.8]], "asteroid"),
     { ...as(16, [[6.2, 26.3], [12.51, 26.3], [14.35, 19.74], [12.88, 18.68], [11.82, 15.94], [12.4, 13.07], [14.44, 10.97], [17.3, 10.31], [20.06, 11.29], [21.85, 13.61], [22.1, 16.53], [20.73, 19.12], [18.18, 20.56], [17.25, 20.51], [15.4, 27.11], [15.4, 29.9], [6.2, 29.9]], "asteroid"), risky: true },
@@ -37,7 +37,7 @@ const crackShot: HoleDef = {
     ...bank(flat(16, 33.6, 23.2), -1, -1, mitre(5.2), "rocks"),
     ...planter(16, [28.7, 19.2], [28.7, 21.9], "boulders"),
     { kind: "deflector", line: place(16, [[3.5, 28.1], [13.56, 27.98], CORE]), half: 0.9, look: "rig" },
-    { kind: "core", at: flat(16, ...CORE), r: 1.7, period: 8, hold: 1.4, wild: flat(16, 19, 3.5) },
+    { kind: "core", at: flat(16, ...CORE), r: 1.7, period: 8, hold: 1.4 },
     { kind: "roamer", item: "rock", from: flat(16, 12, 1.5), to: flat(16, 12, 4.6), period: 9, r: 0.65 },
     { kind: "roamer", item: "rock", from: flat(16, 20.5, 5.3), to: flat(16, 20.5, 2.2), period: 11, r: 0.65 },
     { kind: "raft", from: flat(16, 25, 5.1), to: flat(16, 26.2, 18.9), period: 10, wait: 3 },

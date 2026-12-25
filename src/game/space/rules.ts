@@ -9,7 +9,7 @@ import { BALL_LINEAR_DAMPING, GRAVITY } from "../constants";
 import { send } from "../island/late";
 import { backAlong, bounceBack, inside, offFace, turnOff } from "./bounce";
 import { CASE, FACE, TRODDEN, airlockAt, beltPoint, bubbleAt, bubbleTrip, caseAt, caseNear, chuteAt, contentsOf, facesOf, gateOpen, hatchAt, mirrorTurn, offLine, onTether, podOpen, radarCurve, radarTurn, tetherAngle, tillBlow, trodden, type Face } from "./clock";
-import { FAR_CARRIED, FAR_KNOCKS, FAR_SHOVED, farScript, isFarCarried, onWarp, stepFarRules } from "./far";
+import { FAR_CARRIED, FAR_KNOCKS, FAR_SHOVED, farScript, isFarCarried, onWarp, stepFarRules, within } from "./far";
 import { spaceLive } from "./fx";
 
 /** What can take the ball away (spaceScript says where to)... */
@@ -19,7 +19,7 @@ export type SpaceEvent = (typeof CARRIED)[number];
 const KNOCKS = ["doored", "obstructed", "occupied", "missed", "closed", "called", "sent", "unswitched", "gated", "splashed", "clanged", "iced", "thawed", "glinted", "echoed", "ketchup", "watered", "roused", "wiped", "reeled", "retuned", ...FAR_KNOCKS] as const;
 export type SpaceKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const SHOVED: ReadonlySet<string> = new Set(["doored", "obstructed", "occupied", "missed", "closed", "gated", "clanged", "glinted", "echoed", "splashed", ...FAR_SHOVED]);
+export const SHOVED: ReadonlySet<string> = new Set(["unswitched", "doored", "obstructed", "occupied", "missed", "closed", "gated", "clanged", "glinted", "echoed", "splashed", ...FAR_SHOVED]);
 export const isSpaceCarried = (e: string | null): e is SpaceEvent => CARRIED.includes(e as SpaceEvent);
 export const isSpaceKnock = (e: string | null): e is SpaceKnock => KNOCKS.includes(e as SpaceKnock);
 
@@ -27,6 +27,12 @@ export const isSpaceKnock = (e: string | null): e is SpaceKnock => KNOCKS.includ
 const FLOAT = 0.62;
 /** ...and gets there about this fast. */
 const RISE = 2.4;
+/** What the gravity switch gives back of a ball's pace (straight on, and along it), and how much it turns one towards the cup. */
+const SWITCH = { off: 0.62, along: 0.96, dish: 0.6 };
+/** How long it's still up for once it's across (long enough to clear the kerb). */
+const ACROSS = 0.05;
+/** How much of its pace a ball keeps when the gravity comes back on under it. */
+const BUMP = 0.6;
 /** Hit the airlock's far door faster than this and it thinks you're stuck in it: out you go, this fast. */
 const SENSOR = { from: 1.3, out: 5 };
 /** A ball slower than this in the airlock has as good as stopped. */
@@ -66,12 +72,24 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
   else me.rolled = (me.rolled ?? 0) + dt;
 
   if (me.float) {
+    // (There's always gravity on the green: once it's over the shaft, that's that.)
+    const shaft = hole.pieces.find((p) => p.kind === "gravity")?.shaft;
+    const over = !!shaft && within(shaft, pos.x, pos.z);
+    if (me.over && !over) me.float = Math.min(me.float, ACROSS);
+    me.over = over;
     me.float = Math.max(0, me.float - dt);
+    if (!me.float) me.heavy = true;
     // (Only holding it up. Nothing slows it down: see stepBallRules.)
     if (me.float) {
       b.setLinvel({ x: v.x, y: Math.max(-1, Math.min(RISE, (hole.cup[1] + r + FLOAT - pos.y) * 5)) - GRAVITY * dt, z: v.z }, true);
       st.air = 0.6;
     }
+  }
+
+  // Gravity's back, and it comes down with a bump that takes some of its pace.
+  if (me.heavy && onGround) {
+    me.heavy = false;
+    send(b, v.x * BUMP, v.z * BUMP, r);
   }
 
   for (const p of hole.pieces) {
@@ -118,6 +136,8 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       if (v.x < 0.8 || pos.x + r + v.x * dt < p.at[0] - 0.03) continue;
       me.wait = 1;
       me.float = p.secs;
+      // (Off it like a wall, but dished: one that's nearly right goes off nearer to the cup.)
+      turnOff(b, r, [-1, 0], SWITCH.off, SWITCH.along, [hole.cup[0] - pos.x, hole.cup[2] - pos.z], SWITCH.dish);
       return "unswitched";
     } else if (p.kind === "button") {
       const [nx, nz] = p.facing;
@@ -212,18 +232,26 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
 export const BAG_FLIGHT = 0.5;
 
 /** How close to the airlock's mark a ball has to stop. */
-export const ON_MARK = 0.45;
+export const ON_MARK = 0.65;
+/**
+ * The air going out of the far door: how fast it sends a ball that's on the mark, how much less for every foot
+ * further back, and how much of the way a ball's off to one side it still is by the time it's level with the cup.
+ */
+const GUST = { speed: 4.4, back: 1.6, wide: 0.32, most: 7, least: 1.6 };
 
 /** The bubble's ride. */
 export const BUBBLE = { sink: 0.5, ride: 2.8, drop: 0.4 };
 /** How long the astronaut takes to get hold of a ball, and how high up he carries it. */
 export const HOOK = 0.2;
 export const CLIP = 0.75;
+/** At the slow end of a jog: how far a ball flies when he lets go, and how fast it rolls on. Then how much more of each for every foot a second above that. */
+const LET_GO = { fly: 3.9, further: 0.35, roll: 4.1, faster: 1.1 };
 
 /** How long each part of a ride takes: the drawing keeps the same time. */
-export const BLOW = 0.75;
 export const PACK = 0.3;
-export const TIP = 0.7;
+export const TIP = 0.55;
+/** The baggage chute: how far along from the corner of the belt the top and the bottom of it are, how high the top is, and how fast a ball's going off the end. */
+export const CHUTE = { top: 0.5, foot: 1.85, up: 0.66, speed: 3.4 };
 
 /** Where the ball goes once something has taken hold of it at `pos`, at physics time `time`. */
 export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: number; z: number }, r: number, time: number): HauntScript {
@@ -235,21 +263,24 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     const [x1, z1, x2] = p.room;
     const mid = (x1 + x2) / 2;
     const wait = tillBlow(p, time);
-    // Straight out from where it's standing, which is only at the cup from the mark. (Too near or too far back and it swirls.)
+    // Out through the door, and then it's just a ball rolling at the cup: too far to one side and it's blown wide of
+    // it, too far back and there isn't the puff to get it there.
     const dx = here[0] - p.mark[0];
     const on = Math.hypot(dx, here[2] - p.mark[1]) < ON_MARK;
-    const wide = (dx < 0 ? -1 : 1) * Math.max(0.6, Math.abs(dx));
+    const speed = Math.max(GUST.least, Math.min(GUST.most, GUST.speed - (here[2] - p.mark[1]) * GUST.back));
+    const [ax, az] = [hole.cup[0] + dx * GUST.wide - here[0], hole.cup[2] - here[2]];
+    const far = Math.hypot(ax, az);
+    const go: Vec2 = [(ax / far) * speed, (az / far) * speed];
+    const out = (here[2] - (z1 - 0.35)) / -go[1];
     const settle = (u: number): Vec3 => [here[0], here[1], here[2] - Math.sin(u * 90) * 0.012 * u];
     const view = { from: [mid - 3.6, 3.4, z1 + 6.4] as Vec3, look: [mid, 0.2, z1 + 0.6] as Vec3 };
     return {
       legs: [
         { dur: Math.max(0.05, wait), view, to: here, path: settle, toast: "Please wait for the doors...", sound: "soft" },
-        { dur: 0.35, view, to: [here[0], here[1], here[2] + 0.12], sound: "whoosh", shake: 0.05 },
-        on
-          ? { dur: BLOW, view, to: cup, arc: 0.25, toast: "Mind the gap!", sound: "whoosh" }
-          : { dur: BLOW * 0.6, view, to: [p.mark[0] + wide, hole.cup[1] + r + 0.02, hole.cup[2] + 1.3], arc: 0.25, toast: "Blown wide!", sound: "whoosh" },
+        { dur: 0.35, to: here, path: (u) => [here[0], here[1], here[2] + Math.sin(Math.PI * u) * 0.12], view, sound: "whoosh", shake: 0.05 },
+        { dur: out, view, to: [here[0] + go[0] * out, hole.cup[1] + r + 0.01, here[2] + go[1] * out], toast: on ? "Mind the gap!" : "Not on the footprints!", sound: "whoosh" },
       ],
-      end: on ? "cup" : [0, -5],
+      end: go,
     };
   }
   if (e === "packed") {
@@ -262,15 +293,18 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
       const { at } = beltPoint(p, from + go * u);
       return [at[0], 0.62, at[1]];
     };
+    const slide = (u: number): Vec3 => [p.loop[2] + CHUTE.top + (CHUTE.foot + 0.1 - CHUTE.top) * u, r + 0.02 + CHUTE.up * (1 - u), p.loop[3]];
     const [cx, cz] = [(p.loop[0] + p.loop[2]) / 2, (p.loop[1] + p.loop[3]) / 2];
     const view = { from: [cx - 1, 7, cz + 9.5] as Vec3, look: [cx + 0.6, 0, cz] as Vec3 };
     return {
       legs: [
         { dur: PACK, to: ride(0), arc: 0.3, toast: "Checked in!", sound: "wood" },
         { dur: go / p.speed, view, to: ride(1), path: ride },
-        { dur: TIP, view, to: cup, arc: 0.7, toast: "Baggage reclaim!", sound: "boing" },
+        { dur: 0.25, view, to: slide(0), arc: 0.15, toast: "Baggage reclaim!", sound: "wood" },
+        { dur: TIP, view, to: slide(1), path: (u) => slide(u * (0.45 + 0.55 * u)), sound: "soft" },
       ],
-      end: "cup",
+      // (And off the end of the chute, across the floor to the cup.)
+      end: [CHUTE.speed, 0],
     };
   }
   if (e === "bubbled") {
@@ -296,7 +330,8 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     const p = hole.pieces.find((q) => q.kind === "tether") as TetherPiece;
     const w = (Math.PI * 2) / p.lap;
     const pace = spaceLive.pace;
-    const how = pace < p.jog[0] ? -1 : pace > p.jog[1] ? 1 : 0;
+    // (Only at a crawl does he lose hold of it, and only flat out can't he let go.)
+    const how = pace < p.hold[0] ? -1 : pace > p.hold[1] ? 1 : 0;
     const t0 = time + HOOK;
     const a0 = tetherAngle(p, t0);
     const turn = Math.PI * 2;
@@ -310,15 +345,21 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     };
     const view = { from: [p.mast[0] + 0.5, 10, p.mast[1] + 13] as Vec3, look: [p.mast[0] + 1, 0, p.mast[1] + 1] as Vec3 };
     const land = how < 0 ? p.early : p.late;
+    // He lets go of it as fast as it came: that's how far it flies, and how fast it rolls on from there.
+    const from = up(p.drop);
+    const l = Math.hypot(cup[0] - from[0], cup[2] - from[2]);
+    const way: Vec2 = [(cup[0] - from[0]) / l, (cup[2] - from[2]) / l];
+    const fly = LET_GO.fly + (pace - p.jog[0]) * LET_GO.further;
+    const on = Math.max(1, LET_GO.roll + (pace - p.jog[0]) * LET_GO.faster);
     return {
       legs: [
         { dur: HOOK, view, to: up(a0), toast: "Got it!", sound: "metal" },
         { dur: sweep / w, view, to: up(a0 - sweep), path: (u) => up(a0 - sweep * u), sound: "whoosh" },
         how
           ? { dur: 0.9, view, to: [land[0], r + 0.02, land[1]], arc: 0.6, toast: how < 0 ? "Too slow! He dropped it" : "Too fast! He hung on", sound: "whoosh" }
-          : { dur: 0.9, view, to: cup, arc: 0.5, toast: "Perfect jog!", sound: "whoosh" },
+          : { dur: fly / pace, view, to: [from[0] + way[0] * fly, hole.cup[1] + r + 0.02, from[2] + way[1] * fly], arc: 0.35, toast: pace < p.jog[0] ? "A bit slow..." : pace > p.jog[1] ? "A bit quick!" : "Perfect jog!", sound: "whoosh" },
       ],
-      end: how ? [0, 0] : "cup",
+      end: how ? [0, 0] : [way[0] * on, way[1] * on],
     };
   }
   if (e === "jolted") return { legs: [{ dur: 1.2, to: backAlong(hole, here[0], here[2], 6, r), arc: 0.9, sound: "boing", shake: 0.08 }], end: [0, 0] };

@@ -56,7 +56,7 @@ const endOfMyTether: HoleDef = {
   parSign: { at: spot(8, -1.2, 18.4, -0.07), rotation: 0.4 },
   powerups: [spot(8, 3.6, 10), spot(8, 11, 3.6)],
   pits: [place(8, [[5.2, 5.2], [16.8, 5.2], [16.8, 18.2], [16.8, 23], [5.2, 23]])],
-  shortcutHint: "Down the open jetty, to reach the end of it just as the astronaut swings past. He takes the ball round with him, and if it got there at a brisk jog he lets go of it pointing at the cup.",
+  shortcutHint: "Down the open jetty, to reach the end of it just as the astronaut swings past. He takes the ball round with him, and lets go of it pointing at the cup, as fast as it came: a brisk jog gets it there.",
   pieces: [
     as(8, [[0, 0], [22, 0], [22, 18], [14, 18], [14, 13], [17, 13], [17, 5], [5, 5], [5, 23], [0, 23]], "hullplate"),
     { ...as(8, [[5, 18.32], [12.15, 15.48], [12.97, 17.52], [5, 20.69]], "airlock"), thickness: 0.25 },
@@ -68,7 +68,7 @@ const endOfMyTether: HoleDef = {
     ...bank(flat(8, 0, 0), 1, 1, LANE, "tools"),
     ...bank(flat(8, 22, 0), -1, 1, LANE, "tools"),
     ...planter(8, [18.5, 10.4], [20.5, 10.4], "locker"),
-    { kind: "tether", mast: flat(8, 10.5, 12.8), r: 4.2, lap: 6, meet: 1.193, drop: 1.3987, jog: [6.5, 9], early: flat(8, 2.7, 15.4), late: flat(8, 19.4, 5.4) },
+    { kind: "tether", mast: flat(8, 10.5, 12.8), r: 4.2, lap: 6, meet: 1.193, drop: 1.3987, jog: [6.5, 9], hold: [5, 12], early: flat(8, 2.7, 15.4), late: flat(8, 19.4, 5.4) },
     { kind: "button", at: spot(8, 11, 0.17), facing: [0, 1], text: "WINCH IN", colour: "#ff7a3d", does: "reeled" },
   ],
 };

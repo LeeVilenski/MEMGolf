@@ -14,7 +14,7 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, clear, ease, glow } from "./bits";
 import { coverUp, crackTurn, facesOf, raftAt, wellAt } from "./clock";
-import { FUSE, POD } from "./far";
+import { FUSE, LINED_UP, POD } from "./far";
 import { discTexture } from "./farTextures";
 import { sinceSpace, sinceSpaceKnock, spaceFx } from "./fx";
 import { Bit, Blob, Tube } from "./parts";
@@ -44,7 +44,7 @@ export function Core({ piece, cup }: { piece: CorePiece; cup: Vec3 }) {
     const turn = crackTurn(piece, t);
     const hit = sinceSpace("cracked", t);
     if (crack.current) crack.current.rotation.y = -(line + (hit < FUSE + 1 && hit > FUSE ? crackTurn(piece, spaceFx.at + FUSE) : turn));
-    const good = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.16;
+    const good = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < LINED_UP;
     seam.color.set(good ? "#fff3b0" : "#ff8a3d");
     hot.opacity = 0.35 + Math.sin(t * 2.4) * 0.08;
     if (flash.current) {
