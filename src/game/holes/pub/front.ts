@@ -55,7 +55,7 @@ export const FRONT_PROPS = {
 function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
-  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.9, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
+  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.72, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
   const { umbrella, coatStand, bucket } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",
@@ -83,6 +83,9 @@ function wipeYourFeet(): HoleDef {
       ],
     ],
     pieces: [
+      // A pair of posts between the flap and the cup: it's got to come through dead straight.
+      { kind: "post", at: [-1.36, 0, -3.06], radius: 0.16, height: 0.7, style: "post" },
+      { kind: "post", at: [-2.04, 0, -2.94], radius: 0.16, height: 0.7, style: "post" },
       // The front step: flagstones round the doormat you tee off from.
       surfaced(floor(-3, 5.1, 3, 5.55), "stone"),
       surfaced(floor(-3, 7.65, 3, 8.4), "stone"),
@@ -146,7 +149,7 @@ function theInglenook(): HoleDef {
       [2.76, 0, -3.28],
     ],
     0.5,
-    { style: "brass", bank: BANK, unbanked: [3.3, 0.9], widths: [0.8, 0.6, 0.56, 0.56, 0.56, 0.56, 0.58, 0.62, 0.7, 0.85, 1.0] },
+    { style: "brass", bank: BANK, unbanked: [3.3, 0.9], widths: [0.72, 0.52, 0.48, 0.48, 0.48, 0.48, 0.5, 0.54, 0.7, 0.85, 1.0] },
   );
   const rug = surfaced(polyFloor(arcPoints(0.1, -5.6, 1, 0, Math.PI * 2, 28).map(([x, z]) => [0.1 + (x - 0.1) * 2.7, -5.6 + (z + 5.6) * 1.55] as Vec2), 0.004), "rug");
   const legs = FRONT_PROPS.hole2.chairs.flatMap((c) => armchairLegs(c.at[0], c.at[2], c.rotation, c.scale));

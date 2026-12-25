@@ -374,22 +374,24 @@ function Trap({ p, i }: { p: TrapsPiece; i: number }) {
     glow.current!.visible = red;
   });
   const [w, d] = p.half;
+  // (The frame fills the back of the bay, however small the trap in it is.)
+  const [W, D] = [1.23, 1.05];
   return (
     <group position={[x, y, z]}>
       <Static>
         {/* The posts it runs up, and the counterweights either side. */}
-        {[-1, 1].map((s) => <Bit key={s} at={[s * (w + 0.09), 1.5, -d - 0.02]} size={[0.14, 3, 0.14]} c="#7a4a26" />)}
-        {[-1, 1].map((s) => <Tube key={s} at={[s * (w - 0.1), 1.2, -d - 0.12]} r={0.13} h={0.7} c="#4a4458" n={12} />)}
-        <Bit at={[0, 3, -d - 0.02]} size={[2 * w + 0.4, 0.16, 0.2]} c="#7a4a26" />
+        {[-1, 1].map((s) => <Bit key={s} at={[s * (W + 0.09), 1.5, -D - 0.02]} size={[0.14, 3, 0.14]} c="#7a4a26" />)}
+        {[-1, 1].map((s) => <Tube key={s} at={[s * (W - 0.1), 1.2, -D - 0.12]} r={0.13} h={0.7} c="#4a4458" n={12} />)}
+        <Bit at={[0, 3, -D - 0.02]} size={[2 * W + 0.4, 0.16, 0.2]} c="#7a4a26" />
         {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
           const a = (k * Math.PI) / 4;
           return <Bit key={k} at={[Math.cos(a) * 0.62, 0.012, Math.sin(a) * 0.62]} size={[0.5, 0.014, 0.05]} rot={[0, -a, 0]} c={GOLD} />;
         })}
-        <Tube at={[-0.24, 3.4, -d]} r={0.17} h={0.1} rot={[Math.PI / 2, 0, 0]} c="#3a1620" n={14} />
-        <Tube at={[0.24, 3.4, -d]} r={0.17} h={0.1} rot={[Math.PI / 2, 0, 0]} c="#16301e" n={14} />
+        <Tube at={[-0.24, 3.4, -D]} r={0.17} h={0.1} rot={[Math.PI / 2, 0, 0]} c="#3a1620" n={14} />
+        <Tube at={[0.24, 3.4, -D]} r={0.17} h={0.1} rot={[Math.PI / 2, 0, 0]} c="#16301e" n={14} />
       </Static>
       {[["#ff5a4a", -0.24], ["#6af08a", 0.24]].map(([c, o], k) => (
-        <mesh key={k} ref={(e) => void (lamps.current[k] = e)} position={[o as number, 3.4, -d + 0.07]} material={shining(c as string)}><circleGeometry args={[0.15, 16]} /></mesh>
+        <mesh key={k} ref={(e) => void (lamps.current[k] = e)} position={[o as number, 3.4, -D + 0.07]} material={shining(c as string)}><circleGeometry args={[0.15, 16]} /></mesh>
       ))}
       <group ref={glow}><LightPool at={[0, 0.02, 0]} size={3.2} colour="#ff5a4a" strength={0.5} /></group>
       <group ref={lift}>

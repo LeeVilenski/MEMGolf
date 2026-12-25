@@ -106,6 +106,8 @@ function pocketRocket(): HoleDef {
       // A yellow right beside the bank's way back across the table (a shade off line and it's in the way),
       // and a red over by the right cushion, clear of the ordinary way across the top to the cup.
       { kind: "poolball", at: [-1.47, y + R, -3.955], radius: R, colour: "#f2c21b" },
+      // The bank goes between it and this one.
+      { kind: "poolball", at: [-0.68, y + R, -4.08], radius: R, colour: "#2b57a8" },
       { kind: "poolball", at: [2.35, y + R, -2.9], radius: R, colour: "#c8261c" },
       // A stray red by the baulk cushion, across the two-cushion way round.
       { kind: "poolball", at: [-0.72, y + R, 5.98], radius: R, colour: "#c8261c" },

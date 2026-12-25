@@ -182,7 +182,7 @@ const clockwork: HoleDef = {
     ...rimRails(FIRST, [ENTRY, ONE.off, SPOUT.gap]),
     ...rimRails(SECOND, [ONE.on, TWO.off]),
     ...rimRails(THIRD, [TWO.on, [GREEN.n, GREEN.s]]),
-    { kind: "pendulum", a: SCOOP, b: at3(8.8, 11, E + 0.35), period: 4, dwell: 0.95, reach: 0.62, maxSpeed: 11 },
+    { kind: "pendulum", a: SCOOP, b: at3(8.8, 11, E + 0.35), period: 4, dwell: 0.95, reach: 0.3, maxSpeed: 7 },
   ],
 };
 
@@ -241,7 +241,7 @@ const daybreak: HoleDef = {
     ...bank([29, 13.4], -1, 1, 3, "roof", R),
     ...bank([7, 17.4], 1, -1, 3, "roof", R),
     ...bank([7, 4.4], 1, 1, 3, "roof", R),
-    { kind: "gargoyle", at: at3(SMOKER.x, SMOKER.edge + 0.75, R - 0.15), reach: 0.72, period: SMOKER.period, on: PUFF + 0.9, phase: SMOKER.phase },
+    { kind: "gargoyle", at: at3(SMOKER.x, SMOKER.edge + 0.75, R - 0.15), reach: 0.45, period: SMOKER.period, on: PUFF + 0.9, phase: SMOKER.phase },
     ...PUFFERS.map((p): Piece => ({ kind: "puffer", at: at3(p.x, p.z, R), reach: p.edge + 0.6 - p.z, half: 1.15, period: p.period, on: PUFF, phase: p.phase, push: 9 })),
   ],
 };

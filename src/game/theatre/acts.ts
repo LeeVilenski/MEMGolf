@@ -19,8 +19,8 @@ export interface How {
 
 /** Half the depth of a row of seats. */
 const SEAT = 0.25;
-export const GLASSES = { reach: 1.15, mouth: 0.52, quick: 11 };
-export const BOAT = { long: 1.35, wide: 0.85 };
+export const GLASSES = { reach: 1.15, mouth: 0.3, quick: 11 };
+export const BOAT = { long: 0.9, wide: 0.7 };
 export const FEET = 0.95;
 /** Inside the box, and through the air. */
 export const SAWN = { inside: 0.8, fly: 0.55 };
@@ -97,7 +97,7 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
       const off = dx * -ez + dz * ex;
       const ahead = along - s.k * l;
       // The cup on the end of it scoops up whatever's in the way, all along the line.
-      if (s.push && Math.abs(off) < TROMBONE.half + r * 0.5 && ahead > -0.2 && ahead < 0.1 + r + 0.16 && speed < p.gentle) return "tromboned";
+      if (s.push && Math.abs(off) < TROMBONE.half + r * 0.5 && ahead > -0.2 && ahead < 0.1 + r + 0.16 && speed < p.gentle && s.k * l < p.near) return "tromboned";
       // Behind that there are only the tubes, and they're over a ball's head till near the end.
       if (Math.abs(off) > 0.23 + r || ahead > 0.1 + r || along < 0 || slideOver(along, s.k * l) > r * 2 + 0.06) return null;
       if (Math.sign(v.x * -ez + v.z * ex) === Math.sign(off)) return null;

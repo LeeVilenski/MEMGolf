@@ -597,8 +597,8 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
 
 /** A knight's shield: rings like a bell and gives nearly all of it back. */
 const SHIELD_RESTITUTION = 0.95;
-/** Ring three on the trot and the third knight tilts his shield, and bats it at the cup this fast. */
-const SHIELD_BAT = { from: 9, to: 12 };
+/** Ring three on the trot and the third knight tilts his shield, and bats it at the cup this fast: off the middle of his shield, dead at it, and further round (radians) for every foot it's off. */
+const SHIELD_BAT = { from: 9, to: 12, askew: 0.1 };
 /** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
 export const SPRING_KICK = 1.8;
 
@@ -893,10 +893,11 @@ function bounceOff(b: RuleBody, st: RuleState, ctx: RuleCtx, pv: { x: number; y:
     if (on && st.rung!.n === 3 && ctx.hole.course === "haunted") {
       const cx = ctx.hole.cup[0] - p.x;
       const cz = ctx.hole.cup[2] - p.z;
-      const l = Math.hypot(cx, cz) || 1;
       const speed = Math.max(SHIELD_BAT.from, Math.min(SHIELD_BAT.to, Math.hypot(ox, oz)));
-      ox = (cx / l) * speed;
-      oz = (cz / l) * speed;
+      const off = ctx.hole.pieces.reduce((m, q) => (q.kind === "armour" && Math.abs(p.z - q.at[2]) < Math.abs(m) ? p.z - q.at[2] : m), 9);
+      const a = Math.atan2(cz, cx) + off * SHIELD_BAT.askew;
+      ox = Math.cos(a) * speed;
+      oz = Math.sin(a) * speed;
     }
   }
   // The wall decides the hop, not the spin scraping up it: a really hard hit

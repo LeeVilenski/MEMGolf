@@ -81,6 +81,8 @@ const giantsDominoes: HoleDef = {
     ...walls(place(17, [[12, 6.5], [12, 10.1]]), { y: SHORE }),
     { kind: "path", points: ROAD.map(([x, z]) => spot(17, x, z, SHORE)), width: 2, lip: 0.12, slick: true, style: "rock", invisible: true },
     { kind: "dominoes", way: ROAD.slice(1, -1).map(([x, z]) => spot(17, x, z, SHORE)), count: 9, min: 8, lava: [...flat(17, 17, 6.4), ...flat(17, 37.4, 31.6)] as [number, number, number, number], crust: [...flat(17, 7.4, 6.4), ...flat(17, 12, 10.2)] as [number, number, number, number], spare: spot(17, 16.2, 19.6, SHORE), across: [flat(17, 13.1, 0)[0], flat(17, 16.7, 0)[0], flat(17, 0, 17)[1]] },
+    // (Right where the road comes in, so nobody rolls straight up to the cup off it.)
+    { kind: "post", at: spot(17, 26.4, 4.5, SHORE), radius: 0.16, height: 0.7, style: "bumper" },
     { kind: "post", at: spot(17, 16.2, 19.6, SHORE), radius: 0.4, height: 1.6, style: "bumper", hidden: true },
     { kind: "isleset", set: "lake", at: spot(17, 0, 0) },
   ],

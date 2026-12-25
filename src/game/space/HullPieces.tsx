@@ -12,7 +12,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, clear, glow } from "./bits";
-import { facesOf, mirrorTurn, onTether, radarCurve, radarTurn, sinceDawn, tetherAngle } from "./clock";
+import { BOARD, facesOf, mirrorTurn, onTether, radarCurve, radarTurn, sinceDawn, tetherAngle } from "./clock";
 import { sinceSpace, spaceLive } from "./fx";
 import { Bit, Blob, Tube } from "./parts";
 import { CLIP } from "./rules";
@@ -51,10 +51,10 @@ export function Mirrors({ piece }: { piece: MirrorsPiece }) {
     <group>
       {faces.map((f, i) => (
         <group key={i} ref={(g) => void (turns.current[i] = g)} position={[f.at[0] - f.n[0] * 0.135, 0, f.at[1] - f.n[1] * 0.135]}>
-          <Bit at={[0, 0.55, 0]} size={[1.9, 1.1, 0.1]} c="#ff8a3d" />
+          <Bit at={[0, 0.55, 0]} size={[BOARD.mirror * 2, 1.1, 0.1]} c="#ff8a3d" />
           {[0.056, -0.056].map((z) => (
             <mesh key={z} position={[0, 0.55, z]} rotation={[0, z < 0 ? Math.PI : 0, 0]} material={glass}>
-              <planeGeometry args={[1.74, 0.94]} />
+              <planeGeometry args={[BOARD.mirror * 2 - 0.16, 0.94]} />
             </mesh>
           ))}
           <Tube at={[0, 0.04, 0]} r={0.3} h={0.06} c="#eef2fb" n={18} />

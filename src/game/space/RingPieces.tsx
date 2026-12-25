@@ -12,7 +12,7 @@ import { gameRefs } from "../refs";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, clear, ease, glow } from "./bits";
-import { TRODDEN, bubbleAt, bubbleTrip, facesOf, gateOpen, offLine, podOpen, trodden } from "./clock";
+import { BOARD, TRODDEN, bubbleAt, bubbleTrip, facesOf, gateOpen, offLine, podOpen, trodden } from "./clock";
 import { sinceSpace, sinceSpaceKnock, spaceFx, spaceLive } from "./fx";
 import { Bit, Blob, Tube } from "./parts";
 import { BUBBLE, spaceScript } from "./rules";
@@ -153,7 +153,7 @@ export function Bubble({ piece, cup }: { piece: BubblePiece; cup: Vec3 }) {
       <Food galley={piece.galley} />
       {/* The wet patch where it comes down. */}
       <mesh ref={ring} position={[piece.dip[0], 0.016, piece.dip[1]]} rotation={[-Math.PI / 2, 0, 0]} material={wet} renderOrder={1}>
-        <circleGeometry args={[0.62, 28]} />
+        <circleGeometry args={[0.42, 28]} />
       </mesh>
       <group ref={ball}>
         <mesh material={skin} renderOrder={3}>
@@ -288,10 +288,10 @@ export function Crops({ piece }: { piece: CropsPiece }) {
       {faces.map((f, i) => (
         <group key={`${crop}${i}`} position={[f.at[0] - f.n[0] * 0.17, 0, f.at[1] - f.n[1] * 0.17]} rotation={[0, Math.atan2(f.n[0], f.n[1]), 0]}>
           <Static>
-            <Bit at={[0, 0.36, 0]} size={[1.9, 0.72, 0.18]} c={i % 2 ? "#8fe3ff" : "#ff8a3d"} />
-            <Bit at={[0, 0.36, 0.095]} size={[1.8, 0.2, 0.01]} c={toonMap(hazardTexture())} />
-            {[-0.9, 0.9].map((x) => (
-              <Bit key={x} at={[x, 0.6, -0.02]} size={[0.14, 1.2, 0.14]} c="#eef2fb" />
+            <Bit at={[0, 0.36, 0]} size={[BOARD.crops * 2, 0.72, 0.18]} c={i % 2 ? "#8fe3ff" : "#ff8a3d"} />
+            <Bit at={[0, 0.36, 0.095]} size={[BOARD.crops * 2 - 0.1, 0.2, 0.01]} c={toonMap(hazardTexture())} />
+            {[-1, 1].map((s) => (
+              <Bit key={s} at={[s * (BOARD.crops - 0.05), 0.6, -0.02]} size={[0.14, 1.2, 0.14]} c="#eef2fb" />
             ))}
           </Static>
         </group>

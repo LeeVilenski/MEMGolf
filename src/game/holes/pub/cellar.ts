@@ -257,6 +257,9 @@ function cobwebs(): HoleDef {
       // Drips from the beer lines leave slick puddles.
       { kind: "slick", at: [2.0, 0, -5.6], radii: [0.7, 0.45], rotation: 0.3, look: "water" },
       { kind: "slick", at: [-4.6, 0, 0.9], radii: [0.55, 0.38], rotation: -0.4, look: "water" },
+      // Two pegs to go between on the way from the second web to the cup.
+      { kind: "post", at: [3.5, 0, -4.37], radius: 0.18, height: 0.8, style: "post" },
+      { kind: "post", at: [2.7, 0, -4.91], radius: 0.18, height: 0.8, style: "post" },
       // Gas cylinders in the corner by the cup.
       block(5.5, -7.6, 0, 0.7),
       // The barrel the cat sits on, in the other one.

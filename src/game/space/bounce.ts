@@ -21,7 +21,7 @@ export function turnOff(b: RuleBody, r: number, n: Vec2, off: number, along: num
   let x = along * (v.x - into * n[0]) - off * into * n[0];
   let z = along * (v.z - into * n[1]) - off * into * n[1];
   if (towards) {
-    // (Dished, just a little: a ball that's nearly right comes off nearer still.)
+    // (Dished, just a little: a ball that's nearly right comes off nearer still. Below 0 it's bowed the other way, and comes off further out.)
     const l = Math.hypot(x, z);
     const d = Math.hypot(...towards) || 1;
     const gap = Math.atan2((x * towards[1] - z * towards[0]) / (l * d), (x * towards[0] + z * towards[1]) / (l * d));

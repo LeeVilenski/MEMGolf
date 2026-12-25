@@ -124,7 +124,7 @@ const artificialGravity: HoleDef = {
     { kind: "wall", from: flat(3, 20, 5.64), to: flat(3, 13.3, 0), y: 0, height: 0.9, thickness: 0.2, style: "shield", hidden: true },
     { kind: "spaceprop", item: "bank", at: spot(3, 20, 0), rotation: Math.PI / 2, size: 5.64, side: 6.7, look: "plants" },
     ...planter(3, [9.2, 2.7], [9.2, 4.7]),
-    { kind: "gravity", at: spot(3, 19.83, 12.9), width: 1.7, secs: 4.2, shaft: place(3, SHAFT) },
+    { kind: "gravity", at: spot(3, 19.83, 12.9), width: 1.1, secs: 4.2, shaft: place(3, SHAFT) },
   ],
 };
 

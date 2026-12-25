@@ -101,7 +101,7 @@ const storm: HoleDef = {
       ],
       quay: 0,
       steps: 4,
-      gentle: 6.5,
+      gentle: 4.5,
       off: at3(8, 7, 5.9, Y),
       roll: 3.1,
     },
@@ -152,14 +152,15 @@ const sawn: HoleDef = {
     {
       kind: "sawbox",
       head: at3(9, 12.5, 20, Y + HIGH),
-      half: 0.88,
+      half: 0.25,
       middle: at3(9, MX, MZ, Y + HIGH),
       orbit: 4.3,
       lands: 10.4,
       floor: Y,
       stops: [
-        { a: Math.PI / 2, wait: 1, move: 2.5 },
-        { a: CUPWARDS, wait: 0.8, move: 2 },
+        { a: Math.PI / 2, wait: 1.8, move: 2.5 },
+        // (No stopping here: post it as she comes past.)
+        { a: CUPWARDS, wait: 0, move: 2 },
         { a: Math.PI * 2, wait: 1, move: 1.5 },
       ],
     },

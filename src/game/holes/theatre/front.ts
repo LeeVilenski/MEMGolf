@@ -152,7 +152,7 @@ const chandelier: HoleDef = {
     ...bank(3, 1, 1, 1, 1, CIRCLE),
     ...bank(3, 23, 24, -1, -1, Y),
     ...bank(3, 23, 1, -1, 1, CIRCLE),
-    { kind: "chandelier", at: at3(3, 12, 13, Y), radius: 1.6, off: at3(3, 12, 6.6, CIRCLE), period: 9, down: 3, gentle: 1.5, handle: at3(3, 18.2, 11, Y) },
+    { kind: "chandelier", at: at3(3, 12, 13, Y), radius: 0.9, off: at3(3, 12, 6.6, CIRCLE), period: 9, down: 1.7, gentle: 0.6, handle: at3(3, 18.2, 11, Y) },
     { kind: "post", at: at3(3, 18.2, 11, Y), radius: 0.3, height: 1, style: "pump", hidden: true },
     { kind: "post", at: at3(3, 12, 17.6, Y), radius: 1.2, height: 1.6, style: "rock", hidden: true },
     { kind: "houseprop", item: "bust", at: at3(3, 12, 17.6, Y) },

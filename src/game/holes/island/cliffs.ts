@@ -37,14 +37,14 @@ const tharSheBlows: HoleDef = {
   flyover: [spot(13, 29.6, 18.6, LEDGE), spot(13, 17, 18, LEDGE), spot(13, 16.2, 27.4, LEDGE), spot(13, 5, 28, LEDGE), spot(13, 4.4, 9, LEDGE), spot(13, 14, 8, LEDGE)],
   parSign: { at: spot(13, 26.9, 25, LEDGE - 1), rotation: 0.3 },
   powerups: [spot(13, 21.8, 18.4, LEDGE), spot(13, 10, 28, LEDGE), spot(13, 4, 16, LEDGE)],
-  shortcutHint: "First putt only. The three blowholes go off a second apart. Come off the wet rock and be on the first as it blows: it throws the ball to the second, the second to the third, and the third up to the cup.",
+  shortcutHint: "First putt only. The three blowholes go off a second apart. Come off the wet rock and be rolling gently over the first as it blows: it throws the ball to the second, the second to the third, and the third up to the cup.",
   pieces: [
     // (No rail along the water, here and there.)
     ...lane(13, [[30, 30], [30, 18], [16.4, 18], [16.4, 28], [4, 28], [4, 8], [20.6, 8]], 4.6, {
       surface: "basalt", look: "reef", y: LEDGE, rock: BLACK,
       gaps: [[27, 21.4, 28, 26], [18.4, 21.4, 19, 25.6], [13.6, 21.6, 14.4, 25], [6, 13, 6.6, 23], [9, 10, 15, 10.6]],
     }),
-    { kind: "blowholes", at: BLOWS.map(([x, z]) => spot(13, x, z, LEDGE)), radius: 0.54 },
+    { kind: "blowholes", at: BLOWS.map(([x, z]) => spot(13, x, z, LEDGE)), radius: 0.3, gentle: 6 },
     { kind: "isleset", set: "caves", at: spot(13, 0, 0) },
   ],
 };
@@ -103,7 +103,7 @@ const tradeWinds: HoleDef = {
     ...bank(flat(14, 35.2, 11.8), -1, 1, mitre(LANE14), "nest", SECOND),
     ...bank(flat(14, 35.2, 24.2), -1, -1, mitre(LANE14), "nest", THIRD),
     ...bank(flat(14, 10.8, 19.8), 1, 1, mitre(LANE14), "nest", THIRD),
-    { kind: "tradewind", way: WAY, ring: RING14, ringRadius: 0.65, ledges: [[...flat(14, 17, 11.8), ...flat(14, 31, 16.2)], [...flat(14, 15, 19.8), ...flat(14, 31, 24.2)]] as [number, number, number, number][], vane: spot(14, 29, 12.4, SECOND), sock: spot(14, 13.6, 3.2, TOP) },
+    { kind: "tradewind", way: WAY, ring: RING14, ringRadius: 0.24, ledges: [[...flat(14, 17, 11.8), ...flat(14, 31, 16.2)], [...flat(14, 15, 19.8), ...flat(14, 31, 24.2)]] as [number, number, number, number][], vane: spot(14, 29, 12.4, SECOND), sock: spot(14, 13.6, 3.2, TOP) },
     { kind: "post", at: spot(14, 29, 12.4, SECOND), radius: 0.2, height: 2, style: "bumper", hidden: true },
     { kind: "isleset", set: "cliffs", at: spot(14, 0, 0) },
   ],
@@ -137,7 +137,7 @@ const theGlow: HoleDef = {
     // No rail on the pool side.
     ...lane(15, [[5, 2], [5, 27], [27, 27], [27, 6], [15, 6]], 4.2, { surface: "ledge", look: "reef", y: SHELF, rock: NIGHT, color: GLOW, gaps: [[7, 8.2, 7.2, 24.8], [7.2, 24.8, 24.8, 25], [24.8, 8.2, 25, 24.8], [15.2, 8, 24.8, 8.2]] }),
     as(polyFloor(place(15, [[16.1, 8.05], [17.9, 8.05], [17.9, 13], [19.2, 14], [19.7, 15.6], [19.2, 17.2], [17.9, 18.2], [16.1, 18.2], [14.8, 17.2], [14.3, 15.6], [14.8, 14], [16.1, 13]]), SHELF), "ledge", { rock: NIGHT, color: GLOW }),
-    { kind: "jellies", at: JELLIES.map(([x, z]) => spot(15, x, z, 0.55)), radius: 1.05, drift: 2.2, period: 4.5, max: 15, pool: [...flat(15, 7.1, 8.1), ...flat(15, 24.9, 24.9)] as [number, number, number, number] },
+    { kind: "jellies", at: JELLIES.map(([x, z]) => spot(15, x, z, 0.55)), radius: 0.33, drift: 2.2, period: 4.5, max: 15, pool: [...flat(15, 7.1, 8.1), ...flat(15, 24.9, 24.9)] as [number, number, number, number] },
     { kind: "isleset", set: "grotto", at: spot(15, 0, 0) },
   ],
 };

@@ -65,7 +65,7 @@ const armour: HoleDef = {
     [X + 3.4, Y, hz(12)],
     [X - 3.4, Y, hz(19)],
   ],
-  shortcutHint: "Ring the ball off the first shield, across to the one opposite and back to the third: it zigzags up the hall, past both axes, into the cup.",
+  shortcutHint: "Ring the ball off the first shield, across to the one opposite and back to the third: it zigzags up the hall, past both axes, and the third knight bats it at the cup. Meet the middle of his shield, or it goes wide.",
   pieces: [
     as(floor(H.x1, H.z1, X - CARPET, H.z2, Y), "flags"),
     { ...as(floor(X - CARPET, H.z1, X + CARPET, H.z2, Y), "hall"), cuts: TRAPS.map(trap) },
@@ -183,7 +183,7 @@ const dinner: HoleDef = {
     { ...hiddenWall([X - 4.6, dz(SCREEN)], [X + 4.6, dz(SCREEN)], GUARD_H, 0.16), style: "brass" },
     { kind: "hauntprop", item: "fireguard", at: [X, Y, dz(SCREEN)] },
     ...wall([X + 4.6, dz(SCREEN)], [D.x2, dz(SCREEN)], { ...up, height: 0.6 }),
-    { kind: "dish", at: dinnerCup, radius: 1.2 },
+    { kind: "dish", at: dinnerCup, radius: 0.42 },
   ],
 };
 
@@ -238,7 +238,7 @@ const waltz: HoleDef = {
         { r: 7, n: 5, period: 10, dir: 1, phase: 0.72 },
       ],
       bride: 1,
-      maxSpeed: 4.4,
+      maxSpeed: 3,
       door: 5,
       strike: { period: 15, on: 5, phase: 0.2 },
     },

@@ -105,7 +105,7 @@ const isThereAnybodyThere: HoleDef = {
     ...walls(place(9, arcPoints(15, 6.5, 1.2, 0.6, Math.PI - 0.6, 8))),
     ...bank(flat(9, 0, 30), 1, -1, LANE, "tools"),
     ...bank(flat(9, 0, 8.2), 1, 1, mitre(4.9), "tools"),
-    { kind: "radar", at: flat(9, 15, 6.5), focal: 3.8, half: 7, swing: 0.3, period: 16 },
+    { kind: "radar", at: flat(9, 15, 6.5), focal: 3.8, half: 1.6, swing: 0.3, period: 16 },
     { kind: "button", at: spot(9, 0.17, 19), facing: [1, 0], text: "RETUNE", colour: "#46b983", does: "retuned" },
   ],
 };

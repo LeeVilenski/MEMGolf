@@ -111,6 +111,8 @@ export interface Face {
   n: Vec2;
 }
 /** What a face like that gives back of a ball's pace: straight on, and along it. (As the banks do.) */
+/** Half how wide each sort of bumper is: only as wide as it's drawn, so a ball that's off the line goes by the end of it. */
+export const BOARD = { crops: 0.2, mirror: 0.6, tune: 0.65, alarm: 0.35 };
 export const FACE = { off: 0.92, along: 0.98 };
 const aim = (a: Vec2, b: Vec2): Vec2 => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -196,7 +198,7 @@ export const FLAG_ON = 0.35;
 
 /** Seconds since the count last got to nothing, and how long the engines stay lit for. */
 export const sinceZero = (p: RocketPiece, t: number) => mod(t, p.period);
-export const BURN = 0.9;
+export const BURN = 0.5;
 /** The number on the board. */
 export const countOf = (p: RocketPiece, t: number) => Math.ceil(p.period - sinceZero(p, t)) % p.period;
 
@@ -207,7 +209,7 @@ export function roamerAt(p: RoamerPiece, t: number): Vec2 {
 }
 
 /** The saucer with the cloak: how far back from the flat of its hull its middle is, half that flat, and so how big it is. */
-export const CLOAK = { back: 1.35, half: 0.8, r: Math.hypot(1.35, 0.8) };
+export const CLOAK = { back: 1.35, half: 0.5, r: Math.hypot(1.35, 0.5) };
 
 // ------------------------------------------------------------------ with the visitors
 
@@ -238,7 +240,8 @@ export function crackTurn(p: CorePiece, t: number) {
   const s = mod(t, p.period);
   if (s < p.hold) return 0;
   const u = (s - p.hold) / (p.period - p.hold);
-  return u * u * (3 - 2 * u) * Math.PI * 2;
+  // (It doesn't hang about when it's lined up: half eased, so there's only a moment.)
+  return (u * 0.9 + u * u * (3 - 2 * u) * 0.1) * Math.PI * 2;
 }
 /** The flat rock: 0 at the near side, 1 at the far one. */
 export function raftAt(p: RaftPiece, t: number) {

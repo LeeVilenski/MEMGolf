@@ -57,13 +57,13 @@ const gates: HoleDef = {
   parSign: { at: [16.2, -1.2, 17], rotation: -0.35 },
   shortcutHint: "Bank off the right-hand kerb, past the stone angel, and stop on the grave slab: its skeleton knocks the ball over the wall to the cup.",
   pieces: [
-    { ...as(polyFloor(GATES_OUT), "drive"), cuts: [oblong([12, 11], [0.9, 1.5])] },
+    { ...as(polyFloor(GATES_OUT), "drive"), cuts: [oblong([12, 11], [0.44, 0.56])] },
     ...walls(GATES_OUT, { closed: true, chamfer: 0.9 }),
     ...bank([9.5, 9.5], 1, 1, 2, "bed", 0),
     ...bank([22.9, 14.5], -1, -1, 3, "bed", 0),
     { kind: "post", at: [12, 0, 15.6], radius: 1.1, height: 0.7, style: "tombstone", hidden: true },
     { kind: "hauntprop", item: "angel", at: [12, 0, 15.6] },
-    { kind: "slab", at: [12, 0, 11], size: [1.1, 1.7], maxSpeed: 0.7 },
+    { kind: "slab", at: [12, 0, 11], size: [0.46, 0.58], maxSpeed: 0.4 },
     ...gatePair([16.6, 14.3], [16.6, 9.7], 5.2, 0),
     ...gatePair([18.1, 7.8], [22.7, 7.8], 6.4, 0.45),
   ],
@@ -128,7 +128,7 @@ const graveMistake: HoleDef = {
     ...headstone(28.2, -8.2, "Lady Ermintrude"),
     { kind: "grave", at: [THROWER[0], 0, THROWER[1]], size: [1.5, 3], rotation: LIE, maxSpeed: 6, ...LONG_WAY, epitaph: "Old Mr Crisp" },
     ...headstone(THROWER[0], THROWER[1], "Old Mr Crisp"),
-    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 3, named: true, out: [THROWER[0], 0, THROWER[1]] },
+    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 1.2, named: true, out: [THROWER[0], 0, THROWER[1]] },
     ...headstone(NAMED[0], NAMED[1], "@"),
     // A low iron rail round it, open at the foot.
     ...[-0.86, 0.86].map((s) => {
@@ -182,7 +182,7 @@ const knocker: HoleDef = {
     ...wall(at(13, 12.4), at(26.5, 12.4), { ...up, style: "ebony", thickness: 0.3 }),
     // (The house goes on up: a ball that takes off up the steps hits the front of it.)
     hiddenWall(at(13, 12.4), at(26.5, 12.4), 4.5, 0.26, Y),
-    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.3, minRing: 2.2 },
+    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.13, minRing: 4 },
     { ...hiddenWall(at(15.7, 13.775), at(16.52, 13.045), 0.62, 0.12, Y), style: "iron" },
     { kind: "hauntprop", item: "scraper", at: at3(16.11, Y, 13.41), rotation: 0.7245 },
     // In at the coal hatch, along the passage and round into the hall.

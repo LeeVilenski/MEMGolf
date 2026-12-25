@@ -15,7 +15,7 @@ export const GULP = { in: 0.45, down: 3.2, out: 0.6 };
 /** How thick the palm is, at the roots. */
 export const PALM = 0.8;
 /** How close to the end of the see-saw a ball has to be, and how good the timing. */
-const SAW = { reach: 1.1, wide: 0.75, slack: 0.36 };
+const SAW = { reach: 1.1, wide: 0.75, slack: 0.28 };
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 
@@ -47,7 +47,7 @@ export function stepJungle(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
       return "bananaed";
     } else if (p.kind === "python") {
       const dx = Math.abs(pos.x - p.mouth[0]);
-      if (dx < p.width / 2 && pos.z < p.mouth[2] && pos.z > p.mouth[2] - 1.2) return gaping(time) && !me.rattles ? "gulped" : "flicked";
+      if (dx < p.width / 2 && pos.z < p.mouth[2] && pos.z > p.mouth[2] - 1.2) return gaping(time) && !me.rattles && speed < p.gentle ? "gulped" : "flicked";
       if (islandLive.python === islandLive.turn) {
         const [x, z1, z2] = p.across;
         const gap = pos.x - x;
