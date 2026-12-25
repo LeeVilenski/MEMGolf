@@ -165,7 +165,7 @@ export function mountainScript(hole: HoleDef, e: string, here: Vec3, r: number):
     case "bucked":
       return thrownBack(hole, here, r, "Whoa, steady!", "boing", 1.8);
     case "melted":
-      return { legs: [{ dur: 1, to: [here[0], here[1] - 1.4, here[2]], toast: "Ssssss!", sound: "splash" }], end: "lost", lost: "Into the lava!" };
+      return { legs: [{ dur: 1, to: [here[0], here[1] - 1.4, here[2]], toast: "Ssssss!", sound: "hiss" }], end: "lost", lost: "Into the lava!" };
     case "engulfed": {
       const [x, y, z] = find(hole, "crater").at;
       return { legs: [{ dur: 1, to: [x, y - 3.2, z], toast: "Going down...", sound: "whoosh" }], end: "lost", lost: "Into the volcano!" };
@@ -178,7 +178,7 @@ export function mountainScript(hole: HoleDef, e: string, here: Vec3, r: number):
       return {
         legs: [
           { dur: ERUPT.up, to: [x, y + 1, z], toast: "THERE SHE GOES!", sound: "bang", shake: 0.35 },
-          { dur: ERUPT.fly, view: { from: [cup[0] + 9, cup[1] + 6, cup[2] + 9], look: [x + (cup[0] - x) * 0.55, y - 0.5, z + (cup[2] - z) * 0.55] }, to: cup, path: fly, sound: "whoosh" },
+          { dur: ERUPT.fly, view: { from: [cup[0] + 9, cup[1] + 6, cup[2] + 9], look: [x + (cup[0] - x) * 0.55, y - 0.5, z + (cup[2] - z) * 0.55] }, to: cup, path: fly, sound: "rumble" },
         ],
         end: "cup",
       };

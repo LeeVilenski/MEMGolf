@@ -34,7 +34,7 @@ export function theatreKnock(e: TheatreKnock, hole: HoleDef, player: number, at:
     toast(g.players.length > 1 ? "FLASH! That'll dazzle whoever's next" : "FLASH! Smile!");
   } else if (e === "rang") {
     toast("Ding! No sale");
-    play("bell", 0.7, 880);
+    play("register", 0.6);
   } else if (e === "clipped") {
     toast("Mind your ball! Wait till it's down");
     play("wood", 0.7);
@@ -105,8 +105,7 @@ function cue(e: ActKnock, hole: HoleDef, player: number, toast: (s: string) => v
     });
   } else if (e === "cymbals") {
     toast("CRASH! Everybody jump!");
-    play("glass", 1);
-    play("bang", 0.7);
+    play("crash");
     addShake(0.12);
     them.forEach(([i, o]) => shove(o, Math.cos(i * 2.4) * 1.6, 5.5, Math.sin(i * 2.4) * 1.6));
   } else if (e === "booted") {
@@ -236,8 +235,7 @@ function lateKnock(e: LateKnock, hole: HoleDef, player: number, at: Vec3, toast:
       break;
     case "rumbled": {
       toast("RUMBLE! One down the gantry steps");
-      play("bell", 0.9, 330);
-      play("bang", 0.8);
+      play("thunder");
       addShake(0.2);
       // It goes down the way everybody plays, and takes them along: west, down a flight, east, and so on.
       for (const [, o] of them) {
@@ -269,8 +267,7 @@ export function theatreCarry(e: TheatreEvent) {
 export function openDrawer(hole: HoleDef) {
   const p = findPiece(hole, "till");
   if (!p) return;
-  play("bang", 0.4);
-  play("bell", 1);
+  play("register");
   for (const [, o] of others(-1)) {
     if (o.moving && o.house?.rung !== undefined) continue;
     const t = o.body!.translation();

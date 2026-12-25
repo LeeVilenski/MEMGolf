@@ -197,7 +197,7 @@ export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; 
   if (e === "drawn")
     return {
       legs: [
-        { dur: SLAP.hit, to: [Math.max(here[0], p.at[0] + p.reach + r), hole.cup[1] + r, p.at[2]], toast: "KA-CHING!", sound: "bell", shake: 0.12, view },
+        { dur: SLAP.hit, to: [Math.max(here[0], p.at[0] + p.reach + r), hole.cup[1] + r, p.at[2]], toast: "KA-CHING!", sound: "register", shake: 0.12, view },
         { dur: SLAP.along, to: cup, path: (u) => [Math.max(here[0], p.at[0] + p.reach + r) + (cup[0] - Math.max(here[0], p.at[0] + p.reach + r)) * (1 - Math.pow(1 - u, 1.5)), hole.cup[1] + r, p.at[2]], sound: "wood", view },
       ],
       end: "cup",
@@ -205,7 +205,7 @@ export function theatreScript(hole: HoleDef, e: TheatreEvent, pos: { x: number; 
   // Off centre: over the edge of the counter, on that side.
   const side = here[2] >= p.at[2] ? 1 : -1;
   return {
-    legs: [{ dur: 0.8, to: [here[0] + 5, p.at[1] - 1.05, p.at[2] + side * 2], arc: 1, toast: "KA-CHING! Over the counter", sound: "bell", shake: 0.1 }],
+    legs: [{ dur: 0.8, to: [here[0] + 5, p.at[1] - 1.05, p.at[2] + side * 2], arc: 1, toast: "KA-CHING! Over the counter", sound: "register", shake: 0.1 }],
     end: "lost",
     lost: "Short changed!",
   };

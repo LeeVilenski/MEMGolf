@@ -51,15 +51,15 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
   // (Nobody to upset: the buttons aren't there.)
   if (MESSY.has(e) && g.players.length < 2) return;
   if (e === "doored") {
-    play("metal", 0.7);
+    play("doors");
   } else if (e === "obstructed") {
     toast("Stand clear of the doors!");
     play("bell", 0.6, 392);
-    play("whoosh", 0.8);
+    play("doors");
     addShake(0.05);
   } else if (e === "closed") {
     toast("Bag drop closed");
-    play("metal", 0.6);
+    play("doors");
   } else if (e === "missed") {
     toast("Missed it! Mind the gap");
     play("wood", 0.5);
@@ -76,6 +76,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     const near = others.filter((o) => Math.abs(o.p.x - (x1 + x2) / 2) < 4.5 && (Math.abs(o.p.z - z1) < 5 || Math.abs(o.p.z - z2) < 5));
     if (near.length && turn()) {
       toast("Both doors at once! Whoosh");
+      play("doors");
       play("whoosh", 1);
       addShake(0.1);
       for (const o of near) grab(hole, o.i, "flushed");
@@ -90,12 +91,13 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     } else toast("No bags left");
   } else if (e === "unswitched") {
     toast("Gravity off!");
-    play("zap", 0.5);
+    play("beam", 0.7);
     play("whoosh", 0.8);
     if (turn()) for (const o of others) grab(hole, o.i, "drifted");
   } else if (e === "gated") {
     toast(hole.number === 4 ? "Hatch closed. Back at one" : hole.number === 11 ? "Barrier's down" : hole.number === 13 ? "The gate's shut. Mind the cow" : hole.number === 14 ? "It only opens for the tune" : "It's shut");
-    play("metal", 0.6);
+    if (hole.number === 13) play("moo", 0.7);
+    play("doors");
   } else if (e === "splashed") {
     toast("Straight through it!");
     play("splash", 0.7);
@@ -110,7 +112,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
   } else if (e === "glinted") {
     play("glass", 0.5);
   } else if (e === "echoed") {
-    play("bell", 0.7, 523);
+    play("blip", 0.9, 262);
   } else if (e === "leapt") {
     toast("Boooing...");
     play("boing", 0.6);
@@ -122,6 +124,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
   } else if (e === "bonked") {
     if (hole.number === 13) toast("Moo!");
     play(hole.number === 12 ? "metal" : "thud", 0.6);
+    if (hole.number === 13) play("moo");
   } else if (e === "oiled") {
     toast("Black and white all over");
     play("splash", 0.5);
@@ -138,8 +141,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     play("bell", 0.5, 262);
   } else if (e === "pressed") {
     toast("SELF-DESTRUCT IN 5... 4...");
-    play("bell", 1, 220);
-    play("zap", 0.6);
+    play("klaxon");
     addShake(0.2);
     // (The blast doors come down on whoever's in the corridors.)
     const caught = others.filter((o) => o.p.x > hole.cup[0] - 16.5 && o.p.z < hole.cup[2] - 7.5);
@@ -153,7 +155,7 @@ export function spaceKnock(e: SpaceKnock, hole: HoleDef, player: number) {
     if (!turn()) return toast(e === "held" ? "Holding. Holding..." : e === "jarred" ? "They put their fingers in their ears" : e === "nudged" ? "It wobbles a bit" : "Nothing's happened yet");
     toast(e === "held" ? "Engine test! Stand well back" : e === "jarred" ? "EARTHLINGS! NOT SO LOUD!" : e === "nudged" ? "Mind out! Loose rock" : "Haven't we been here before?");
     addShake(0.14);
-    play(e === "held" ? "bang" : e === "jarred" ? "zap" : e === "nudged" ? "stone" : "whoosh", 1);
+    play(e === "held" ? "rocket" : e === "jarred" ? "zap" : e === "nudged" ? "stone" : "whoosh", 1);
     for (const o of others) grab(hole, o.i, "jolted");
   } else if (e === "ketchup" || e === "watered" || e === "roused") {
     if (surprise()) {

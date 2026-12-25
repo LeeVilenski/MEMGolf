@@ -296,7 +296,7 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
     return {
       legs: [
         { dur: wait, view, to: here, toast: "Main engines go!", sound: "whoosh" },
-        { dur: 0.7, view, to: [here[0], here[1] + 0.25, here[2]], path: (u) => [here[0] + Math.sin(u * 60) * 0.05, here[1] + 0.25 * u, here[2] + Math.cos(u * 47) * 0.05], sound: "bang", shake: 0.35 },
+        { dur: 0.7, view, to: [here[0], here[1] + 0.25, here[2]], path: (u) => [here[0] + Math.sin(u * 60) * 0.05, here[1] + 0.25 * u, here[2] + Math.cos(u * 47) * 0.05], sound: "rocket", shake: 0.35 },
         { dur: 0.15, view, to: vent, sound: "whoosh" },
         { dur: EXHAUST, view, to: land, arc: BLAST.arc, toast: "We have lift-off!", sound: "whoosh", shake: 0.2 },
       ],
@@ -311,14 +311,14 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
     const view = { from: [mid[0] + 9, 9, mid[2] + 15] as Vec3, look: [mid[0], 1.2, mid[2]] as Vec3 };
     return {
       legs: [
-        { dur: BEAM.up, view, to: top, path: (u) => [here[0] + (top[0] - here[0]) * u + Math.sin(u * 12) * 0.2 * (1 - u), here[1] + (top[1] - here[1]) * u * u, here[2] + (top[2] - here[2]) * u + Math.cos(u * 12) * 0.2 * (1 - u)], toast: "Moo?", sound: "whoosh" },
+        { dur: BEAM.up, view, to: top, path: (u) => [here[0] + (top[0] - here[0]) * u + Math.sin(u * 12) * 0.2 * (1 - u), here[1] + (top[1] - here[1]) * u * u, here[2] + (top[2] - here[2]) * u + Math.cos(u * 12) * 0.2 * (1 - u)], toast: "Moo?", sound: "beam" },
         { dur: BEAM.across, view, to: [cup[0], 4.6, cup[2]], sound: "soft" },
-        { dur: BEAM.down, view, to: cup, path: (u) => [cup[0], 4.6 + (cup[1] - 4.6) * u, cup[2]], toast: "Wrong cow!", sound: "whoosh" },
+        { dur: BEAM.down, view, to: cup, path: (u) => [cup[0], 4.6 + (cup[1] - 4.6) * u, cup[2]], toast: "Wrong cow!", sound: "moo" },
       ],
       end: "cup",
     };
   }
-  if (e === "rustled") return { legs: [{ dur: 0.9, to: [here[0], 4, here[2]], toast: "Moo! They think you're a cow", sound: "whoosh" }, { dur: 1.4, to: backAlong(hole, here[0], here[2], 9, r), arc: 0.5, sound: "soft" }], end: [0, 0] };
+  if (e === "rustled") return { legs: [{ dur: 0.9, to: [here[0], 4, here[2]], toast: "Moo! They think you're a cow", sound: "beam" }, { dur: 1.4, to: backAlong(hole, here[0], here[2], 9, r), arc: 0.5, sound: "soft" }], end: [0, 0] };
   if (e === "escorted") {
     const t = find(hole, "tune");
     return one({ dur: 1.8, to: on(t.out), arc: 2.4, toast: "They show you out. Politely", sound: "soft" });
@@ -345,14 +345,14 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
     const view = { from: [p.hall[2] - 3, 11, p.hall[3] + 5] as Vec3, look: [p.hall[2] - 1, 0.5, z + 4] as Vec3 };
     return {
       legs: [
-        { dur: 0.25, to: curve(0), toast: "Bonus!", sound: "boing" },
+        { dur: 0.25, to: curve(0), toast: "Bonus!", sound: "laser" },
         { dur: 3, view, to: curve(1), path: curve, sound: "whoosh" },
-        { dur: 0.5, view, to: cup, toast: "300 points", sound: "bell" },
+        { dur: 0.5, view, to: cup, toast: "300 points", sound: "birdie" },
       ],
       end: "cup",
     };
   }
-  if (e === "netted") return one({ dur: 1.7, to: on((find(hole, "invaders") as InvadersPiece).out), arc: 1.6, toast: "Got it! They'd like you to try again", sound: "zap" });
+  if (e === "netted") return one({ dur: 1.7, to: on((find(hole, "invaders") as InvadersPiece).out), arc: 1.6, toast: "Got it! They'd like you to try again", sound: "laser" });
   if (e === "cracked") {
     const p = find(hole, "core") as CorePiece;
     const turn = crackTurn(p, time + FUSE);

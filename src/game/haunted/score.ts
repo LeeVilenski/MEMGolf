@@ -173,7 +173,7 @@ export function music(kit: Kit, style: Style, vol = 1) {
  * A voice, sung through two filters (that's all a vowel is). `at` says what it's
  * doing at each moment: pitch, loudness, the two vowel notes, how breathy.
  */
-const sing = (d: Float32Array, rate: number, at: (t: number) => { f: number; v: number; a: number; b: number; breath: number }) => {
+export const sing = (d: Float32Array, rate: number, at: (t: number) => { f: number; v: number; a: number; b: number; breath: number }) => {
   const y = [0, 0, 0, 0];
   let phase = 0;
   for (let i = 0; i < d.length; i++) {

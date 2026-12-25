@@ -278,7 +278,7 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
       legs: [
         { dur: Math.max(0.05, wait), view, to: here, path: settle, toast: "Please wait for the doors...", sound: "soft" },
         { dur: 0.35, to: here, path: (u) => [here[0], here[1], here[2] + Math.sin(Math.PI * u) * 0.12], view, sound: "whoosh", shake: 0.05 },
-        { dur: out, view, to: [here[0] + go[0] * out, hole.cup[1] + r + 0.01, here[2] + go[1] * out], toast: on ? "Mind the gap!" : "Not on the footprints!", sound: "whoosh" },
+        { dur: out, view, to: [here[0] + go[0] * out, hole.cup[1] + r + 0.01, here[2] + go[1] * out], toast: on ? "Mind the gap!" : "Not on the footprints!", sound: "doors" },
       ],
       end: go,
     };
@@ -319,7 +319,7 @@ export function spaceScript(hole: HoleDef, e: SpaceEvent, pos: { x: number; y: n
     };
     return {
       legs: [
-        { dur: BUBBLE.sink, view, to: from, toast: "Glug!", sound: "splash" },
+        { dur: BUBBLE.sink, view, to: from, toast: "Glug!", sound: "glug" },
         { dur: BUBBLE.ride, view, to: over, path: waft, sound: "soft" },
         { dur: BUBBLE.drop, view, to: cup, toast: "Pop!", sound: "splash" },
       ],

@@ -6,7 +6,8 @@
 //
 // Only the real game calls these, never the CPU's practice simulations.
 
-import { setScene, type Scene } from "./ambience";
+import { hush, setScene, type Scene } from "./ambience";
+import type { CourseId } from "./holes/courses";
 
 export type Sfx =
   | "putt"
@@ -40,7 +41,36 @@ export type Sfx =
   | "gasp"
   | "trombone"
   | "applause"
-  | "fanfare";
+  | "fanfare"
+  // The end of a hole, played by whoever's in the band here: a good score, and a hole-in-one.
+  | "birdie"
+  | "ace"
+  // Wild West
+  | "gunshot"
+  | "ricochet"
+  | "whinny"
+  | "rattle"
+  // The Pub (and the theatre's till)
+  | "glug"
+  | "coins"
+  | "register"
+  // Mulligan's Island
+  | "monkey"
+  | "snap"
+  | "hiss"
+  | "rumble"
+  | "twang"
+  // The Royal Albatross
+  | "crash"
+  | "thunder"
+  // One Small Putt
+  | "doors"
+  | "klaxon"
+  | "laser"
+  | "beam"
+  | "blip"
+  | "moo"
+  | "rocket";
 
 const MUTE_KEY = "memgolf.muted";
 const AMBIENCE_KEY = "memgolf.ambience";
@@ -48,6 +78,10 @@ const AMBIENCE_KEY = "memgolf.ambience";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+/** Every sound effect goes in here: straight out, and round the room as well. */
+let input: GainNode | null = null;
+let echo: ConvolverNode | null = null;
+let echoLevel: GainNode | null = null;
 let muted = typeof window !== "undefined" && window.localStorage?.getItem(MUTE_KEY) === "1";
 const listeners = new Set<(m: boolean) => void>();
 
@@ -85,10 +119,59 @@ export function setAmbienceOn(on: boolean) {
   playScene();
 }
 
-/** Where we are, for the background sound. */
-export function setPlace(s: Scene) {
+/** Where we are, for the background sound, the echo, and who plays you in at the cup. */
+export function setPlace(s: Scene, on: CourseId) {
   scene = s;
+  course = on;
   playScene();
+  setRoom();
+}
+
+let course: CourseId = "wild-west";
+
+/** How the place answers a sound: how long for (seconds), how bright it is (Hz), and how much of it there is. */
+type Room = [long: number, bright: number, much: number];
+const SMALL: Room = [0.45, 3200, 0.16];
+const STONE: Room = [1.9, 2600, 0.34];
+const HALL: Room = [1.5, 3000, 0.24];
+const STEEL: Room = [0.8, 4800, 0.2];
+/** (Everywhere else is out of doors.) */
+const ROOMS: Partial<Record<Scene, Room>> = {
+  mine: STONE, saloon: SMALL,
+  fireside: SMALL, bar: SMALL, games: SMALL, corner: SMALL, kitchen: SMALL, lastOrders: SMALL, cellar: [0.9, 1900, 0.26],
+  manor: HALL, ballroom: HALL, nursery: SMALL, crypt: STONE, river: STONE, lab: HALL, attic: SMALL, chapel: STONE, belfry: HALL, clock: HALL,
+  temple: STONE, grotto: STONE,
+  foyer: HALL, house: HALL, panto: HALL, storm: HALL, magic: HALL, backstage: SMALL, acttwo: HALL, bigtop: HALL, thunder: HALL, finale: HALL,
+  station: STEEL, cornfield: STEEL, freezer: STEEL, visitors: STEEL, bridge: STEEL,
+};
+const answers = new Map<Room, AudioBuffer>();
+let roomNow: Room | undefined;
+
+function setRoom() {
+  if (!ctx || !echo || !echoLevel) return;
+  const room = scene ? ROOMS[scene] : undefined;
+  if (room === roomNow) return;
+  roomNow = room;
+  echoLevel.gain.setTargetAtTime(room ? room[2] : 0, ctx.currentTime, 0.1);
+  if (!room) return;
+  let b = answers.get(room);
+  if (!b) {
+    // Noise that dies away, and gets duller as it does.
+    const [long, bright] = room;
+    const rate = ctx.sampleRate;
+    b = ctx.createBuffer(2, Math.floor(rate * long), rate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      let y = 0;
+      for (let i = 0; i < d.length; i++) {
+        const u = i / d.length;
+        y += (Math.random() * 2 - 1 - y) * (1 - Math.exp((-2 * Math.PI * bright * Math.exp(-2.2 * u)) / rate));
+        d[i] = y * Math.exp(-6 * u) * Math.min(1, i / (rate * 0.008));
+      }
+    }
+    answers.set(room, b);
+  }
+  echo.buffer = b;
 }
 
 function playScene() {
@@ -105,6 +188,13 @@ export function unlockAudio() {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.7;
     master.connect(ctx.destination);
+    input = ctx.createGain();
+    echo = ctx.createConvolver();
+    echoLevel = ctx.createGain();
+    echoLevel.gain.value = 0;
+    input.connect(master);
+    input.connect(echo).connect(echoLevel).connect(master);
+    setRoom();
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     let seed = 12345;
@@ -145,7 +235,7 @@ function tone(type: OscillatorType, f0: number, f1: number, t: number, dur: numb
   o.frequency.setValueAtTime(f0, t);
   if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
   env(g, t, vol, attack, dur);
-  o.connect(g).connect(master!);
+  o.connect(g).connect(input!);
   o.start(t);
   o.stop(t + attack + dur + 0.05);
 }
@@ -154,6 +244,7 @@ function noise(t: number, dur: number, vol: number, filter: BiquadFilterType, f0
   const a = ctx!;
   const s = a.createBufferSource();
   s.buffer = noiseBuf;
+  s.loop = true;
   s.playbackRate.value = 0.8 + Math.random() * 0.4;
   const bq = a.createBiquadFilter();
   bq.type = filter;
@@ -162,16 +253,81 @@ function noise(t: number, dur: number, vol: number, filter: BiquadFilterType, f0
   if (f1 !== f0) bq.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
   const g = a.createGain();
   env(g, t, vol, attack, dur);
-  s.connect(bq).connect(g).connect(master!);
+  s.connect(bq).connect(g).connect(input!);
   s.start(t, Math.random() * 0.5);
   s.stop(t + attack + dur + 0.05);
 }
+
+/** A voice through its nose or its chest: a buzz, with the two notes that make a vowel picked out of it. Pitch is [seconds, Hz] steps. */
+function voice(t: number, pitch: [number, number][], a: number, b: number, vol: number, dur: number) {
+  const c = ctx!;
+  const o = c.createOscillator();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(pitch[0][1], t);
+  for (const [at, f] of pitch.slice(1)) o.frequency.linearRampToValueAtTime(f, t + at);
+  const g = c.createGain();
+  env(g, t, vol, Math.min(0.05, dur * 0.2), dur);
+  for (const f of [a, b]) {
+    const bq = c.createBiquadFilter();
+    bq.type = "bandpass";
+    bq.frequency.value = f;
+    bq.Q.value = 4;
+    o.connect(bq).connect(g);
+  }
+  g.connect(input!);
+  o.start(t);
+  o.stop(t + dur + 0.1);
+}
+
+/** Who plays you in at the cup: one note each, on whatever they've got. */
+const PLAYERS: Record<CourseId, (f: number, t: number, dur: number, v: number) => void> = {
+  // Trumpets, and a guitar.
+  "wild-west": (f, t, dur, v) => {
+    tone("sawtooth", f, f, t, dur, 0.6 * v, 0.02);
+    tone("triangle", f / 2, f / 2, t, dur * 0.7, 0.9 * v, 0.003);
+  },
+  // The old piano.
+  pub: (f, t, dur, v) => {
+    [1, 2.004, 3.01, 4.03].forEach((k, i) => tone("triangle", f * k, f * k, t, (dur + 0.4) / (1 + i * 0.6), (1.1 * v) / (1 + i * 1.6), 0.002));
+  },
+  // The organ.
+  haunted: (f, t, dur, v) => [0.5, 1, 2, 3].forEach((k, i) => tone(i ? "sine" : "triangle", f * k, f * k, t, dur, (0.8 * v) / (1 + i * 0.5), 0.03)),
+  // Steel drums.
+  island: (f, t, dur, v) => {
+    tone("sine", f * 1.012, f, t, dur + 0.35, 1.1 * v, 0.002);
+    tone("sine", f * 2.003, f * 2.003, t, (dur + 0.35) * 0.7, 0.7 * v, 0.015);
+    tone("sine", f * 2.99, f * 2.99, t, 0.25, 0.35 * v, 0.01);
+  },
+  // The whole of the brass.
+  theatre: (f, t, dur, v) => {
+    tone("sawtooth", f * 1.003, f * 1.003, t, dur, 0.55 * v, 0.02);
+    tone("sawtooth", f * 0.997, f * 0.997, t, dur, 0.55 * v, 0.02);
+    tone("triangle", f, f, t, dur, 0.5 * v, 0.02);
+  },
+  // Something with a lot of switches on it.
+  space: (f, t, dur, v) => {
+    tone("square", f, f, t, dur, 0.24 * v, 0.004);
+    tone("sine", f * 2, f * 2, t, dur + 0.5, 0.8 * v, 0.004);
+    tone("sine", f * 2.01, f * 2.01, t + 0.16, dur + 0.4, 0.22 * v, 0.004);
+  },
+};
+
+const hz = (n: number) => 440 * 2 ** (n / 12);
+/** What they play, in the key of the course's tune: a phrase for a good score, and a grander one (then a chord) for a hole-in-one. [beat, note, length] */
+const PLAYED: Record<CourseId, { beat: number; birdie: [number, number, number][]; ace: [number, number, number][]; chord: number[] }> = {
+  "wild-west": { beat: 0.13, birdie: [[0, 5, 1], [1, 10, 1], [2, 14, 1], [3, 17, 4]], ace: [[0, 5, 1], [1, 10, 1], [2, 10, 0.5], [2.5, 12, 0.5], [3, 14, 2]], chord: [-2, 5, 10, 14, 17] },
+  pub: { beat: 0.12, birdie: [[0, 0, 1], [1, 5, 1], [2, 9, 1], [3, 12, 1], [4, 9, 1], [5, 17, 4]], ace: [[0, 5, 1], [1, 7, 1], [2, 9, 1], [3, 12, 1], [4, 14, 1], [5, 16, 1]], chord: [-7, 0, 5, 9, 17] },
+  haunted: { beat: 0.15, birdie: [[0, 0, 0.5], [0.5, 1, 0.5], [1, 0, 1], [2, 5, 1], [3, 9, 4]], ace: [[0, 5, 1], [1, 8, 1], [2, 7, 1], [3, 12, 1]], chord: [-7, 0, 5, 9, 12] },
+  island: { beat: 0.13, birdie: [[0, 3, 1.5], [1.5, 8, 1.5], [3, 12, 1], [4, 15, 4]], ace: [[0, 3, 1], [1, 8, 0.5], [1.5, 12, 1], [2.5, 10, 0.5], [3, 12, 1]], chord: [-4, 3, 8, 12, 20] },
+  theatre: { beat: 0.13, birdie: [[0, -2, 1], [1, 3, 1], [2, 7, 1], [3, 10, 4]], ace: [[0, -2, 0.7], [1, -2, 0.7], [2, -2, 0.7], [3, 7, 1]], chord: [-9, -2, 3, 7, 15] },
+  space: { beat: 0.1, birdie: [[0, 5, 1], [1, 9, 1], [2, 12, 1], [3, 16, 1], [4, 19, 4]], ace: [[0, 5, 1], [1, 9, 1], [2, 12, 1], [3, 16, 1], [4, 12, 1], [5, 16, 1]], chord: [-7, 0, 5, 9, 16] },
+};
 
 // ---------------------------------------------------------------- the sounds
 
 /** Last time each sound played, so a burst of contacts doesn't machine-gun. */
 const lastPlayed = new Map<Sfx, number>();
-const MIN_GAP: Partial<Record<Sfx, number>> = { wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
+const MIN_GAP: Partial<Record<Sfx, number>> = { blip: 0.05, doors: 0.3, crash: 0.3, wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
 
 /** Play a sound. `k` (0..1) scales how hard it was: putt power, impact speed... */
 /** `k`: how hard (0 to 1). `note`: for a bell, how big it is (Hz). */
@@ -186,8 +342,11 @@ export function play(s: Sfx, k = 1, note = 220) {
   switch (s) {
     case "putt":
       // Putter face on the ball: a woody click with a little ring.
-      noise(t, 0.04, 0.25 + 0.45 * k, "bandpass", 2600, 1800, 2.5);
-      tone("triangle", 1250, 900, t, 0.06, 0.12 + 0.2 * k);
+      noise(t, 0.04, 0.25 + 0.45 * k, "bandpass", 2600 * vary, 1800, 2.5);
+      tone("triangle", 1250 * vary, 900, t, 0.06, 0.12 + 0.2 * k);
+      tone("sine", 230 * vary, 140, t, 0.07, 0.08 + 0.3 * k, 0.001);
+      // (A big one's heard going.)
+      if (k > 0.65) noise(t + 0.03, 0.22, 0.12 * k, "bandpass", 700, 2400, 1.5, 0.06);
       break;
     // Bounces, by what was hit (see impact.ts). Each is pitched a little
     // differently every time, so a ball rattling about doesn't sound like a loop.
@@ -247,6 +406,9 @@ export function play(s: Sfx, k = 1, note = 220) {
     case "splash":
       noise(t, 0.45, 0.5, "lowpass", 3000, 400, 0.8, 0.01);
       noise(t + 0.05, 0.3, 0.2, "bandpass", 1200, 2400, 4, 0.02);
+      // The plop, and the drops coming down again.
+      tone("sine", 260 * vary, 620 * vary, t + 0.07, 0.11, 0.18, 0.01);
+      for (let i = 0; i < 5; i++) tone("sine", 700 + Math.random() * 700, 1500, t + 0.25 + i * 0.07 + Math.random() * 0.05, 0.035, 0.05, 0.004);
       break;
     case "thud":
       // Landing in the sand off the course.
@@ -258,8 +420,11 @@ export function play(s: Sfx, k = 1, note = 220) {
       tone("sine", 200, 700, t, 0.24, 0.22, 0.005);
       break;
     case "bang":
-      noise(t, 0.6, 0.9, "lowpass", 1800, 90, 0.8, 0.003);
-      tone("sine", 110, 35, t, 0.5, 0.6);
+      noise(t, 0.03, 0.5 * k, "highpass", 1800, 1800, 0.7, 0.001);
+      noise(t, 0.7, 0.9, "lowpass", 1800, 90, 0.8, 0.003);
+      tone("sine", 130, 35, t, 0.5, 0.6);
+      tone("triangle", 190, 60, t, 0.22, 0.25);
+      noise(t + 0.25, 1.3, 0.16, "lowpass", 420, 110, 0.8, 0.15);
       break;
     case "zap":
       for (let i = 0; i < 4; i++) noise(t + i * 0.045, 0.04, 0.35, "highpass", 2000 + i * 700, 2000 + i * 700, 1, 0.001);
@@ -357,6 +522,148 @@ export function play(s: Sfx, k = 1, note = 220) {
       // An old hinge.
       tone("sawtooth", 180 * vary, 320 * vary, t, 0.35, 0.05, 0.05);
       tone("sawtooth", 262 * vary, 210 * vary, t + 0.38, 0.4, 0.045, 0.05);
+      break;
+    case "birdie": {
+      const p = PLAYED[course];
+      hush(ctx, 1.2);
+      for (const [b, n, l] of p.birdie) PLAYERS[course](hz(n), t + 0.1 + b * p.beat, l * p.beat * 1.1, 0.14);
+      break;
+    }
+    case "ace": {
+      const p = PLAYED[course];
+      hush(ctx, 3);
+      const last = p.ace[p.ace.length - 1];
+      const end = t + 0.12 + (last[0] + last[2]) * p.beat;
+      for (const [b, n, l] of p.ace) PLAYERS[course](hz(n), t + 0.12 + b * p.beat, l * p.beat * 1.1, 0.15);
+      p.chord.forEach((n) => PLAYERS[course](hz(n), end, 1.5, 0.085));
+      // Glitter, and the party poppers going off.
+      p.chord.slice(1).forEach((n, i) => tone("triangle", hz(n + 24), hz(n + 24), end + 0.08 + i * 0.08, 0.35, 0.07));
+      [0, 0.09, 0.2].forEach((d) => noise(t + d, 0.12, 0.35, "highpass", 1800));
+      if (course === "theatre") for (let i = 0; i < 40; i++) noise(end + 0.2 + i * 0.06 + Math.random() * 0.05, 0.03, 0.09 * Math.sin(Math.PI * Math.min(1, i / 40 + 0.1)), "bandpass", 1100 + Math.random() * 900, 900, 1.6, 0.001);
+      if (course === "wild-west") [0.25, 0.5].forEach((d) => noise(end + d, 0.25, 0.4, "lowpass", 3200, 200, 0.8, 0.001));
+      if (course === "pub") [0.1, 0.22].forEach((d) => [2350, 3920].forEach((f) => tone("sine", f, f, end + d, 0.5, 0.07, 0.001)));
+      break;
+    }
+    case "gunshot":
+      // A crack, a boom, and the canyon handing it back.
+      noise(t, 0.03, 0.8 * k, "highpass", 2200, 2200, 0.7, 0.001);
+      noise(t, 0.28, 0.9 * k, "lowpass", 3600, 160, 0.8, 0.001);
+      tone("sine", 190, 45, t, 0.2, 0.5 * k, 0.001);
+      [0.24, 0.47, 0.8].forEach((d, i) => noise(t + d, 0.35, (0.2 * k) / (i + 1), "lowpass", 1100 - i * 250, 180, 0.8, 0.02));
+      break;
+    case "ricochet":
+      // "Pee-yowww."
+      noise(t, 0.025, 0.6 * k, "highpass", 2600, 2600, 0.7, 0.001);
+      tone("triangle", 2700 * vary, 900, t + 0.02, 0.6, 0.13 * k, 0.004);
+      tone("sine", 2760 * vary, 860, t + 0.02, 0.55, 0.1 * k, 0.004);
+      break;
+    case "whinny":
+      // Not a happy horse. Then both back feet.
+      voice(t, [[0, 700], ...Array.from({ length: 14 }, (_, i): [number, number] => [0.1 + i * 0.05, (1080 - i * 42) * (i % 2 ? 0.86 : 1.08)])], 1150, 2300, 0.5 * k, 0.85);
+      noise(t + 0.08, 0.7, 0.07 * k, "bandpass", 2200, 1200, 2, 0.05);
+      noise(t, 0.12, 0.5 * k, "lowpass", 700, 160, 1, 0.002);
+      tone("sine", 170, 70, t, 0.16, 0.5 * k, 0.002);
+      break;
+    case "rattle":
+      // A tail, being shaken at you.
+      for (let i = 0; i < 22; i++) noise(t + i * 0.028, 0.02, 0.28 * k * Math.sin((Math.PI * (i + 2)) / 25), "highpass", 4800, 4800, 1, 0.001);
+      break;
+    case "glug":
+      // Down the hatch: each glug a bit higher than the last.
+      for (let i = 0; i < 6; i++) tone("sine", (210 + i * 38) * vary, (400 + i * 62) * vary, t + i * 0.13, 0.09, 0.26 * k, 0.012);
+      noise(t, 0.75, 0.09 * k, "lowpass", 900, 500, 1, 0.05);
+      break;
+    case "coins":
+      // Out of the slot and into the tray.
+      for (let i = 0; i < 12; i++) {
+        const f = 2900 + Math.random() * 1700;
+        const at = t + i * 0.065 + Math.random() * 0.03;
+        tone("sine", f, f * 0.998, at, 0.16, 0.08 * k, 0.001);
+        tone("sine", f * 1.51, f * 1.5, at, 0.09, 0.045 * k, 0.001);
+        noise(at, 0.012, 0.1 * k, "highpass", 4200, 4200, 0.7, 0.001);
+      }
+      break;
+    case "register":
+      // Ka... ching!
+      noise(t, 0.05, 0.4 * k, "bandpass", 1400, 900, 2, 0.001);
+      noise(t + 0.09, 0.06, 0.45 * k, "bandpass", 2100, 1500, 2, 0.001);
+      [2093, 4190, 5560].forEach((f, i) => tone("sine", f, f, t + 0.13, 0.9 / (i + 1), (0.24 * k) / (i + 1), 0.001));
+      noise(t + 0.16, 0.24, 0.22 * k, "bandpass", 500, 1100, 1.5, 0.05);
+      break;
+    case "monkey":
+      [0, 0.13, 0.25, 0.37, 0.52].forEach((d, i) => voice(t + d, [[0, 520 + i * 110], [0.05, 860 + i * 120], [0.12, 560 + i * 90]], 760 + i * 90, 1750, 0.42 * k, 0.12));
+      break;
+    case "snap":
+      // Jaws.
+      noise(t, 0.03, 0.7 * k, "bandpass", 1900, 1100, 1.5, 0.001);
+      tone("triangle", 520 * vary, 260, t, 0.06, 0.4 * k, 0.001);
+      tone("sine", 140, 70, t, 0.12, 0.45 * k, 0.001);
+      break;
+    case "hiss":
+      noise(t, 0.95, 0.32 * k, "highpass", 3400, 5600, 0.9, 0.09);
+      noise(t, 0.7, 0.1 * k, "bandpass", 1700, 2600, 2, 0.12);
+      break;
+    case "rumble":
+      // Something very heavy, on the move.
+      noise(t, 1.5, 0.75 * k, "lowpass", 260, 130, 1, 0.18);
+      for (let i = 0; i < 8; i++) {
+        noise(t + i * 0.16 + Math.random() * 0.06, 0.08, 0.35 * k * (1 - i / 11), "bandpass", 420 + Math.random() * 420, 300, 1.6, 0.003);
+        tone("sine", 130 + Math.random() * 40, 85, t + i * 0.16, 0.12, 0.2 * k * (1 - i / 11), 0.004);
+      }
+      break;
+    case "twang":
+      // A ruler on the edge of a desk; or a rope with a ball on it.
+      for (let i = 0; i < 9; i++) tone("sawtooth", 150 + i * 13, 120 + i * 13, t + 0.62 * (1 - 0.8 ** i), 0.07, 0.16 * k * 0.84 ** i, 0.002);
+      tone("triangle", 155, 235, t, 0.6, 0.34 * k, 0.002);
+      break;
+    case "crash":
+      // A pair of cymbals, and a drum to go with them.
+      noise(t, 1.7, 0.45 * k, "highpass", 3600, 5200, 0.7, 0.002);
+      noise(t, 0.8, 0.25 * k, "bandpass", 2400, 3000, 0.8, 0.002);
+      [3170, 4310, 5890].forEach((f) => tone("square", f, f * 0.998, t, 0.7, 0.012 * k, 0.001));
+      tone("sine", 150, 65, t, 0.3, 0.5 * k, 0.002);
+      break;
+    case "thunder":
+      // Cannonballs down a wooden trough, which is how it's done.
+      noise(t, 0.12, 0.35 * k, "bandpass", 1300, 500, 0.8, 0.002);
+      noise(t, 2.1, 0.8 * k, "lowpass", 330, 110, 1, 0.08);
+      for (let i = 0; i < 10; i++) tone("sine", 118 + Math.random() * 60, 75, t + i * 0.15 + Math.random() * 0.05, 0.2, 0.28 * k * (1 - i / 13), 0.006);
+      break;
+    case "doors":
+      // "Pssht." Clunk.
+      noise(t, 0.3, 0.26 * k, "highpass", 2400, 5200, 0.8, 0.015);
+      tone("sine", 320, 560, t, 0.24, 0.1 * k, 0.03);
+      tone("sine", 165, 80, t + 0.27, 0.12, 0.4 * k, 0.002);
+      noise(t + 0.27, 0.05, 0.25 * k, "bandpass", 1100, 700, 1.6, 0.001);
+      break;
+    case "klaxon":
+      // "Awoooga."
+      [0, 0.62].forEach((d) => {
+        tone("sawtooth", 300, 540, t + d, 0.4, 0.17 * k, 0.03);
+        tone("square", 302, 545, t + d, 0.4, 0.09 * k, 0.03);
+      });
+      break;
+    case "laser":
+      tone("sawtooth", 2400 * vary, 170, t, 0.24, 0.16 * k, 0.001);
+      tone("square", 1600 * vary, 110, t, 0.2, 0.09 * k, 0.001);
+      noise(t, 0.05, 0.18 * k, "highpass", 3000, 3000, 0.8, 0.001);
+      break;
+    case "beam":
+      // Going up.
+      for (let i = 0; i < 14; i++) tone("sine", 300 + i * 48, (300 + i * 48) * (i % 2 ? 1.35 : 0.8), t + i * 0.085, 0.1, 0.13 * k, 0.02);
+      tone("triangle", 150, 620, t, 1.2, 0.12 * k, 0.15);
+      break;
+    case "blip":
+      tone("sine", note * 4, note * 4, t, 0.09, 0.24 * k, 0.003);
+      tone("sine", note * 6, note * 6, t + 0.1, 0.14, 0.18 * k, 0.003);
+      break;
+    case "moo":
+      voice(t, [[0, 118], [0.25, 172], [0.7, 158], [1.05, 112]], 430, 880, 1 * k, 1.05);
+      break;
+    case "rocket":
+      noise(t, 2.2, 0.85 * k, "lowpass", 380, 900, 0.8, 0.3);
+      noise(t, 1.9, 0.25 * k, "bandpass", 1400, 2600, 0.7, 0.5);
+      tone("sawtooth", 48, 88, t, 1.8, 0.16 * k, 0.3);
       break;
     case "fanfare": {
       // A hole-in-one: da-da-da-DAAA on brass, a held chord, and the party poppers going off.
