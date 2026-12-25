@@ -826,8 +826,7 @@ export default function CameraRig() {
       }
     }
     // Slow motion is only ever for the ball going into the cup.
-    // (Or for a moment after picking up the crate a shortcut turns on.)
-    if (g.slowMo && performance.now() > gameRefs.breatherUntil && !(g.phase === "rolling" && shot.current?.kind === "cup" && shot.current.slow)) g.setSlowMo(false);
+    if (g.slowMo && !(g.phase === "rolling" && shot.current?.kind === "cup" && shot.current.slow)) g.setSlowMo(false);
     if (g.phase !== "rolling") shot.current = null;
     // Testing aid: which special shot is playing (jump, ride, cup or cup-slow).
     const sh = shot.current;
