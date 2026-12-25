@@ -25,7 +25,7 @@ const LIP = 0.42;
 /** A ball slower than this has as good as stopped. */
 const STOPPED = 0.25;
 
-const within = (o: Vec2[], x: number, z: number) => {
+export const within = (o: Vec2[], x: number, z: number) => {
   let on = false;
   o.forEach(([ax, az], i) => {
     const [bx, bz] = o[(i + 1) % o.length];
@@ -240,8 +240,40 @@ export function onWarp(hole: HoleDef, x: number, z: number) {
 /** How long each part of a ride takes: the drawing keeps the same time. */
 export const BEAM = { up: 1.6, across: 1.7, down: 1.3 };
 export const EXHAUST = 0.8;
+/** How near the middle of the pad a ball wants to be (it's marked). */
+export const BULLSEYE = 0.75;
+/** Out of the exhaust: how far a ball flies and how high, how fast it rolls on (and how much more for every foot nearer the pipe), and how far round it's sent (radians) for every foot from the middle. */
+const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.023 };
 export const POD = { in: 0.45, lap: 5.2, land: 0.9 };
 export const SPLIT = 0.9;
+/** Out of the crack: how fast a ball's rolling when it comes down, how far on to the course that is, and how much of the way it was off the middle counts. */
+const SHARD = { speed: 3.2, on: 0.9, askew: 0.12 };
+/** The crack's as good as pointing at the cup if it's this near (radians). */
+export const LINED_UP = 0.022;
+
+/** How far along this way, from `from` on, a ball blown out of the middle comes down on the course: just inside the first lane that's there. Null if there isn't one. */
+function landing(hole: HoleDef, along: (d: number) => Vec2, from: number): number | null {
+  const clear = ([x, z]: Vec2) =>
+    hole.pieces.some((p) => p.kind === "floor" && p.shape && within(p.shape, x, z)) &&
+    hole.pieces.every((p) => {
+      if (p.kind !== "wall") return true;
+      const [dx, dz] = [p.to[0] - p.from[0], p.to[1] - p.from[1]];
+      const u = Math.max(0, Math.min(1, ((x - p.from[0]) * dx + (z - p.from[1]) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - p.from[0] - dx * u, z - p.from[1] - dz * u) > (p.thickness ?? 0.3) / 2 + 0.2;
+    });
+  let first: number | null = null;
+  for (let d = from; d < 20; d += 0.05) {
+    const ok = clear(along(d));
+    if (first === null) {
+      // (Past the wall round the crater.)
+      if (ok) first = d;
+    } else if (!ok) {
+      if (d - first > 0.6) return Math.min(first + SHARD.on, (first + d) / 2);
+      first = null;
+    }
+  }
+  return null;
+}
 
 /** Where the ball goes once something out here has taken hold of it. */
 export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, time: number): HauntScript {
@@ -253,14 +285,22 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
     const p = find(hole, "rocket") as RocketPiece;
     const s = sinceZero(p, time);
     const wait = s < BURN ? 0.05 : p.period - s;
+    // Down the pipe, over the boulders and on to the floor, and it rolls from there. From the middle of the pad it comes
+    // out straight at the cup; from anywhere else it comes out at an angle.
+    const vent: Vec3 = [p.vent[0], 0.6, p.vent[1]];
+    const a = Math.atan2(cup[2] - vent[2], cup[0] - vent[0]) + (here[2] - p.pad[1]) * BLAST.askew;
+    const land = on([vent[0] + Math.cos(a) * BLAST.fly, vent[2] + Math.sin(a) * BLAST.fly]);
+    // (The nearer the pipe, the harder it's blown.)
+    const speed = BLAST.speed + (here[0] - p.pad[0]) * BLAST.nearer;
     const view = { from: [p.pad[0] + 9, 6.5, p.pad[1] + 13] as Vec3, look: [p.pad[0] + 6, 0.8, p.pad[1]] as Vec3 };
     return {
       legs: [
         { dur: wait, view, to: here, toast: "Main engines go!", sound: "whoosh" },
         { dur: 0.7, view, to: [here[0], here[1] + 0.25, here[2]], path: (u) => [here[0] + Math.sin(u * 60) * 0.05, here[1] + 0.25 * u, here[2] + Math.cos(u * 47) * 0.05], sound: "bang", shake: 0.35 },
-        { dur: EXHAUST, view, to: cup, arc: 0.7, toast: "We have lift-off!", sound: "whoosh", shake: 0.2 },
+        { dur: 0.15, view, to: vent, sound: "whoosh" },
+        { dur: EXHAUST, view, to: land, arc: BLAST.arc, toast: "We have lift-off!", sound: "whoosh", shake: 0.2 },
       ],
-      end: "cup",
+      end: [Math.cos(a) * speed, Math.sin(a) * speed],
     };
   }
   if (e === "shooed") return one({ dur: 1.3, to: on((find(hole, "rocket") as RocketPiece).out), arc: 3, toast: "Clear the pad, please", sound: "thud" });
@@ -315,15 +355,19 @@ export function farScript(hole: HoleDef, e: FarEvent, here: Vec3, r: number, tim
   if (e === "netted") return one({ dur: 1.7, to: on((find(hole, "invaders") as InvadersPiece).out), arc: 1.6, toast: "Got it! They'd like you to try again", sound: "zap" });
   if (e === "cracked") {
     const p = find(hole, "core") as CorePiece;
-    const line = Math.atan2(cup[2] - p.at[1], cup[0] - p.at[0]);
     const turn = crackTurn(p, time + FUSE);
-    const gap = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const good = Math.abs(gap) < 0.16;
+    const good = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < LINED_UP;
+    const a = Math.atan2(cup[2] - p.at[1], cup[0] - p.at[0]) + turn;
+    const way: Vec2 = [Math.cos(a), Math.sin(a)];
+    // (Not quite in the middle, and it doesn't come out quite down the middle.)
+    const off = ((here[2] - p.at[1]) * way[0] - (here[0] - p.at[0]) * way[1]) * SHARD.askew;
+    const along = (d: number): Vec2 => [p.at[0] + way[0] * d - way[1] * off, p.at[1] + way[1] * d + way[0] * off];
+    const down = landing(hole, along, p.r + 3);
     const view = { from: [p.at[0] - 3, 14, p.at[1] + 17] as Vec3, look: [p.at[0] + 3, 0, p.at[1] + 2] as Vec3 };
     const tick: Leg = { dur: FUSE, view, to: here, path: (u) => [here[0], here[1] + Math.abs(Math.sin(u * 14)) * 0.03 * u, here[2]], toast: "Tick, tick, tick...", sound: "soft" };
-    if (good) return { legs: [tick, { dur: SPLIT, view, to: cup, arc: 1.4, toast: "Cracked it!", sound: "bang", shake: 0.5 }], end: "cup" };
-    void line;
-    return { legs: [tick, { dur: SPLIT, view, to: on(p.wild), arc: 4, toast: "Wrong way!", sound: "bang", shake: 0.5 }], end: [0, 0] };
+    const [x, z] = along(down ?? 13);
+    const bang: Leg = { dur: SPLIT, view, to: down === null ? [x, -0.2, z] : on([x, z]), arc: 1.6, toast: good ? "Cracked it!" : "Wrong way!", sound: "bang", shake: 0.5 };
+    return { legs: [tick, bang], end: down === null ? "lost" : [way[0] * SHARD.speed, way[1] * SHARD.speed], lost: "Blown off the course!" };
   }
   if (e === "rocked") {
     const p = find(hole, "raft") as RaftPiece;

@@ -126,9 +126,11 @@ export interface TetherPiece {
   /** Where round the circle (radians, from +x towards +z) he meets the jetty, and where he lets go. */
   meet: number;
   drop: number;
-  /** How fast a ball has to be going (feet a second) for him to let go in the right place. */
+  /** How fast a ball has to be going (feet a second) to be let go at the pace that gets it to the cup. */
   jog: Vec2;
-  /** Where it comes down if it was too slow, or too fast. */
+  /** ...and for him to hang on to it, and to let go of it, at all. */
+  hold: Vec2;
+  /** Where it comes down if he couldn't. */
   early: Vec2;
   late: Vec2;
 }
@@ -260,8 +262,6 @@ export interface CorePiece {
   /** Seconds for the crack to go round once, and how long it stays lined up with the cup. */
   period: number;
   hold: number;
-  /** Where a ball ends up if it isn't. */
-  wild: Vec2;
 }
 /** A flat rock that goes across now and then. */
 export interface RaftPiece {

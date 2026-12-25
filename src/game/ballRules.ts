@@ -94,7 +94,7 @@ export interface RuleState {
   /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
   house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
-  space?: { float?: number; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
+  space?: { float?: number; over?: boolean; heavy?: boolean; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */
   kicked?: number;
   /** Knights' shields rung one after another up the hall: how many, where the last was, and when. */

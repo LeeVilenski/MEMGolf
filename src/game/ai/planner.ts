@@ -362,6 +362,8 @@ function play(
         if (s.end === "cup") return { outcome: "holed", end: [...hole.cup], crate };
         if (s.end === "lost") return { outcome: "oob", end: [pos.x, pos.y, pos.z], crate };
         if (s.end === "tee") return { outcome: "rest", end: [hole.tee[0], hole.tee[1] + extras.radius, hole.tee[2]], crate };
+        // (As the real thing does.)
+        st.space = undefined;
         const [x, y, z] = s.legs[s.legs.length - 1].to;
         b.setTranslation({ x, y, z }, true);
         b.setLinvel({ x: s.end[0], y: 0, z: s.end[1] }, true);

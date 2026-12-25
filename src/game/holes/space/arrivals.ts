@@ -22,7 +22,7 @@ const mindTheDoors: HoleDef = {
   parSign: { at: [-1.2, -0.07, 8.2], rotation: 0.5 },
   powerups: [[11.5, 0, 7], [8.6, 0, 12.8]],
   pits: [],
-  shortcutHint: "Off the bottom rail, between the trolleys and through the near door while it's open, to stop on the footprints in the airlock. When the doors change over, the air blows the ball straight out to the cup. Anywhere else in there and it comes out wide.",
+  shortcutHint: "Off the bottom rail, between the trolleys and through the near door while it's open, to stop on the footprints in the airlock. When the doors change over, the air blows the ball straight out at the cup. Off to one side and it comes out wide; too far back and there isn't the puff.",
   pieces: [
     as(1, [[0, 9], [9, 9], [9, 5], [0, 5], [0, 0], [14, 0], [14, 14], [0, 14]], "lounge"),
     as(1, box(4.4, 5, 7, 9), "airlock"),
@@ -66,7 +66,11 @@ const nothingToDeclare: HoleDef = {
     as(2, [[0, 14], [0, 0], [17, 0], [17, 14], [12.4, 14], [12.4, 4.6], [4.6, 4.6], [4.6, 14]], "baggage"),
     as(2, box(4.6, 7.95, 6.4, 9.25), "airlock"),
     as(2, box(12.4, 4.8, 17, 8), "grip"),
-    ...walls(place(2, [[4.6, 9.25], [4.6, 14], [0, 14], [0, 0], [17, 0], [17, 14], [12.4, 14], [12.4, 4.6], [4.6, 4.6], [4.6, 7.95]])),
+    ...walls(place(2, [[4.6, 9.25], [4.6, 14], [0, 14], [0, 0], [17, 0], [17, 14], [12.4, 14], [12.4, 11.35]])),
+    ...walls(place(2, [[12.4, 10.45], [12.4, 4.6], [4.6, 4.6], [4.6, 7.95]])),
+    // Where the chute comes through, and the chute.
+    ...walls(place(2, [[12.4, 11.35], [12.4, 10.45]]), { hidden: true }),
+    { kind: "wall", from: flat(2, 12.72, 10.8), to: flat(2, 12.72, 11), y: 0, height: 0.5, thickness: 0.6, hidden: true },
     // The pocket behind the hatch.
     ...walls(place(2, [[4.6, 7.95], [6.4, 7.95], [6.4, 9.25], [4.6, 9.25]]), { hidden: true, height: 0.9, thickness: 0.2 }),
     ...bank(flat(2, 0, 0), 1, 1, mitre(LANE2), "crates"),
@@ -109,7 +113,7 @@ const artificialGravity: HoleDef = {
   parSign: { at: spot(3, 21.6, 9.4, -0.07), rotation: -0.9 },
   powerups: [spot(3, 17.4, 9), spot(3, 13.2, 18.4)],
   pits: [place(3, SHAFT)],
-  shortcutHint: "Off the gravity switch on the right-hand wall. With the gravity off the ball floats dead straight over the lift shaft, and it comes back on just short of the cup, if the pace was right.",
+  shortcutHint: "Off the gravity switch on the right-hand wall. With the gravity off the ball floats dead straight over the lift shaft. It's only off as far as the other side, where the ball comes down with a bump and rolls on to the cup, if it's got there before the gravity comes back.",
   pieces: [
     as(3, RING, "gravdeck"),
     as(3, box(10.6, 0, 12.8, 5), "grip"),

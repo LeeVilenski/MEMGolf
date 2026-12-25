@@ -14,7 +14,7 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, clear, ease, glow } from "./bits";
 import { BURN, CLOAK, FLAG_ON, countOf, facesOf, flagTurn, roamerAt, sincePuff, sinceZero, trodden } from "./clock";
-import { EXHAUST } from "./far";
+import { BULLSEYE, EXHAUST } from "./far";
 import { cowTexture } from "./farTextures";
 import { sinceSpace, sinceSpaceKnock, spaceFx } from "./fx";
 import { Bit, Blob, Tube } from "./parts";
@@ -249,6 +249,13 @@ export function Rocket({ piece, cup }: { piece: RocketPiece; cup: Vec3 }) {
           {/* The pad, on legs, with room for a ball underneath. */}
           <mesh position={[0, 0.03, 0]} rotation={flatOn} material={toonMap(hazardTexture())}>
             <ringGeometry args={[piece.r - 0.18, piece.r, 40]} />
+          </mesh>
+          {/* Where to be when it goes. */}
+          <mesh position={[0, 0.032, 0]} rotation={flatOn} material={toon("#ff4d4d")}>
+            <ringGeometry args={[BULLSEYE - 0.13, BULLSEYE, 32]} />
+          </mesh>
+          <mesh position={[0, 0.032, 0]} rotation={flatOn} material={toon("#ff4d4d")}>
+            <circleGeometry args={[0.2, 20]} />
           </mesh>
           {[0, 1, 2, 3].map((i) => (
             <Tube key={i} at={[Math.cos(i * 1.571 + 0.785) * 1.85, 0.6, Math.sin(i * 1.571 + 0.785) * 1.85]} r={0.11} h={1.2} c="#7a86ac" n={8} />
