@@ -88,7 +88,8 @@ function DogBodyView({ coat, collar }: { coat: string; collar?: string }) {
     </group>
   );
 }
-export const DogBody = asStatic(DogBodyView, true);
+// (Not one shadow for the lot: he lies under tables, and has to be in their shade.)
+export const DogBody = asStatic(DogBodyView);
 
 /** Lying down, nose along +z: about 7 long. `head` lifts it (it rests at 0.8 up). */
 export function LyingDog({ coat, collar, awake, head }: { coat: string; collar?: string; awake?: boolean; head?: Ref<THREE.Group> }) {
