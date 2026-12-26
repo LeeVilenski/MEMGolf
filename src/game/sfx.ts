@@ -8,6 +8,7 @@
 
 import { hush, setScene, type Scene } from "./ambience";
 import type { CourseId } from "./holes/courses";
+import type { Ground } from "./impact";
 
 export type Sfx =
   | "putt"
@@ -20,6 +21,7 @@ export type Sfx =
   | "soft"
   | "knock"
   | "cup"
+  | "rim"
   | "splash"
   | "thud"
   | "boing"
@@ -42,9 +44,14 @@ export type Sfx =
   | "trombone"
   | "applause"
   | "fanfare"
-  // The end of a hole, played by whoever's in the band here: a good score, and a hole-in-one.
+  // The end of a hole, played by whoever's in the band here: over par, par, a good score, and a hole-in-one.
+  | "bogey"
+  | "par"
   | "birdie"
   | "ace"
+  // Buttons, and the power dial going up (note: 0 to 1, how far)
+  | "tap"
+  | "notch"
   // Wild West
   | "gunshot"
   | "ricochet"
@@ -216,6 +223,11 @@ if (typeof window !== "undefined") {
   const unlock = () => unlockAudio();
   window.addEventListener("pointerdown", unlock, { passive: true });
   window.addEventListener("keydown", unlock);
+  // Every button makes a little sound (but not the power dial: that has its own).
+  window.addEventListener("click", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button, a") : null;
+    if (b && !b.classList.contains("dial")) play("tap");
+  });
   // Quiet while the page is out of sight (another tab, or the phone's locked).
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
@@ -323,6 +335,9 @@ const PLAYERS: Record<CourseId, (f: number, t: number, dur: number, v: number) =
   },
 };
 
+/** The note each course's tune comes home to (semitones from A). */
+const HOME: Record<CourseId, number> = { "wild-west": 10, pub: 5, haunted: 5, island: 8, theatre: 3, hotel: 8, space: 5 };
+
 const hz = (n: number) => 440 * 2 ** (n / 12);
 /** What they play, in the key of the course's tune: a phrase for a good score, and a grander one (then a chord) for a hole-in-one. [beat, note, length] */
 const PLAYED: Record<CourseId, { beat: number; birdie: [number, number, number][]; ace: [number, number, number][]; chord: number[] }> = {
@@ -339,10 +354,9 @@ const PLAYED: Record<CourseId, { beat: number; birdie: [number, number, number][
 
 /** Last time each sound played, so a burst of contacts doesn't machine-gun. */
 const lastPlayed = new Map<Sfx, number>();
-const MIN_GAP: Partial<Record<Sfx, number>> = { blip: 0.05, doors: 0.3, crash: 0.3, wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
+const MIN_GAP: Partial<Record<Sfx, number>> = { blip: 0.05, doors: 0.3, crash: 0.3, wood: 0.06, stone: 0.06, glass: 0.08, metal: 0.08, rim: 0.2, tap: 0.05, notch: 0.03, cushion: 0.06, soft: 0.08, knock: 0.05, thud: 0.15, boing: 0.12 };
 
-/** Play a sound. `k` (0..1) scales how hard it was: putt power, impact speed... */
-/** `k`: how hard (0 to 1). `note`: for a bell, how big it is (Hz). */
+/** Play a sound. `k`: how hard (0 to 1): putt power, impact speed... `note`: for a bell, how big it is (Hz). */
 export function play(s: Sfx, k = 1, note = 220) {
   if (muted || !ctx || !master || ctx.state !== "running") return;
   const t = ctx.currentTime;
@@ -409,11 +423,31 @@ export function play(s: Sfx, k = 1, note = 220) {
       noise(t, 0.025, 0.2 + 0.3 * k, "highpass", 3500, 3500, 0.7, 0.001);
       break;
     case "cup":
-      // Rattle round the rim, then the plonk at the bottom.
-      noise(t, 0.05, 0.25, "bandpass", 1800, 1400, 3);
-      noise(t + 0.07, 0.05, 0.2, "bandpass", 1500, 1200, 3);
-      tone("sine", 420, 260, t + 0.16, 0.18, 0.4);
-      noise(t + 0.16, 0.08, 0.2, "lowpass", 700, 300, 1);
+      // Rattle round the rim, then the plonk at the bottom: harder, the faster it came in.
+      noise(t, 0.05, 0.12 + 0.18 * k, "bandpass", 1800 * vary, 1400, 3);
+      noise(t + 0.07, 0.05, 0.1 + 0.14 * k, "bandpass", 1500 * vary, 1200, 3);
+      tone("sine", 420 * vary, 260, t + 0.16, 0.18, 0.3 + 0.15 * k);
+      noise(t + 0.16, 0.08, 0.14 + 0.1 * k, "lowpass", 700, 300, 1);
+      // Then it settles: a few little knocks on the tin, closer and closer together.
+      for (let i = 0, at = 0.3; i < 4; at += 0.1 * 0.7 ** i, i++) {
+        const v = (0.07 + 0.09 * k) * 0.6 ** i;
+        tone("triangle", (610 + i * 25) * vary, 540, t + at, 0.05, v, 0.001);
+        noise(t + at, 0.02, v, "bandpass", 1900, 1500, 3, 0.001);
+      }
+      break;
+    case "rim":
+      // Round the edge of the cup and out again: so near.
+      for (let i = 0; i < 4; i++) noise(t + i * 0.035, 0.03, (0.24 + 0.3 * k) * 0.8 ** i, "bandpass", (1500 + i * 160) * vary, 1300 + i * 160, 4, 0.001);
+      tone("triangle", 880 * vary, 850 * vary, t, 0.16, 0.09 + 0.12 * k, 0.001);
+      break;
+    case "tap":
+      tone("sine", 620, 480, t, 0.035, 0.09, 0.002);
+      noise(t, 0.015, 0.06, "bandpass", 2400, 2000, 2, 0.001);
+      break;
+    case "notch":
+      // Up the dial, a click at a time; and a ping at the very top.
+      tone("triangle", 330 + 440 * note, 330 + 440 * note, t, 0.03, 0.03 + 0.04 * note, 0.001);
+      if (note >= 1) tone("sine", 1540, 1540, t, 0.12, 0.05, 0.002);
       break;
     case "splash":
       noise(t, 0.45, 0.5, "lowpass", 3000, 400, 0.8, 0.01);
@@ -535,6 +569,20 @@ export function play(s: Sfx, k = 1, note = 220) {
       tone("sawtooth", 180 * vary, 320 * vary, t, 0.35, 0.05, 0.05);
       tone("sawtooth", 262 * vary, 210 * vary, t + 0.38, 0.4, 0.045, 0.05);
       break;
+    case "par": {
+      // Up to the home note, and that's that.
+      const h = HOME[course];
+      hush(ctx, 0.8);
+      for (const [d, n, l] of [[0.34, h - 5, 0.13], [0.48, h, 0.45]]) PLAYERS[course](hz(n), t + d, l, 0.1);
+      break;
+    }
+    case "bogey": {
+      // Never mind: the same band, sagging a bit.
+      const h = HOME[course] - 12;
+      hush(ctx, 1);
+      for (const [d, n, l] of [[0.34, h + 4, 0.16], [0.54, h + 3, 0.16], [0.74, h, 0.4]]) PLAYERS[course](hz(n), t + d, l, 0.085);
+      break;
+    }
     case "birdie": {
       const p = PLAYED[course];
       hush(ctx, 1.2);
@@ -714,6 +762,69 @@ export function play(s: Sfx, k = 1, note = 220) {
       break;
     }
   }
+}
+
+// ---------------------------------------------------------------- rolling
+
+/** How a ball sounds rolling on something: [the rumble of it (Hz), how sharply that's picked out, how loud; the hiss over the top (Hz), and how loud that is]. */
+const ROLLS: Record<Ground, [body: number, q: number, much: number, hiss: number, over: number]> = {
+  soft: [300, 0.7, 0.27, 1100, 0.02],
+  wood: [310, 2.2, 0.52, 1500, 0.05],
+  stone: [520, 1.2, 0.26, 2600, 0.07],
+  metal: [760, 5, 0.38, 3400, 0.057],
+  glass: [1150, 6, 0.24, 4600, 0.05],
+  grit: [420, 0.6, 0.12, 3000, 0.1],
+  wet: [340, 0.8, 0.14, 1900, 0.08],
+};
+/** As loud as it gets from this speed up (units a second), and too slow to hear below this. */
+const ROLL_LOUD = 11;
+const ROLL_FAINT = 0.25;
+
+let rolling: { src: AudioBufferSourceNode; body: BiquadFilterNode; hiss: BiquadFilterNode; low: GainNode; high: GainNode } | null = null;
+
+/** The sound of a ball rolling: call it every frame, with what it's on and how fast (null, or too slow: quiet). */
+export function roll(on: Ground | null, speed: number) {
+  if (!ctx || !input) return;
+  const t = ctx.currentTime;
+  if (!on || speed < ROLL_FAINT || muted || ctx.state !== "running") {
+    if (!rolling) return;
+    rolling.low.gain.setTargetAtTime(0, t, 0.04);
+    rolling.high.gain.setTargetAtTime(0, t, 0.04);
+    rolling.src.stop(t + 0.3);
+    rolling = null;
+    return;
+  }
+  const fresh = !rolling;
+  if (!rolling) {
+    const part = (type: BiquadFilterType) => {
+      const f = ctx!.createBiquadFilter();
+      const g = ctx!.createGain();
+      f.type = type;
+      g.gain.value = 0;
+      f.connect(g).connect(input!);
+      return [f, g] as const;
+    };
+    const [body, low] = part("bandpass");
+    const [hiss, high] = part("highpass");
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    src.connect(body);
+    src.connect(hiss);
+    src.start(t, Math.random() * 0.5);
+    rolling = { src, body, hiss, low, high };
+  }
+  const [f, q, much, over, air] = ROLLS[on];
+  const k = Math.min(1, speed / ROLL_LOUD);
+  // Faster is louder, and higher.
+  const v = k ** 0.75;
+  const up = 0.75 + 0.6 * k;
+  const ease = fresh ? 0.001 : 0.05;
+  rolling.body.Q.setTargetAtTime(q, t, ease);
+  rolling.body.frequency.setTargetAtTime(f * up, t, ease);
+  rolling.hiss.frequency.setTargetAtTime(over * up, t, ease);
+  rolling.low.gain.setTargetAtTime(much * v, t, 0.04);
+  rolling.high.gain.setTargetAtTime(air * v, t, 0.04);
 }
 
 // ---------------------------------------------------------------- haptics

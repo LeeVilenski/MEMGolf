@@ -686,6 +686,8 @@ function PowerDial({ cap, frozen }: { cap: number; frozen: boolean }) {
   const started = useRef(0);
   const raf = useRef(0);
   const cancelRef = useRef(false);
+  /** Which tenth of the dial was last clicked past. */
+  const notch = useRef(0);
   const [cancel, setCancel] = useState(false);
 
   const stop = (fire: boolean) => {
@@ -719,6 +721,10 @@ function PowerDial({ cap, frozen }: { cap: number; frozen: boolean }) {
     const d = gameRefs.aimDir;
     gameRefs.aim = { x: d.x, z: d.z, power: cancelRef.current ? 0 : p };
     useGame.getState().setPower(cancelRef.current ? 0 : p);
+    // A click for every tenth it goes past.
+    const n = cancelRef.current ? 0 : Math.min(10, Math.round(wave * 10));
+    if (n && n !== notch.current) play("notch", 1, n / 10);
+    notch.current = n;
     raf.current = requestAnimationFrame(tick);
   };
 
@@ -728,6 +734,7 @@ function PowerDial({ cap, frozen }: { cap: number; frozen: boolean }) {
     if (!canHoldNow.current || g.phase !== "ready" || active.current !== null) return false;
     active.current = by;
     started.current = performance.now();
+    notch.current = 0;
     cancelRef.current = false;
     g.setPhase("aiming");
     tick();
