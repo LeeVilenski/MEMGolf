@@ -97,10 +97,7 @@ export const gameRefs: {
   horseKicked: number;
   /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. */
   websBurnt: Set<number>;
-  /** Time runs slow till then (performance.now()): a moment to use the crate you've just rolled over. */
-  breatherUntil: number;
 } = {
-  breatherUntil: 0,
   websBurnt: new Set(),
   horseKicked: -100,
   horseSwished: -100,
