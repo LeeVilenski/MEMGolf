@@ -11,9 +11,9 @@ import { hotelScript, type HotelKnock } from "./rules";
 /** Machinery that isn't having it. */
 const REFUSED: Record<number, string> = {
   6: "One go each at the toaster",
-  7: "Do not disturb. Wait for the third knock",
+  7: "Do not disturb! First putts only",
   8: "The blanket's tucked in",
-  9: "The fridge is shut. Listen for the porter",
+  9: "The fridge is shut. First putts only",
 };
 
 /** The porter takes away the ball that's nearest the cup. (Not one still on the tee, and not one with a Shield up.) */
@@ -84,7 +84,10 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast("Straight through the butter!");
     play("splash", 0.4);
   } else if (e === "tiptoed") {
-    toast("Not a peep...");
+    toast("Sssh...");
+  } else if (e === "wobbled") {
+    toast("It wobbled... and stayed up. Hit it harder");
+    play("glass", 0.35);
   } else if (e === "billed") {
     play("glass", 0.8);
     if (hotelFx.billed === g.turnId) return;

@@ -1,19 +1,25 @@
 // Holes 7 to 9: the corridor, the family room and the minibar. (See plan.ts for how they fit together.)
 import { walls } from "../build";
 import type { HoleDef, Vec2 } from "../types";
-import { AT, OFF, atZ, bank, box, buffer, flat, lay, oblong, offX, offZ, place, spot, thing } from "./plan";
+import { AT, OFF, atZ, bank, box, buffer, flat, lay, oblong, offX, place, spot, thing } from "./plan";
 
 // ------------------------------------------------------------------ 7. Do Not Disturb
 
 const TEE7: Vec2 = [25, 3.75];
 const CUP7: Vec2 = [19, 22.75];
-const SKIRT7 = 1.25;
-const OFF7 = offZ(TEE7, CUP7, SKIRT7 + OFF);
-/** Through number 7, this far either side of the line from there to the cup. */
+/** Through number 7, this far either side of the line from the tee to the cup. */
 const RUG = 1;
-const rug = (z: number, side: number): Vec2 => [atZ(OFF7, CUP7, z) + side * RUG, z];
+const rug = (z: number, side: number): Vec2 => [atZ(TEE7, CUP7, z) + side * RUG, z];
 const DOOR7 = 7;
 const LATCH = 19.6;
+/** The slipper, and the boards that creak: to within `CLEAR` of the way there, on one side and then the other. */
+const SLIPPER = 15.7;
+const CLEAR = 0.26;
+const board = (z: number, side: 1 | -1): [number, number, number, number] => {
+  const a = rug(z, side)[0];
+  const b = rug(z, 0)[0] + side * CLEAR;
+  return oblong(7, [Math.min(a, b), z - 0.3, Math.max(a, b), z + 0.3]);
+};
 
 const doNotDisturb: HoleDef = {
   id: "hotel-7",
@@ -33,7 +39,7 @@ const doNotDisturb: HoleDef = {
   powerups: [spot(7, 2.2, 9.6), spot(7, 8.4, 21.4)],
   pits: [],
   catches: 0.19,
-  shortcutHint: "Off the padded skirting and in at number 7, while the boot boy has the door open: he knocks three times, a second apart, and opens it on the third. Past the bed on tiptoe, though. Any faster than it takes to reach the cup and the floorboards creak.",
+  shortcutHint: "Straight in at number 7, softly, between the boards that creak, and into the slipper by the bed. Come in too fast, or touch a creaky board, and he wakes up. Do it quietly and he gets up, still asleep, and shuffles off down the room with your ball in his slipper, all the way to the cup.",
   pieces: [
     lay(7, [[1, 1], [28, 1], [28, 6.5], [6.5, 6.5], [6.5, 20], [28, 20], [28, 25.5], [1, 25.5]], "runner"),
     { ...lay(7, [rug(6.5, -1), rug(6.5, 1), rug(20, 1), rug(20, -1)], "creaky"), risky: true },
@@ -41,11 +47,11 @@ const doNotDisturb: HoleDef = {
     ...walls(place(7, [rug(6.5, -1), [6.5, 6.5], [6.5, 20], rug(20, -1)]), { closed: true }),
     ...bank(7, [1, 1], 1, 1, 2.75, 2.75, "sheets"),
     ...bank(7, [1, 25.5], 1, -1, 2.75, 2.75, "luggage"),
-    ...buffer(7, [OFF7[0] - 1.1, SKIRT7], [OFF7[0] + 1.1, SKIRT7]),
     {
       kind: "guestroom", door: { z: DOOR7 + AT[7][1], x1: rug(DOOR7, -1)[0] + AT[7][0], x2: rug(DOOR7, 1)[0] + AT[7][0] },
       latch: { z: LATCH + AT[7][1], x1: rug(LATCH, -1)[0] + AT[7][0], x2: rug(LATCH, 1)[0] + AT[7][0] },
-      bed: oblong(7, [23.4, 10.6, 27.4, 14.6]), ear: 12.6 + AT[7][1], quiet: 7.95, period: 8, open: 0.54,
+      bed: oblong(7, [24.1, 10.6, 28.1, 14.6]), boards: [board(9.2, -1), board(11.3, 1), board(13.4, -1)], quiet: 7.4,
+      slipper: flat(7, ...rug(SLIPPER, 0)), half: 0.21, tip: flat(7, ...rug(20.9, 0)),
     },
     ...thing(7, "shoes", 14, 1.85, 0.6, 0.8, 0.4),
     ...thing(7, "shoes", 9.4, 4.7, 0.6, 0.8, -0.5),
@@ -81,7 +87,7 @@ const twinBeds: HoleDef = {
   parSign: { at: spot(8, 8, 25.6, -0.07), rotation: -0.5 },
   powerups: [spot(8, 2.2, 14.6), spot(8, 16.4, 2.2)],
   pits: [],
-  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came, so there's only a narrow range of pace that lands on the second. Get there as dad rolls over, after his third snore, and it's off the headboard and down on to the rug.",
+  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came, so there's only a narrow range of pace that lands on dad's belly in the second. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
   pieces: [
     lay(8, [[1, 1], [25, 1], [25, 17], [19, 17], [19, 6.5], [7, 6.5], [7, 28], [1, 28]], "bedside"),
     { ...lay(8, box(RAMP.x, RAMP.z - RAMP.half, RAMP.x + 1.1, RAMP.z + RAMP.half), "creaky"), risky: true },
@@ -93,8 +99,8 @@ const twinBeds: HoleDef = {
     {
       kind: "beds", ramp: { x: RAMP.x + AT[8][0], z1: RAMP.z - RAMP.half + AT[8][1], z2: RAMP.z + RAMP.half + AT[8][1] },
       line: [RAMP.x - OFF8[0], RAMP.z - OFF8[1]],
-      first: spot(8, 10.2, 11.6, 1.25), second: spot(8, 15.6, 10.4, 1.25), head: spot(8, 16.6, 8, 2.7), rug: spot(8, 20, 9.6, 0.16), gap: spot(8, 12.9, 11, 0.5), foot: spot(8, 5.6, 17.6, 0.16),
-      pace: [8.4, 9.6], period: 6, free: 0.62,
+      first: spot(8, 10.2, 11.6, 1.25), belly: spot(8, 15.8, 11.3, 2.35), rug: spot(8, 20, 9.6, 0.16), head: 8 + AT[8][1], gap: spot(8, 12.9, 11, 0.5), foot: spot(8, 5.6, 17.6, 0.16),
+      pace: [8.4, 9.6], judges: spot(8, 26.4, 9.4),
     },
     ...thing(8, "teddy", 4.6, 11.4, 0.66, 1.5, 0.3),
     ...thing(8, "openCase", 12, 3.5, 0.7, 1),
@@ -107,11 +113,17 @@ const twinBeds: HoleDef = {
 
 const TEE9: Vec2 = [23, 23];
 const CUP9: Vec2 = [17, 3.75];
-const SKIRT9 = 25.75;
-const OFF9 = offZ(TEE9, CUP9, SKIRT9 - OFF);
 const SHELF = 1.3;
-const shelf = (z: number, side: number): Vec2 => [atZ(OFF9, CUP9, z) + side, z];
+const shelf = (z: number, side: number): Vec2 => [atZ(TEE9, CUP9, z) + side, z];
 const FRIDGE = 19;
+/** The miniatures: the first in the middle, then down one side of the shelf, across the end, and back up the other to the champagne. */
+const MINIS: Vec2[] = [
+  shelf(16.6, 0), shelf(16.05, -0.32), shelf(15.55, -0.68),
+  ...Array.from({ length: 11 }, (_, i) => shelf(14.95 - i * 0.63, -0.95)),
+  shelf(8.1, -0.62), shelf(7.85, 0), shelf(8.1, 0.62),
+  ...Array.from({ length: 14 }, (_, i) => shelf(8.65 + i * 0.63, 0.95)),
+  shelf(17.75, 0.92),
+];
 
 const minibar: HoleDef = {
   id: "hotel-9",
@@ -131,7 +143,7 @@ const minibar: HoleDef = {
   powerups: [spot(9, 8.4, 21.6), spot(9, 11.6, 8.6)],
   pits: [],
   catches: 0.15,
-  shortcutHint: "Off the padded skirting and square through the fridge, while the night porter's got it open: three footsteps, then the door. It's one dead straight line between the miniatures, right, left and right of them. Knock one over and it goes on your bill. The shelf's cold and slick, so go gently.",
+  shortcutHint: "Straight in at the fridge, firmly, and hit the first miniature dead in the middle. It knocks over the next, and that the next, all the way round the shelf to the champagne. That goes off, and so does your ball. Too soft and it only wobbles. Not square and it's a breakage, and it goes on your bill.",
   pieces: [
     lay(9, [[1, 26], [1, 11.5], [7.5, 11.5], [7.5, 1], [26, 1], [26, 6.5], [13, 6.5], [13, 16.5], [6.5, 16.5], [6.5, 20], [26, 20], [26, 26]], "shagpile"),
     { ...lay(9, [shelf(6.5, -SHELF), shelf(6.5, SHELF), shelf(20, SHELF), shelf(20, -SHELF)], "frosted"), risky: true },
@@ -141,11 +153,10 @@ const minibar: HoleDef = {
     ...bank(9, [1, 11.5], 1, 1, 2.75, 2.5, "sheets"),
     ...bank(9, [13, 16.5], -1, -1, 2.75, 2.5, "snacks"),
     ...bank(9, [7.5, 1], 1, 1, 2.75, 2.75, "snacks"),
-    ...buffer(9, [OFF9[0] - 1.1, SKIRT9], [OFF9[0] + 1.1, SKIRT9]),
     {
       kind: "minibar", door: { z: FRIDGE + AT[9][1], x1: shelf(FRIDGE, -SHELF)[0] + AT[9][0], x2: shelf(FRIDGE, SHELF)[0] + AT[9][0] },
-      shelf: oblong(9, [15.5, 6.5, 24, 20]), bottles: [flat(9, ...shelf(16, -0.92)), flat(9, ...shelf(12.5, 0.92)), flat(9, ...shelf(9, -0.92))],
-      dear: [[...flat(9, 14, 24.7), 0.7], [...flat(9, 4.6, 18.4), 0.55], [...flat(9, 14.4, 2.3), 0.5]], period: 9, open: 0.68,
+      shelf: oblong(9, [15.5, 6.5, 24, 20]), bottles: place(9, MINIS), lip: flat(9, ...shelf(6.9, 0)),
+      dear: [[...flat(9, 14, 24.7), 0.7], [...flat(9, 4.6, 18.4), 0.55], [...flat(9, 14.4, 2.3), 0.5]],
     },
     ...thing(9, "champagne", 14, 24.7, 0.7, 1.4),
     ...thing(9, "tray", 4.6, 18.4, 0.55, 0.9),

@@ -13,13 +13,13 @@ import { cheapScript, stepCheapRooms } from "./cheapRooms";
 import { lobbyScript, stepLobby } from "./lobby";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "trampolined", "flopped", "ousted"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "toppled", "trampolined", "flopped", "ousted"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused", "billed"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused", "billed", "wobbled"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 

@@ -108,53 +108,56 @@ export interface ButterPiece {
   to: Vec2;
 }
 
-/** Number 7: in at the door while the boot boy's got it open, past the bed without waking the guest, and out of the far door (on the latch, from the inside only). */
+/** Number 7: in at the door, between the boards that creak, and softly into the guest's slipper. He gets up, still asleep, and shuffles off with it to the cup. */
 export interface GuestRoomPiece {
   kind: "guestroom";
   door: { z: number; x1: number; x2: number };
   latch: { z: number; x1: number; x2: number };
   bed: Oblong;
-  /** Where the floorboards creak, and how fast a ball can go over them and not wake him. */
-  ear: number;
+  /** The floorboards that creak. */
+  boards: Oblong[];
+  /** How fast a ball can come in at the door and not wake him. */
   quiet: number;
-  /** Seconds from one opening of the door to the next, and how long it's open for. */
-  period: number;
-  open: number;
+  /** The slipper, and how far either side of its middle a ball still goes in. */
+  slipper: Vec2;
+  half: number;
+  /** Where he tips it out. */
+  tip: Vec2;
 }
 
-/** Two sprung beds: up the turned-down blanket, off one, off the other (if dad's rolled over), off the headboard and down on to the rug. */
+/** Two sprung beds: up the turned-down blanket, off one, off dad in the other, and down on to the rug. */
 export interface BedsPiece {
   kind: "beds";
   /** The bottom of the blanket (its west side), and the way a ball should be going when it gets there. */
   ramp: { x: number; z1: number; z2: number };
   line: Vec2;
-  /** Where it lands, one after another. */
+  /** Where it lands, one after another: the first bed, dad's belly, the rug. */
   first: Vec3;
-  second: Vec3;
-  head: Vec3;
+  belly: Vec3;
   rug: Vec3;
+  /** The head end of the beds. */
+  head: number;
   /** Down between the beds, and where it comes out. */
   gap: Vec3;
   foot: Vec3;
   /** How fast it has to be going: from, to. */
   pace: [number, number];
-  /** Seconds from one time dad rolls over to the next, and how long the middle of his bed's free for. */
-  period: number;
-  free: number;
+  /** Where the judges stand. */
+  judges: Vec3;
 }
 
-/** The minibar: in at the fridge door while the night porter's got it open, and along the shelf between the miniatures. */
+/** The minibar: hit the first miniature square and hard enough and they all go over, one after another, round to the champagne. That goes off, and so does the ball. */
 export interface MinibarPiece {
   kind: "minibar";
   door: { z: number; x1: number; x2: number };
   /** Cold, and slick. */
   shelf: Oblong;
-  /** Knock one over and it's a stroke. */
+  /** One after another, in the order they go over. The last's the champagne. */
   bottles: Vec2[];
+  /** The far end of the shelf, where the ball lands. */
+  lip: Vec2;
   /** What else you can be charged for touching, once somebody's told them to watch you: x, z, radius. */
   dear: [number, number, number][];
-  period: number;
-  open: number;
 }
 
 /** Something on a wall to upset other players with (so it's only there if there are any). For what it does, see hotel/mess.ts. */
