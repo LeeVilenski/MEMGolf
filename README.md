@@ -13,6 +13,12 @@ npm run dev
 
 Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and turn it landscape.
 
+## Install it
+
+The menu has an *Install the app* button wherever the browser allows it (Chrome and Edge ask there and then; on an iPhone or iPad it explains *Add to Home Screen*). Installed, it opens full screen from its own icon. It needs https, or localhost.
+
+After one visit the whole game is kept on the device (`public/sw.js`, about 7 MB), installed or not, so everything but Online plays with no connection. Updates arrive by themselves: with a connection the newest version is the one that opens. None of this happens under `npm run dev`, or on a testing link such as `?hole=3`; use `npm run build && npm start` to try it. The icons are drawn from `public/icon.svg` by `npm run icons`.
+
 ## Modes
 
 - **Choosing holes** – after picking Single player or Pass & Play (or in an online lobby, for the host): a **full course**; a **random** round of 1–18 holes, dealt from the easy ones, the novel ones, the big pars or absolutely anything (`src/game/holes/mixes.ts` has the pools); or **your own pick** of any holes from any courses, as many as you like. Dealt or picked, holes can be moved up and down, dropped or shuffled before teeing off, and the last pick is remembered on the device (`src/game/holePick.ts`). In a mixed round holes are numbered by where they come in it.
@@ -272,6 +278,7 @@ In `src/game/online/`. Devices are joined up directly over WebRTC with [PeerJS](
 - `npm run audit:aces` (add `-- pub:7,pub:9` for some holes), against the same server: how often the ace on each hole goes in for somebody who knows it but is a little out each time (the first figure) and for somebody practised, who's half as far out (the second), and what a miss costs. The aim is that a practised player gets it a bit less than half the time at best, a careful one about one time in five, and that it's never so hard it can't be found. How far out a player is (`MISS` in `scripts/ace-odds.mjs`) is a guess. It starts with a search all round the tee, which won't find most of the aces that need a power-up, or something hit just so: `scripts/ace-tips.mjs` says where to look for those (`TIPS_ONLY=1` looks nowhere else, and is quicker). A few holes are dealt differently each time (the bridges, the crop circle, the map, the tiles), so run those more than once.
 - `npm run audit:cpu` (add `-- haunted 10` for one course and ten rounds), against the same server: what each level of CPU scores without power-ups, for tuning them (`NOISE` and `SPOTS` in `src/game/ai/planner.ts`).
 - `npm run audit:online`: a whole online game between three browsers, with somebody losing touch and somebody leaving. It needs a build that uses a test server to get together (see the top of `scripts/online-audit.mjs`).
+- `npm run audit:offline`, against the same server: that the game can be installed, and opens and plays with the network taken away.
 - `npm run audit:perf -- pub 1,9`: draw calls, triangles and script time per frame, against the same server.
 
 GitHub runs all of these except the aces, CPU and performance audits on every push (`.github/workflows/checks.yml`). It builds the game once and shares the holes out between several machines (`-- part=2/5` plays the second fifth of them). The browser audits take their list of holes from the game's own courses (`scripts/hole-list.mjs`), so new holes are tested without adding them anywhere.
