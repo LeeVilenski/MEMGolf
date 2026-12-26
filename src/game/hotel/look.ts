@@ -1,4 +1,4 @@
-// The light at the hotel. Below stairs it's first thing in the morning, and in the lobby it's nearly ten; upstairs it's the middle of the night.
+// The light at the hotel. Below stairs it's first thing in the morning, and in the lobby it's nearly ten; upstairs it's the middle of the night. The pool has the sunrise.
 import type { HoleDef } from "../holes/types";
 import type { SkyLook } from "../timeOfDay";
 
@@ -33,5 +33,21 @@ const NIGHT: SkyLook = {
 /** (By the light of the minibar.) */
 const MIDNIGHT: SkyLook = { ...NIGHT, hemiSky: "#c4e2ff", hemiGround: "#6a6a86", sun: "#ffeccb" };
 
-const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT];
+/** The pool, as the sun comes up over the sea. */
+const SUNRISE: SkyLook = {
+  time: "noon", windowsLit: true,
+  top: "#69aee6", horizon: "#ffd0a4", fog: "#fbdcc0",
+  hemiSky: "#fff2e4", hemiGround: "#b9a58c", hemiIntensity: 1.12,
+  sun: "#ffe0b0", sunIntensity: 2.4, sunOffset: [-18, 22, 15],
+  cloud: "#fff0e2", cloudGlow: "#ffb98f",
+};
+/** The spa: soft, and a bit green. */
+const CALM: SkyLook = { ...SUNRISE, top: "#7cc3cf", horizon: "#e2f4ee", fog: "#d7ece6", hemiSky: "#ecfff8", hemiGround: "#8fb0a4", sun: "#fff0d8", sunIntensity: 2.0, cloud: "#ffffff", cloudGlow: "#e8fff6" };
+/** The ballroom, by chandelier. */
+const GLITTER: SkyLook = {
+  ...NIGHT, top: "#2a1c4c", horizon: "#7a4a86", fog: "#5a3a70",
+  hemiSky: "#ffe6f0", hemiGround: "#8a6a72", hemiIntensity: 1.12, sun: "#ffe7bd", sunIntensity: 1.95,
+};
+
+const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT, SUNRISE, CALM, GLITTER];
 export const hotelLook = ({ number }: HoleDef): SkyLook => LOOKS[number - 1] ?? DAWN;

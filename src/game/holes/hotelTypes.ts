@@ -160,10 +160,77 @@ export interface MinibarPiece {
   dear: [number, number, number][];
 }
 
+/** The water slide: in at its mouth (with the right pace), round the tower, and out over the pool. There has to be something to land on. */
+export interface FlumePiece {
+  kind: "flume";
+  /** The gap in the deck's rail, where a ball should cross it, and the way it should be going. */
+  mouth: { z: number; x1: number; x2: number };
+  lip: Vec3;
+  line: Vec2;
+  /** The way down, and what it goes round. */
+  chute: Vec3[];
+  tower: Vec3;
+  /** The pool cover, when it's out. */
+  cover: Oblong;
+  /** Where a ball lands on it, where it comes down on the tiles, and where one that's stuck gets carried back to. */
+  land: Vec3;
+  out: Vec3;
+  back: Vec3;
+  /** How fast it has to be going: from, to. */
+  pace: [number, number];
+  /** Seconds from one third whistle to the next, and how long after it is soon enough. */
+  period: number;
+  open: number;
+}
+
+/** A sunlounger across the last stretch (along x), once somebody's been at the towels. */
+export interface TowelledPiece {
+  kind: "towelled";
+  from: Vec2;
+  to: Vec2;
+}
+
+/** The massage table: under one hand and then the other. */
+export interface MassagePiece {
+  kind: "massage";
+  hands: [{ z: number; x1: number; x2: number }, { z: number; x1: number; x2: number }];
+  /** Seconds from one third chop to the next, how long he lifts each hand for, and how long after the first the second goes up. */
+  period: number;
+  open: number;
+  lag: number;
+  /** Where a ball that's been chopped ends up. */
+  corner: Vec3;
+  /** Once somebody's passed him the oil: a ball that stops this near the cup gets rolled away to there. */
+  tense: number;
+  rolled: Vec3;
+}
+
+/** The ballroom's turning floor: stop on the star as the drums roll, and it takes you half way round and on to the cup. */
+export interface DancefloorPiece {
+  kind: "dancefloor";
+  at: Vec2;
+  radius: number;
+  star: Vec2;
+  /** How near the star's near enough. */
+  catch: number;
+  /** The way on to it, and the way off (which is only a way off). */
+  way: { z: number; x1: number; x2: number };
+  out: { z: number; x1: number; x2: number };
+  /** Where you're shown to. */
+  door: Vec3;
+  bulbs: Vec3;
+  /** Seconds from one turn to the next, how long it takes over one, and how long the drums roll for before it. */
+  period: number;
+  swing: number;
+  roll: number;
+  /** How fast it sends a ball on. */
+  pace: number;
+}
+
 /** Something on a wall to upset other players with (so it's only there if there are any). For what it does, see hotel/mess.ts. */
 export interface PestPiece {
   kind: "pest";
-  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial" | "boots" | "alarm" | "bill";
+  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial" | "boots" | "alarm" | "bill" | "towels" | "oil" | "cymbal";
   at: Vec3;
   /** Out from the wall (x, z; length 1). */
   facing: Vec2;
@@ -176,12 +243,12 @@ export interface SudsPiece {
   over: Oblong;
 }
 
-export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks";
+export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks" | "rings" | "towels" | "pebbles" | "presents" | "chairs";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface HotelPropPiece {
   kind: "hotelprop";
-  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike";
+  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike" | "cocktails" | "lounger" | "lifeguard" | "sunbather" | "stack" | "hotstones" | "cucumber" | "towelpile" | "toptable" | "conga" | "flipchart" | "cake";
   at: Vec3;
   rotation?: number;
   /** The length of anything across a lane or along a wall; how far back along each wall a bank cuts, and what's on it. */
@@ -189,4 +256,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | PestPiece | SudsPiece | HotelPropPiece;

@@ -22,14 +22,14 @@ type Haunted = "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery
 type Island = "beach" | "wreck" | "jungle" | "temple" | "cliffs" | "grotto" | "volcano";
 type Theatre = "street" | "foyer" | "house" | "panto" | "storm" | "magic" | "backstage" | "acttwo" | "bigtop" | "thunder" | "finale";
 type Space = "station" | "cornfield" | "freezer" | "hull" | "moon" | "visitors" | "invaders" | "blackHole" | "bridge";
-type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast" | "landing" | "twinbeds" | "roomnine";
+type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast" | "landing" | "twinbeds" | "roomnine" | "poolside" | "spa" | "ballfloor";
 export type Scene = Grand | West | Pub | Haunted | Island | Theatre | Space;
 
 /** Which scene each hole gets, in order. */
 const ISLAND: Island[] = ["beach", "beach", "beach", "beach", "beach", "wreck", "jungle", "jungle", "jungle", "temple", "temple", "temple", "cliffs", "cliffs", "grotto", "volcano", "volcano", "volcano"];
 const THEATRE: Theatre[] = ["street", "foyer", "foyer", "house", "house", "house", "panto", "storm", "magic", "backstage", "backstage", "backstage", "backstage", "acttwo", "acttwo", "bigtop", "thunder", "finale"];
 const SPACE: Space[] = ["station", "station", "station", "station", "cornfield", "freezer", "hull", "hull", "hull", "moon", "moon", "moon", "visitors", "visitors", "invaders", "blackHole", "blackHole", "bridge"];
-const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast", "landing", "twinbeds", "roomnine"];
+const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast", "landing", "twinbeds", "roomnine", "poolside", "spa", "ballfloor"];
 /** (The rest go by the time of day.) */
 const WEST: Record<number, West> = { 9: "standoff", 12: "boothill", 13: "rapids", 15: "saloon", 16: "boothill", 18: "showdown" };
 
@@ -198,6 +198,9 @@ const TRIM: Record<Scene, number> = {
   landing: 1.4,
   twinbeds: 1.4,
   roomnine: 1.4,
+  poolside: 1.4,
+  spa: 1.4,
+  ballfloor: 1.4,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -651,6 +654,24 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       aircon(0.05);
       band(kit, "smallHours", 0.6);
       passBy(kit, [9, 18], ["clank", "slam"], 0.4);
+      break;
+    case "poolside":
+      // Nobody up but the gulls.
+      surf(0.045);
+      birds([5, 12], 0.008);
+      gulls([9, 20]);
+      band(kit, "palmCourt", 0.6);
+      passBy(kit, [8, 17], ["pigeon", "slam", "clank"], 0.5);
+      break;
+    case "spa":
+      aircon(0.04);
+      drips([3, 8]);
+      band(kit, "whaleSong");
+      break;
+    case "ballfloor":
+      talk(0.08);
+      band(kit, "conga");
+      passBy(kit, [5, 12], ["laughter", "clank", "laughter"], 0.7);
       break;
     // ---- One Small Putt.
     case "station":

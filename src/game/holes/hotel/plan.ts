@@ -6,7 +6,7 @@ import type { HotelBankLook, HotelPropPiece, Oblong } from "../hotelTypes";
 import type { FloorPiece, Piece, Vec2, Vec3 } from "../types";
 
 /** Where each hole's own 0, 0 is. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100], 7: [0, 200], 8: [32, 200], 9: [62, 200] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100], 7: [0, 200], 8: [32, 200], 9: [62, 200], 10: [0, 300], 11: [35, 302], 12: [66, 300] };
 
 export const flat = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
 export const spot = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
@@ -32,17 +32,21 @@ export const PAVEMENT = rect(62.5, FRONT, 97, 130);
 export const CORRIDOR = rect(-4, 194, 30.5, 231);
 export const FAMILY = rect(30.5, 194, 60.5, 231);
 export const SINGLE = rect(60.5, 194, 92, 231);
+/** Leisure, in the west wing: the pool (out of doors), the spa and the ballroom. */
+export const POOL = rect(-5, 294, 34, 334);
+export const SPA = rect(34, 294, 65, 334);
+export const BALLROOM = rect(65, 294, 101, 334);
 /** The rooms on the same floor as a hole (the first one's north-west corner and the last one's south-east are the whole floor's). */
-export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : [CORRIDOR, FAMILY, SINGLE]);
+export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : hole < 10 ? [CORRIDOR, FAMILY, SINGLE] : [POOL, SPA, BALLROOM]);
 
 /** A floor in a hole's own coordinates. */
 export const lay = (hole: number, pts: Vec2[], surface: FloorPiece["surface"], y = 0): FloorPiece => ({ ...polyFloor(place(hole, pts), y), surface });
 export const box = (x1: number, z1: number, x2: number, z2: number): Vec2[] => rect(x1, z1, x2, z2);
 
 /** Something round to go round. */
-export const thing = (hole: number, item: HotelPropPiece["item"], x: number, z: number, radius: number, height: number, rotation = 0): Piece[] => [
-  { kind: "post", at: spot(hole, x, z), radius, height, style: "pump", hidden: true },
-  { kind: "hotelprop", item, at: spot(hole, x, z), rotation },
+export const thing = (hole: number, item: HotelPropPiece["item"], x: number, z: number, radius: number, height: number, rotation = 0, y = 0): Piece[] => [
+  { kind: "post", at: spot(hole, x, z, y), radius, height, style: "pump", hidden: true },
+  { kind: "hotelprop", item, at: spot(hole, x, z, y), rotation },
 ];
 
 /** Something across a lane, so that a hard putt round all the banks doesn't run straight on into the cup. */
@@ -69,9 +73,9 @@ export function bank(hole: number, [x, z]: Vec2, sx: 1 | -1, sz: 1 | -1, a: numb
 }
 
 /** A padded kerb that gives a ball its pace back, like a bank, wherever it's needed. */
-export const buffer = (hole: number, a: Vec2, b: Vec2): Piece[] => [
-  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y: 0, height: 0.6, thickness: 0.2, hidden: true, style: "shield" },
-  { kind: "hotelprop", item: "buffer", at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
+export const buffer = (hole: number, a: Vec2, b: Vec2, y = 0): Piece[] => [
+  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y, height: 0.6, thickness: 0.2, hidden: true, style: "shield" },
+  { kind: "hotelprop", item: "buffer", at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, y), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
 ];
 /** How far off the middle of a buffer the middle of a ball is as it comes off it. */
 export const OFF = 0.172;
