@@ -47,11 +47,14 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "latched") {
     toast("The door's shut. It's washing");
     play("glass", 0.5);
-  } else if (e === "hatched") {
-    toast("The hatch is shut");
+  } else if (e === "floured") {
+    toast("Too firm! Into the flour");
+    play("soft", 0.9);
+  } else if (e === "unstamped") {
+    toast((g.balls[player]?.strokes ?? 0) > 1 ? "The post's gone. First putts only" : "Not enough stamps! Hit it harder");
     play("wood", 0.7);
   } else if (e === "refused") {
-    toast(hole.number === 4 ? "Nobody's answering. Wait for the third ding" : hole.number === 5 ? "Way out only" : "One go each at the toaster");
+    toast(hole.number === 5 ? "Way out only" : "One go each at the toaster");
     play(hole.number === 5 ? "glass" : "metal", 0.6);
   } else if (e === "buttered") {
     toast("Straight through the butter!");
@@ -81,7 +84,7 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast(`Front! ${who}'s ball? Right away`);
   } else if (e === "hurried") {
     if (!surprise()) return play("soft", 0.6);
-    toast("Wheee! The door's going twice as fast");
+    toast("Wheee! It's greased: that door'll go round at a touch");
     play("whoosh", 0.8);
   } else if (e === "charred") {
     if (!surprise()) return play("tick", 0.8);

@@ -91,71 +91,71 @@ const H = [];
   });
 }
 {
-  const tee = [4, 4], hatch = [6, 13], cup = [13, 6.5], p = offX(tee, hatch, 1);
+  const tee = [6.2, 2.7], fish = [7.2, 12.8], cup = [13, 6.5];
   H.push({
-    n: 3, name: "The Dumb Waiter", par: 4, stars: 30, tee, cup, cost: 0.9, arrive: 3.8,
-    intro: "Three floors, one lift, and it's for the soup.",
-    place: "The kitchens in the middle of dinner: copper pans like bathtubs, a very loud chef, and a little lift going up and down with the plates.",
-    floors: [R(1, 1, 6, 23), R(1, 17.5, 23, 23), R(17.5, 9.5, 23, 17.5, 0.75, { ramp: "N" }), R(9, 3.5, 23, 9.5, 1.5)],
-    walls: [], banks: [[1, p[1] - 1.1, 1, p[1] + 1.1]],
+    n: 3, name: "The Dumb Waiter", par: 4, stars: 30, tee, cup, cost: 0.9,
+    intro: "Three plates, one hoist, and table four's still waiting for the fish.",
+    place: "The kitchens in the middle of dinner: copper pans like bathtubs, a very loud chef, and a hoist for the plates.",
+    floors: [R(1, 1, 6, 23), R(6, 1, 8.4, 7.8), R(6, 7.8, 8.4, 15.5, 0, risky), R(1, 17.5, 23, 23), R(17.5, 9.5, 23, 17.5, 0.75, { ramp: "N" }), R(9, 3.5, 23, 9.5, 1.5)],
+    walls: [], banks: [],
     route: [tee, [3.5, 20.25], [20.25, 20.25], [20.25, 6.5], cup],
-    ace: [["roll", [tee, p, hatch]], ["ride", [hatch, [8, 13], [8, 8.2], [9.6, 8.2]]], ["roll", [[9.6, 8.2], cup]]],
-    marks: [p, hatch, [9.6, 8.2]],
-    tests: [{ at: hatch, half: 0.13, speed: [3.3, 4.23], t: 0.17 }],
-    set: [["A", b(6.3, 11.7, 9.4, 14.3), "The dumb waiter. Its hatch is open for a moment every 7 seconds"], ["B", b(6.4, 8.9, 8.6, 9.7), "The bell board. The lamp shows which floor it's going to next: soup, fish or pudding"], ["C", c(11, 18.7, 0.75), "Stockpot, bubbling"], ["D", b(16.35, 5.4, 16.85, 9.3), "Pepper mills, across most of the way to the cup"]],
+    ace: [["roll", [tee, fish]], ["ride", [fish, [9.75, 7.9]]], ["roll", [[9.75, 7.9], cup]]],
+    marks: [fish, [9.75, 7.9]],
+    tests: [{ at: fish, stop: 0.37 }],
+    set: [["A", b(6.2, 10.4, 8.2, 15.2), "The dumb waiter: three plates on hoists, soup, fish and pudding, with flour sacks past the last"], ["B", b(6.4, 16.2, 8, 16.6), "The bell board. The fish lamp's flashing: they're waiting for it"], ["C", c(11, 18.7, 0.75), "Stockpot, bubbling"], ["D", b(16.35, 5.4, 16.85, 9.3), "Pepper mills, across most of the way to the cup"]],
     solid: ["C", "D"], block: ["D"], built: true,
-    way: "Down past the hatch, along between the ranges, and up the ramp to the pass. It's a gentle ramp, with sides.",
+    way: "Down past the plates, along between the ranges, and up the ramp to the pass. It's a gentle ramp, with sides.",
     aceName: "Going up",
-    steps: ["Off the left-hand tiles, gently, across to the hatch.", "Only one trip in three goes to the pass, where the cup is. The bell board shows the next one: go when the fish lamp's lit.", "It has to roll in and stay in, under the plates. At the top the hatch tips it out, and it rolls the last few feet by itself."],
-    needs: ["Observation", "Bank", "Soft pace"],
-    miss: "Shut hatch: you're on the kitchen floor. Wrong floor: the soup comes back, with your ball in it, to the bottom of the shaft.",
-    mess: "Ring the chef's bell and he shouts \"Service!\": the next trip goes to a different floor from the one on the board.",
+    steps: ["Straight at the plates. No bank, and no waiting for anything.", "Let it stop on the middle one, without touching the sides. Whatever stops on a plate gets hoisted, and only the fish is wanted.", "At the top it's tipped out on to the pass. The nearer the middle of the plate it was, the straighter it rolls to the cup."],
+    needs: ["Dead weight", "Line"],
+    miss: "Soup, pudding or a splash over the side: up it goes, and back down it comes, to the front of the plates.",
+    mess: "Ring the chef's bell and he muddles the orders: for everybody else's next turn it's the soup that goes to the pass.",
     view: "The laundry (2) through the steam. Up the shaft there's a glimpse of the lobby (4).",
   });
 }
 {
-  const tee = [4, 25], inlet = [13, 22], cup = [15.5, 3.75], p = offZ(tee, inlet, 27.75);
+  const tee = [4, 24], ramp = [18.8, 23.2], cup = [15.5, 3.75];
   H.push({
-    n: 4, name: "Please Ring for Service", par: 5, stars: 42, tee, cup, cost: 0.9, arrive: 2.6,
+    n: 4, name: "Please Ring for Service", par: 5, stars: 42, tee, cup, cost: 0.9, arrive: 16,
     intro: "Somebody will be with you shortly. They won't.",
     place: "Reception: marble, brass, potted palms, and miles of glass message tube looping over the desk with notes flying round it.",
     floors: [R(1, 22, 28, 28), R(22, 12, 28, 28), R(1, 12, 28, 17.5), R(1, 1, 6.5, 17.5), R(1, 1, 21, 6.5)],
-    walls: [], banks: [[p[0] - 1.1, 27.75, p[0] + 1.1, 27.75]],
+    walls: [], banks: [],
     route: [tee, [25, 25], [25, 14.75], [3.75, 14.75], [3.75, 3.75], cup],
-    ace: [["roll", [tee, p, inlet]], ["ride", [inlet, [13, 19.7], [20.6, 19.7], [20.6, 9.4], [24.4, 9.4], [24.4, 3.75], [20.4, 3.75]]], ["roll", [[20.4, 3.75], cup]]],
-    marks: [p, inlet, [20.4, 3.75]],
-    tests: [{ at: inlet, half: 0.19, speed: [1.91, 3.2], t: 0.17 }],
-    set: [["A", b(12.2, 20.6, 13.8, 22), "The tube's brass flap. It opens for a moment on the third ding, to take a message"], ["B", c(17.6, 20.4, 0.7), "The desk bell, and a guest who won't stop ringing it"], ["C", c(18.5, 23.7, 0.7), "Luggage trolley"], ["D", c(13.9, 13.6, 0.62), "Potted palms"], ["D", c(9.3, 16.4, 0.62), ""], ["E", c(10.1, 2, 0.7), "Suitcases nobody's claimed"]],
+    ace: [["roll", [tee, ramp]], ["ride", [ramp, [23.4, 23.2], [10, 20.6], [10, 18.8], [20.6, 18.8], [20.6, 9.4], [24.4, 9.4], [24.4, 3.75], [20.4, 3.75]]], ["roll", [[20.4, 3.75], cup]]],
+    marks: [ramp, [20.4, 3.75]],
+    tests: [{ at: ramp, half: 0.068, speed: [11, 26] }],
+    set: [["A", b(18.8, 22.6, 21.5, 23.8), "A ramp of suitcases, up to the mouth of the message tube"], ["B", c(17.6, 20.4, 0.7), "The desk bell, and a guest who won't stop ringing it"], ["C", c(9.4, 26.9, 0.7), "Luggage trolley"], ["D", c(13.9, 13.6, 0.62), "Potted palms"], ["D", c(9.3, 16.4, 0.62), ""], ["E", c(10.1, 2, 0.7), "Suitcases nobody's claimed"]],
     solid: ["C", "D", "E"], built: true,
     way: "Along the front of the desk, back between the palms, and up behind to the key rack. Four easy bends, all with banks.",
     aceName: "By return of post",
-    steps: ["Off the front skirting, and let it die as it gets back to the desk. The tube only sucks in what's nearly stopped.", "The guest dings three times, a second apart, and has a sulk. The flap opens on the third.", "Round the ceiling through the glass, for everyone to see, and out behind the desk. It comes out at a walk and has to roll in."],
-    needs: ["Rhythm", "Dead weight", "Bank"],
-    miss: "It rolls on by, or stops in front of a shut flap. You've still got the long way to go.",
+    steps: ["Flat out and dead straight, down the front of the desk. No bank, and no waiting for the bell.", "Up the suitcases and off the end, into the mouth of the tube. Anything slower rolls back down.", "Round the ceiling through the glass, for everyone to see, and out behind the desk. The nearer the middle of the ramp it was, the straighter it rolls in."],
+    needs: ["Full power", "Dead straight"],
+    miss: "Off the side of the ramp, or back down it. You've still got the long way to go.",
     mess: "Hit the bell yourself and the porter comes: he puts the ball nearest the cup on his trolley and wheels it back round the corner.",
     view: "The revolving door (5) and breakfast (6). Up the stairwell to the first bedroom doors (7).",
   });
 }
 {
-  const tee = [4, 24], mouth = [10, 19.4], cup = [3, 4], p = offZ(tee, mouth, 27.25);
+  const tee = [6.4, 25.6], mouth = [10, 19.4], cup = [3, 4];
   H.push({
-    n: 5, name: "Going Round Again", par: 4, stars: 54, tee, cup, cost: 0.9, arrive: 4,
+    n: 5, name: "Going Round Again", par: 4, stars: 54, tee, cup, cost: 0.9, arrive: 7.2,
     intro: "In, round, out. In theory.",
     place: "The front steps and the revolving door: four mahogany leaves on a brass post, and a family who've been in it since Tuesday.",
     floors: [R(1, 20, 28, 27.5), { ring: [10, 16, 3.4], y: 0, risky: true }, R(8.6, 18, 11.4, 20, 0, risky), R(22, 1, 28, 27.5), R(1, 1, 28, 7), R(1, 14.6, 7.4, 17.4, 0, risky), R(1, 7, 5, 17.4, 0, risky)],
-    walls: [], banks: [[p[0] - 1.1, 27.25, p[0] + 1.1, 27.25], face([6.6, 16], [3, 16], [3, 4])],
+    walls: [], banks: [face([6.6, 16], [3, 16], [3, 4])],
     route: [tee, [25, 23.75], [25, 4], cup],
-    ace: [["roll", [tee, p, mouth]], ["ride", [mouth, [12.1, 18.1], [12.9, 16], [12.1, 13.9], [10, 13.1], [7.9, 13.9], [6.8, 16]]], ["roll", [[6.8, 16], [3, 16], [3, 4]]]],
-    marks: [p, mouth, [3, 16]],
-    tests: [{ at: mouth, half: 0.15, speed: [3.54, 4.39], t: 0.17 }],
-    set: [["A", c(10, 16, 0.4), "The revolving door: four leaves, once round every 5 seconds"], ["B", c(15.5, 21.6, 0.5), "The doorman"], ["C", c(23.5, 12.4, 0.6), "Umbrella stand"], ["D", c(15.1, 2.1, 0.65), "Newspaper racks"], ["D", c(10.4, 5.5, 0.65), ""], ["E", b(8.4, 20, 8.8, 21.1), "A rope across, so nobody goes straight in off the tee"]],
+    ace: [["roll", [tee, mouth]], ["ride", [mouth, [12.1, 18.1], [12.9, 16], [12.1, 13.9], [10, 13.1], [7.9, 13.9], [6.8, 16]]], ["roll", [[6.8, 16], [3, 16], [3, 4]]]],
+    marks: [mouth, [3, 16]],
+    tests: [{ at: mouth, half: 0.24, speed: [6.9, 7.45] }],
+    set: [["A", c(10, 16, 0.4), "The revolving door: four leaves, and nobody to push it but you"], ["B", c(15.5, 21.6, 0.5), "The doorman"], ["C", c(23.5, 12.4, 0.6), "Umbrella stand"], ["D", c(15.1, 2.1, 0.65), "Newspaper racks"], ["D", c(10.4, 5.5, 0.65), ""]],
     solid: ["B", "C", "D"], built: true,
     way: "Past the doorman, in at the side entrance, and back along the lobby to the welcome mat.",
     aceName: "Three quarters of the way",
-    steps: ["Off the kerb and into the door just after a leaf has gone by.", "At a walk, the next leaf catches you up and sweeps you round. Quicker than that and you hit the leaf in front and come out where you went in.", "The way out you want is the third, not the second. It flings you out, faster the quicker you went in, off the brass kick plate and down the side to the mat."],
-    needs: ["Timing", "Pace", "Bank"],
+    steps: ["Straight in at the door. It stands still till your ball pushes it.", "How hard you hit it is how far it goes: a quarter of the way and back, three quarters, or all the way round and out where you came in.", "The way out you want is the third. It flings you out off the brass kick plate and down the side to the mat."],
+    needs: ["Exact pace"],
     miss: "Out you come on the pavement again, facing the wrong way.",
-    mess: "Hit the brass push plate and the door goes round at double speed for everybody else's next turn.",
+    mess: "Hit the brass push plate and the door's greased for everybody else's next turn: it goes round at a touch, so the right push is a softer one.",
     view: "Across the lobby to the desk (4). Up the front of the hotel: the ledge (14) and somebody's laundry chute (18).",
   });
 }

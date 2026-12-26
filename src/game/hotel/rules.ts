@@ -7,7 +7,7 @@ import type { HauntScript } from "../haunted/rules";
 import type { DryerPiece, DumbWaiterPiece, HotelPiece } from "../holes/hotelTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { bounceBack, inside } from "../space/bounce";
-import { shutterUp, tillPing, tripAt } from "./clock";
+import { FLOORS, plateAt, plateLong, shutterUp, tillPing, wanted } from "./clock";
 import { hotelLive } from "./fx";
 import { lobbyScript, stepLobby } from "./lobby";
 
@@ -15,17 +15,17 @@ import { lobbyScript, stepLobby } from "./lobby";
 const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "hatched", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "hatched", "refused"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
 /** The dryer: faster than this and a ball comes straight back off the drum. How much of its pace one keeps, coming out, and how much further off line it comes out than it went in. */
 export const DRYER = { most: 10.5, keep: 0.62, least: 3, wide: 0.32 };
-/** The dumb waiter: faster than this and a ball bounces out again. How fast it's tipped out, and how much further off line than it went in. */
-export const LIFT = { most: 4.4, tip: 3.4, wide: 2.2, up: 1.3, tipping: 0.35 };
+/** The dumb waiter: as good as stopped. How fast it's tipped out, and how far off line (radians) for each foot off the middle of the plate. */
+export const LIFT = { still: 0.13, wait: 0.55, up: 1.3, tipping: 0.5, tip: 3.4, wide: 0.16, rim: 2.4 };
 
 /** Suds: hardly anything to slow a ball down. */
 export function hotelDrag(hole: HoleDef, pos: { x: number; z: number }): { resist: number; back: number } | null {
@@ -70,29 +70,24 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
       // (A computer player doesn't know when it pings.)
       return left >= p.last[0] && left <= p.last[1] && !ctx.blind ? "tumbled" : "dizzied";
     } else if (p.kind === "dumbwaiter") {
-      const { x, z1, z2 } = p.hatch;
-      if (pos.z < z1 - r || pos.z > z2 + r || pos.y - r > 1 || pos.x < x - 0.4 || pos.x > x + 1.4) continue;
-      const trip = tripAt(p, time);
-      if (!trip.open || ctx.gravesShut) {
-        // (One that's half way in when it shuts goes up with it.)
-        if (pos.x > x + 0.1) return "returned";
-        if (v.x <= 0 || pos.x + r + v.x * dt < x - 0.1) continue;
-        bounceBack(b, r, -1, 0);
-        return speed > 0.8 ? "hatched" : null;
+      const [x1, z1, x2, z2] = p.over;
+      // (The rims are hot from here on. Nothing that's been bounced in off them gets served.)
+      if (pos.z > z1 - LIFT.rim && pos.z < z2 && ((pos.x > x1 && pos.x < x1 + 0.3) || (pos.x < x2 && pos.x > x2 - 0.3))) me.spilt = true;
+      if (pos.x < x1 || pos.x > x2 || pos.z < z1 || pos.z > z2 + 0.3 || pos.y - r > 1) continue;
+      // The flour sacks at the end: no coming back off those.
+      if (v.z > 0 && pos.z + r + v.z * dt > z2) {
+        bounceBack(b, r, 0, -1, 0.01);
+        return speed > 0.8 ? "floured" : null;
       }
-      if (pos.x < x + 0.5 || me.wait) continue;
-      if (speed > LIFT.most) {
-        me.wait = 1;
-        bounceBack(b, r, -1, 0, 0.6);
-        return "clonked";
-      }
-      return trip.pass && !ctx.blind ? "hoisted" : "returned";
+      // It only goes up with something that's stopped on it (and only for a first putt).
+      if (ctx.gravesShut || speed > LIFT.still) continue;
+      return plateAt(p, pos.z) === wanted() && !me.spilt && !ctx.blind ? "hoisted" : "returned";
     } else if (p.kind === "pest") {
       const [nx, nz] = p.facing;
       const dx = pos.x - p.at[0];
       const dz = pos.z - p.at[2];
       const into = -(v.x * nx + v.z * nz);
-      if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || Math.abs(pos.y - r - p.at[1]) > 0.6) continue;
+      if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || dx * nx + dz * nz < -0.3 || Math.abs(pos.y - r - p.at[1]) > 0.6) continue;
       me.wait = 1;
       return p.does;
     } else {
@@ -156,31 +151,32 @@ export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: n
     };
   }
   const p = hole.pieces.find((q) => q.kind === "dumbwaiter") as DumbWaiterPiece;
-  const [x1, z1, x2, z2] = p.shaft;
-  const mid = (z1 + z2) / 2;
-  const wait = Math.max(0.15, tripAt(p, t).left);
-  const car: Vec3 = [(x1 + x2) / 2 - 0.3, here[1] + 0.05, mid];
-  const up: Vec3 = [car[0], p.top[1] + r + 0.55, mid];
-  const view = { from: [x1 - 5, 5.2, z2 + 4.5] as Vec3, look: [x2, 1.2, mid - 2] as Vec3 };
+  const [x1, z1, x2] = p.over;
+  const n = plateAt(p, here[2]);
+  const mid = z1 + (n + 0.5) * plateLong(p);
+  const high = p.top[1] + r + 0.55;
+  const view = { from: [x1 - 4.2, 5.4, z1 - 2.6] as Vec3, look: [x2, 1.1, mid] as Vec3 };
   if (e === "returned") {
+    const back = LIFT.up * 0.7;
     return {
       legs: [
-        { dur: wait, view, to: car, sound: "wood" },
-        { dur: 0.9, view, to: [car[0], 3.2, mid], toast: "Not for them. Send it back!", sound: "whirr" },
-        { dur: 0.9, view, to: car, sound: "chime" },
-        { dur: 0.25, view, to: [p.hatch.x - 0.35, hole.tee[1] + r + 0.02, mid], sound: "wood" },
+        { dur: LIFT.wait, view, to: here, toast: `It's stopped on the ${FLOORS[n]}`, sound: "bell" },
+        { dur: back, view, to: [here[0], high, here[2]], sound: "whirr" },
+        { dur: back, view, to: here, toast: n === wanted() ? "It's slopped over the side! Send it back" : `Nobody ordered ${FLOORS[n]}! Send it back`, sound: "chime" },
+        { dur: 0.35, to: [(x1 + x2) / 2, hole.tee[1] + r + 0.02, z1 - 0.4], arc: 0.3, sound: "wood" },
       ],
-      end: [-2, 0.4],
+      end: [-0.5, -1.6],
     };
   }
   const tip: Vec3 = [p.top[0], p.top[1] + r + 0.02, p.top[2]];
-  const off = (here[2] - (p.hatch.z1 + p.hatch.z2) / 2) * LIFT.wide;
-  const a = Math.atan2(hole.cup[0] - tip[0], hole.cup[2] - tip[2]) - off * 0.35;
+  // The nearer the middle of the plate, the straighter it's tipped out.
+  const off = (here[2] - mid) * LIFT.wide + (here[0] - (x1 + x2) / 2) * LIFT.wide * 0.6;
+  const a = Math.atan2(hole.cup[0] - tip[0], hole.cup[2] - tip[2]) + off;
   return {
     legs: [
-      { dur: wait, view, to: car, toast: "Going up!", sound: "wood" },
-      { dur: LIFT.up, view, to: up, sound: "whirr" },
-      { dur: LIFT.tipping, to: tip, arc: 0.15, toast: "Fish for table four!", sound: "chime" },
+      { dur: LIFT.wait, view, to: here, toast: `It's stopped on the ${FLOORS[n]}!`, sound: "bell" },
+      { dur: LIFT.up, view, to: [here[0], high, here[2]], toast: "Going up!", sound: "whirr" },
+      { dur: LIFT.tipping, to: tip, arc: 0.4, toast: "Table four, that's yours!", sound: "chime" },
     ],
     end: [Math.sin(a) * LIFT.tip, Math.cos(a) * LIFT.tip],
   };

@@ -106,7 +106,7 @@ const INTROS: Record<HoleDef["course"], string[]> = {
   hotel: [
     "Round the back, please. Deliveries only.",
     "Do not overload the machine. Do not climb in the machine.",
-    "Three floors, one lift, and it's for the soup.",
+    "Three plates, one hoist, and table four's still waiting for the fish.",
     "Somebody will be with you shortly. They won't.",
     "In, round, out. In theory.",
     "Breakfast finishes at ten. It's nine fifty-nine.",
