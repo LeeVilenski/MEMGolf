@@ -631,7 +631,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat.polygonOffsetUnits = -4;
     }
     // Furniture has wooden edges, not a sandstone plinth.
-    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
+    const edge = piece.thickness ? new THREE.MeshToonMaterial({ color: surface === "cornice" ? "#cbbd9d" : surface === "bar" ? "#4a1a0c" : surface === "baize" ? "#0a0806" : surface === "slates" ? "#6d6288" : surface === "attic" ? "#5c4150" : PALETTE.woodDark, gradientMap }) : side;
     if (piece.land) topMat.vertexColors = true;
     return [topMat, behindWalls(edge)];
   }, [piece.land, piece.color, piece.painted, side, surface, cx, cz, piece.thickness]);

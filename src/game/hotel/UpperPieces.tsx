@@ -15,10 +15,11 @@ import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { repeated } from "../textures";
 import { BRASS, CORAL, CREAM, MAHOGANY, Notice, TEAL } from "./bits";
-import { tillOpen } from "./clock";
-import { Aura, Counts, Sliding, nearing } from "./gates";
+import { sinceHotel } from "./fx";
+import { Aura, Sliding, nearing } from "./gates";
 import { lamp } from "./lamp";
 import { stripesTexture, tulipsTexture } from "./textures";
+import { AWNING, BELL, WINCH, bellAt, cradleAt } from "./upper";
 
 const STEEL = "#c9d3de";
 const RED = "#d0453a";
@@ -36,10 +37,14 @@ export function Missing({ piece }: { piece: MissingPiece }) {
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     if (him.current) {
-      // (He turns his back, and steps aside for a look at the clock.)
-      const open = tillOpen(piece, t) === 0;
-      him.current.rotation.y = ease(him.current.rotation.y, open ? Math.PI : 0, dt, 18);
-      him.current.position.x = ease(him.current.position.x, mid(bellhop) + (open ? 1.05 : 0), dt, 18);
+      // He can't believe it. Then he's off to the lift with it, and back to his post.
+      const since = sinceHotel("welcomed", t);
+      const all = BELL.gasp + BELL.take + BELL.walk + BELL.ding;
+      const got = since < all + 1.2;
+      const { u } = bellAt(got ? since : 0);
+      const [x0, z0, x1, z1] = [mid(bellhop), bellhop.z - 0.7, mid(far), far.z + 0.75];
+      him.current.position.set(x0 + (x1 - x0) * u, got ? Math.abs(Math.sin(since * (since < BELL.gasp ? 11 : 7))) * (since < BELL.gasp ? 0.35 : 0.08) : Math.sin(t * 1.6) * 0.04 + 0.05, z0 + (z1 - z0) * u);
+      him.current.rotation.y = ease(him.current.rotation.y, got && since > BELL.gasp + BELL.take && since < all ? Math.PI : got ? 0 : Math.sin(t * 0.7) * 0.5, dt, 9);
     }
     if (frost.current) {
       frost.current.rotation.y = t * 0.4;
@@ -60,16 +65,15 @@ export function Missing({ piece }: { piece: MissingPiece }) {
         <Bit at={[mid(wall), 1.66, wall.z - 0.1]} size={[wide * 3 + 1.6, 0.14, 0.3]} c={CREAM} />
         {[-1.5, -0.5, 0.5, 1.5].map((k) => <Bit key={k} at={[mid(wall) + k * (wide + 0.42), 0.8, wall.z - 0.06]} size={[0.2, 1.6, 0.26]} c={CREAM} />)}
         {/* The arch over where he stands. */}
-        {[bellhop.x1 - 0.35, bellhop.x2 + 0.35].map((x) => <Tube key={x} at={[x, 1.35, bellhop.z + 0.6]} r={0.1} h={2.7} c={MAHOGANY} n={12} />)}
-        <Bit at={[mid(bellhop), 2.8, bellhop.z + 0.6]} size={[wide + 1.2, 0.54, 0.26]} c={MAHOGANY} />
-        <Notice at={[mid(bellhop), 3.36, bellhop.z + 0.66]} w={1.5} h={0.6} k="thirteen" lines={[{ text: "13", size: 66, colour: "#ffd98a" }]} />
+        {[bellhop.x1 - 0.35, bellhop.x2 + 0.35].map((x) => <Tube key={x} at={[x, 1.35, bellhop.z - 1.7]} r={0.1} h={2.7} c={MAHOGANY} n={12} />)}
+        <Bit at={[mid(bellhop), 2.8, bellhop.z - 1.7]} size={[wide + 1.2, 0.54, 0.26]} c={MAHOGANY} />
+        <Notice at={[mid(bellhop), 3.36, bellhop.z - 1.64]} w={1.5} h={0.6} k="thirteen" lines={[{ text: "13", size: 66, colour: "#ffd98a" }]} />
       </Static>
-      <Counts hole="hotel-13" piece={piece} at={[mid(bellhop), 2.8, bellhop.z + 0.78]} both={0.36} sound="bell" pitch={[880, 1319]} />
-      <group ref={him} position={[mid(bellhop), 0, bellhop.z - 0.25]}>
+      <group ref={him} position={[mid(bellhop), 0, bellhop.z - 0.7]}>
         <group scale={1.35}><Static><Person coat="#8fa3ad" legs="#65737c" hat="pillbox" hatColour="#8fa3ad" skin="#d5e0e2" hair="#b9c4c8" reach={0.2} face={{ style: "parted", moustache: true }} /></Static></group>
       </group>
       {/* The far wall's a flap, from this side. */}
-      <Sliding at={[mid(far), 0.42, far.z]} up={-0.95} open={() => nearing(far, 1) < 1.6}><mesh material={paper} castShadow><boxGeometry args={[far.x2 - far.x1, 0.84, 0.12]} /></mesh></Sliding>
+      <Sliding at={[mid(far), 0.42, far.z]} up={-0.95} open={() => nearing(far, 1) < 1.6 || (sinceHotel("welcomed", gameRefs.physTime) > BELL.gasp + BELL.take + BELL.walk - 0.4 && sinceHotel("welcomed", gameRefs.physTime) < 9)}><mesh material={paper} castShadow><boxGeometry args={[far.x2 - far.x1, 0.84, 0.12]} /></mesh></Sliding>
       {/* The cold spot. */}
       <group position={[chill.at[0], 0.012, chill.at[2]]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} material={ice}><circleGeometry args={[chill.radius, 36]} /></mesh>
@@ -95,19 +99,22 @@ export function UpperOutside({ piece }: { piece: OutsidePiece }) {
   const { window: w, balcony, cradle, y } = piece;
   const lift = useRef<THREE.Group>(null);
   const ropes = useRef<THREE.Group>(null);
+  const him = useRef<THREE.Group>(null);
   const [cx, cz] = [(cradle[0] + cradle[2]) / 2, (cradle[1] + cradle[3]) / 2];
   const wz = (w.z1 + w.z2) / 2;
   const l = cradle[3] - cradle[1];
   useFrame(() => {
-    const left = tillOpen(piece, gameRefs.physTime);
-    const after = piece.period - piece.open - left;
-    // Up it comes, level for a moment, and on up to the next floor; then back down again.
-    const off = left === 0 ? 0 : left < 2.6 ? -left * 1.3 : after < 1.8 ? after * 1.5 : 2.7 - ((after - 1.8) / Math.max(0.1, piece.period - piece.open - 4.4)) * 6.08;
-    if (lift.current) lift.current.position.y = y + off;
+    // He's waiting in the gap: then it's across with it, and back again.
+    const since = sinceHotel("polished", gameRefs.physTime);
+    const all = WINCH.take + WINCH.rub + WINCH.over + WINCH.tip;
+    const { up, along } = cradleAt(piece, since < all + 0.6 ? since : since < all + 0.6 + WINCH.over ? all + 0.6 + WINCH.over - since + WINCH.take + WINCH.rub - WINCH.tip : 0);
+    const bob = Math.sin(gameRefs.physTime * 1.4) * 0.02;
+    lift.current?.position.set(cx, y + up + bob, cz + along);
     if (ropes.current) {
-      ropes.current.scale.y = 11 - off;
-      ropes.current.position.y = y + off;
+      ropes.current.scale.y = 11 - up;
+      ropes.current.position.set(cx, y + up, cz + along);
     }
+    if (him.current) him.current.rotation.y = -1.2 + (since > WINCH.take && since < WINCH.take + WINCH.rub ? Math.sin(since * 22) * 0.25 : 0);
   });
   return (
     <group>
@@ -130,6 +137,9 @@ export function UpperOutside({ piece }: { piece: OutsidePiece }) {
             </group>
           ))}
         </group>
+        {/* The awning, a couple of floors down. */}
+        <Bit at={[cx - 0.9, y - AWNING + 0.1, cz - 1]} size={[4.6, 0.12, 5]} rot={[0, 0, -0.12]} c={toonMap(repeated(stripesTexture("#ffffff", CORAL), 5, 1))} />
+        {[-2.3, 2.3].map((z) => <Tube key={z} at={[cx - 0.9, y - AWNING - 0.2, cz - 1 + z]} r={0.05} h={4.6} rot={[0, 0, Math.PI / 2 - 0.12]} c={BRASS} n={8} />)}
         {/* Pigeons. */}
         {[[1.05, 21.2, 0.4], [-0.95, 20.3, 1.8], [1, 11.2, 2.4], [-1, 9.4, 0.6]].map(([dx, z, a]) => (
           <group key={z} position={[cx + dx, y - 0.4, z + balcony.z - 6.5]} rotation={[0, a, 0]}>
@@ -145,8 +155,7 @@ export function UpperOutside({ piece }: { piece: OutsidePiece }) {
         <Bit at={[0, 0, 0]} size={[0.1, 1.2, w.z2 - w.z1]} c={lamp("#cdeef6")} />
         {[-0.58, 0, 0.58].map((k) => <Bit key={k} at={[0, k, 0]} size={[0.16, 0.1, w.z2 - w.z1]} c={CREAM} />)}
       </Sliding>
-      <Counts hole="hotel-14" piece={piece} at={[w.x - 0.28, y + 2.76, wz]} turn={-Math.PI / 2} both={0.56} sound="chime" pitch={[1047, 1568]} />
-      <Sliding at={[(balcony.x1 + balcony.x2) / 2, y + 0.3, balcony.z]} up={-0.75} open={() => nearing(balcony, 1) < 2}><Bit at={[0, 0, 0]} size={[balcony.x2 - balcony.x1, 0.6, 0.1]} c={BRASS} /></Sliding>
+      <Sliding at={[(balcony.x1 + balcony.x2) / 2, y + 0.3, balcony.z]} up={-0.75} open={() => nearing(balcony, 1) < 2 || (sinceHotel("polished", gameRefs.physTime) > WINCH.take + WINCH.rub + 1 && sinceHotel("polished", gameRefs.physTime) < 8)}><Bit at={[0, 0, 0]} size={[balcony.x2 - balcony.x1, 0.6, 0.1]} c={BRASS} /></Sliding>
       <group ref={lift} position={[cx, y, cz]}>
         <Static>
           <Bit at={[0, -0.07, 0]} size={[1.9, 0.13, l]} c="#d9a860" />
@@ -158,9 +167,9 @@ export function UpperOutside({ piece }: { piece: OutsidePiece }) {
             </group>
           ))}
           {/* Him, his bucket and his squeegee: over to one side. */}
-          <group position={[0.78, 0, -0.9]} rotation={[0, -1.2, 0]} scale={1.2}><Person coat="#6fa8dc" legs="#3f5f86" hat="cap" hatColour="#6fa8dc" reach={0.6} far={false} /></group>
           <Tube at={[0.72, 0.2, 0.7]} r={0.2} r2={0.16} h={0.4} c={STEEL} n={16} />
         </Static>
+        <group ref={him} position={[0.72, 0, -0.1]}><group scale={1.2}><Static><Person coat="#6fa8dc" legs="#3f5f86" hat="cap" hatColour="#6fa8dc" reach={0.6} far={false} /></Static></group></group>
       </group>
       <group ref={ropes} position={[cx, y, cz]}>
         {[-1.6, 1.6].map((z) => <mesh key={z} position={[0.95, 0.5, z]} material={toon("#6b5a48")}><cylinderGeometry args={[0.035, 0.035, 1, 6]} /></mesh>)}

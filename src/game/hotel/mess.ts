@@ -11,9 +11,9 @@ import { hotelScript, type HotelEvent, type HotelKnock } from "./rules";
 /** Machinery that isn't having it. */
 const REFUSED: Record<number, string> = {
   6: "One go each at the toaster",
-  7: "Do not disturb. Wait for the third knock",
+  7: "Do not disturb! First putts only",
   8: "The blanket's tucked in",
-  9: "The fridge is shut. Listen for the porter",
+  9: "The fridge is shut. First putts only",
   10: "One go each on the slide",
   11: "One session each",
   12: "One dance each",
@@ -92,9 +92,17 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast("Straight through the butter!");
     play("splash", 0.4);
   } else if (e === "tiptoed") {
-    toast("Not a peep...");
-  } else if (e === "soothed") {
-    toast("Under the left, under the right...");
+    toast("Sssh...");
+  } else if (e === "wobbled") {
+    toast("It wobbled... and stayed up. Hit it harder");
+    play("glass", 0.35);
+  } else if (e === "gonged") {
+    toast("GONNNNG!");
+    play("bell", 1, 98);
+    play("crash", 0.35);
+  } else if (e === "tinged") {
+    toast("Ting. He didn't hear that. Hit it harder");
+    play("metal", 0.3);
   } else if (e === "towelled") {
     toast("That one's taken");
     play("wood", 0.6);
@@ -104,9 +112,6 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "papered") {
     toast((g.balls[player]?.strokes ?? 0) > 1 ? "Just a wall. It only works first time" : "Papered over. There's nothing there, sir");
     play("soft", 0.7);
-  } else if (e === "levelled") {
-    toast("Morning! Straight over the cradle");
-    play("bell", 0.7, 1319);
   } else if (e === "kindled") {
     toast("It's alight! Down the back stairs");
     play("whoosh", 0.8);
@@ -116,9 +121,6 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "cleared") {
     toast("He's in! All three rings");
     play("gasp", 0.8);
-  } else if (e === "centred") {
-    toast("Dead centre. Not a breath");
-    play("chime", 0.7);
   } else if (e === "billed") {
     play("glass", 0.8);
     if (hotelFx.billed === g.turnId) return;

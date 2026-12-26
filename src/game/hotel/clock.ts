@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirPostPiece, BayDoorPiece, BedsPiece, DancefloorPiece, DryerPiece, DumbWaiterPiece, MassagePiece, SecurityPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, DryerPiece, DumbWaiterPiece, SecurityPiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -67,40 +67,9 @@ export const SLICES = 1;
 /** Seconds for the belt to go once round. */
 export const roundBelt = (p: ToasterPiece) => p.every * SLICES;
 
-// ------------------------------------------------------------------ upstairs
-
-/** Knocks at number 7, dad's snores, the night porter's footsteps: this many, a second apart, and the last's when it happens. */
-export const COUNTS = 3;
-/** Seconds till a door that opens now and then next does (0 while it's open). */
-export const tillOpen = (p: { period: number; open: number }, t: number) => {
-  const s = mod(t, p.period);
-  return s < p.open ? 0 : p.period - s;
-};
-/** How many of those there have been so far (0 between times). */
-export const countAt = (left: number) => (left >= COUNTS - 1 ? 0 : COUNTS - Math.ceil(left));
-/** Seconds till dad next rolls over (0 while he's on his own side). */
-export const tillRoll = (p: BedsPiece, t: number) => tillOpen({ period: p.period, open: p.free }, t);
-/** Is there room in his bed? (Not once he's been woken up: he's sat in the middle of it.) */
-export const bedFree = (p: BedsPiece, t: number) => tillRoll(p, t) === 0 && !hotelLive.jinxed;
-
-// ------------------------------------------------------------------ leisure
-
-/** Is this hand up (0: his left, 1: his right)? */
-export const handUp = (p: MassagePiece, i: number, t: number) => tillOpen(p, t - i * p.lag) === 0;
-/** Seconds till the dance floor next turns. */
-export const tillTurn = (p: DancefloorPiece, t: number) => p.period - mod(t, p.period);
-/** How the floor gets going, slowly, and stops, all at once (0 to 1 of a half turn). */
-export const swingAt = (u: number) => Math.max(0, Math.min(1, u)) ** 1.7;
-/** How far round it is (radians, south to west to north). */
-export const floorAt = (p: DancefloorPiece, t: number) => (Math.floor(t / p.period) - 1 + swingAt(mod(t, p.period) / p.swing)) * Math.PI;
-/** Bulbs that come on one by one before it does, a second each. */
-export const BULBS = 5;
-
 // ------------------------------------------------------------------ upper floors
 
-/** Is there a gap in this ring (0: the outside one), where the short cut comes in? */
-export const gapIn = (p: SecurityPiece, i: number, t: number) => tillOpen(p, t - p.lags[i]) === 0;
-/** Which way round each ring walks, and how many times in between lining up. */
-const WALKS = [1, -1, 2];
-/** Where the gap in it is (radians on from where the short cut comes in). */
-export const gapAt = (p: SecurityPiece, i: number, t: number) => ((mod(t - p.lags[i] - p.open / 2, p.period) / p.period) * WALKS[i]) * Math.PI * 2;
+/** How fast each ring of bodyguards marches (radians a second), once a ball's been hit. */
+const WALKS = [0.7, -1, 1.7];
+/** Where the gap in a ring is (0: the outside one), this long after the ball was hit: radians on from where the short cut comes in. */
+export const gapAt = (p: SecurityPiece, i: number, since: number) => (since - p.meets[i]) * WALKS[i];

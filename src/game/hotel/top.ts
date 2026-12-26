@@ -5,14 +5,19 @@ import type { HauntScript } from "../haunted/rules";
 import type { HelipadPiece, HotelPiece, LaundryPiece, SecurityPiece } from "../holes/hotelTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { backAlong, bounceBack } from "../space/bounce";
-import { gapIn, tillOpen } from "./clock";
 import { intoMouth } from "./leisure";
 import type { HotelEvent, HotelKnock } from "./rules";
 import { along, track } from "./track";
 import { against } from "./upper";
 
 /** The chute: how fast a ball goes down it (ft/s), how fast it leaves (of what it came with), how much of being off line it keeps, and how much it's put right by (the padding turns a ball a shade wide). */
-export const CHUTE = { rush: 15, keep: 1.17, wide: 0.22, true: 0.035 };
+export const CHUTE = { rush: 15, keep: 1.17, wide: 0.17, true: 0.035 };
+
+/** The helicopter: how long it takes to hook a ball, to go up with it, to carry it over and to put it down. How fast it's let go of, and how much further off line for each foot it was off the middle. */
+export const HOIST = { hook: 0.6, up: 0.9, over: 1.9, down: 0.9, out: 3.4, wide: 0.55 };
+/** How far over it's got (0 to 1), and how high, that long after it's got the ball. */
+export const hoistAt = (s: number) => ({ u: smooth((s - HOIST.hook - HOIST.up) / HOIST.over), up: 3 * (smooth((s - HOIST.hook) / HOIST.up) - smooth((s - HOIST.hook - HOIST.up - HOIST.over) / HOIST.down)) });
+const smooth = (u: number) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
 
 type Pos = { x: number; y: number; z: number };
 
@@ -39,7 +44,7 @@ export function stepTop(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: {
     me.past ??= 0;
     if (speed < 0.12) return "tackled";
     if (me.past < 3 && d - r < p.rings[me.past]) {
-      if (ctx.blind || !gapIn(p, me.past, time)) return "tackled";
+      if (ctx.blind || Math.abs(time - (me.since ?? time) - p.meets[me.past]) > p.slack || Math.abs(dx * Math.sin(p.towards) - dz * Math.cos(p.towards)) > p.narrow) return "tackled";
       me.past++;
       if (me.past === 3) return "cleared";
     }
@@ -52,26 +57,13 @@ export function stepTop(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: {
       bounceBack(b, r, 0, 1);
       return speed > 0.8 ? "refused" : null;
     }
-    if (against(p.tower, pos, v, r, dt, -1, ey)) {
-      bounceBack(b, r, 0, -1);
-      return null;
-    }
-    // (The pad, and the way on and off it.)
-    const on = pos.z < p.way.z && pos.z > p.tower.z + 0.3 && (Math.hypot(pos.x - ex, pos.z - ez) < p.radius || (pos.z > ez && pos.x > p.way.x1 - 0.6 && pos.x < p.way.x2 + 0.8) || (pos.z < ez && pos.x > p.gap.x1 - 0.5 && pos.x < p.gap.x2 + 0.5));
-    if (!on) return undefined;
+    // (The pad, and the way on to it.)
+    if (pos.z > p.way.z || !(Math.hypot(pos.x - ex, pos.z - ez) < p.radius || (pos.z > ez && pos.x > p.way.x1 - 0.6 && pos.x < p.way.x2 + 0.8))) return undefined;
     if (speed < 0.12) return "safetied";
-    if (!me.past) {
-      // As it comes level with the middle: is it calm, and is it in the middle?
-      if ((ex - pos.x) * v.x + (ez - pos.z) * v.z > 0) return undefined;
-      me.past = 1;
-      const off = Math.abs((pos.x - ex) * v.z - (pos.z - ez) * v.x) / speed;
-      return !ctx.blind && tillOpen(p, time) === 0 && off < p.calm ? "centred" : "safetied";
-    }
-    if (me.past === 1 && pos.z < p.gap.z) {
-      me.past = 2;
-      if (speed < p.brisk) return "safetied";
-    }
-    return undefined;
+    // As it comes level with the middle: is it under the hook, and can he get it?
+    if ((ex - pos.x) * v.x + (ez - pos.z) * v.z > 0) return undefined;
+    const off = Math.abs((pos.x - ex) * v.z - (pos.z - ez) * v.x) / speed;
+    return !ctx.blind && off < p.calm && speed >= p.pace[0] && speed <= p.pace[1] ? "airlifted" : "safetied";
   }
   if (p.kind === "laundry") {
     if (against(p.desk, pos, v, r, dt, 1)) {
@@ -81,7 +73,7 @@ export function stepTop(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: {
     if (pos.x < p.desk.x - 0.2 && pos.z > p.desk.z1 && pos.y < 1 && speed < 0.12) return "bundledout";
     const into = intoMouth(p, b, ctx, pos, v, dt);
     if (into !== true) return into === false ? undefined : into;
-    return !ctx.blind && tillOpen(p, time) === 0 && speed >= p.pace[0] && speed <= p.pace[1] ? "expressed" : "bundledout";
+    return !ctx.blind && speed >= p.pace[0] && speed <= p.pace[1] ? "expressed" : "bundledout";
   }
   return undefined;
 }
@@ -106,16 +98,35 @@ export function topScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { v
     const to = backAlong(hole, here[0], here[2], 10, r);
     return { legs: [{ dur: 0.6, to: [here[0], here[1] + 0.5, here[2]], sound: "soft" }, { dur: 1.3, to: [to[0], to[1] + 0.5, to[2]], sound: "whoosh" }, { dur: 0.3, to, sound: "thud" }], end: [0, 0] };
   }
+  if (e === "airlifted") {
+    const p = hole.pieces.find((q) => q.kind === "helipad") as HelipadPiece;
+    const [ex, ey, ez] = p.eye;
+    const low = { from: [ex - 5.5, ey + 3.6, ez + 8] as Vec3, look: [ex, ey + 1.4, ez] as Vec3 };
+    const high = { from: [ex - 7, ey + 8.5, ez + 9] as Vec3, look: [ex + 1.6, ey + 1.8, ez - 7] as Vec3 };
+    const slung = (t: number): Vec3 => { const { u, up } = hoistAt(t); return [ex + (p.out[0] - ex) * u + Math.sin(t * 3) * 0.12 * Math.min(1, up), ey + r + 0.02 + up, ez + (p.out[2] - ez) * u]; };
+    const [a, b, c] = [HOIST.hook, HOIST.hook + HOIST.up, HOIST.hook + HOIST.up + HOIST.over];
+    const way = Math.atan2(hole.cup[0] - p.out[0], hole.cup[2] - p.out[2]) + (ex - here[0]) * HOIST.wide;
+    return {
+      legs: [
+        { dur: a, view: low, to: slung(a), toast: "Got it! Hold tight", sound: "snap" },
+        { dur: HOIST.up, view: low, to: slung(b), path: (u) => slung(a + u * HOIST.up), toast: "Going up!", sound: "whoosh" },
+        { dur: HOIST.over, view: high, to: slung(c), path: (u) => slung(b + u * HOIST.over), toast: "Airlifted!", sound: "whoosh" },
+        { dur: HOIST.down, view: high, to: lift(p.out), path: (u) => slung(c + u * HOIST.down), toast: "Easy does it...", sound: "soft" },
+      ],
+      end: [Math.sin(way) * HOIST.out, Math.cos(way) * HOIST.out],
+    };
+  }
   if (e === "safetied") {
     const p = hole.pieces.find((q) => q.kind === "helipad") as HelipadPiece;
     const [ex, ey, ez] = p.eye;
     const [dx, dz] = [here[0] - ex || 0.1, here[2] - ez];
     const l = Math.hypot(dx, dz) || 1;
     const far: Vec3 = [ex + (dx / l) * (p.radius + 1.6), ey - 1, Math.min(ez + (dz / l) * (p.radius + 1.6), p.way.z - 2)];
+    const why = Math.hypot(dx, dz) > 1.6 ? "Not enough to get across" : speed > p.pace[1] && Math.hypot(dx, dz) < p.calm * 1.4 ? "Too fast for the hook!" : speed < p.pace[0] ? "Too gentle. Whoosh!" : "Whoosh! It's only calm right in the middle";
     const view = { from: [ex - 8.5, ey + 8.5, ez + 13] as Vec3, look: [ex, ey, ez + 1] as Vec3 };
     return {
       legs: [
-        { dur: 0.75, view, to: far, arc: 1.2, toast: here[1] < ey ? "Into the safety net" : Math.hypot(dx, dz) < 1.6 ? "Whoosh! Only the very middle's calm, and only as it lifts" : "Not enough to get across", sound: "whoosh" },
+        { dur: 0.75, view, to: far, arc: 1.2, toast: here[1] < ey ? "Into the safety net" : why, sound: "whoosh" },
         { dur: 0.5, view, to: [far[0], far[1] + 0.1, far[2]], arc: 0.4, sound: "boing" },
         { dur: 1.2, to: lift(p.back), arc: 2.4, toast: "\"Yours, I think\"", sound: "soft" },
       ],
@@ -132,13 +143,13 @@ export function topScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { v
     if (here[1] < 1.2) return { legs: [{ dur: 0.5, to: here, toast: "Left luggage. Back upstairs with it", sound: "bell" }, { dur: 1.4, to: lift(p.back), arc: 3, sound: "whoosh" }], end: [0, 0] };
     if (e === "bundledout") {
       const view = { from: [mx + 4, 11, mz + 14] as Vec3, look: [mx - 2.5, 2, mz + 5] as Vec3 };
-      const why = speed < p.pace[0] ? "Too gentle: it's stuck on a pillowcase" : speed > p.pace[1] ? "Too fast! It's burst a flap" : "Out at the ninth floor, with the sheets";
+      const why = speed > p.pace[1] ? "Too fast! It's burst out through the side" : "The lift won. Out at the ninth floor, with the sheets";
       return {
         legs: [
           { dur: 0.12, view, to: down(0, 0)(0) },
           { dur: 0.9, view, to: down(0, 0.3)(1), path: down(0, 0.3), toast: "Down the laundry chute!", sound: "whoosh" },
           { dur: 0.6, view, to: [p.lip[0] + 1.4, p.lip[1] - 0.7, p.lip[2] + 3.6], arc: 0.8, toast: why, sound: "soft" },
-          { dur: 1.1, to: lift(p.back), arc: 2.4, toast: speed < p.pace[0] || speed > p.pace[1] ? undefined : "Go in with the lift, on the third ding", sound: "whoosh" },
+          { dur: 1.1, to: lift(p.back), arc: 2.4, sound: "whoosh" },
         ],
         end: [0, 0],
       };
@@ -152,8 +163,8 @@ export function topScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { v
     return {
       legs: [
         { dur: 0.12, to: down(0, 0)(0) },
-        leg(0, 0.5, { from: [mx + 5, 11, mz + 15], look: [mx - 3, 1.6, mz + 7] }, "Going down!"),
-        leg(0.5, 1, { from: [mx + 6, 9, mz + 38], look: [mx - 1, 0.4, mz + 26] }, "Ninth... fifth... third... Lobby!"),
+        leg(0, 0.5, { from: [mx + 5, 11, mz + 15], look: [mx - 3, 1.6, mz + 7] }, "Going down! It's a race..."),
+        leg(0.5, 1, { from: [mx + 6, 9, mz + 38], look: [mx - 1, 0.4, mz + 26] }, "Ninth... fifth... third... Beaten it!"),
         { dur: 0.1, to: lift(p.out), sound: "bell", shake: 0.05 },
       ],
       end: [Math.sin(a) * pace, Math.cos(a) * pace],

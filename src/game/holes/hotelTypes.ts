@@ -108,53 +108,56 @@ export interface ButterPiece {
   to: Vec2;
 }
 
-/** Number 7: in at the door while the boot boy's got it open, past the bed without waking the guest, and out of the far door (on the latch, from the inside only). */
+/** Number 7: in at the door, between the boards that creak, and softly into the guest's slipper. He gets up, still asleep, and shuffles off with it to the cup. */
 export interface GuestRoomPiece {
   kind: "guestroom";
   door: { z: number; x1: number; x2: number };
   latch: { z: number; x1: number; x2: number };
   bed: Oblong;
-  /** Where the floorboards creak, and how fast a ball can go over them and not wake him. */
-  ear: number;
+  /** The floorboards that creak. */
+  boards: Oblong[];
+  /** How fast a ball can come in at the door and not wake him. */
   quiet: number;
-  /** Seconds from one opening of the door to the next, and how long it's open for. */
-  period: number;
-  open: number;
+  /** The slipper, and how far either side of its middle a ball still goes in. */
+  slipper: Vec2;
+  half: number;
+  /** Where he tips it out. */
+  tip: Vec2;
 }
 
-/** Two sprung beds: up the turned-down blanket, off one, off the other (if dad's rolled over), off the headboard and down on to the rug. */
+/** Two sprung beds: up the turned-down blanket, off one, off dad in the other, and down on to the rug. */
 export interface BedsPiece {
   kind: "beds";
   /** The bottom of the blanket (its west side), and the way a ball should be going when it gets there. */
   ramp: { x: number; z1: number; z2: number };
   line: Vec2;
-  /** Where it lands, one after another. */
+  /** Where it lands, one after another: the first bed, dad's belly, the rug. */
   first: Vec3;
-  second: Vec3;
-  head: Vec3;
+  belly: Vec3;
   rug: Vec3;
+  /** The head end of the beds. */
+  head: number;
   /** Down between the beds, and where it comes out. */
   gap: Vec3;
   foot: Vec3;
   /** How fast it has to be going: from, to. */
   pace: [number, number];
-  /** Seconds from one time dad rolls over to the next, and how long the middle of his bed's free for. */
-  period: number;
-  free: number;
+  /** Where the judges stand. */
+  judges: Vec3;
 }
 
-/** The minibar: in at the fridge door while the night porter's got it open, and along the shelf between the miniatures. */
+/** The minibar: hit the first miniature square and hard enough and they all go over, one after another, round to the champagne. That goes off, and so does the ball. */
 export interface MinibarPiece {
   kind: "minibar";
   door: { z: number; x1: number; x2: number };
   /** Cold, and slick. */
   shelf: Oblong;
-  /** Knock one over and it's a stroke. */
+  /** One after another, in the order they go over. The last's the champagne. */
   bottles: Vec2[];
+  /** The far end of the shelf, where the ball lands. */
+  lip: Vec2;
   /** What else you can be charged for touching, once somebody's told them to watch you: x, z, radius. */
   dear: [number, number, number][];
-  period: number;
-  open: number;
 }
 
 /** The water slide: in at its mouth (with the right pace), round the tower, and out over the pool. There has to be something to land on. */
@@ -167,17 +170,13 @@ export interface FlumePiece {
   /** The way down, and what it goes round. */
   chute: Vec3[];
   tower: Vec3;
-  /** The pool cover, when it's out. */
-  cover: Oblong;
-  /** Where a ball lands on it, where it comes down on the tiles, and where one that's stuck gets carried back to. */
-  land: Vec3;
+  /** The synchronised swimmers, in the order they pass a ball along (the first's where it goes in). */
+  swimmers: Vec3[];
+  /** Where it comes down on the tiles, and where one that's stuck gets carried back to. */
   out: Vec3;
   back: Vec3;
   /** How fast it has to be going: from, to. */
   pace: [number, number];
-  /** Seconds from one third whistle to the next, and how long after it is soon enough. */
-  period: number;
-  open: number;
 }
 
 /** A sunlounger across the last stretch (along x), once somebody's been at the towels. */
@@ -187,14 +186,16 @@ export interface TowelledPiece {
   to: Vec2;
 }
 
-/** The massage table: under one hand and then the other. */
+/** The massage table. Ring the gong on the way and the masseur gives a ball the full treatment; otherwise it's chopped. */
 export interface MassagePiece {
   kind: "massage";
   hands: [{ z: number; x1: number; x2: number }, { z: number; x1: number; x2: number }];
-  /** Seconds from one third chop to the next, how long he lifts each hand for, and how long after the first the second goes up. */
-  period: number;
-  open: number;
-  lag: number;
+  /** The gong, how far along the wall it goes either side of its middle, and how hard a ball has to hit it. */
+  gong: Vec2;
+  half: number;
+  ring: number;
+  /** The end of the table, where he lets go. */
+  off: Vec3;
   /** Where a ball that's been chopped ends up. */
   corner: Vec3;
   /** Once somebody's passed him the oil: a ball that stops this near the cup gets rolled away to there. */
@@ -202,7 +203,7 @@ export interface MassagePiece {
   rolled: Vec3;
 }
 
-/** The ballroom's turning floor: stop on the star as the drums roll, and it takes you half way round and on to the cup. */
+/** The ballroom's turning floor: stop on the star, and the band strikes up and it whirls you round and on to the cup. */
 export interface DancefloorPiece {
   kind: "dancefloor";
   at: Vec2;
@@ -216,10 +217,6 @@ export interface DancefloorPiece {
   /** Where you're shown to. */
   door: Vec3;
   bulbs: Vec3;
-  /** Seconds from one turn to the next, how long it takes over one, and how long the drums roll for before it. */
-  period: number;
-  swing: number;
-  roll: number;
   /** How fast it sends a ball on. */
   pace: number;
 }
@@ -233,24 +230,29 @@ export interface MissingPiece {
   kind: "missing";
   chill: { at: Vec3; radius: number };
   wall: GateZ;
+  /** Where the bellhop is, how far either side of his middle he can still get hold of a ball, and how fast it can be going. */
   bellhop: GateZ;
+  half: number;
+  quiet: number;
   far: GateZ;
-  /** Where he shows you back to. */
+  /** Outside the lift, where he sends it on its way; and where he shows you back to. */
+  out: Vec3;
   back: Vec3;
-  period: number;
-  open: number;
 }
 
-/** Outside room 14: the window, the ledge (at y) and the cradle that fills the gap in it, when it's level. */
+/** Outside room 14: the window, the ledge (at y) and the cradle in the gap in it. Roll on to that gently enough and the window cleaner takes the ball across. */
 export interface OutsidePiece {
   kind: "outside";
   window: GateX;
   balcony: GateZ;
   cradle: Oblong;
+  /** Any further off the middle than this and it's under the rail; any faster than this and it's off the other end. */
+  half: number;
+  gentle: number;
   y: number;
+  /** Where he tips it out. */
+  out: Vec3;
   back: Vec3;
-  period: number;
-  open: number;
 }
 
 /** The back stairs: something to set light to a ball, a smoke detector, and the fire exit it unlocks (for so many seconds). */
@@ -264,7 +266,7 @@ export interface DrillPiece {
   unlocked: number;
 }
 
-/** Three rings of bodyguards, a gap in each. */
+/** Three rings of bodyguards, a gap in each. They march off as soon as a ball is hit. */
 export interface SecurityPiece {
   kind: "security";
   /** Who they're guarding, how far out each ring is, and half the width of the carpet (which they stand aside for). */
@@ -275,30 +277,28 @@ export interface SecurityPiece {
   towards: number;
   way: GateZ;
   back: Vec3;
-  period: number;
-  open: number;
-  /** How long after the first gap each one comes round. */
-  lags: [number, number, number];
+  /** How long after that each gap comes round to face the short cut (seconds), and how much too early or late a ball can be. */
+  meets: [number, number, number];
+  slack: number;
+  /** How far off the line to him a ball can be and still get through a gap. */
+  narrow: number;
 }
 
-/** The helicopter: while it's down there's no crossing the pad, and when it lifts there's only the very middle of it. Then a gap to be jumped. */
+/** The helicopter, hovering, with a hook hanging down. There's a gale blowing off the pad except right underneath it. */
 export interface HelipadPiece {
   kind: "helipad";
   eye: Vec3;
   radius: number;
-  /** How near the middle's near enough. */
+  /** How near the middle the hook can reach, and how fast a ball can be going for it (from, to). */
   calm: number;
+  pace: [number, number];
   way: GateZ;
-  gap: GateZ;
-  /** It takes this much pace to get over. */
-  brisk: number;
-  tower: GateZ;
+  /** Where it's put down. */
+  out: Vec3;
   back: Vec3;
-  period: number;
-  open: number;
 }
 
-/** The laundry chute, from the attic to the front desk, with the lift beside it. (Compare FlumePiece.) */
+/** The laundry chute, from the attic to the front desk, racing the lift beside it. (Compare FlumePiece.) */
 export interface LaundryPiece {
   kind: "laundry";
   mouth: GateZ;
@@ -311,8 +311,6 @@ export interface LaundryPiece {
   /** The end of the desk (which is only a way off it). */
   desk: GateX;
   lift: { x: number; z1: number; z2: number; y: number };
-  period: number;
-  open: number;
 }
 
 /** Something on a wall to upset other players with (so it's only there if there are any). For what it does, see hotel/mess.ts. */

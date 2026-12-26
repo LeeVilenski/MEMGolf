@@ -138,7 +138,7 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
         if (p.kind === "flume" && x > p.mouth.x1 - 0.1 && x < p.mouth.x2 + 0.8 && z > p.mouth.z - 0.1 && z < p.mouth.z + 1) ok = false;
         if (p.kind === "laundry" && x > p.mouth.x1 - 0.1 && x < p.mouth.x2 + 0.8 && z > p.mouth.z - 0.1 && z < p.mouth.z + 1) ok = false;
         if (p.kind === "laundry" && x < p.desk.x + 0.2 && z > p.desk.z1 - 0.2) ok = false;
-        const shut = p.kind === "missing" ? [p.wall, p.far] : p.kind === "outside" ? [p.window, p.balcony] : p.kind === "drill" ? [p.top, p.exit] : p.kind === "security" ? [p.way] : p.kind === "helipad" ? [p.way, p.tower] : [];
+        const shut = p.kind === "missing" ? [p.wall, p.far] : p.kind === "outside" ? [p.window, p.balcony] : p.kind === "drill" ? [p.top, p.exit] : p.kind === "security" ? [p.way] : p.kind === "helipad" ? [p.way] : [];
         if (shut.some((q) => ("z" in q ? x > q.x1 - 0.1 && x < q.x2 + 0.1 && Math.abs(z - q.z) < 0.4 : z > q.z1 - 0.1 && z < q.z2 + 0.1 && Math.abs(x - q.x) < 0.4))) ok = false;
         if (p.kind === "massage" && p.hands.some((q) => x > q.x1 && x < q.x2 && Math.abs(z - q.z) < 0.4)) ok = false;
         if (p.kind === "dancefloor" && (Math.hypot(x - p.at[0], z - p.at[1]) < p.radius || [p.way, p.out].some((q) => x > q.x1 && x < q.x2 && Math.abs(z - q.z) < 0.4))) ok = false;

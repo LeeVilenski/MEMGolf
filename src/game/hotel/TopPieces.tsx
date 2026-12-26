@@ -11,16 +11,18 @@ import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient, toonMap } from "../materials";
 import { Person } from "../people/Person";
 import { gameRefs } from "../refs";
+import { ease } from "../space/bits";
 import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { repeated } from "../textures";
 import { BRASS, CORAL, CREAM, MAHOGANY, Notice, TEAL } from "./bits";
-import { gapAt, tillOpen } from "./clock";
-import { Counts, Sliding, nearing } from "./gates";
+import { gapAt } from "./clock";
+import { sinceHotel } from "./fx";
+import { Sliding, nearing } from "./gates";
 import { lamp } from "./lamp";
 import { gutter } from "./LeisurePieces";
 import { padTexture, stripesTexture, unlit } from "./textures";
-import { CHUTE } from "./top";
+import { CHUTE, HOIST, hoistAt } from "./top";
 import { track } from "./track";
 
 const STEEL = "#c9d3de";
@@ -46,17 +48,22 @@ export function Security({ piece }: { piece: SecurityPiece }) {
   const mats = useMemo(() => PARTS.map(([, c]) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGradient() })), []);
   const tmp = useMemo(() => new THREE.Object3D(), []);
   useLayoutEffect(() => meshes.current.forEach((m) => m && (m.frustumCulled = false)), []);
-  useFrame(() => {
+  const march = useRef(0);
+  useFrame((_, dt) => {
     const t = gameRefs.physTime;
+    // At attention till there's a ball coming, then it's quick march; and back to their places after.
+    const o = firstPutt() ? [...gameRefs.balls.values()].find((b) => b.moving && b.hotel?.since !== undefined) : undefined;
+    march.current = o ? t - o.hotel!.since! : ease(march.current, 0, dt, 1.6);
+    const going = o || march.current > 0.05;
     let k = 0;
     squads.forEach((n, i) => {
-      const gap = towards + gapAt(piece, i, t);
+      const gap = towards + gapAt(piece, i, march.current);
       for (let j = 1; j < n; j++, k++) {
         const a = gap + (j / n) * Math.PI * 2;
         const [x, z] = [Math.cos(a) * rings[i], Math.sin(a) * rings[i]];
         // (They step down off the carpet as they come to it.)
         const aside = z < 0 ? Math.max(0, Math.min(1, (half + 0.5 - Math.abs(x)) / 0.5)) : 0;
-        tmp.position.set(at[0] + x, Math.abs(Math.sin(t * 5 + j)) * 0.05 - aside * 2.2, at[1] + z);
+        tmp.position.set(at[0] + x, (going ? Math.abs(Math.sin(t * 9 + j)) * 0.12 : 0) - aside * 2.2, at[1] + z);
         tmp.rotation.set(0, Math.PI / 2 - a, 0);
         tmp.updateMatrix();
         for (const m of meshes.current) m?.setMatrixAt(k, tmp.matrix);
@@ -76,7 +83,6 @@ export function Security({ piece }: { piece: SecurityPiece }) {
         {/* Whose cup it is, on the mat: a wreath of stars. */}
         {Array.from({ length: 13 }, (_, i, a = (i / 13) * Math.PI * 2) => <Tube key={i} at={[at[0] + Math.cos(a) * 2.1, 0.008, at[1] + Math.sin(a) * 2.1]} r={0.13} h={0.01} c={BRASS} n={5} />)}
       </Static>
-      <Counts hole="hotel-16" piece={piece} at={[mid, 2.95, way.z + 0.24]} both={0.48} sound="blip" pitch={[880, 1397]} />
       <Sliding at={[mid, 0.42, way.z]} up={-1} open={firstPutt}><Bit at={[0, 0, 0]} size={[way.x2 - way.x1, 0.8, 0.12]} c={toonMap(repeated(stripesTexture("#ffffff", RED), 4, 1))} /></Sliding>
     </group>
   );
@@ -85,7 +91,7 @@ export function Security({ piece }: { piece: SecurityPiece }) {
 // ------------------------------------------------------------------ 17
 
 export function Helipad({ piece }: { piece: HelipadPiece }) {
-  const { eye, radius: R, way, tower, gap } = piece;
+  const { eye, radius: R, way, out } = piece;
   const it = useRef<THREE.Group>(null);
   const [rotor, tail] = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
   const wash = useRef<THREE.Group>(null);
@@ -100,13 +106,14 @@ export function Helipad({ piece }: { piece: HelipadPiece }) {
   const net = useMemo(() => new THREE.MeshBasicMaterial({ color: "#f2a23a", wireframe: true }), []);
   useFrame(() => {
     const t = gameRefs.physTime;
-    const left = tillOpen(piece, t);
-    const after = piece.period - piece.open - left;
-    const h = left === 0 ? 5.6 : left < 0.6 ? 5.6 * (1 - (left / 0.6) ** 2) : after < 3 ? 5.6 * (1 - THREE.MathUtils.smoothstep(after, 0.9, 3)) : 0;
-    if (it.current) {
-      it.current.position.y = eye[1] + h;
-      it.current.rotation.z = h > 0.3 ? Math.sin(t * 2.4) * 0.05 : 0;
-    }
+    // It hovers, with its hook down; and it's wherever the ball is when it's got one.
+    const since = sinceHotel("airlifted", t);
+    const all = HOIST.hook + HOIST.up + HOIST.over + HOIST.down;
+    const back = THREE.MathUtils.smoothstep(since, all + 0.8, all + 3);
+    const { u, up } = since < 1e5 ? hoistAt(since) : { u: 0, up: 0 };
+    const k = u * (1 - back);
+    it.current?.position.set(eye[0] + (out[0] - eye[0]) * k, eye[1] + 2.5 + up + Math.sin(back * Math.PI) * 2.5 + Math.sin(t * 1.7) * 0.06, eye[2] + (out[2] - eye[2]) * k);
+    if (it.current) it.current.rotation.set(0, 0, Math.sin(t * 2.4) * 0.03);
     if (rotor.current) rotor.current.rotation.y = t * 26;
     if (tail.current) tail.current.rotation.x = t * 30;
     wash.current?.children.forEach((c, i) => {
@@ -142,6 +149,9 @@ export function Helipad({ piece }: { piece: HelipadPiece }) {
               </group>
             ))}
           </Static>
+          {/* The hook, on its rope. */}
+          <Tube at={[0, -0.9, 0]} r={0.03} h={2.6} c="#ffd25a" n={6} />
+          <mesh position={[0, -2.2, 0]} rotation={[0, 0, 2.4]} material={toon("#ff7a3d")} castShadow><torusGeometry args={[0.16, 0.05, 8, 18, 4.4]} /></mesh>
           <group ref={rotor} position={[0, 2.58, 0]}>
             {[0, Math.PI / 2].map((a) => <mesh key={a} rotation={[0, a, 0]} material={toon("#3a4250")}><boxGeometry args={[6.4, 0.05, 0.24]} /></mesh>)}
             <mesh rotation={[-Math.PI / 2, 0, 0]} material={blur}><circleGeometry args={[3.2, 40]} /></mesh>
@@ -150,15 +160,11 @@ export function Helipad({ piece }: { piece: HelipadPiece }) {
         </group>
       </group>
       <Static>
-        {/* The gantry with the lamps on, and the gate at the lift tower's end. */}
+        {/* The gantry over the way on. */}
         {[way.x1 - 0.3, way.x2 + 0.3].map((x) => <Bit key={x} at={[x, eye[1] + 1.3, way.z]} size={[0.2, 2.6, 0.2]} c="#f2a23a" />)}
         <Bit at={[mid(way), eye[1] + 2.75, way.z]} size={[way.x2 - way.x1 + 0.9, 0.5, 0.26]} c="#f2a23a" />
-        {[gap.x1 - 0.15, gap.x2 + 0.15].map((x) => <Bit key={x} at={[x, eye[1] + 0.04, gap.z + 0.4]} size={[0.14, 0.16, 1.6]} c="#ffd25a" />)}
-        <Bit at={[mid(gap), eye[1] + 0.012, gap.z]} size={[gap.x2 - gap.x1, 0.012, 0.75]} c="#1c2430" />
       </Static>
-      <Counts hole="hotel-17" piece={piece} at={[mid(way), eye[1] + 2.75, way.z + 0.18]} both={0.36} sound="tick" />
       <Sliding at={[mid(way), eye[1] + 0.42, way.z]} up={-1} open={firstPutt}><Bit at={[0, 0, 0]} size={[way.x2 - way.x1, 0.8, 0.1]} c={toonMap(repeated(stripesTexture("#2a2d38", "#ffd25a"), 4, 1))} /></Sliding>
-      <Sliding at={[mid(tower), eye[1] + 0.32, tower.z]} up={-0.8} open={() => nearing(tower, 1) < 2}><Bit at={[0, 0, 0]} size={[tower.x2 - tower.x1, 0.62, 0.1]} c={BRASS} /></Sliding>
     </group>
   );
 }
@@ -175,10 +181,10 @@ export function Laundry({ piece }: { piece: LaundryPiece }) {
   const drop = (u: number): [number, number] => [lift.z1 + (lift.z2 - lift.z1) * u, lift.y * (1 - u)];
   useFrame(() => {
     if (!cage.current) return;
-    const left = tillOpen(piece, gameRefs.physTime);
-    const since = left === 0 ? 0 : piece.period - left;
-    // Down with the washing, a wait at the bottom, and back up in time for the next.
-    const u = since < ride ? since / ride : since < ride + 1 ? 1 : Math.max(0, 1 - (since - ride - 1) / (piece.period - ride - 2.8));
+    // Off it goes with the ball: a floor behind it, if it's quick, or a floor in front.
+    const t = gameRefs.physTime;
+    const since = Math.min(sinceHotel("expressed", t) / 1.12, sinceHotel("bundledout", t) * 1.5);
+    const u = since < ride ? since / ride : since < ride + 2 ? 1 : 1 - (since - ride - 2) / 3;
     const [z, y] = drop(Math.max(0, Math.min(1, u)));
     cage.current.position.set(lift.x - 0.35, y, z);
   });
@@ -211,7 +217,6 @@ export function Laundry({ piece }: { piece: LaundryPiece }) {
         {/* The front desk's bell and register, at the end. */}
         <Bit at={[desk.x - 7.5, 0.5, desk.z2 + 0.5]} size={[0.9, 1, 0.6]} c={MAHOGANY} />
       </Static>
-      <Counts hole="hotel-18" piece={piece} at={[mx, lip[1] + 2.1, mouth.z - 0.2]} turn={Math.PI} both={0.4} sound="bell" pitch={[1047, 1568]} />
       <Sliding at={[mx, lip[1] + 0.42, mouth.z]} up={-1.1} open={firstPutt}><Bit at={[0, 0, 0]} size={[mouth.x2 - mouth.x1, 0.8, 0.1]} c={BRASS} /></Sliding>
       <Sliding at={[desk.x, 0.26, (desk.z1 + desk.z2) / 2]} up={-0.7} open={() => nearing(desk, -1) < 2.2}><Bit at={[0, 0, 0]} size={[0.1, 0.5, desk.z2 - desk.z1]} c={BRASS} /></Sliding>
       <group ref={cage}>

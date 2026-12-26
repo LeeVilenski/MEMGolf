@@ -16,14 +16,14 @@ const meets = (x: (z: number) => number, [cx, cz, r]: [number, number, number], 
 
 // ------------------------------------------------------------------ 16. The Presidential Suite
 
-const TEE16: Vec2 = [4, 28];
 const CUP16: Vec2 = [16, 13];
 const RING: [number, number, number] = [...CUP16, 8.55];
 const INNER = 3;
 /** The red carpet, this far either side of him. */
 const RED = 2.8;
-const SKIRT16 = 30.75;
-const OFF16 = offZ(TEE16, CUP16, SKIRT16 - OFF);
+/** Dead in line with the hall. */
+const OFF16: Vec2 = [9.6, 30.6];
+const TEE16: Vec2 = [atZ(OFF16, CUP16, 28.4), 28.4];
 const HALL16 = 1.2;
 const hall = (side: number) => (z: number) => atZ(OFF16, CUP16, z) + side * HALL16;
 const [hallW, hallE] = [meets(hall(-1), RING, 18, 24), meets(hall(1), RING, 18, 24)];
@@ -53,7 +53,7 @@ const presidential: HoleDef = {
   powerups: [spot(16, 27, 20), spot(16, 24, 2.4)],
   pits: [],
   catches: 0.4,
-  shortcutHint: "Off the padded skirting and straight at the President. There are three rings of bodyguards, each with one gap in it, and every fifteen seconds all three come round to face you, one just after another. They count it in on their radios: the third 'clear' is for the outside ring. One pace meets all three gaps, and still stops at his feet.",
+  shortcutHint: "Straight at the President. There are three rings of bodyguards with one gap in each, and they march off as soon as you putt. Nothing to wait for: there's just the one pace that meets the first gap, and the second, and the third, and it's the one that stops at his feet.",
   pieces: [
     lay(16, [[1, 25], [25.5, 25], [25.5, 6.5], [18.8, 6.5], [18.8, carpetIn], [13.2, carpetIn], [13.2, 1], [31, 1], [31, 31], [1, 31]], "redcarpet"),
     { ...lay(16, [...westArc, [13.2, carpetIn], [18.8, carpetIn], [18.8, 6.5], ...eastArc], "seal"), risky: true },
@@ -69,8 +69,7 @@ const presidential: HoleDef = {
     ...bank(16, [31, 31], -1, -1, 3, 2.75, "gifts"),
     ...bank(16, [31, 1], -1, 1, 2.75, 2.75, "luggage"),
     ...bank(16, [13.2, 1], 1, 1, 2.75, 2.8, "gifts"),
-    ...buffer(16, [OFF16[0] - 1.1, SKIRT16], [OFF16[0] + 1.1, SKIRT16]),
-    { kind: "security", at: flat(16, ...CUP16), rings: [7.4, 5.2, INNER], half: RED, towards: Math.atan2(OFF16[1] - CUP16[1], OFF16[0] - CUP16[0]), way: gateAt(16, OFF16, CUP16, 24.4, HALL16), back: spot(16, 6.6, 26.4), period: 15, open: 0.44, lags: [0, 0.3, 0.72] },
+    { kind: "security", at: flat(16, ...CUP16), rings: [7.4, 5.2, INNER], half: RED, towards: Math.atan2(OFF16[1] - CUP16[1], OFF16[0] - CUP16[0]), way: gateAt(16, OFF16, CUP16, 24.4, HALL16), back: spot(16, 6.6, 26.4), meets: [1, 1.3, 1.7], slack: 0.18, narrow: 0.22 },
     ...thing(16, "detector", 18, 26.3, 0.7, 2.2),
     ...thing(16, "piano", 28.1, 15, 0.9, 1.5),
     ...thing(16, "fruitbasket", 22, 4.4, 0.7, 1.3),
@@ -87,12 +86,11 @@ const EYE: Vec2 = [14, 17];
 const CUP17: Vec2 = [17, 3.75];
 const PAD17: [number, number, number] = [...EYE, 6.6];
 const PARAPET = 32.75;
-/** (From the cup back through the eye to the parapet, and off that to the tee.) */
-const OFF17: Vec2 = [atZ(CUP17, EYE, PARAPET - OFF), PARAPET - OFF];
-const TEE17: Vec2 = [OFF17[0] - ((OFF17[1] - 30) * (CUP17[0] - EYE[0])) / (EYE[1] - CUP17[1]), 30];
+/** (From the cup back through the eye to the parapet.) */
+const OFF17: Vec2 = [atZ(CUP17, EYE, PARAPET), PARAPET];
+const TEE17: Vec2 = [atZ(CUP17, EYE, 30.4), 30.4];
 const south = (side: number) => (z: number) => atZ(OFF17, EYE, z) + side * 0.95;
-const north = (side: number) => (z: number) => atZ(EYE, CUP17, z) + side * 0.75;
-const [sw, se, nw, ne] = [meets(south(-1), PAD17, 20, 26), meets(south(1), PAD17, 20, 26), meets(north(-1), PAD17, 14, 8), meets(north(1), PAD17, 14, 8)];
+const [sw, se] = [meets(south(-1), PAD17, 20, 26), meets(south(1), PAD17, 20, 26)];
 
 const helipad: HoleDef = {
   id: "hotel-17",
@@ -113,22 +111,19 @@ const helipad: HoleDef = {
   powerups: [spot(17, 33.4, 21, ROOF), spot(17, 23.4, 9, ROOF)],
   pits: [],
   catches: 0.4,
-  shortcutHint: "Off the padded parapet and over the very middle of the H just as the helicopter lifts: its light flashes three times, a second apart, and it's up on the third. The wind blows outwards, so it's only still right in the eye of it. A few inches out and you're in the net. Then on over the gap to the lift tower with a bit of pace.",
+  shortcutHint: "Straight at the middle of the H, under the helicopter. The wind blows outwards, so it's only still right in the eye of it, and that's where the hook is. Dead centre, and slow enough to be picked up, and the ball gets a lift to the other side. A few inches out and it's in the net.",
   pieces: [
     lay(17, [[1, 27], [29, 27], [29, 20], [22, 20], [22, 6.5], [14, 6.5], [14, 1], [27.5, 1], [27.5, 14.5], [35, 14.5], [35, 33], [1, 33]], "roofing", ROOF),
     { ...lay(17, arcPoints(...PAD17, 0, Math.PI * 2, 56).slice(0, -1), "helipad", ROOF), risky: true },
     { ...lay(17, [[south(-1)(22.5), 22.5], [south(1)(22.5), 22.5], [south(1)(27), 27], [south(-1)(27), 27]], "helipad", ROOF), risky: true },
-    { ...lay(17, [[north(-1)(6.5), 6.5], [north(1)(6.5), 6.5], [north(1)(11), 11], [north(-1)(11), 11]], "helipad", ROOF), risky: true, thickness: 0.5 },
-    ...walls(place(17, [[south(1)(27), 27], [29, 27], [29, 20], [22, 20], [22, 6.5], [north(1)(6.5), 6.5]]), { y: ROOF }),
-    ...walls(place(17, [[south(-1)(27), 27], [1, 27], [1, 33], [35, 33], [35, 14.5], [27.5, 14.5], [27.5, 1], [14, 1], [14, 6.5], [north(-1)(6.5), 6.5]]), { y: ROOF }),
+    ...walls(place(17, [[south(1)(27), 27], [29, 27], [29, 20], [22, 20], [22, 6.5], [14, 6.5], [14, 1], [27.5, 1], [27.5, 14.5], [35, 14.5], [35, 33], [1, 33], [1, 27], [south(-1)(27), 27]]), { y: ROOF }),
     ...walls(place(17, [[south(-1)(27), 27], sw]), { y: ROOF }),
     ...walls(place(17, [[south(1)(27), 27], se]), { y: ROOF }),
     ...bank(17, [35, 33], -1, -1, 3, 3, "ducts", ROOF),
     ...bank(17, [35, 14.5], -1, 1, 2.75, 3, "pigeons", ROOF),
     ...bank(17, [22, 20], 1, -1, 2.75, 2.75, "ducts", ROOF),
     ...bank(17, [27.5, 1], -1, 1, 2.75, 2.75, "pigeons", ROOF),
-    ...buffer(17, [OFF17[0] - 1.1, PARAPET], [OFF17[0] + 1.1, PARAPET], ROOF),
-    { kind: "helipad", eye: spot(17, ...EYE, ROOF), radius: PAD17[2], calm: 0.2, way: gateAt(17, OFF17, EYE, 26.4, 0.95), gap: gateAt(17, EYE, CUP17, 9.2, 0.75), brisk: 5.2, tower: gateAt(17, EYE, CUP17, 6.5, 0.75), back: spot(17, 13, 29, ROOF), period: 9, open: 0.46 },
+    { kind: "helipad", eye: spot(17, ...EYE, ROOF), radius: PAD17[2], calm: 0.075, pace: [3.4, 6], way: gateAt(17, OFF17, EYE, 26.4, 0.95), out: spot(17, atZ(EYE, CUP17, 5.9), 5.9, ROOF), back: spot(17, 13, 29, ROOF) },
     ...thing(17, "aircon", 19, 29, 0.9, 1.4, 0, ROOF),
     ...thing(17, "marshal", 32.4, 23.6, 0.7, 2, 0, ROOF),
     ...thing(17, "chimneys", 26.1, 11, 0.7, 1.8, 0, ROOF),
@@ -172,7 +167,7 @@ const checkingOut: HoleDef = {
   powerups: [spot(18, 20, 12.7, Y2), spot(18, 24, 26.8, Y3), spot(18, 31, 34.6)],
   pits: [],
   catches: 0.75,
-  shortcutHint: "Off the padded top rail, off the end one and into the laundry chute, right behind the lift: it dings three times, a second apart, and sets off down on the third. Each floor's flap shuts as the lift goes by, so go in with it and it's one long slide to the end of the front desk. Any other time and you're out at the ninth floor, with the sheets.",
+  shortcutHint: "Off the padded top rail, off the end one and into the laundry chute, and then it's a race: the lift sets off the moment you're in, and shuts the flap at every floor it gets to first. Go in quick enough to beat it, and not so quick that you burst out through the side, and it's one long slide to the end of the front desk.",
   pieces: [
     lay(18, box(1, 1, 37, 6.5), "topfloor", Y1),
     lay(18, box(9.5, 11.5, 37, 17), "treads", Y2),
@@ -199,7 +194,7 @@ const checkingOut: HoleDef = {
     ...buffer(18, [1.25, END18[1] - 0.9], [1.25, END18[1] + 0.9], Y1),
     {
       kind: "laundry", mouth: { z: LIP18[1] + AT[18][1], x1: LIP18[0] - 1.1 + AT[18][0], x2: LIP18[0] + 1.3 + AT[18][0] }, lip: spot(18, ...LIP18, Y1), line: [LIP18[0] - END18[0], LIP18[1] - END18[1]],
-      chute: laundry, out: spot(18, 10.4, 36.25), back: spot(18, 17, 2.6, Y1), pace: [5.1, 7.1], desk: { x: 17 + AT[18][0], z1: 34.8 + AT[18][1], z2: 37.7 + AT[18][1] }, lift: { x: 1.9 + AT[18][0], z1: 9 + AT[18][1], z2: 33 + AT[18][1], y: Y1 }, period: 10, open: 0.46,
+      chute: laundry, out: spot(18, 10.4, 36.25), back: spot(18, 17, 2.6, Y1), pace: [5, 7.4], desk: { x: 17 + AT[18][0], z1: 34.8 + AT[18][1], z2: 37.7 + AT[18][1] }, lift: { x: 1.9 + AT[18][0], z1: 9 + AT[18][1], z2: 33 + AT[18][1], y: Y1 },
     },
     ...thing(18, "sandwiches", 20, 2.3, 0.7, 1.7, 0, Y1),
     ...thing(18, "bootboy", 23.4, 15.4, 0.7, 1.9, Math.PI, Y2),

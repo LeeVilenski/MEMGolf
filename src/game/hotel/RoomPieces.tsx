@@ -13,27 +13,17 @@ import { Person } from "../people/Person";
 import { gameRefs } from "../refs";
 import { play } from "../sfx";
 import { ease } from "../space/bits";
+import { useGame } from "../store";
 import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { repeated } from "../textures";
 import { BRASS, CORAL, CREAM, MAHOGANY, TEAL } from "./bits";
-import { HOPS } from "./cheapRooms";
-import { COUNTS, countAt, tillOpen, tillRoll } from "./clock";
+import { HOPS, TOPPLE, WALK, shuffle } from "./cheapRooms";
 import { useCue } from "./cue";
 import { hotelFx, hotelLive, sinceHotel } from "./fx";
 import { bead } from "./LobbyPieces";
 import { lamp } from "./lamp";
 import { noticeTexture, stripesTexture, unlit } from "./textures";
-
-/** Three lamps in a row, counting up to something. */
-function useLamps() {
-  const lamps = useMemo(() => Array.from({ length: COUNTS }, () => lamp()), []);
-  const light = (n: number, open: boolean) => lamps.forEach((m, i) => m.color.set(open ? "#5fe08a" : n > i ? "#ffb43a" : "#4a3a50"));
-  return { lamps, light };
-}
-const Lamps = ({ lamps, at }: { lamps: THREE.Material[]; at: Vec3 }) => lamps.map((m, i) => (
-  <mesh key={i} position={[at[0] + (i - 1) * 0.42, at[1], at[2]]} material={m}><sphereGeometry args={[0.11, 14, 10]} /></mesh>
-));
 
 /** Somebody in bed: head at the north end, on their back. `at`: the middle of them, on top of the mattress. */
 function Sleeper({ at, coat, cap = "#fff3d6", size = 1.7 }: { at: Vec3; coat: string; cap?: string; size?: number }) {
@@ -65,41 +55,77 @@ export function Bedstead({ x1, z1, x2, z2, top = 1.1, quilt, frame = MAHOGANY }:
 
 // ------------------------------------------------------------------ number 7
 
+/** A slipper, toe to +z, with room in it for a ball. */
+function Slipper() {
+  return (
+    <>
+      <Bit at={[0, 0.03, 0]} size={[0.44, 0.06, 1.05]} c="#5a3a6a" />
+      <Tube at={[0, 0.06, 0.42]} r={0.22} h={0.08} c="#7a5ac8" n={18} />
+      {[-0.21, 0.21].map((x) => <Bit key={x} at={[x, 0.13, 0.12]} size={[0.07, 0.2, 0.6]} c="#7a5ac8" />)}
+      <Blob at={[0, 0.17, 0.36]} r={0.25} scale={[0.95, 0.8, 0.9]} c="#7a5ac8" />
+      <Blob at={[0, 0.38, 0.4]} r={0.1} c="#ffd98a" />
+    </>
+  );
+}
+
 export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
-  const { door, latch, bed } = piece;
+  const { door, latch, bed, boards, slipper, tip } = piece;
   const mid = (door.x1 + door.x2) / 2;
   const wide = door.x2 - door.x1;
   const leaf = useRef<THREE.Group>(null);
   const flap = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
   const guest = useRef<THREE.Group>(null);
-  const { lamps, light } = useLamps();
+  const walker = useRef<THREE.Group>(null);
+  const feet = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
   const glow = useMemo(() => lamp("#ffe0a0"), []);
-  const cue = useCue("hotel-7", (n) => n > 0 && play(n === COUNTS ? "creak" : "knock", 0.5));
+  const cue = useCue("hotel-7", () => play("soft", 0.16));
+  const step = useCue("hotel-7", () => play("soft", 0.5));
+  const way = Math.atan2(tip[0] - slipper[0], tip[1] - slipper[1]);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const left = tillOpen(piece, t);
-    const open = left === 0;
-    const n = countAt(left);
-    cue(n);
-    light(n, open);
+    // (Snoring.)
+    cue(Math.floor(t / 3.2) % 2);
     const out = sinceHotel("evicted", t);
-    // (Once the shoes are back, that's it: it stays shut.)
-    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, (open && firstPutt()) || (out > 0.9 && out < 1.9) ? 1.5 : 0, dt, open ? 26 : 12);
-    if (arm.current) arm.current.rotation.x = ease(arm.current.rotation.x, n && !open && left % 1 > 0.82 ? -2.2 : n ? -1.7 : -0.2, dt, 24);
-    const b = gameRefs.ball;
-    const p = b?.translation();
-    const v = b?.linvel();
-    if (flap.current) flap.current.rotation.y = ease(flap.current.rotation.y, p && v && v.z > 0.2 && Math.abs(p.z - latch.z + 0.4) < 1.5 && Math.abs(p.x - latch.x1 - 1) < 1.6 ? -1.4 : 0, dt, 18);
+    const walk = sinceHotel("sleepwalked", t);
+    // It's ajar for a first putt, with the boot boy holding it, and he shuts it after you.
+    const open = firstPutt() || out < 1.9;
+    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, open ? 1.5 : 0, dt, open ? 26 : 8);
+    if (arm.current) arm.current.rotation.x = ease(arm.current.rotation.x, open ? -2.45 : -0.2, dt, 10);
+    // Up he gets, along to where he tips it out, and back to bed.
+    const go = (walk - WALK.stir - WALK.rise) / WALK.go;
+    const home = (walk - WALK.stir - WALK.rise - WALK.go - 1.6) / (WALK.go * 0.8);
+    const about = walk > WALK.stir && home < 1;
+    const back = home > 0;
+    const u = back ? 1 - home : go;
+    const [x, z] = shuffle(piece, u);
+    if (walker.current) {
+      walker.current.visible = about;
+      const k = Math.max(0, Math.min(1, u)) * WALK.steps;
+      const moving = u > 0 && u < 1;
+      walker.current.position.set(x + 0.22, moving ? Math.abs(Math.sin(k * Math.PI)) * 0.07 : 0, z);
+      walker.current.rotation.set(0, back ? way + Math.PI : way, moving ? Math.sin(k * Math.PI) * 0.09 : 0);
+      if (about && moving) step(Math.floor(k));
+    }
+    // (One foot and then the other. The ball's in the left one.)
+    feet.forEach(({ current }, i) => {
+      if (!current) return;
+      const lag = i && about && u > 0 && u < 1 ? shuffle(piece, u + (0.5 / WALK.steps) * (back ? -1 : 1)) : [x, z];
+      const [px, pz] = about ? lag : slipper;
+      current.position.set(px + i * 0.52, 0, pz + (about ? 0 : i * 0.12));
+      current.rotation.y = back ? way + Math.PI : way;
+    });
+    const p = gameRefs.ball?.translation();
+    const v = gameRefs.ball?.linvel();
+    if (flap.current) flap.current.rotation.y = ease(flap.current.rotation.y, about && Math.abs(z - latch.z) < 2 ? -1.5 : p && v && v.z > 0.2 && Math.abs(p.z - latch.z + 0.4) < 1.5 && Math.abs(p.x - latch.x1 - 1) < 1.6 ? -1.4 : 0, dt, 18);
     // Breathing; or not, and sat up.
     if (guest.current) {
+      guest.current.visible = !about;
       const up = out < 2;
       guest.current.rotation.x = ease(guest.current.rotation.x, up ? 1.1 : 0, dt, 12);
       guest.current.scale.y = up ? 1 : 1 + Math.sin(t * 1.9) * 0.05;
     }
-    // The lamp by the bed: how loud you're being.
-    const loud = p && v && p.z > door.z && p.z < latch.z && p.x > latch.x1 - 1 && p.x < door.x2 + 1 ? Math.hypot(v.x, v.z) / piece.quiet : 0;
-    glow.color.set(out < 2 || loud > 1 ? "#ff5a4a" : loud > 0.85 && Math.sin(t * 40) > 0 ? "#ff9a5a" : "#ffe0a0");
+    glow.color.set(out < 2 ? "#ff5a4a" : "#ffe0a0");
   });
   const [x1, z1, x2, z2] = bed;
   return (
@@ -121,7 +147,22 @@ export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
         <Sleeper at={[0, 0, 0.1]} coat="#e9e2ff" size={1.65} />
         <mesh position={[0, 0.12, 0.75]} scale={[1.1, 0.72, 1.15]} material={toon("#9a8fd8")} castShadow><sphereGeometry args={[1, 18, 12]} /></mesh>
       </group>
-      <Lamps lamps={lamps} at={[mid, 2.98, door.z - 0.28]} />
+      <Static>
+        {/* The boards that creak: sprung at one end, with their nails out. */}
+        {boards.map(([a, c, b, d]) => (
+          <group key={c} position={[(a + b) / 2, 0, (c + d) / 2]}>
+            <Bit at={[0, 0.012, 0]} size={[b - a + 0.04, 0.03, d - c + 0.1]} c="#5a2f1c" />
+            <Bit at={[0, 0.035, 0]} size={[b - a - 0.04, 0.04, d - c - 0.06]} rot={[0, 0, 0.03]} c="#e0843a" />
+            {[-1, 1].flatMap((h) => [-0.14, 0.14].map((k) => <Tube key={`${h}${k}`} at={[h * ((b - a) / 2 - 0.09), 0.075, k]} r={0.035} h={0.05} c="#d5dee8" n={8} />))}
+          </group>
+        ))}
+      </Static>
+      {feet.map((ref, i) => <group key={i} ref={ref} position={[slipper[0] + i * 0.52, 0, slipper[1]]}><Slipper /></group>)}
+      <group ref={walker} visible={false} scale={1.65}>
+        <Person coat="#e9e2ff" legs="#e9e2ff" reach={1} face={{ style: "short", mood: "asleep", moustache: true }} far={false} />
+        <mesh position={[0, 1.68, 0]} material={toon("#fff3d6")} castShadow><coneGeometry args={[0.17, 0.42, 14]} /></mesh>
+        <Blob at={[0, 1.9, 0]} r={0.07} c={CORAL} />
+      </group>
       {/* Hinged on the east. */}
       <group ref={leaf} position={[door.x2, 0, door.z]}>
         <Bit at={[-wide / 2, 1.42, 0]} size={[wide, 2.8, 0.12]} c={TEAL} />
@@ -134,7 +175,7 @@ export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
         <Bit at={[(latch.x2 - latch.x1) / 2, 1.05, 0]} size={[latch.x2 - latch.x1 - 0.06, 2, 0.1]} c={TEAL} />
         <Blob at={[latch.x2 - latch.x1 - 0.26, 1.05, 0.1]} r={0.1} c={BRASS} />
       </group>
-      {/* The boot boy, at the side of the door, with a pair in his other hand. */}
+      {/* The boot boy, holding the door, with a finger to his lips and a pair in his other hand. */}
       <group position={[door.x1 - 0.95, 0, door.z + 0.5]} rotation={[0, Math.PI * 0.72, 0]} scale={1.3}>
         <Person coat="#b4342a" legs="#2a2d48" hat="pillbox" hatColour="#b4342a" armRef={arm} />
         <group position={[-0.3, 0.42, 0.12]} scale={0.62}><Shoes /></group>
@@ -146,28 +187,32 @@ export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
 // ------------------------------------------------------------------ the twin beds
 
 export function Beds({ piece }: { piece: BedsPiece }) {
-  const { ramp, first, second, head } = piece;
-  const one = { x1: ramp.x + 0.9, x2: first[0] + 2.1, z1: head[2] - 0.1, z2: head[2] + 8 };
-  const two = { x1: second[0] - 1.9, x2: second[0] + 2.9, z1: head[2] - 0.1, z2: head[2] + 8 };
+  const { ramp, first, belly, head, judges } = piece;
+  const one = { x1: ramp.x + 0.9, x2: first[0] + 2.1, z1: head - 0.1, z2: head + 8 };
+  const two = { x1: belly[0] - 1.9, x2: belly[0] + 2.9, z1: head - 0.1, z2: head + 8 };
   const dad = useRef<THREE.Group>(null);
   const up = useRef<THREE.Group>(null);
   const beds = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
-  const { lamps, light } = useLamps();
-  const cue = useCue("hotel-8", (n) => n > 0 && play(n === COUNTS ? "creak" : "whirr", n === COUNTS ? 0.5 : 0.3));
+  const jumper = useRef<THREE.Group>(null);
+  const cards = useRef<THREE.Group>(null);
+  const cue = useCue("hotel-8", (n) => n && play("whirr", 0.2));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const left = tillRoll(piece, t);
-    const n = countAt(left);
-    cue(n);
-    light(n, left === 0 && firstPutt() && !hotelLive.jinxed);
+    // (Snoring, and not on either side of the bed. Flat on his back in the middle.)
+    cue(t % 3.4 < 1.7 ? 1 : 0);
+    const won = sinceHotel("trampolined", t);
     if (dad.current) {
       dad.current.visible = !hotelLive.jinxed;
-      dad.current.position.x = ease(dad.current.position.x, left < 0.12 || left > piece.period - piece.free - 0.1 ? second[0] + 1.9 : second[0] + 0.2, dt, 14);
-      dad.current.scale.y = 1 + Math.max(0, n && left ? Math.sin((left % 1) * Math.PI) * 0.18 : Math.sin(t * 2) * 0.05);
+      const k = won - HOPS.first - HOPS.second;
+      dad.current.scale.y = k > 0 && k < 1.4 ? 1 - Math.cos(k * 16) * 0.42 * (1 - k / 1.4) : 1 + Math.sin((t / 3.4) * Math.PI * 2) * 0.09;
     }
+    // One of them won't go to sleep, and does the counting.
+    if (jumper.current) jumper.current.position.y = 1.12 + Math.abs(Math.sin(t * 3.4)) * 0.9;
+    const show = won > HOPS.first + HOPS.second + HOPS.belly - 0.35 && won < 9;
+    cards.current?.children.forEach((c, i) => (c.position.y = ease(c.position.y, show ? 2.35 - i * 0.2 : 0.55, dt, 7 + i * 3)));
     if (up.current) up.current.visible = hotelLive.jinxed;
     // The springs give when something lands on them.
-    const s = Math.min(sinceHotel("trampolined", t), sinceHotel("flopped", t));
+    const s = Math.min(won, sinceHotel("flopped", t));
     beds.forEach(({ current }, i) => {
       const k = s - (i ? HOPS.first + HOPS.second : HOPS.first);
       if (current) current.scale.y = k > 0 && k < 1 ? 1 - Math.sin(k * 18) * 0.16 * (1 - k) : 1;
@@ -199,15 +244,30 @@ export function Beds({ piece }: { piece: BedsPiece }) {
             <Blob at={[0, 1.26, 0]} r={0.17} c={BRASS} />
           </group>
         ))}
-        {/* What the lamps are on: a reading light over dad's bed. */}
-        <Bit at={[second[0] + 0.5, 3.06, two.z1 + 0.05]} size={[1.7, 0.4, 0.3]} c={BRASS} />
       </Static>
-      <Lamps lamps={lamps} at={[second[0] + 0.5, 3.06, two.z1 + 0.26]} />
-      <group ref={dad} position={[second[0] + 0.2, 1.1, second[2]]}>
+      <group ref={jumper} position={[one.x1 + 0.75, 1.12, first[2] + 2.6]} rotation={[0, 0.9, 0]} scale={1.05}>
+        <Person coat="#8ecb5a" legs="#8ecb5a" face={{ style: "curly", mood: "grin" }} />
+      </group>
+      {/* The judges, who ought to be asleep too. */}
+      <group position={judges} rotation={[0, -Math.PI / 2, 0]}>
+        {[["#ff9a7a", 1.25], ["#6fc3f0", 1.05], ["#c79ae8", 0.9]].map(([c, k], i) => (
+          <group key={i} position={[(i - 1) * 1.25, 0, 0]} scale={k as number}><Person coat={c as string} legs={c as string} reach={0.35} face={{ style: i === 1 ? "curly" : "short", mood: "grin" }} /></group>
+        ))}
+        <group ref={cards}>
+          {[0, 1, 2].map((i) => (
+            <group key={i} position={[(i - 1) * 1.25, 0.55, 0.42]}>
+              <Bit at={[0, -0.5, 0]} size={[0.06, 0.7, 0.05]} c="#d98f4e" />
+              <Bit at={[0, 0, 0]} size={[0.86, 0.7, 0.05]} c="#fffaf0" />
+              <mesh position={[0, 0, 0.04]} material={unlit(noticeTexture("ten", 192, 160, [{ text: "10", size: 116, colour: "#b4342a" }], "#fffaf0"))}><planeGeometry args={[0.8, 0.64]} /></mesh>
+            </group>
+          ))}
+        </group>
+      </group>
+      <group ref={dad} position={[belly[0], 1.1, belly[2] - 1.2]}>
         <Sleeper at={[0, 0, 0.6]} coat="#ffd25a" cap="#6fc3f0" size={1.75} />
         <mesh position={[0, 0.16, 1.55]} scale={[0.95, 0.74, 1.5]} material={toon("#6cc3d2")} castShadow><sphereGeometry args={[1, 18, 12]} /></mesh>
       </group>
-      <group ref={up} visible={false} position={[second[0], 1.1, second[2] + 0.6]} scale={1.75}>
+      <group ref={up} visible={false} position={[belly[0], 1.1, belly[2] - 0.6]} scale={1.75}>
         <group position={[0, -0.35, 0]}><Person coat="#ffd25a" legs="#ffd25a" reach={0.6} face={{ style: "short", moustache: true }} /></group>
         <mesh position={[0, 0.02, 0.55]} scale={[0.6, 0.3, 0.9]} material={toon("#6cc3d2")}><sphereGeometry args={[1, 16, 10]} /></mesh>
       </group>
@@ -230,27 +290,30 @@ function Bottle({ glass, label }: { glass: string; label: string }) {
   );
 }
 
+/** The champagne, and what comes out of it. */
+const FROTH = 16;
+
 export function Minibar({ piece }: { piece: MinibarPiece }) {
   const { door } = piece;
   const wide = door.x2 - door.x1;
   const mid = (door.x1 + door.x2) / 2;
   const leaf = useRef<THREE.Group>(null);
   const bottles = useRef<THREE.Group>(null);
-  const porter = useRef<THREE.Group>(null);
-  const { lamps, light } = useLamps();
+  const froth = useRef<THREE.Group>(null);
   const ice = useMemo(() => lamp("#c8f6ff"), []);
   const fell = useRef(-1);
-  const cue = useCue("hotel-9", (n) => n > 0 && play(n === COUNTS ? "chime" : "soft", 0.5));
+  const down = useRef(false);
+  // (Each one a note higher than the last.)
+  const clink = useCue("hotel-9", (n) => n > 0 && play("blip", 0.5, 330 * 2 ** (n / 16)));
+  /** The way each one goes over: on to the next (and the champagne on to where the ball is). */
+  const ways = useMemo(() => piece.bottles.map(([x, z], i, all) => {
+    const [a, b] = all[i + 1] ?? all[0];
+    return Math.atan2(a - x, b - z);
+  }), [piece]);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const left = tillOpen(piece, t);
-    const open = left === 0;
-    const n = countAt(left);
-    cue(n);
-    light(n, open);
-    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, open && firstPutt() ? -1.6 : 0, dt, open ? 24 : 12);
-    // He shuffles up to it, a step at a time.
-    if (porter.current) porter.current.position.x = ease(porter.current.position.x, door.x2 + 0.75 + (open || n === COUNTS ? 0 : (COUNTS - n) * 0.5), dt, 9);
+    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, firstPutt() || sinceHotel("toppled", t) < 5 ? -1.6 : 0, dt, 12);
+    const run = sinceHotel("toppled", t);
     // Whichever's been knocked goes over. (They're all stood up again for the next one to tee off.)
     if (firstPutt()) fell.current = -1;
     else if (fell.current < 0 && hotelFx.billed >= 0 && gameRefs.ball) {
@@ -259,14 +322,34 @@ export function Minibar({ piece }: { piece: MinibarPiece }) {
       const least = Math.min(...near);
       fell.current = least < 1.6 ? near.indexOf(least) : 9;
     }
+    const last = piece.bottles.length - 1;
+    // (After a run they stay down till there's another first putt.)
+    if (run < 0.5) down.current = true;
+    else if (firstPutt() && run > 5 && useGame.getState().phase === "ready") down.current = false;
+    const all = down.current;
+    if (all && run < 5) clink(Math.min(last, Math.floor(run / TOPPLE.each)));
     bottles.current?.children.forEach((c, i) => {
-      const flat = fell.current === i;
-      c.rotation.z = ease(c.rotation.z, flat ? (i % 2 ? -1.57 : 1.57) : 0, dt, 9);
-      c.position.y = ease(c.position.y, flat ? 0.34 : 0, dt, 9);
+      const k = all ? (run - i * TOPPLE.each) / 0.17 : 0;
+      const over = all ? Math.max(0, Math.min(1, k)) ** 2 * (i === last ? 1.5 : 1.28) : fell.current === i ? 1.5 : 0;
+      c.rotation.x = all ? over : ease(c.rotation.x, over, dt, 9);
+      // (It shakes before it goes.)
+      const fizz = run - last * TOPPLE.each - 0.2;
+      c.rotation.z = i === last && all && fizz > 0 && fizz < TOPPLE.fizz ? Math.sin(t * 70) * 0.07 : 0;
     });
+    if (froth.current) {
+      const k = run - piece.bottles.length * TOPPLE.each - TOPPLE.fizz;
+      froth.current.visible = k > 0 && k < 1.1;
+      froth.current.children.forEach((c, i) => {
+        const pace = 2.5 + (i % 5) * 1.6;
+        const a = ((i * 2.4) % 1.1) - 0.55;
+        c.position.set(Math.sin(a) * pace * k, 0.35 + (2.2 + (i % 4)) * k - 4.6 * k * k, Math.cos(a) * pace * k);
+        c.scale.setScalar(Math.max(0.01, (0.16 + (i % 3) * 0.07) * (1.1 - k)));
+      });
+    }
   });
   const [, z1] = piece.shelf;
-  const at = (z: number) => piece.bottles[0][0] + 0.92 + ((piece.bottles[2][0] - piece.bottles[0][0]) * (z - piece.bottles[0][1])) / (piece.bottles[2][1] - piece.bottles[0][1]);
+  // (The first of them's in the middle, and so's the lip.)
+  const at = (z: number) => piece.bottles[0][0] + ((piece.lip[0] - piece.bottles[0][0]) * (z - piece.bottles[0][1])) / (piece.lip[1] - piece.bottles[0][1]);
   const lean = Math.atan2(at(z1) - at(door.z), z1 - door.z) + Math.PI;
   const run = door.z - z1;
   return (
@@ -282,7 +365,6 @@ export function Minibar({ piece }: { piece: MinibarPiece }) {
       {[-1.42, 1.42].map((s) => (
         <mesh key={s} position={[at((door.z + z1) / 2) + s, 0.5, (door.z + z1) / 2]} rotation={[0, lean, 0]} material={ice}><boxGeometry args={[0.08, 0.08, run]} /></mesh>
       ))}
-      <Lamps lamps={lamps} at={[mid, 2.86, door.z + 0.28]} />
       <group ref={leaf} position={[door.x1, 0, door.z]}>
         <Bit at={[wide / 2, 1.3, 0]} size={[wide, 2.56, 0.2]} c="#8fd9d0" />
         <Bit at={[wide / 2, 1.3, -0.11]} size={[wide - 0.2, 2.3, 0.06]} c="#f4f8fb" />
@@ -290,10 +372,21 @@ export function Minibar({ piece }: { piece: MinibarPiece }) {
         {[["#ff7a6b", 0.7, 1.9], ["#ffd25a", 1.2, 1.5], ["#7a5ac8", 0.8, 1.0]].map(([c, x, y]) => <Bit key={c} at={[x as number, y as number, 0.12]} size={[0.24, 0.24, 0.05]} rot={[0, 0, 0.3]} c={c as string} />)}
       </group>
       <group ref={bottles}>
-        {piece.bottles.map(([x, z], i) => <group key={i} position={[x, 0, z]}><Static><Bottle glass={LABELS[i][0]} label={LABELS[i][1]} /></Static></group>)}
+        {piece.bottles.map(([x, z], i) => (
+          <group key={i} position={[x, 0, z]} rotation={[0, ways[i], 0, "YXZ"]}>
+            {i === piece.bottles.length - 1 ? (
+              <group scale={0.92}><Static><Bottle glass="#2f6a48" label="#ffd98a" /></Static></group>
+            ) : (
+              <group scale={i ? 0.6 : 0.68}><Static><Bottle glass={LABELS[i % 3][0]} label={LABELS[i % 3][1]} /></Static></group>
+            )}
+          </group>
+        ))}
       </group>
-      {/* The night porter, in his slippers. */}
-      <group ref={porter} position={[door.x2 + 2, 0, door.z - 0.5]} rotation={[0, -0.7, 0]} scale={1.35}>
+      <group ref={froth} visible={false} position={[piece.bottles[piece.bottles.length - 1][0], 0, piece.bottles[piece.bottles.length - 1][1]]} rotation={[0, ways[ways.length - 1], 0]}>
+        {Array.from({ length: FROTH }, (_, i) => <mesh key={i} material={toon(i % 3 ? "#fffaf0" : "#ffe9b0")}><sphereGeometry args={[1, 10, 8]} /></mesh>)}
+      </group>
+      {/* The night porter, in his slippers, who's only looking. */}
+      <group position={[door.x2 + 1.2, 0, door.z - 0.5]} rotation={[0, -0.7, 0]} scale={1.35}>
         <Person coat="#5a4a8a" legs="#2a2d48" hat="cap" hatColour="#5a4a8a" belly={1} reach={0.45} />
       </group>
     </group>
