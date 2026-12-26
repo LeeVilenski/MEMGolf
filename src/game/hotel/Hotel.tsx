@@ -6,7 +6,7 @@ import { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { KITCHEN, LAUNDRY, YARD } from "../holes/hotel/plan";
+import { KITCHEN, LAUNDRY, VAN, YARD } from "../holes/hotel/plan";
 import type { HoleDef, Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonMap } from "../materials";
@@ -18,6 +18,7 @@ import { repeated } from "../textures";
 import { BRASS, Bush, CREAM, LowWall, Notice, TEAL } from "./bits";
 import { hotelFx, hotelLive } from "./fx";
 import GroundFloor from "./GroundFloor";
+import { YardLife } from "./YardLife";
 import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
 const G = GROUND_Y;
@@ -275,6 +276,7 @@ function BelowStairs() {
         <LowWall a={[x2, 13]} b={[x2, S]} map={tile} />
       </Static>
       <Static><Yard /></Static>
+      <YardLife period={VAN} />
       <Static><LaundryRoom /></Static>
       <Static><KitchenRoom /></Static>
       <Static><Gardens /></Static>

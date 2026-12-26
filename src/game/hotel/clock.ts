@@ -21,6 +21,16 @@ export const beepAt = (p: BayDoorPiece, t: number) => {
   return left > 0 && left <= BEEPS ? Math.ceil(left) : 0;
 };
 
+/** How far back the van's got, from 0 (out in the yard) to 1: a third of the way with each beep. Once the shutter's come down the driver gives up and pulls out again. */
+export const vanBack = (p: BayDoorPiece, t: number) => {
+  const beep = beepAt(p, t);
+  if (beep) return (BEEPS - beep + Math.min(1, (1 - (tillUp(p, t) % 1 || 1)) / 0.7)) / BEEPS;
+  const s = mod(t, p.period) - p.open;
+  if (s < 0.5) return 1;
+  const u = Math.min(1, (s - 0.5) / 1.4);
+  return 1 - u * u * (3 - 2 * u);
+};
+
 // ------------------------------------------------------------------ the dryer
 
 /** Seconds till it pings. */

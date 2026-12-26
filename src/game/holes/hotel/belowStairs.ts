@@ -1,7 +1,7 @@
 // Holes 1 to 3: the yard, the laundry and the kitchens. (See plan.ts for how they fit together.)
 import { extend, ramp, rampWalls, walls } from "../build";
 import type { HoleDef, Vec2 } from "../types";
-import { OFF, across, atZ, bank, box, buffer, flat, lay, oblong, offX, offZ, place, spot, thing } from "./plan";
+import { OFF, VAN, across, atZ, bank, box, buffer, flat, lay, oblong, offX, offZ, place, spot, thing } from "./plan";
 
 // ------------------------------------------------------------------ 1. Tradesman's Entrance
 
@@ -43,7 +43,7 @@ const tradesmansEntrance: HoleDef = {
     ...bank(1, [23, 20], -1, -1, 2.75, 2.75, "sacks"),
     ...bank(1, [23, 1], -1, 1, 2.75, 2.5, "parcels"),
     ...buffer(1, [OFF1[0] - 1.1, KERB], [OFF1[0] + 1.1, KERB]),
-    { kind: "baydoor", from: flat(1, ...bay(DOOR1, -1)), to: flat(1, ...bay(DOOR1, 1)), period: 7, open: 0.33, van: spot(1, 12.4, 10.2) },
+    { kind: "baydoor", from: flat(1, ...bay(DOOR1, -1)), to: flat(1, ...bay(DOOR1, 1)), period: VAN, open: 0.6, van: spot(1, 12.4, 10.2) },
     // (So that nobody can go straight in at the bay off the tee.)
     { kind: "wall", from: flat(1, ...bay(14.5, -1)), to: flat(1, ...bay(16.05, -1)), y: 0, height: 0.35, thickness: 0.3, style: "kerb" },
     // In the way of going round it all in one.

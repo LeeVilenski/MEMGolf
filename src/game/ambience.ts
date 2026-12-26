@@ -598,8 +598,12 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       break;
     // ---- The Grand Bogey.
     case "yard":
-      band(kit, "belowStairs", 0.85);
-      passBy(kit, [6, 14], ["pigeon", "pigeon", "slam", "dog", "clank"]);
+      // First thing in the morning, with the sea just over the wall.
+      surf(0.055);
+      birds([4, 10], 0.009);
+      gulls([8, 19]);
+      band(kit, "tradesmen");
+      passBy(kit, [4, 9], ["bottles", "bicycle", "pigeon", "slam", "bottles", "dog", "bicycle", "clank"]);
       break;
     case "laundry":
       // The dryers, going round.
@@ -949,7 +953,9 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
     stop(after) {
       const at = ctx.currentTime + after;
       running.forEach((s) => s.stop(at));
-      running[0].onended = () => out.disconnect();
+      // (Not every place has something that plays all the time.)
+      if (running.length) running[0].onended = () => out.disconnect();
+      else setTimeout(() => out.disconnect(), (after + 0.5) * 1000);
     },
   };
 }

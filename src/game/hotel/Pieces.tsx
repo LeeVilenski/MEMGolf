@@ -17,7 +17,7 @@ import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { BEEPS, FLOORS, beepAt, shutterUp, tillPing, tripAt } from "./clock";
+import { BEEPS, FLOORS, beepAt, shutterUp, tillPing, tripAt, vanBack } from "./clock";
 import { BRASS, CREAM, TEAL } from "./bits";
 import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Toaster } from "./LobbyPieces";
 import { useCue } from "./cue";
@@ -33,6 +33,9 @@ const GREEN = "#5fe08a";
 // ------------------------------------------------------------------ the loading bay
 
 const DOOR_H = 1.7;
+/** How far the van backs up. (Its tail stops just short of the bay.) */
+const BACKS = 2.5;
+const PUFFS = 4;
 function BayDoor({ piece }: { piece: BayDoorPiece }) {
   const [x1, z] = piece.from;
   const x2 = piece.to[0];
@@ -44,17 +47,42 @@ function BayDoor({ piece }: { piece: BayDoorPiece }) {
   const lamps = useMemo(() => Array.from({ length: BEEPS }, () => lamp()), []);
   const tails = useMemo(() => lamp(), []);
   const slats = useMemo(() => toonMap(repeated(slatsTexture(), 1, 1)), []);
-  const cue = useCue("hotel-1", (n) => n === 9 ? play("whirr", 0.35) : n > 0 && play("blip", 0.4, 880));
+  const beacon = useMemo(() => lamp(), []);
+  const puffs = useRef<(THREE.Group | null)[]>([]);
+  // Beep, beep, BEEP; up it rattles, and down with a bang. (Every so often the driver has something to say about it.)
+  const cue = useCue("hotel-1", (n) => {
+    if (n === 9) play("rollUp", 0.8);
+    else if (n === 8) play("rollDown", 0.8);
+    else if (n === 7) play("honk", 0.45);
+    else if (n > 0) play("reverse", 0.6, n === 1 ? 1175 : 988);
+  });
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const up = shutterUp(piece, t);
     const beep = beepAt(piece, t);
-    cue(up ? 9 : beep);
+    const since = (t % piece.period) - piece.open;
+    const honks = Math.floor(t / piece.period) % 3 === 1;
+    cue(up ? 9 : beep || (since < 0.7 ? 8 : honks && since < 1.2 ? 7 : 0));
+    const back = vanBack(piece, t);
     if (door.current) door.current.position.y = ease(door.current.position.y, up ? DOOR_H - 0.3 : 0, dt, up ? 26 : 34);
     // One more lamp for every beep, and all of them green when it's up.
     lamps.forEach((m, i) => m.color.set(up ? GREEN : beep && BEEPS - beep >= i ? "#ffb43a" : "#4a3a30"));
     tails.color.set(beep && (t % 1) < 0.5 ? "#ffffff" : "#ff7a5a");
-    if (van.current) van.current.position.x = piece.van[0] - (beep ? (BEEPS - beep + (1 - (t % 1 < 0.6 ? t % 1 : 0.6))) * 0.12 : 0);
+    beacon.color.set(up ? GREEN : beep && (t % 1) < 0.5 ? "#ffc23d" : "#8a5a20");
+    if (van.current) {
+      van.current.position.x = piece.van[0] - back * BACKS;
+      // The engine, shaking it about: more so when it's off somewhere.
+      const goes = back > 0 && back < 1;
+      van.current.position.y = piece.van[1] + Math.abs(Math.sin(t * 19)) * (goes ? 0.035 : 0.012);
+      van.current.rotation.z = goes ? Math.sin(t * 9) * 0.012 : 0;
+    }
+    puffs.current.forEach((g, i) => {
+      if (!g) return;
+      const u = (t * 0.8 + i / PUFFS) % 1;
+      g.position.set(-1.75 - u * 0.7, 0.4 + u * 1.3, 0.75 + Math.sin(i * 2 + u * 3) * 0.12);
+      g.scale.setScalar(0.35 + Math.sin(Math.PI * u) * 0.75);
+      g.visible = u < 0.95;
+    });
     if (cat.current) {
       cat.current.visible = hotelLive.jinxed;
       cat.current.scale.y = 1 + Math.sin(t * 2) * 0.03;
@@ -76,9 +104,13 @@ function BayDoor({ piece }: { piece: BayDoorPiece }) {
         </mesh>
         <Bit at={[mid, 2.88, z + 0.05]} size={[2.4, 0.8, 0.06]} c={BRASS} />
       </Static>
+      {/* And one on top that flashes with the beeps, for seeing from the tee. */}
+      <mesh position={[mid, 3.3, z + 0.05]} material={beacon}>
+        <sphereGeometry args={[0.24, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
       {lamps.map((m, i) => (
-        <mesh key={i} position={[mid + (i - 1) * 0.5, 2.2, z + 0.27]} material={m}>
-          <sphereGeometry args={[0.12, 14, 10]} />
+        <mesh key={i} position={[mid + (i - 1) * 0.55, 2.2, z + 0.27]} material={m}>
+          <sphereGeometry args={[0.16, 14, 10]} />
         </mesh>
       ))}
       <group ref={door} position={[mid, 0, z]}>
@@ -111,6 +143,17 @@ function BayDoor({ piece }: { piece: BayDoorPiece }) {
             </mesh>
           ))}
         </Static>
+        {/* The driver, leaning out of the window to look behind; and the exhaust. */}
+        <Static>
+          <Blob at={[2.62, 1.98, 1.28]} r={0.27} c="#f0b48c" />
+          <Tube at={[2.62, 2.2, 1.28]} r={0.29} h={0.14} c="#5a6472" n={16} />
+          <Bit at={[2.4, 2.16, 1.28]} size={[0.3, 0.05, 0.4]} c="#5a6472" />
+          <Bit at={[2.62, 1.6, 1.26]} size={[0.5, 0.16, 0.3]} c="#6fa8dc" />
+          {[-0.75, 0.75].map((s) => <Tube key={s} at={[3.68, 1, s]} r={0.2} h={0.1} rot={[0, 0, Math.PI / 2]} c="#fff0b8" n={16} />)}
+        </Static>
+        {Array.from({ length: PUFFS }, (_, i) => (
+          <group key={i} ref={(g) => void (puffs.current[i] = g)}><Blob at={[0, 0, 0]} r={0.24} c="#e6e9ee" /></group>
+        ))}
         {[-0.95, 0.95].map((s) => (
           <mesh key={s} position={[-1.62, 0.85, s]} material={tails}>
             <boxGeometry args={[0.08, 0.26, 0.3]} />
