@@ -9,16 +9,17 @@ import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { bounceBack, inside } from "../space/bounce";
 import { shutterUp, tillPing, tripAt } from "./clock";
 import { hotelLive } from "./fx";
+import { cheapScript, stepCheapRooms } from "./cheapRooms";
 import { lobbyScript, stepLobby } from "./lobby";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "trampolined", "flopped", "ousted"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "hatched", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "hatched", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "hatched", "refused"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "hatched", "refused", "billed"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
@@ -27,8 +28,9 @@ export const DRYER = { most: 10.5, keep: 0.62, least: 3, wide: 0.32 };
 /** The dumb waiter: faster than this and a ball bounces out again. How fast it's tipped out, and how much further off line than it went in. */
 export const LIFT = { most: 4.4, tip: 3.4, wide: 2.2, up: 1.3, tipping: 0.35 };
 
-/** Suds: hardly anything to slow a ball down. */
+/** The minibar's shelf: not much. Suds: hardly anything to slow a ball down. */
 export function hotelDrag(hole: HoleDef, pos: { x: number; z: number }): { resist: number; back: number } | null {
+  for (const p of hole.pieces) if (p.kind === "minibar" && inside(p.shelf, pos.x, pos.z)) return { resist: 0.5, back: BALL_LINEAR_DAMPING * 0.4 };
   if (!hotelLive.jinxed) return null;
   for (const p of hole.pieces) if (p.kind === "suds" && inside(p.over, pos.x, pos.z)) return { resist: 0.12, back: BALL_LINEAR_DAMPING * 0.9 };
   return null;
@@ -96,7 +98,7 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
       me.wait = 1;
       return p.does;
     } else {
-      const e = stepLobby(p as HotelPiece, b, ctx, pos, v, dt, me);
+      const e = (hole.number < 7 ? stepLobby : stepCheapRooms)(p as HotelPiece, b, ctx, pos, v, dt, me);
       if (e !== undefined) return e;
     }
   }
@@ -109,7 +111,7 @@ const TOSS = 0.3;
 
 /** What each set piece does with the ball once it's got it. `v`: how it went in. */
 export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: number; z: number }, r: number, { t, v }: { t: number; v: Vec2 }): HauntScript {
-  const lobby = lobbyScript(hole, e, pos, r, { t, v });
+  const lobby = lobbyScript(hole, e, pos, r, { t, v }) ?? cheapScript(hole, e, pos, r, { t, v });
   if (lobby) return lobby;
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const speed = Math.hypot(...v);

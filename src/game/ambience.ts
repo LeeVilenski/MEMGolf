@@ -22,14 +22,14 @@ type Haunted = "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery
 type Island = "beach" | "wreck" | "jungle" | "temple" | "cliffs" | "grotto" | "volcano";
 type Theatre = "street" | "foyer" | "house" | "panto" | "storm" | "magic" | "backstage" | "acttwo" | "bigtop" | "thunder" | "finale";
 type Space = "station" | "cornfield" | "freezer" | "hull" | "moon" | "visitors" | "invaders" | "blackHole" | "bridge";
-type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast";
+type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast" | "landing" | "twinbeds" | "roomnine";
 export type Scene = Grand | West | Pub | Haunted | Island | Theatre | Space;
 
 /** Which scene each hole gets, in order. */
 const ISLAND: Island[] = ["beach", "beach", "beach", "beach", "beach", "wreck", "jungle", "jungle", "jungle", "temple", "temple", "temple", "cliffs", "cliffs", "grotto", "volcano", "volcano", "volcano"];
 const THEATRE: Theatre[] = ["street", "foyer", "foyer", "house", "house", "house", "panto", "storm", "magic", "backstage", "backstage", "backstage", "backstage", "acttwo", "acttwo", "bigtop", "thunder", "finale"];
 const SPACE: Space[] = ["station", "station", "station", "station", "cornfield", "freezer", "hull", "hull", "hull", "moon", "moon", "moon", "visitors", "visitors", "invaders", "blackHole", "blackHole", "bridge"];
-const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast"];
+const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast", "landing", "twinbeds", "roomnine"];
 /** (The rest go by the time of day.) */
 const WEST: Record<number, West> = { 9: "standoff", 12: "boothill", 13: "rapids", 15: "saloon", 16: "boothill", 18: "showdown" };
 
@@ -195,6 +195,9 @@ const TRIM: Record<Scene, number> = {
   reception: 1.4,
   frontdoor: 1.4,
   breakfast: 1.4,
+  landing: 1.4,
+  twinbeds: 1.4,
+  roomnine: 1.4,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -628,6 +631,22 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       talk(0.08);
       band(kit, "palmCourt", 0.85);
       passBy(kit, [5, 11], ["clank", "laughter", "clank", "clank"], 0.8);
+      break;
+    case "landing":
+      // The band's still at it, a long way down.
+      band(kit, "smallHours", 0.7);
+      passBy(kit, [8, 17], ["slam", "clank", "callBell"], 0.4);
+      break;
+    case "twinbeds":
+      band(kit, "smallHours", 0.8);
+      wind(0.02, 420);
+      passBy(kit, [9, 18], ["dog", "slam"], 0.4);
+      break;
+    case "roomnine":
+      // The fridge, humming to itself.
+      aircon(0.05);
+      band(kit, "smallHours", 0.6);
+      passBy(kit, [9, 18], ["clank", "slam"], 0.4);
       break;
     // ---- One Small Putt.
     case "station":

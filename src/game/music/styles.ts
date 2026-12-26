@@ -97,6 +97,16 @@ export const STYLES = {
     ],
   },
 
+  /** Upstairs, long after midnight: the same three, very nearly asleep. */
+  smallHours: {
+    tune: FOXTROT, beat: 0.62, swing: 0.2, rest: 3, echo: [0.31, 0.3, 1500],
+    leads: ["vibes", null, "piano", null],
+    parts: [
+      { by: "piano", plays: "0:b 2:c*.5", vol: 0.022, hold: 1.2, pan: 0.3, stays: true },
+      { by: "bass", plays: "0:b", vol: 0.04, hold: 1.8, pan: -0.2, stays: true },
+    ],
+  },
+
   // ---------------------------------------------------------------- The Pub
   /** By the fire, late on: a slow air on the piano in the corner. */
   air: {

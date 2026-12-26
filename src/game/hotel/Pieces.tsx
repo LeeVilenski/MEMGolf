@@ -20,6 +20,7 @@ import { repeated } from "../textures";
 import { BEEPS, FLOORS, beepAt, shutterUp, tillPing, tripAt } from "./clock";
 import { BRASS, CREAM, TEAL } from "./bits";
 import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Toaster } from "./LobbyPieces";
+import { Beds, GuestRoom, Minibar, RoomBankTop, RoomPest, RoomProp } from "./RoomPieces";
 import { useCue } from "./cue";
 import { lamp } from "./lamp";
 import { hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
@@ -393,6 +394,7 @@ function Pest({ piece }: { piece: PestPiece }) {
           </>
         )}
         <LobbyPest item={piece.item} />
+        <RoomPest item={piece.item} />
       </group>
     </group>
   );
@@ -441,6 +443,7 @@ function BankTop({ look, on }: { look: HotelPropPiece["look"]; on: (x: number, z
       <Bit at={[0.98, 0.56, 0]} size={[0.85, 0.1, 0.14]} c="#4a5260" />
     </group>
   ));
+  if (look === "toys" || look === "snacks") return <RoomBankTop look={look} on={on} />;
   if (look !== "veg") return <LobbyBankTop look={look} on={on} />;
   return (
     <>
@@ -565,6 +568,7 @@ function Prop({ piece }: { piece: HotelPropPiece }) {
           </>
         )}
         <LobbyProp item={piece.item} l={l} />
+        <RoomProp item={piece.item} />
       </Static>
     </group>
   );
@@ -588,6 +592,12 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Toaster piece={piece} />;
     case "butter":
       return <Butter piece={piece} />;
+    case "guestroom":
+      return <GuestRoom piece={piece} />;
+    case "beds":
+      return <Beds piece={piece} />;
+    case "minibar":
+      return <Minibar piece={piece} />;
     case "pest":
       return <Pest piece={piece} />;
     case "hotelprop":

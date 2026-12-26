@@ -1,7 +1,7 @@
 "use client";
 
 // The hotel round the holes. Here it's the back of it: the yard, the laundry
-// and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx.)
+// and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx, and the cheap rooms are in SecondFloor.tsx.)
 import { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -18,6 +18,7 @@ import { repeated } from "../textures";
 import { BRASS, Bush, CREAM, LowWall, Notice, TEAL } from "./bits";
 import { hotelFx, hotelLive } from "./fx";
 import GroundFloor from "./GroundFloor";
+import SecondFloor from "./SecondFloor";
 import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
 const G = GROUND_Y;
@@ -243,6 +244,7 @@ function useFreshHole(hole: HoleDef) {
     hotelFx.event = null;
     hotelFx.knocks = {};
     hotelFx.trolley = { player: -1, at: -100 };
+    hotelFx.billed = -1;
   }, [hole, reset]);
 }
 
@@ -251,7 +253,7 @@ export default function Hotel({ hole }: { hole: HoleDef }) {
   return (
     <group>
       <Jinx />
-      {hole.number < 4 ? <BelowStairs /> : <GroundFloor />}
+      {hole.number < 4 ? <BelowStairs /> : hole.number < 7 ? <GroundFloor /> : <SecondFloor />}
     </group>
   );
 }

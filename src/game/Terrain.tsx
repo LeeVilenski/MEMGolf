@@ -24,7 +24,7 @@ import { duneTexture } from "./island/textures";
 import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
 import { roomsOf } from "./holes/hotel/plan";
-import { breakfastTexture, kitchenTexture, laundryTexture, lawnTexture, lobbyTexture, roadsideTexture, yardTexture } from "./hotel/textures";
+import { breakfastTexture, kitchenTexture, landingTexture, laundryTexture, lawnTexture, lobbyTexture, nurseryTexture, roadsideTexture, singleTexture, yardTexture } from "./hotel/textures";
 import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
 import { bridgeTexture, brinkTexture, moondustTexture, rockTexture, saucerFloorTexture } from "./space/farTextures";
@@ -288,9 +288,9 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       return { sand: road, bed: road, rock: road };
     }
     if (hotel) {
-      const lay = (t: THREE.Texture, k: number) => new THREE.MeshToonMaterial({ map: repeated(t, k, k), gradientMap: gm });
+      const lay = (t: THREE.Texture, k: number, tint = "#ffffff") => new THREE.MeshToonMaterial({ map: repeated(t, k, k), color: tint, gradientMap: gm });
       const hall = lay(lobbyTexture(), 1 / 5);
-      const own = [lay(lawnTexture(), 1 / 12), ...(hole.number < 4 ? [lay(yardTexture(), 1 / 6), lay(laundryTexture(), 1 / 4), lay(kitchenTexture(), 1 / 4)] : [lay(breakfastTexture(), 1 / 6), hall, hall, lay(roadsideTexture(), 1 / 6)])];
+      const own = [lay(lawnTexture(), 1 / 12, hole.number > 6 ? "#5a6aa0" : undefined), ...(hole.number < 4 ? [lay(yardTexture(), 1 / 6), lay(laundryTexture(), 1 / 4), lay(kitchenTexture(), 1 / 4)] : hole.number > 6 ? [lay(landingTexture(), 1 / 4), lay(nurseryTexture(), 1 / 4), lay(singleTexture(), 1 / 4)] : [lay(breakfastTexture(), 1 / 6), hall, hall, lay(roadsideTexture(), 1 / 6)])];
       return { sand: own, bed: own[1], rock: own[1] };
     }
     if (island) {

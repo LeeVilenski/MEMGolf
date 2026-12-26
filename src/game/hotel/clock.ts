@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirPostPiece, BayDoorPiece, DryerPiece, DumbWaiterPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, BedsPiece, DryerPiece, DumbWaiterPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -72,3 +72,19 @@ export const sinceSlice = (p: ToasterPiece, t: number) => mod(t, p.every);
 export const SLICES = 2;
 /** Seconds for the belt to go once round. */
 export const roundBelt = (p: ToasterPiece) => p.every * SLICES;
+
+// ------------------------------------------------------------------ upstairs
+
+/** Knocks at number 7, dad's snores, the night porter's footsteps: this many, a second apart, and the last's when it happens. */
+export const COUNTS = 3;
+/** Seconds till a door that opens now and then next does (0 while it's open). */
+export const tillOpen = (p: { period: number; open: number }, t: number) => {
+  const s = mod(t, p.period);
+  return s < p.open ? 0 : p.period - s;
+};
+/** How many of those there have been so far (0 between times). */
+export const countAt = (left: number) => (left >= COUNTS - 1 ? 0 : COUNTS - Math.ceil(left));
+/** Seconds till dad next rolls over (0 while he's on his own side). */
+export const tillRoll = (p: BedsPiece, t: number) => tillOpen({ period: p.period, open: p.free }, t);
+/** Is there room in his bed? (Not once he's been woken up: he's sat in the middle of it.) */
+export const bedFree = (p: BedsPiece, t: number) => tillRoll(p, t) === 0 && !hotelLive.jinxed;

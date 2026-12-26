@@ -1,4 +1,4 @@
-// The light at the hotel. Below stairs it's first thing in the morning, and in the lobby it's nearly ten.
+// The light at the hotel. Below stairs it's first thing in the morning, and in the lobby it's nearly ten; upstairs it's the middle of the night.
 import type { HoleDef } from "../holes/types";
 import type { SkyLook } from "../timeOfDay";
 
@@ -22,5 +22,16 @@ const MORNING: SkyLook = {
   cloud: "#ffffff", cloudGlow: "#fff3e0",
 };
 
-const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING];
+/** The cheap rooms: the middle of the night, by lamplight. (Not so dark that you can't see a ball.) */
+const NIGHT: SkyLook = {
+  time: "sunset", windowsLit: true,
+  top: "#151a44", horizon: "#4a4a86", fog: "#3a3b70",
+  hemiSky: "#d9d2ff", hemiGround: "#8a6a7a", hemiIntensity: 1.0,
+  sun: "#ffe2b4", sunIntensity: 1.65, sunOffset: [-10, 26, 14],
+  cloud: "#5a5c98", cloudGlow: "#7a78b4",
+};
+/** (By the light of the minibar.) */
+const MIDNIGHT: SkyLook = { ...NIGHT, hemiSky: "#c4e2ff", hemiGround: "#6a6a86", sun: "#ffeccb" };
+
+const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT];
 export const hotelLook = ({ number }: HoleDef): SkyLook => LOOKS[number - 1] ?? DAWN;

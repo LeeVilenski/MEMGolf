@@ -6,7 +6,7 @@ import type { HotelBankLook, HotelPropPiece, Oblong } from "../hotelTypes";
 import type { FloorPiece, Piece, Vec2, Vec3 } from "../types";
 
 /** Where each hole's own 0, 0 is. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100], 7: [0, 200], 8: [32, 200], 9: [62, 200] };
 
 export const flat = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
 export const spot = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
@@ -25,8 +25,12 @@ export const RECEPTION = rect(30.5, 94, 62.5, 130);
 export const FRONT = 118.4;
 export const HALL = rect(62.5, 94, 97, FRONT);
 export const PAVEMENT = rect(62.5, FRONT, 97, 130);
+/** Up on the second floor: the corridor (and number 7), the family room next door, and the one with the minibar. */
+export const CORRIDOR = rect(-4, 194, 30.5, 231);
+export const FAMILY = rect(30.5, 194, 60.5, 231);
+export const SINGLE = rect(60.5, 194, 92, 231);
 /** The rooms on the same floor as a hole (the first one's north-west corner and the last one's south-east are the whole floor's). */
-export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : [BREAKFAST, RECEPTION, HALL, PAVEMENT]);
+export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : [CORRIDOR, FAMILY, SINGLE]);
 
 /** A floor in a hole's own coordinates. */
 export const lay = (hole: number, pts: Vec2[], surface: FloorPiece["surface"], y = 0): FloorPiece => ({ ...polyFloor(place(hole, pts), y), surface });
