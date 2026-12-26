@@ -4,8 +4,10 @@
 //   node scripts/perf-audit.mjs [course] [holes, e.g. 1,5,9] [--profile]
 //
 // Needs Playwright with a Chromium. Counts (draw calls, triangles, meshes,
-// lights) are exact; the milliseconds are JavaScript only, on this machine, so
-// compare them before and after a change rather than reading them as a frame rate.
+// lights) are taken at full quality, held there: left alone, the game would drop
+// it on a slow machine and draw its shadows less often, and the counts with it.
+// The milliseconds are JavaScript only, on this machine, so compare them before
+// and after a change rather than reading them as a frame rate.
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 const require = createRequire(import.meta.url);
@@ -21,6 +23,7 @@ const base = process.env.URL ?? "http://localhost:3100";
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 for (const n of list.split(",")) {
   const page = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 0.5 });
+  await page.addInitScript(() => (window.__quality = 0));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -49,7 +52,8 @@ for (const n of list.split(",")) {
     gl.info.autoReset = false;
     gl.info.reset();
     const f0 = gl.info.render.frame;
-    await new Promise((r) => { let k = 0; const f = () => (++k > 10 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    // (An even number of frames: the shadows are drawn on every other one.)
+    await new Promise((r) => { const f = () => (gl.info.render.frame - f0 >= 20 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
     const frames = gl.info.render.frame - f0 || 1;
     const out = { calls: Math.round(gl.info.render.calls / frames), tris: Math.round(gl.info.render.triangles / frames), meshes, casters, points, materials: mats.size, programs: gl.info.programs.length };
     gl.info.autoReset = true;

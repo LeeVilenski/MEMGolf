@@ -19,8 +19,8 @@ import { hoofSpot } from "./holes/build";
 const BUCK = 1.1;
 
 const COAT = { colour: "#5e3a1e", mane: "#1e140b", blaze: true, socks: true };
-const StillLeg = asStatic(HorseLeg);
-const StillNeck = asStatic(HorseNeck);
+const StillLeg = asStatic(HorseLeg, true);
+const StillNeck = asStatic(HorseNeck, true);
 
 export function KickHorse({ piece }: { piece: KickHorsePiece }) {
   const s = piece.scale ?? 0.55;

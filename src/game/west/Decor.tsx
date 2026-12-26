@@ -69,7 +69,7 @@ function Folk({ coat, hat = "#3a2616", seed = 0, armRef }: { coat: string; hat?:
   const lady = seed % 5 === 2;
   return (
     <group scale={0.79}>
-      <Static>
+      <Static oneShadow>
         <Person coat={coat} legs="#3b3f52" skin={skin} hair={hair} hat="stetson" hatColour={hat} dress={lady} face={lady ? undefined : { style: "short", moustache: seed % 2 === 0, beard: seed % 5 === 3 }} over={lady ? undefined : "#e9dfc8"} armless="right" />
       </Static>
       <group position={[SHOULDER.x, SHOULDER.y, 0]} ref={armRef}>

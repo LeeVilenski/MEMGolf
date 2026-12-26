@@ -60,7 +60,7 @@ function DogHeadView({ coat, awake }: { coat: string; awake?: boolean }) {
     </group>
   );
 }
-export const DogHead = asStatic(DogHeadView);
+export const DogHead = asStatic(DogHeadView, true);
 
 function DogBodyView({ coat, collar }: { coat: string; collar?: string }) {
   const pale = mix(coat, "#fff2dc", 0.55);
@@ -88,6 +88,7 @@ function DogBodyView({ coat, collar }: { coat: string; collar?: string }) {
     </group>
   );
 }
+// (Not one shadow for the lot: he lies under tables, and has to be in their shade.)
 export const DogBody = asStatic(DogBodyView);
 
 /** Lying down, nose along +z: about 7 long. `head` lifts it (it rests at 0.8 up). */
@@ -119,18 +120,24 @@ const StillLeg = asStatic(({ coat, hind }: { coat: string; hind: boolean }) => (
   </group>
 ));
 
+const DogTrunk = asStatic(({ coat, collar }: { coat: string; collar: string }) => (
+  <group>
+    <mesh geometry={trunk(coat)} material={paintedToon()} castShadow />
+    <mesh position={[0, 0.385, 0.275]} rotation={[-0.75, 0, 0]} material={toon(collar)}>
+      <torusGeometry args={[0.076, 0.014, 6, 18]} />
+    </mesh>
+    <Lump at={[0, 0.315, 0.345]} s={[0.018, 0.018, 0.008]} c="#e6c040" />
+    <group position={[0, 0.48, 0.34]} scale={0.165}>
+      <DogHead coat={coat} awake />
+    </group>
+  </group>
+), true);
+
 /** Up and about, facing +z: 0.6 to the top of his head. The refs are his joints (forelegs, then hind). */
 export function DogOnFeet({ coat, collar, legs, tail }: { coat: string; collar: string; legs: (i: number, g: THREE.Group | null) => void; tail?: Ref<THREE.Group> }) {
   return (
     <group>
-      <mesh geometry={trunk(coat)} material={paintedToon()} castShadow />
-      <mesh position={[0, 0.385, 0.275]} rotation={[-0.75, 0, 0]} material={toon(collar)}>
-        <torusGeometry args={[0.076, 0.014, 6, 18]} />
-      </mesh>
-      <Lump at={[0, 0.315, 0.345]} s={[0.018, 0.018, 0.008]} c="#e6c040" />
-      <group position={[0, 0.48, 0.34]} scale={0.165}>
-        <DogHead coat={coat} awake />
-      </group>
+      <DogTrunk coat={coat} collar={collar} />
       {[[-0.07, 0.17], [0.07, 0.17], [-0.07, -0.2], [0.07, -0.2]].map(([x, z], i) => (
         <group key={i} position={[x, 0.24, z]} ref={(g) => legs(i, g)}>
           <StillLeg coat={coat} hind={i > 1} />

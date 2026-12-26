@@ -505,12 +505,12 @@ export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 
     <group position={at} rotation={[0, rotation, 0]} scale={scale} userData={{ fadeWhole: true }}>
       <SoftShadow size={[6.5, 5]} />
       <group ref={g}>
-        <FarOff value={scale > 0.5}>
-        <Static>
+        <FarOff value>
+        <Static oneShadow>
           {[-0.82, 0.82].map((x) => (
             <group key={x}>
               <mesh position={[x, 3.8, 0]} material={toon("#2c2a30")} castShadow>
-                <cylinderGeometry args={[0.82, 0.6, 6.8, 14]} />
+                <cylinderGeometry args={[0.82, 0.6, 6.8, 10]} />
               </mesh>
               <group position={[x, 0, 0.1]}>
                 <Shoe l={2.1} c="#1d130d" />
@@ -518,7 +518,7 @@ export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 
             </group>
           ))}
           <mesh position={[0, 7, 0]} scale={[1.5, 0.95, 1.08]} material={toon("#2c2a30")} castShadow>
-            <sphereGeometry args={[1, 18, 12]} />
+            <sphereGeometry args={[1, 12, 8]} />
           </mesh>
           <group position={[0, 6.8, 0]}>
             <Torso w={1.95} h={5.6} shirt={coat} over={over} tie={tie} belly={belly} />

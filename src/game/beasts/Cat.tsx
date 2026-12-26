@@ -69,7 +69,14 @@ function CatHeadView({ fur, eyes = "#8fd04a", asleep }: { fur: string; eyes?: st
     </group>
   );
 }
-export const CatHead = asStatic(CatHeadView);
+export const CatHead = asStatic(CatHeadView, true);
+
+const CatTrunk = asStatic(({ fur }: { fur: string }) => (
+  <group>
+    <mesh geometry={body(fur)} material={paintedToon()} castShadow />
+    <Lump at={[0, 0.98, 0.98]} s={[0.17, 0.26, 0.17]} c={mix(fur, "#fff4e0", 0.7)} />
+  </group>
+), true);
 
 export const CAT_LEGS: [number, number][] = [[0.17, 0.72], [-0.17, 0.72], [0.19, -0.78], [-0.19, -0.78]];
 
@@ -78,8 +85,7 @@ export function CatOnFeet({ fur, eyes, legs, tail: tailRef, head }: { fur: strin
   const pale = mix(fur, "#fff4e0", 0.7);
   return (
     <group>
-      <mesh geometry={body(fur)} material={paintedToon()} castShadow />
-      <Lump at={[0, 0.98, 0.98]} s={[0.17, 0.26, 0.17]} c={pale} />
+      <CatTrunk fur={fur} />
       {CAT_LEGS.map(([x, z], i) => (
         <group key={i} position={[x, 0.88, z]} ref={(g) => legs?.(i, g)}>
           <Static>
@@ -111,7 +117,7 @@ function CurledCatView({ fur, children }: { fur: string; children?: ReactNode })
           const f = Math.max(0.01, fat(i / n));
           return [Math.cos(a) * r, Math.sin(a) * r, f * tall, f];
         }),
-        { long: 56, round: 14, paint: (u, _up, side) => stripe(u, -side) },
+        { long: 44, round: 12, paint: (u, _up, side) => stripe(u, -side) },
       ).rotateZ(-Math.PI / 2);
     });
   return (
@@ -126,7 +132,7 @@ function CurledCatView({ fur, children }: { fur: string; children?: ReactNode })
     </group>
   );
 }
-export function CurledCat({ fur }: { fur: string }) {
+function CurledCatAll({ fur }: { fur: string }) {
   return (
     <group>
       <CurledCatView fur={fur} />
@@ -136,3 +142,4 @@ export function CurledCat({ fur }: { fur: string }) {
     </group>
   );
 }
+export const CurledCat = asStatic(CurledCatAll, true);
