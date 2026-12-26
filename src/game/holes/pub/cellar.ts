@@ -313,6 +313,8 @@ function sundayRoast(): HoleDef {
     tee,
     cup,
     teeAim: [-4.2, top, -4],
+    // Any closer and the flyover starts with the camera up against the cleaver.
+    flyClose: 1,
     noScenery: true,
     wallStyle: "iron",
     parSign: { at: [-6.6, 0, 7.6], rotation: 0.5 },

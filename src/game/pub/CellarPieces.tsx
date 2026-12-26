@@ -106,7 +106,7 @@ function TrapdoorLeaf({ w, l, t }: { w: number; l: number; t: number }) {
 function CleaverLeaf({ w, l, t }: { w: number; l: number; t: number }) {
   const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c9d1d6", metalness: 0.4, roughness: 0.25 }), []);
   return (
-    <group>
+    <group userData={{ flyThrough: true }}>
       <mesh position={[0, -t / 2, l / 2]} material={steel} castShadow>
         <boxGeometry args={[w, t, l]} />
       </mesh>
