@@ -21,6 +21,8 @@ import { BEEPS, FISH, FLOORS, beepAt, plateAt, plateLong, shutterUp, tillPing, v
 import { BRASS, CREAM, TEAL } from "./bits";
 import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Syrup, Toaster } from "./LobbyPieces";
 import { Beds, GuestRoom, Minibar, RoomBankTop, RoomPest, RoomProp } from "./RoomPieces";
+import { Helipad, Laundry, Security, TopBankTop, TopPest, TopProp } from "./TopPieces";
+import { Drill, Missing, UpperOutside, UpperPest, UpperProp } from "./UpperPieces";
 import { Dancefloor, Flume, LeisureBankTop, LeisurePest, LeisureProp, Massage, Towelled } from "./LeisurePieces";
 import { useCue } from "./cue";
 import { lamp } from "./lamp";
@@ -436,6 +438,8 @@ function Pest({ piece }: { piece: PestPiece }) {
         <LobbyPest item={piece.item} />
         <RoomPest item={piece.item} />
         <LeisurePest item={piece.item} />
+        <UpperPest item={piece.item} />
+        <TopPest item={piece.item} />
       </group>
     </group>
   );
@@ -485,6 +489,7 @@ function BankTop({ look, on }: { look: HotelPropPiece["look"]; on: (x: number, z
     </group>
   ));
   if (look === "rings" || look === "towels" || look === "pebbles" || look === "presents" || look === "chairs") return <LeisureBankTop look={look} on={on} />;
+  if (look === "hats" || look === "gifts" || look === "ducts" || look === "pigeons") return <TopBankTop look={look} on={on} />;
   if (look === "toys" || look === "snacks") return <RoomBankTop look={look} on={on} />;
   if (look !== "veg") return <LobbyBankTop look={look} on={on} />;
   return (
@@ -612,6 +617,8 @@ function Prop({ piece }: { piece: HotelPropPiece }) {
         <LobbyProp item={piece.item} l={l} />
         <RoomProp item={piece.item} />
         <LeisureProp item={piece.item} l={l} />
+        <UpperProp item={piece.item} l={l} />
+        <TopProp item={piece.item} l={l} />
       </Static>
     </group>
   );
@@ -651,6 +658,18 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Massage piece={piece} />;
     case "dancefloor":
       return <Dancefloor piece={piece} />;
+    case "missing":
+      return <Missing piece={piece} />;
+    case "outside":
+      return <UpperOutside piece={piece} />;
+    case "drill":
+      return <Drill piece={piece} />;
+    case "security":
+      return <Security piece={piece} />;
+    case "helipad":
+      return <Helipad piece={piece} />;
+    case "laundry":
+      return <Laundry piece={piece} />;
     case "pest":
       return <Pest piece={piece} />;
     case "hotelprop":

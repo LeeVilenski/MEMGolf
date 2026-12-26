@@ -116,6 +116,12 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Every lounger's taken. Nobody's here.",
     "You may feel a little pressure.",
     "Mr and Mrs Pringle, meet Regional Sales.",
+    "Twelve, fourteen. We've never had any complaints.",
+    "Mind the pigeons. Mind the gap. Mind out.",
+    "Do not stop to collect your belongings. Or your ball.",
+    "Nothing to see here, sir. Keep moving, sir.",
+    "Please hold on to your hat. And your ball.",
+    "We do hope you enjoyed your stay. Taxi's waiting.",
   ],
   pub: [
     "In off the street, through the lobby to the bar.",

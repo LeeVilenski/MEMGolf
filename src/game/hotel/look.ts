@@ -49,5 +49,11 @@ const GLITTER: SkyLook = {
   hemiSky: "#ffe6f0", hemiGround: "#8a6a72", hemiIntensity: 1.12, sun: "#ffe7bd", sunIntensity: 1.95,
 };
 
-const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT, SUNRISE, CALM, GLITTER];
+/** Outside, all the way up: a bright, blowy morning by the sea. */
+const LOFTY: SkyLook = { ...MORNING, top: "#3f97ea", horizon: "#d9f0fb", fog: "#cfe8f4", hemiGround: "#b7a58c" };
+/** The landing that isn't there: lamplit, and a bit green about the edges. */
+const MISSING: SkyLook = { ...NIGHT, top: "#16294a", horizon: "#3f6a7e", fog: "#34566a", hemiSky: "#d4f0ee", hemiGround: "#6f7a7e", sun: "#ffe9c4", sunIntensity: 1.8 };
+/** The President's floor, in the evening. */
+const EVENING: SkyLook = { ...SUNRISE, top: "#5a6cc0", horizon: "#ffb58a", fog: "#f0bfa4", hemiGround: "#a8848c", sun: "#ffd9a4" };
+const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT, SUNRISE, CALM, GLITTER, MISSING, LOFTY, MISSING, EVENING, LOFTY, MORNING];
 export const hotelLook = ({ number }: HoleDef): SkyLook => LOOKS[number - 1] ?? DAWN;

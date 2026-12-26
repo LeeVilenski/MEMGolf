@@ -1,7 +1,7 @@
 "use client";
 
 // The hotel round the holes. Here it's the back of it: the yard, the laundry
-// and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx, and the cheap rooms are in SecondFloor.tsx. The pool, the spa and the ballroom are in WestWing.tsx.)
+// and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx, and the cheap rooms are in SecondFloor.tsx. The pool, the spa and the ballroom are in WestWing.tsx, and everything above that's in UpperFloors.tsx and TopFloors.tsx.)
 import { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -20,6 +20,8 @@ import { hotelFx, hotelLive } from "./fx";
 import GroundFloor from "./GroundFloor";
 import { YardLife } from "./YardLife";
 import SecondFloor from "./SecondFloor";
+import { Outside, UpperFloors } from "./UpperFloors";
+import { Penthouse, Roof, Stairs } from "./TopFloors";
 import WestWing from "./WestWing";
 import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
@@ -255,7 +257,7 @@ export default function Hotel({ hole }: { hole: HoleDef }) {
   return (
     <group>
       <Jinx />
-      {hole.number < 4 ? <BelowStairs /> : hole.number < 7 ? <GroundFloor /> : hole.number < 10 ? <SecondFloor /> : <WestWing />}
+      {hole.number < 4 ? <BelowStairs /> : hole.number < 7 ? <GroundFloor /> : hole.number < 10 ? <SecondFloor /> : hole.number < 13 ? <WestWing /> : hole.number === 13 || hole.number === 15 ? <UpperFloors /> : hole.number === 14 ? <Outside /> : hole.number === 16 ? <Penthouse /> : hole.number === 17 ? <Roof /> : <Stairs />}
     </group>
   );
 }

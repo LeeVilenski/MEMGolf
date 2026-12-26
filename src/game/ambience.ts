@@ -22,14 +22,14 @@ type Haunted = "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery
 type Island = "beach" | "wreck" | "jungle" | "temple" | "cliffs" | "grotto" | "volcano";
 type Theatre = "street" | "foyer" | "house" | "panto" | "storm" | "magic" | "backstage" | "acttwo" | "bigtop" | "thunder" | "finale";
 type Space = "station" | "cornfield" | "freezer" | "hull" | "moon" | "visitors" | "invaders" | "blackHole" | "bridge";
-type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast" | "landing" | "twinbeds" | "roomnine" | "poolside" | "spa" | "ballfloor";
+type Grand = "yard" | "laundry" | "galley" | "reception" | "frontdoor" | "breakfast" | "landing" | "twinbeds" | "roomnine" | "poolside" | "spa" | "ballfloor" | "thirteenth" | "windowsill" | "firedrill" | "penthouse" | "rooftop" | "checkout";
 export type Scene = Grand | West | Pub | Haunted | Island | Theatre | Space;
 
 /** Which scene each hole gets, in order. */
 const ISLAND: Island[] = ["beach", "beach", "beach", "beach", "beach", "wreck", "jungle", "jungle", "jungle", "temple", "temple", "temple", "cliffs", "cliffs", "grotto", "volcano", "volcano", "volcano"];
 const THEATRE: Theatre[] = ["street", "foyer", "foyer", "house", "house", "house", "panto", "storm", "magic", "backstage", "backstage", "backstage", "backstage", "acttwo", "acttwo", "bigtop", "thunder", "finale"];
 const SPACE: Space[] = ["station", "station", "station", "station", "cornfield", "freezer", "hull", "hull", "hull", "moon", "moon", "moon", "visitors", "visitors", "invaders", "blackHole", "blackHole", "bridge"];
-const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast", "landing", "twinbeds", "roomnine", "poolside", "spa", "ballfloor"];
+const HOTEL: Grand[] = ["yard", "laundry", "galley", "reception", "frontdoor", "breakfast", "landing", "twinbeds", "roomnine", "poolside", "spa", "ballfloor", "thirteenth", "windowsill", "firedrill", "penthouse", "rooftop", "checkout"];
 /** (The rest go by the time of day.) */
 const WEST: Record<number, West> = { 9: "standoff", 12: "boothill", 13: "rapids", 15: "saloon", 16: "boothill", 18: "showdown" };
 
@@ -201,6 +201,12 @@ const TRIM: Record<Scene, number> = {
   poolside: 1.4,
   spa: 1.4,
   ballfloor: 1.4,
+  thirteenth: 1.4,
+  windowsill: 1.4,
+  firedrill: 1.4,
+  penthouse: 1.4,
+  rooftop: 1.4,
+  checkout: 1.4,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -672,6 +678,41 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       talk(0.08);
       band(kit, "conga");
       passBy(kit, [5, 12], ["laughter", "clank", "laughter"], 0.7);
+      break;
+    case "thirteenth":
+      // A draught, from a floor that isn't there.
+      wind(0.03, 300);
+      creak([7, 15]);
+      band(kit, "smallHours", 0.7);
+      passBy(kit, [11, 21], ["breathing", "slam"], 0.4);
+      break;
+    case "windowsill":
+      wind(0.06, 520);
+      surf(0.05);
+      gulls([7, 15]);
+      band(kit, "palmCourt", 0.5);
+      passBy(kit, [6, 13], ["pigeon", "pigeon", "bicycle"], 0.6);
+      break;
+    case "firedrill":
+      talk(0.06);
+      band(kit, "conga", 0.55);
+      passBy(kit, [5, 11], ["slam", "tannoy", "cough", "clank"], 0.6);
+      break;
+    case "penthouse":
+      room(0.03);
+      band(kit, "palmCourt", 0.9);
+      passBy(kit, [6, 13], ["tannoy", "blips", "cough"], 0.45);
+      break;
+    case "rooftop":
+      wind(0.09, 480);
+      gulls([10, 22]);
+      band(kit, "conga", 0.45);
+      passBy(kit, [9, 18], ["pigeon", "clank"], 0.5);
+      break;
+    case "checkout":
+      talk(0.09);
+      band(kit, "palmCourt");
+      passBy(kit, [4, 10], ["callBell", "laughter", "dog", "slam"], 0.7);
       break;
     // ---- One Small Putt.
     case "station":

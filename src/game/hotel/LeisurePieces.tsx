@@ -32,7 +32,7 @@ const stripes = (a: string, b: string, n: number) => toonMap(repeated(stripesTex
 // ------------------------------------------------------------------ the pool
 
 /** A half pipe, open at the top, along a track: the ball runs along the bottom of it. */
-function gutter({ pts }: Track, r: number) {
+export function gutter({ pts }: Track, r: number) {
   const N = 8;
   const at: number[] = [];
   const index: number[] = [];

@@ -34,7 +34,7 @@ import type { LieOfLand } from "./holes/types";
 import { landRise } from "./holes/contours";
 import { slateTexture, aisleTexture, atticTexture, labTexture, tombsTexture, driveTexture, graveyardTexture, hallTexture, mossTexture, porchTexture, clothTexture, flagsTexture, parquetTexture, playroomTexture } from "./haunted/textures";
 import { beachTexture, deckTexture, basaltTexture, lavaTexture, cragTexture, cliffTexture, templeTexture, duneTexture, mudTexture, riverbedTexture, trailTexture, wetSandTexture } from "./island/textures";
-import { HOTEL_TOPS } from "./hotel/textures";
+import { HOTEL_TOPS, facadeTexture } from "./hotel/textures";
 import { STATION, baggageTexture, gravdeckTexture, gripTexture, loungeTexture, platingTexture } from "./space/textures";
 import { IronGate } from "./haunted/IronGate";
 import { PALETTE, SANDSTONE, surfaceMaterial, toon, toonMap } from "./materials";
@@ -470,7 +470,9 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
         ? toonMap(repeated(cellarWallTexture(), 0.5, 0.5), "#cfc8bb")
         : piece.surface === "steel"
           ? toonMap(repeated(cupboardTexture(), 1.25, 1.25))
-          : null,
+          : (piece.surface === "suite" || piece.surface === "roofing" || piece.surface === "helipad") && cy > 5
+            ? toonMap(repeated(facadeTexture(), 0.3, 0.3))
+            : null,
     [piece.surface, cy],
   );
   const rock = useMemo(() => (piece.rock ? toonMap(repeated(cragTexture(), 0.2, 0.2), piece.rock) : null), [piece.rock]);
@@ -509,7 +511,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     // the next one catches a rolling ball and kicks it up.
     // (Finer over hills, so a ball rolls over them smoothly: but not on the biggest floors, or it is a lot to draw.)
     const cell = piece.land && piece.size[0] * piece.size[1] < 160 ? 0.2 : 0.3;
-    top = gridTop(outlines[0], outlines[1], cell, hasCup && (piece.camber?.bowl || piece.land) ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined, !!piece.land);
+    top = gridTop(outlines[0], outlines[1], cell, hasCup && (piece.camber?.bowl || piece.land || piece.trued) ? { x: hx, y: -hz, r: CUP_RADIUS } : undefined, !!piece.land);
     // A cambered or sloping top: move the grid (collider and drawn top alike) and the top
     // edge of the sides to follow the warp.
     let topGeom: THREE.BufferGeometry | null = null;
@@ -539,7 +541,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
     }
     const bowlMeshes = bunkers.map((b) => meshArrays(bunkerBowl(b, cx, cy, cz, BUNKER_LAP)));
     return { geom, top, topGeom, wall, bowls, bowlMeshes };
-  }, [outline, cx, cy, cz, hasCup, hx, hy, hz, piece.shape, piece.camber, piece.land, piece.holes, piece.cuts, piece.thickness, bunkers]);
+  }, [outline, cx, cy, cz, hasCup, hx, hy, hz, piece.shape, piece.camber, piece.land, piece.holes, piece.cuts, piece.thickness, piece.trued, bunkers]);
 
   const mats = useMemo(() => {
     const gradientMap = (side as THREE.MeshToonMaterial).gradientMap;

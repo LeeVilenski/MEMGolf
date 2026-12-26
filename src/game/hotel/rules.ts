@@ -12,15 +12,17 @@ import { hotelLive } from "./fx";
 import { cheapScript, stepCheapRooms } from "./cheapRooms";
 import { leisureScript, stepLeisure } from "./leisure";
 import { lobbyScript, stepLobby } from "./lobby";
+import { stepTop, topScript } from "./top";
+import { stepUpper, upperScript } from "./upper";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "dunked", "chopped", "kneaded", "partnered", "ejected"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "dunked", "chopped", "kneaded", "partnered", "ejected", "turnedaway", "plunged", "retrieved", "mustered", "tackled", "frisked", "safetied", "blownback", "expressed", "bundledout", "herded"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "reserved", "basted", "congaed", "soothed", "towelled"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "reserved", "basted", "congaed", "soothed", "towelled", "chilled", "papered", "levelled", "kindled", "triggered", "cleared", "centred", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused", "billed", "towelled"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused", "billed", "towelled", "papered"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
@@ -98,7 +100,7 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
       me.wait = 1;
       return p.does;
     } else {
-      const e = (hole.number < 7 ? stepLobby : hole.number < 10 ? stepCheapRooms : stepLeisure)(p as HotelPiece, b, ctx, pos, v, dt, me);
+      const e = (hole.number < 7 ? stepLobby : hole.number < 10 ? stepCheapRooms : hole.number < 13 ? stepLeisure : hole.number < 16 ? stepUpper : stepTop)(p as HotelPiece, b, ctx, pos, v, dt, me);
       if (e !== undefined) return e;
     }
   }
@@ -111,7 +113,7 @@ const TOSS = 0.3;
 
 /** What each set piece does with the ball once it's got it. `v`: how it went in. */
 export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: number; z: number }, r: number, { t, v }: { t: number; v: Vec2 }): HauntScript {
-  const lobby = lobbyScript(hole, e, pos, r, { t, v }) ?? cheapScript(hole, e, pos, r, { t, v }) ?? leisureScript(hole, e, pos, r, { t, v });
+  const lobby = lobbyScript(hole, e, pos, r, { t, v }) ?? cheapScript(hole, e, pos, r, { t, v }) ?? leisureScript(hole, e, pos, r, { t, v }) ?? upperScript(hole, e, pos, r) ?? topScript(hole, e, pos, r, { v });
   if (lobby) return lobby;
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const speed = Math.hypot(...v);

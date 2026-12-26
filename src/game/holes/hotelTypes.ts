@@ -224,10 +224,101 @@ export interface DancefloorPiece {
   pace: number;
 }
 
+/** Something across a lane along x (at z), or along z (at x). */
+export type GateZ = { z: number; x1: number; x2: number };
+export type GateX = { x: number; z1: number; z2: number };
+
+/** The missing floor: a ball that's been over the cold spot goes through the wall, past the bellhop (when his back's turned) and out through the far one. */
+export interface MissingPiece {
+  kind: "missing";
+  chill: { at: Vec3; radius: number };
+  wall: GateZ;
+  bellhop: GateZ;
+  far: GateZ;
+  /** Where he shows you back to. */
+  back: Vec3;
+  period: number;
+  open: number;
+}
+
+/** Outside room 14: the window, the ledge (at y) and the cradle that fills the gap in it, when it's level. */
+export interface OutsidePiece {
+  kind: "outside";
+  window: GateX;
+  balcony: GateZ;
+  cradle: Oblong;
+  y: number;
+  back: Vec3;
+  period: number;
+  open: number;
+}
+
+/** The back stairs: something to set light to a ball, a smoke detector, and the fire exit it unlocks (for so many seconds). */
+export interface DrillPiece {
+  kind: "drill";
+  top: GateX;
+  flame: { at: Vec3; radius: number };
+  detector: { at: Vec3; radius: number };
+  exit: GateX;
+  back: Vec3;
+  unlocked: number;
+}
+
+/** Three rings of bodyguards, a gap in each. */
+export interface SecurityPiece {
+  kind: "security";
+  /** Who they're guarding, how far out each ring is, and half the width of the carpet (which they stand aside for). */
+  at: Vec2;
+  rings: [number, number, number];
+  half: number;
+  /** The way the short cut comes from (radians, 0 is east and a quarter turn is south). */
+  towards: number;
+  way: GateZ;
+  back: Vec3;
+  period: number;
+  open: number;
+  /** How long after the first gap each one comes round. */
+  lags: [number, number, number];
+}
+
+/** The helicopter: while it's down there's no crossing the pad, and when it lifts there's only the very middle of it. Then a gap to be jumped. */
+export interface HelipadPiece {
+  kind: "helipad";
+  eye: Vec3;
+  radius: number;
+  /** How near the middle's near enough. */
+  calm: number;
+  way: GateZ;
+  gap: GateZ;
+  /** It takes this much pace to get over. */
+  brisk: number;
+  tower: GateZ;
+  back: Vec3;
+  period: number;
+  open: number;
+}
+
+/** The laundry chute, from the attic to the front desk, with the lift beside it. (Compare FlumePiece.) */
+export interface LaundryPiece {
+  kind: "laundry";
+  mouth: GateZ;
+  lip: Vec3;
+  line: Vec2;
+  chute: Vec3[];
+  out: Vec3;
+  back: Vec3;
+  pace: [number, number];
+  /** The end of the desk (which is only a way off it). */
+  desk: GateX;
+  lift: { x: number; z1: number; z2: number; y: number };
+  period: number;
+  open: number;
+}
+
 /** Something on a wall to upset other players with (so it's only there if there are any). For what it does, see hotel/mess.ts. */
 export interface PestPiece {
   kind: "pest";
-  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial" | "boots" | "alarm" | "bill" | "towels" | "oil" | "cymbal";
+  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial" | "boots" | "alarm" | "bill" | "towels" | "oil" | "cymbal" | "liftbell" | "pane" | "alarmglass" | "siren" | "bats" | "deskbell";
   at: Vec3;
   /** Out from the wall (x, z; length 1). */
   facing: Vec2;
@@ -240,12 +331,12 @@ export interface SudsPiece {
   over: Oblong;
 }
 
-export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks" | "rings" | "towels" | "pebbles" | "presents" | "chairs";
+export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks" | "rings" | "towels" | "pebbles" | "presents" | "chairs" | "hats" | "gifts" | "ducts" | "pigeons";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface HotelPropPiece {
   kind: "hotelprop";
-  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike" | "cocktails" | "lounger" | "lifeguard" | "sunbather" | "stack" | "hotstones" | "cucumber" | "towelpile" | "toptable" | "conga" | "flipchart" | "cake";
+  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike" | "cocktails" | "lounger" | "lifeguard" | "sunbather" | "stack" | "hotstones" | "cucumber" | "towelpile" | "toptable" | "conga" | "flipchart" | "cake" | "aspidistra" | "bucket" | "clock" | "trunks" | "press" | "tea" | "hatbox" | "extinguisher" | "evacuees" | "linen" | "detector" | "piano" | "fruitbasket" | "cordon" | "aircon" | "marshal" | "chimneys" | "aerial" | "sandwiches" | "bootboy" | "dad" | "cakeleft" | "bodyguard";
   at: Vec3;
   rotation?: number;
   /** The length of anything across a lane or along a wall; how far back along each wall a bank cuts, and what's on it. */
@@ -253,4 +344,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | MissingPiece | OutsidePiece | DrillPiece | SecurityPiece | HelipadPiece | LaundryPiece | PestPiece | SudsPiece | HotelPropPiece;

@@ -250,7 +250,146 @@ const ballroomTexture = () =>
       }
   });
 const dancefloorTexture = () => tiled("dancefloor", "#f0d3a2", "#dfb87c", "#c79a5c", 4);
-export const HOTEL_TOPS = { sundeck: sundeckTexture, poolside: poolsideTexture, warmstone: warmstoneTexture, couch: couchTexture, ballroom: ballroomTexture, dancefloor: dancefloorTexture, runner: runnerTexture, creaky: creakyTexture, bedside: bedsideTexture, shagpile: shagpileTexture, frosted: frostedTexture, foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
+
+// ------------------------------------------------------------------ the upper floors
+
+/** The landing's carpet, before (as it is on 12 and 14) and after (as it's been since 1931). */
+const landingTop = (key: string, ground: string, ring: string, dot: string) => () =>
+  canvasTexture(`hotel:${key}`, 256, 256, (ctx) => {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++)
+        for (const [r, c] of [[46, ring], [34, ground], [20, dot], [11, ground]] as const) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          const [x, y] = [i * 128, j * 128];
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + r, y);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - r, y);
+          ctx.fill();
+        }
+  });
+const landingCarpetTexture = landingTop("thirteen", "#3f7f8c", "#e2b355", "#7cc0c4");
+const forgottenTexture = () =>
+  canvasTexture("hotel:forgotten", 256, 256, (ctx) => {
+    ctx.drawImage(landingTop("faded", "#83919c", "#b0aca0", "#98a6ad")().image as CanvasImageSource, 0, 0);
+    dots(ctx, 420, 256, 256, ["rgba(240,240,235,0.55)", "rgba(110,118,126,0.4)"], 4);
+  });
+const suiteTexture = () => tiled("suite", "#c9a0b8", "#d3adc3", "#bd92ab", 4, (ctx, x, y, s) => {
+  ctx.fillStyle = "#e8cddb";
+  ctx.beginPath();
+  ctx.arc(x + s / 2, y + s / 2, 7, 0, 7);
+  ctx.fill();
+});
+const corniceTexture = () => tiled("cornice", "#efe0c0", "#e6d5b0", "#c9b489", 2);
+/** Arrows, the way everybody's supposed to go: hi-vis on grey. */
+const evacuationTexture = () => tiled("evacuation", "#6f87a8", "#7890b1", "#647b9b", 4);
+/** Steps, going down. */
+const stairwellTexture = () =>
+  canvasTexture("hotel:stairwell", 256, 256, (ctx) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = "#9aa5ae";
+      ctx.fillRect(0, i * 32, 256, 32);
+      ctx.fillStyle = "#7f8b95";
+      ctx.fillRect(0, i * 32 + 22, 256, 10);
+      ctx.fillStyle = "#ffd25a";
+      ctx.fillRect(0, i * 32 + 18, 256, 5);
+    }
+  });
+const redcarpetTexture = () =>
+  canvasTexture("hotel:redcarpet", 256, 256, (ctx) => {
+    ctx.fillStyle = "#c8374a";
+    ctx.fillRect(0, 0, 256, 256);
+    dots(ctx, 900, 256, 256, ["#d3465a", "#bd2f42", "#db5668"], 5);
+    ctx.fillStyle = "#e2b355";
+    for (const [x, y] of [[64, 64], [192, 192]]) for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.arc(x + Math.sin(k * 1.2566) * 13, y - Math.cos(k * 1.2566) * 13, 6, 0, 7);
+      ctx.fill();
+    }
+  });
+const sealTexture = () => tiled("seal", "#2f4a86", "#36528f", "#2a4279", 4);
+const roofingTexture = () =>
+  canvasTexture("hotel:roofing", 256, 256, (ctx) => {
+    ctx.fillStyle = "#7d8a92";
+    ctx.fillRect(0, 0, 256, 256);
+    dots(ctx, 1600, 256, 256, ["#8a979f", "#717d85", "#95a2aa"], 4);
+    ctx.fillStyle = "#6d7981";
+    ctx.fillRect(0, 0, 256, 5);
+    ctx.fillRect(0, 128, 256, 5);
+  });
+const helipadTexture = () => tiled("helipad", "#4a5666", "#4e5b6c", "#434e5d", 2);
+const topfloorTexture = () => tiled("topfloor", "#8e6fa8", "#997bb2", "#81639b", 4);
+const treadsTexture = () => tiled("treads", "#b4434a", "#be4e55", "#a53a41", 4);
+const grandhallTexture = () => tiled("grandhall", "#f3ead8", "#c9b38c", "#b59f79", 2);
+const frontdeskTexture = () =>
+  canvasTexture("hotel:frontdesk", 256, 256, (ctx) => {
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = ["#9a5a38", "#a5643f", "#93532f", "#a05e3a"][i];
+      ctx.fillRect(0, i * 64, 256, 63);
+      ctx.fillStyle = "#84492a";
+      ctx.fillRect((i * 87) % 200, i * 64 + 20, 70, 3);
+    }
+  });
+/** The pad, from above. */
+export const padTexture = () =>
+  canvasTexture("hotel:pad", 512, 512, (ctx) => {
+    ctx.fillStyle = "#4a5666";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = "#ffd25a";
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(256, 256, 226, 0, 7);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(150, 116, 48, 280);
+    ctx.fillRect(314, 116, 48, 280);
+    ctx.fillRect(150, 232, 212, 48);
+    ctx.strokeStyle = "#ff5a4a";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(256, 256, 17, 0, 7);
+    ctx.stroke();
+  });
+/** The landing's wallpaper: tulips, the right way up. (One panel's been hung the wrong way.) */
+export const tulipsTexture = () =>
+  canvasTexture("hotel:tulips", 256, 256, (ctx) => {
+    ctx.fillStyle = "#f3e3bd";
+    ctx.fillRect(0, 0, 256, 256);
+    for (const [x, y] of [[64, 6], [192, 6], [0, 134], [128, 134], [256, 134]]) {
+      ctx.strokeStyle = "#4f9a72";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 48);
+      ctx.lineTo(x, y + 112);
+      ctx.moveTo(x, y + 104);
+      ctx.quadraticCurveTo(x - 30, y + 92, x - 32, y + 66);
+      ctx.moveTo(x, y + 104);
+      ctx.quadraticCurveTo(x + 30, y + 92, x + 32, y + 66);
+      ctx.stroke();
+      ctx.fillStyle = "#e0604f";
+      ctx.beginPath();
+      ctx.moveTo(x - 26, y + 4);
+      ctx.lineTo(x - 12, y + 20);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + 12, y + 20);
+      ctx.lineTo(x + 26, y + 4);
+      ctx.quadraticCurveTo(x + 30, y + 52, x, y + 54);
+      ctx.quadraticCurveTo(x - 30, y + 52, x - 26, y + 4);
+      ctx.fill();
+    }
+  });
+export const seaTexture = () => tiled("sea", "#3fa9cf", "#46b1d6", "#5cc0e0", 2);
+export const sandyTexture = () =>
+  canvasTexture("hotel:sandy", 256, 256, (ctx) => {
+    ctx.fillStyle = "#f2dca6";
+    ctx.fillRect(0, 0, 256, 256);
+    dots(ctx, 700, 256, 256, ["#e8cf94", "#f8e6b8"], 5);
+  });
+export const penthouseTexture = () => tiled("penthouse", "#5a4658", "#624d60", "#503d4f", 2);
+export const HOTEL_TOPS = { landing: landingCarpetTexture, forgotten: forgottenTexture, suite: suiteTexture, cornice: corniceTexture, evacuation: evacuationTexture, stairwell: stairwellTexture, redcarpet: redcarpetTexture, seal: sealTexture, roofing: roofingTexture, helipad: helipadTexture, topfloor: topfloorTexture, treads: treadsTexture, grandhall: grandhallTexture, frontdesk: frontdeskTexture, sundeck: sundeckTexture, poolside: poolsideTexture, warmstone: warmstoneTexture, couch: couchTexture, ballroom: ballroomTexture, dancefloor: dancefloorTexture, runner: runnerTexture, creaky: creakyTexture, bedside: bedsideTexture, shagpile: shagpileTexture, frosted: frostedTexture, foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
 
 // ------------------------------------------------------------------ the ground round them
 

@@ -45,8 +45,8 @@ export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counte
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
 export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar" | "regolith" | "dust" | "pasture" | "saucer" | "disco" | "arcade" | "goo" | "asteroid" | "walkway" | "warp" | "flightdeck";
 
-/** The hotel's: "setts" (the yard), "washroom" (the laundry's lino), "quarry" (kitchen tiles), "pass" (a steel-topped counter), "dock" (the loading bay's boards) and "drum" (bare steel); "foyer" (the lobby's marble), "forecourt" (the pavement outside) and "dining" (the breakfast room's parquet); upstairs, "runner", "bedside" and "shagpile" (carpets) and "creaky" (floorboards). "sundeck" and "poolside" (boards and tiles, by the pool), "warmstone" and "couch" (the spa's floor, and the massage table), "ballroom" and "dancefloor". They all roll like felt, but "frosted" (the minibar's glass shelf) is slick: see hotelDrag. */
-export type HotelSurface = "setts" | "washroom" | "quarry" | "pass" | "dock" | "drum" | "foyer" | "forecourt" | "dining" | "runner" | "creaky" | "bedside" | "shagpile" | "frosted" | "sundeck" | "poolside" | "warmstone" | "couch" | "ballroom" | "dancefloor";
+/** The hotel's: "setts" (the yard), "washroom" (the laundry's lino), "quarry" (kitchen tiles), "pass" (a steel-topped counter), "dock" (the loading bay's boards) and "drum" (bare steel); "foyer" (the lobby's marble), "forecourt" (the pavement outside) and "dining" (the breakfast room's parquet); upstairs, "runner", "bedside" and "shagpile" (carpets) and "creaky" (floorboards). "sundeck" and "poolside" (boards and tiles, by the pool), "warmstone" and "couch" (the spa's floor, and the massage table), "ballroom" and "dancefloor". Higher up: "landing" and "forgotten" (the same carpet, before and after), "suite" and "cornice" (stone, outside it), "evacuation" and "stairwell", "redcarpet" and "seal" (the President's), "roofing" and "helipad", and "topfloor", "treads", "grandhall" and "frontdesk" on the way down. They all roll like felt, but "frosted" (the minibar's glass shelf) is slick: see hotelDrag. */
+export type HotelSurface = "setts" | "washroom" | "quarry" | "pass" | "dock" | "drum" | "foyer" | "forecourt" | "dining" | "runner" | "creaky" | "bedside" | "shagpile" | "frosted" | "sundeck" | "poolside" | "warmstone" | "couch" | "ballroom" | "dancefloor" | "landing" | "forgotten" | "suite" | "cornice" | "evacuation" | "stairwell" | "redcarpet" | "seal" | "roofing" | "helipad" | "topfloor" | "treads" | "grandhall" | "frontdesk";
 
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
@@ -82,6 +82,8 @@ export interface FloorPiece {
    * a plinth running all the way down to the ground. Its sides are wood.
    */
   thickness?: number;
+  /** Its cup is ringed with even triangles, as a sloping green's is: no slivers for a slow ball to sink through. (The holes from before this was here are tuned without it.) */
+  trued?: boolean;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
   /** The slopes laid over it (put there by contours.ts, from the hole's `contours`). */

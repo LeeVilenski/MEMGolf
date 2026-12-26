@@ -31,6 +31,7 @@ const NOVEL = [
   "space-1", "space-2", "space-3", "space-4", "space-5", "space-6", "space-8", "space-9",
   "space-10", "space-11", "space-12", "space-13", "space-14", "space-15", "space-16", "space-17", "space-18",
   "hotel-1", "hotel-2", "hotel-3", "hotel-4", "hotel-5", "hotel-6", "hotel-7", "hotel-8", "hotel-9", "hotel-10", "hotel-11", "hotel-12",
+  "hotel-13", "hotel-14", "hotel-15", "hotel-16", "hotel-17", "hotel-18",
 ];
 
 export const MIXES: Record<MixId, Mix> = {

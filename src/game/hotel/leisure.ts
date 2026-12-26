@@ -20,6 +20,20 @@ type Pos = { x: number; y: number; z: number };
 /** How long the ride is, from the mouth of the slide to landing on the cover. */
 export const rideOf = (p: FlumePiece) => 0.12 + track(p.chute, 0.3).length / FLUME.rush + FLUME.toss;
 
+/** Is it going into the mouth of a chute, over the edge of a floor (true), nowhere near it (false), or straight back off it (it isn't open, or that's not the way in)? */
+export function intoMouth(p: { mouth: { z: number; x1: number; x2: number }; lip: Vec3; line: Vec2 }, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number): boolean | null | "refused" {
+  const r = ctx.radius;
+  const speed = Math.hypot(v.x, v.z);
+  if (pos.y < p.lip[1] || pos.x < p.mouth.x1 - r || pos.x > p.mouth.x2 + 0.8 || pos.z < p.mouth.z - 0.5 || pos.z > p.mouth.z + 1) return false;
+  const square = (v.x * p.line[0] + v.z * p.line[1]) / (speed * Math.hypot(...p.line) || 1);
+  if (ctx.gravesShut || square < FLUME.square) {
+    if (v.z <= 0 || pos.z + r + v.z * dt < p.mouth.z) return false;
+    bounceBack(b, r, 0, -1);
+    return speed > 0.8 ? "refused" : null;
+  }
+  return pos.z >= p.mouth.z - 0.05;
+}
+
 export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number, me: { wait?: number }): HotelEvent | HotelKnock | null | undefined {
   const { radius: r, time } = ctx;
   const speed = Math.hypot(v.x, v.z);
@@ -29,14 +43,8 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
     return (!from || side === from) && pos.x > x1 - r && pos.x < x2 + r && pos.y - r < high && v.z * side < 0 && Math.abs(pos.z - z) < 0.06 + r + Math.abs(v.z) * dt ? side : 0;
   };
   if (p.kind === "flume") {
-    if (pos.y < p.lip[1] || pos.x < p.mouth.x1 - r || pos.x > p.mouth.x2 + 0.8 || pos.z < p.mouth.z - 0.5 || pos.z > p.mouth.z + 1) return undefined;
-    const square = (v.x * p.line[0] + v.z * p.line[1]) / (speed * Math.hypot(...p.line) || 1);
-    if (ctx.gravesShut || square < FLUME.square) {
-      if (v.z <= 0 || pos.z + r + v.z * dt < p.mouth.z) return undefined;
-      bounceBack(b, r, 0, -1);
-      return speed > 0.8 ? "refused" : null;
-    }
-    if (pos.z < p.mouth.z - 0.05) return undefined;
+    const into = intoMouth(p, b, ctx, pos, v, dt);
+    if (into !== true) return into === false ? undefined : into;
     if (speed < p.pace[0]) return "becalmed";
     if (speed > p.pace[1]) return "capsized";
     // (A computer player hasn't worked out the whistle.)

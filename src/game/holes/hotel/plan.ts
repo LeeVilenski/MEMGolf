@@ -6,7 +6,7 @@ import type { HotelBankLook, HotelPropPiece, Oblong } from "../hotelTypes";
 import type { FloorPiece, Piece, Vec2, Vec3 } from "../types";
 
 /** Where each hole's own 0, 0 is. */
-export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100], 7: [0, 200], 8: [32, 200], 9: [62, 200], 10: [0, 300], 11: [35, 302], 12: [66, 300] };
+export const AT: Record<number, Vec2> = { 1: [0, 0], 2: [31, 1], 3: [61, 1], 4: [32, 100], 5: [64, 100], 6: [0, 100], 7: [0, 200], 8: [32, 200], 9: [62, 200], 10: [0, 300], 11: [35, 302], 12: [66, 300], 13: [0, 400], 14: [0, 500], 15: [33, 400], 16: [0, 600], 17: [0, 700], 18: [0, 800] };
 
 export const flat = (hole: number, x: number, z: number): Vec2 => [x + AT[hole][0], z + AT[hole][1]];
 export const spot = (hole: number, x: number, z: number, y = 0): Vec3 => [x + AT[hole][0], y, z + AT[hole][1]];
@@ -36,11 +36,19 @@ export const SINGLE = rect(60.5, 194, 92, 231);
 export const POOL = rect(-5, 294, 34, 334);
 export const SPA = rect(34, 294, 65, 334);
 export const BALLROOM = rect(65, 294, 101, 334);
+/** The upper floors: the landing between 12 and 14, and the corridor (and back stairs) along from it. */
+export const LANDING = rect(-3, 395, 32, 433);
+export const WING = rect(32, 395, 67, 433);
+/** Under the window of room 14: the promenade, the beach and the sea. The same again from the roof. */
+export const FRONTAGE = rect(-8, 494, 44, 540);
+export const PENTHOUSE = rect(-3, 595, 35, 635);
+export const BELOW_ROOF = rect(-10, 692, 50, 744);
+export const STAIRCASE = rect(-3, 794, 41, 843);
 /** The rooms on the same floor as a hole (the first one's north-west corner and the last one's south-east are the whole floor's). */
-export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : hole < 10 ? [CORRIDOR, FAMILY, SINGLE] : [POOL, SPA, BALLROOM]);
+export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : hole < 10 ? [CORRIDOR, FAMILY, SINGLE] : hole < 13 ? [POOL, SPA, BALLROOM] : hole === 14 ? [FRONTAGE] : hole < 16 ? [LANDING, WING] : hole === 16 ? [PENTHOUSE] : hole === 17 ? [BELOW_ROOF] : [STAIRCASE]);
 
 /** A floor in a hole's own coordinates. */
-export const lay = (hole: number, pts: Vec2[], surface: FloorPiece["surface"], y = 0): FloorPiece => ({ ...polyFloor(place(hole, pts), y), surface });
+export const lay = (hole: number, pts: Vec2[], surface: FloorPiece["surface"], y = 0): FloorPiece => ({ ...polyFloor(place(hole, pts), y), surface, ...(hole > 12 && { trued: true }) });
 export const box = (x1: number, z1: number, x2: number, z2: number): Vec2[] => rect(x1, z1, x2, z2);
 
 /** Something round to go round. */

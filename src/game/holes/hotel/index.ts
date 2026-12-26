@@ -6,5 +6,7 @@ import { BELOW_STAIRS } from "./belowStairs";
 import { CHEAP_ROOMS } from "./cheapRooms";
 import { LEISURE } from "./leisure";
 import { LOBBY } from "./lobby";
+import { TOP } from "./top";
+import { UPPER } from "./upper";
 
-export const HOTEL: HoleDef[] = [...BELOW_STAIRS, ...LOBBY, ...CHEAP_ROOMS, ...LEISURE].map(contoured);
+export const HOTEL: HoleDef[] = [...BELOW_STAIRS, ...LOBBY, ...CHEAP_ROOMS, ...LEISURE, ...UPPER, ...TOP].map(contoured);
