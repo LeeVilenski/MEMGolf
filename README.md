@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL) and turn it landscape.
+Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL), either way up.
 
 ## Install it
 

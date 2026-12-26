@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "fullscreen",
-    orientation: "landscape",
+    orientation: "any",
     background_color: "#2b1a0e",
     theme_color: "#2b1a0e",
     categories: ["games"],
