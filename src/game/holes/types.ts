@@ -667,6 +667,11 @@ export interface HoleDef {
    * that isn't the way the hole is meant to be played.
    */
   flyover?: Vec3[];
+  /**
+   * How close in on the pin the flyover starts, as a share of its full height and
+   * distance (0.45). Set it where something stands or swings just where the camera would be.
+   */
+  flyClose?: number;
   /** Where the wooden "Par N" sign stands. Placed automatically up ahead of the tee, beside the fairway, if omitted. */
   parSign?: { at: Vec3; rotation?: number; /** How tall its post is (2.5), for one stood up on a wall. */ post?: number; /** Its board hangs out to one side (-1 its left), where there's a wall behind. */ side?: -1 | 1 };
   /** Skip the automatically generated desert scenery around the hole. */
