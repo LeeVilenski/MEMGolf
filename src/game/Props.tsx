@@ -114,8 +114,8 @@ function CowHead() {
     </group>
   );
 }
-const StillCowBody = asStatic(CowBody);
-const StillCowHead = asStatic(CowHead);
+const StillCowBody = asStatic(CowBody, true);
+const StillCowHead = asStatic(CowHead, true);
 const cowTail = () => once("cow:tail", () => loft([[0.02, 0.05, 0.01, 0.01], [0.01, -0.01, 0.032, 0.032], [-0.15, -0.07, 0.026, 0.026], [-0.52, -0.07, 0.02, 0.02], [-0.58, -0.07, 0.05, 0.05], [-0.68, -0.06, 0.055, 0.055], [-0.8, -0.05, 0.005, 0.005]], { long: 24, round: 8, paint: (u) => new THREE.Color(u > 0.62 ? "#2a2522" : "#f4efe6") }));
 
 export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
@@ -194,18 +194,19 @@ function Harness() {
     </group>
   );
 }
-const StillSaddle = asStatic(Saddle);
-const StillHarness = asStatic(Harness);
-const StillNeck = asStatic(HorseNeck);
-const StillLegs = asStatic(({ colour }: { colour: string }) => (
+const StillNeck = asStatic(HorseNeck, true);
+/** All of it that stays put: body, legs and tack. */
+const StillTrunk = asStatic(({ colour, harness }: { colour: string; harness?: boolean }) => (
   <group>
+    <HorseTrunk colour={colour} />
+    {harness ? <Harness /> : <Saddle />}
     {HORSE_LEGS.map(([x, z]) => (
       <group key={`${x}${z}`} position={[x, 1, z]}>
         <HorseLeg colour={colour} socks hind={z < 0} />
       </group>
     ))}
   </group>
-));
+), true);
 
 /** Saddled up, unless it's in harness. */
 export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26", harness }: PropProps & { colour?: string; harness?: boolean }) {
@@ -219,9 +220,7 @@ export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26", harness
   });
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <HorseTrunk colour={colour} />
-      <StillLegs colour={colour} />
-      {harness ? <StillHarness /> : <StillSaddle />}
+      <StillTrunk colour={colour} harness={harness} />
       <group ref={neck} position={[0, 1.4, 0.62]}>
         <StillNeck colour={colour} blaze bridle="#4a2c16" />
       </group>
@@ -248,7 +247,7 @@ export function Miner({ at, rotation = 0, scale = 1 }: PropProps) {
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
       <group ref={body}>
-        <Static>
+        <Static oneShadow>
           <Person coat={red} legs="#3b4a6b" skin={skin} hair="#8a8278" hat="helmet" hatColour="#e0b23a" face={{ style: "short", beard: true, moustache: true }} belly={0.7} armless />
           {/* Braces. */}
           {[-1, 1].map((s) => (
@@ -259,7 +258,7 @@ export function Miner({ at, rotation = 0, scale = 1 }: PropProps) {
         </Static>
         {/* arms + pickaxe, swinging from the shoulders */}
         <group ref={arms} position={[0, SHOULDER.y, 0]}>
-          <Static>
+          <Static oneShadow>
             {[-1, 1].map((s) => (
               <group key={s} position={[s * SHOULDER.x, 0, 0]} rotation={[-Math.PI / 2, 0, -s * 0.34]}>
                 <PersonArm coat={red} skin={skin} side={-s} />

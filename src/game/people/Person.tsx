@@ -40,9 +40,9 @@ export const SHOULDER = { x: 0.185, y: 1.13 };
 /** One arm, hanging from the shoulder at the origin, hand 0.53 down. */
 export function PersonArm({ coat, skin, side }: { coat: string; skin: string; side: number }) {
   return (
-    <>
+    <group userData={{ oneShadow: true }}>
       <mesh position={[0, -0.12, 0]} material={toon(coat)} castShadow>
-        <capsuleGeometry args={[0.062, 0.22, 3, 9]} />
+        <capsuleGeometry args={[0.062, 0.22, 2, 8]} />
       </mesh>
       <group position={[0, -0.25, 0]} rotation={[-0.14, 0, 0]}>
         <mesh position={[0, -0.11, 0]} material={toon(coat)} castShadow>
@@ -55,7 +55,7 @@ export function PersonArm({ coat, skin, side }: { coat: string; skin: string; si
           <Hand skin={skin} side={side} />
         </group>
       </group>
-    </>
+    </group>
   );
 }
 
@@ -67,15 +67,15 @@ export function Person({ coat, legs = "#23213a", skin = "#f0b48c", hair = "#4a2c
   const fat = belly ?? (dress ? 0 : [0.1, 0.5, 0.25, 0.8][(n >> 3) % 4]);
   return (
     <FarOff value={far}>
-      <group>
+      <group userData={{ oneShadow: true }}>
         {dress ? (
           <>
             <mesh position={[0, 0.38, 0]} scale={[1, 1, 0.88]} material={toon(coat)} castShadow>
-              <cylinderGeometry args={[0.135, 0.33, 0.7, 18]} />
+              <cylinderGeometry args={[0.135, 0.33, 0.7, 14]} />
             </mesh>
             {/* A hem. */}
             <mesh position={[0, 0.045, 0]} scale={[1, 1, 0.88]} material={toon(mix(coat, "#ffffff", 0.3))} castShadow>
-              <cylinderGeometry args={[0.328, 0.34, 0.06, 18]} />
+              <cylinderGeometry args={[0.328, 0.34, 0.06, 14]} />
             </mesh>
             {[-1, 1].map((s) => <group key={s} position={[s * 0.09, 0, 0.2]}><Shoe l={0.18} c="#1b1826" /></group>)}
           </>
@@ -84,7 +84,7 @@ export function Person({ coat, legs = "#23213a", skin = "#f0b48c", hair = "#4a2c
             {[-1, 1].map((s) => (
               <group key={s} position={[s * 0.088, 0, 0]}>
                 <mesh position={[0, 0.39, 0]} material={toon(legs)} castShadow>
-                  <cylinderGeometry args={[0.088, 0.066, 0.68, 14]} />
+                  <cylinderGeometry args={[0.088, 0.066, 0.68, 9]} />
                 </mesh>
                 <Shoe l={0.22} c="#1b1826" />
               </group>
@@ -120,15 +120,15 @@ export function Person({ coat, legs = "#23213a", skin = "#f0b48c", hair = "#4a2c
 export function Sitting({ coat, legs = "#23213a", skin = "#f0b48c", hair = "#4a2c20", hat, hatColour, over, face }: Pick<PersonLook, "coat" | "legs" | "skin" | "hair" | "hatColour" | "over" | "face"> & { hat?: Face["hat"] }) {
   return (
     <FarOff value>
-    <group>
+    <group userData={{ oneShadow: true }}>
       <Lump at={[0, 0.06, 0]} s={[0.17, 0.11, 0.14]} c={legs} />
       {[-1, 1].map((s) => (
         <group key={s} position={[s * 0.09, 0, 0]}>
           <mesh position={[0, 0.07, 0.17]} rotation={[Math.PI / 2, 0, 0]} material={toon(legs)} castShadow>
-            <capsuleGeometry args={[0.078, 0.26, 4, 12]} />
+            <capsuleGeometry args={[0.078, 0.26, 3, 9]} />
           </mesh>
           <mesh position={[0, -0.14, 0.31]} material={toon(legs)} castShadow>
-            <cylinderGeometry args={[0.072, 0.058, 0.44, 12]} />
+            <cylinderGeometry args={[0.072, 0.058, 0.44, 9]} />
           </mesh>
           <group position={[0, -0.42, 0.31]}><Shoe l={0.2} c="#1b1826" /></group>
           <group position={[s * 0.095, 0.46, 0]} rotation={[-1.05, 0, s * -0.12]}><PersonArm coat={coat} skin={skin} side={-s} /></group>

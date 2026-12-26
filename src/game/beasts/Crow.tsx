@@ -36,7 +36,7 @@ function CrowBodyView({ folded }: { folded?: boolean }) {
     </group>
   );
 }
-export const CrowBody = asStatic(CrowBodyView);
+export const CrowBody = asStatic(CrowBodyView, true);
 
 /** Its middle at the origin; it goes at (0, 0.47, 0.15). */
 function CrowHeadView() {
@@ -54,7 +54,7 @@ function CrowHeadView() {
     </group>
   );
 }
-export const CrowHead = asStatic(CrowHeadView);
+export const CrowHead = asStatic(CrowHeadView, true);
 
 /** One wing out: it hinges at the origin and reaches along x (`side` 1 or -1), with fingers at the tip. */
 function CrowWingView({ side }: { side: number }) {
@@ -65,7 +65,7 @@ function CrowWingView({ side }: { side: number }) {
     </group>
   );
 }
-export const CrowWing = asStatic(CrowWingView);
+export const CrowWing = asStatic(CrowWingView, true);
 
 /** Sat still but for its head. */
 export function PerchedCrow({ head }: { head?: Ref<import("three").Group> }) {

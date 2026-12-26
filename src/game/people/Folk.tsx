@@ -22,24 +22,24 @@ export const mix = (a: string, b: string, k: number) => `#${new THREE.Color(a).l
 /** Set round anybody only seen from across the room: built from far fewer triangles. */
 export const FarOff = createContext(false);
 
-const BALL = new THREE.SphereGeometry(1, 22, 16);
+const BALL = new THREE.SphereGeometry(1, 18, 12);
 /** For lumps up to about half a head across. */
-const LUMP = new THREE.SphereGeometry(1, 16, 11);
-const BEAD = new THREE.SphereGeometry(1, 10, 7);
-const FAR_BALL = new THREE.SphereGeometry(1, 12, 8);
-const FAR_BEAD = new THREE.SphereGeometry(1, 7, 5);
+const LUMP = new THREE.SphereGeometry(1, 12, 8);
+const BEAD = new THREE.SphereGeometry(1, 8, 6);
+const FAR_BALL = new THREE.SphereGeometry(1, 11, 7);
+const FAR_BEAD = new THREE.SphereGeometry(1, 6, 4);
 /** The top half of a ball: flat underneath. */
-const DOME = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+const DOME = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2);
 /** A head of hair: tipped back, its edge runs over the brow, past the ears and down to the nape. */
-const SCALP = new THREE.SphereGeometry(1.07, 20, 9, 0, Math.PI * 2, 0, Math.PI * 0.51);
+const SCALP = new THREE.SphereGeometry(1.07, 18, 7, 0, Math.PI * 2, 0, Math.PI * 0.51);
 /** What's left on a bald man: a band round the back, ear to ear. */
-const FRINGE = new THREE.SphereGeometry(1.06, 16, 5, Math.PI * 0.97, Math.PI * 1.06, Math.PI * 0.36, Math.PI * 0.3);
+const FRINGE = new THREE.SphereGeometry(1.06, 14, 4, Math.PI * 0.97, Math.PI * 1.06, Math.PI * 0.36, Math.PI * 0.3);
 const FAR = new Map<THREE.BufferGeometry, THREE.BufferGeometry>([
   [DOME, new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)],
   [SCALP, new THREE.SphereGeometry(1.07, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.51)],
   [FRINGE, new THREE.SphereGeometry(1.06, 10, 3, Math.PI * 0.97, Math.PI * 1.06, Math.PI * 0.36, Math.PI * 0.3)],
 ]);
-const LID = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI * 0.33);
+const LID = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI * 0.33);
 
 export function Lump({ at, s, c, turn, g }: { at: V3; s: V3 | number; c: string; turn?: V3; g?: THREE.BufferGeometry }) {
   const far = useContext(FarOff);
@@ -109,7 +109,7 @@ function HeadView({ skin, hair, style = "short", beard, moustache, glasses, cap,
           {glasses && (
             <>
               <mesh position={[k * 0.29, 0.12, 1.0]} rotation={[0, k * 0.18, 0]} material={toon("#3a2a20")}>
-                <torusGeometry args={[0.25, 0.028, 8, 24]} />
+                <torusGeometry args={[0.25, 0.028, 5, 18]} />
               </mesh>
               <mesh position={[k * 0.75, 0.14, 0.5]} rotation={[Math.PI / 2, 0, k * 0.42]} material={toon("#3a2a20")}>
                 <cylinderGeometry args={[0.024, 0.024, 0.98, 6]} />
@@ -196,7 +196,7 @@ function HeadView({ skin, hair, style = "short", beard, moustache, glasses, cap,
       {toque && (
         <>
           <mesh position={[0, 0.92, 0]} material={toon("#f7f7f4")} castShadow>
-            <cylinderGeometry args={[1.0, 0.92, 0.85, 24]} />
+            <cylinderGeometry args={[1.0, 0.92, 0.85, 18]} />
           </mesh>
           {[0, 1, 2, 3, 4].map((i) => <Lump key={i} at={[Math.cos(i * 1.256) * 0.52, 1.62, Math.sin(i * 1.256) * 0.52]} s={[0.7, 0.6, 0.7]} c="#f7f7f4" />)}
         </>
@@ -204,7 +204,7 @@ function HeadView({ skin, hair, style = "short", beard, moustache, glasses, cap,
     </group>
   );
 }
-export const Head = asStatic(HeadView);
+export const Head = asStatic(HeadView, true);
 
 function Hat({ kind, c }: { kind: NonNullable<Face["hat"]>; c: string }) {
   const far = useContext(FarOff);
@@ -212,7 +212,7 @@ function Hat({ kind, c }: { kind: NonNullable<Face["hat"]>; c: string }) {
   const band = toon(kind === "top" ? "#8e1a32" : mix(c, INK, 0.55));
   const disc = (y: number, r1: number, r2: number, h: number, mat = m) => (
     <mesh position={[0, y, 0]} material={mat} castShadow>
-      <cylinderGeometry args={[r1, r2, h, far ? 14 : 24]} />
+      <cylinderGeometry args={[r1, r2, h, far ? 12 : 18]} />
     </mesh>
   );
   if (kind === "pillbox")
@@ -269,7 +269,7 @@ let rolled: THREE.BufferGeometry | null = null;
 /** A cowboy hat's brim: a flat ring with its sides curled up, seen from above and below. */
 function brim() {
   if (rolled) return rolled;
-  const g = new THREE.CylinderGeometry(1.75, 1.75, 0.08, 28, 1);
+  const g = new THREE.CylinderGeometry(1.75, 1.75, 0.08, 20, 1);
   const p = g.attributes.position;
   // (Its caps are fans from the middle: only the rim needs to move.)
   for (let i = 0; i < p.count; i++) {
@@ -312,10 +312,10 @@ function outline(belly: number, waist: boolean) {
 
 /** Part of the torso's own skin, stood off it by `off`: from height y1 to y2, `wide` radians across the front (all round if left out). */
 function wrap(belly: number, waist: boolean, off = 0, y1 = 0, y2 = 1, wide?: (y: number) => number, far = false) {
-  const pts = outline(belly, waist).getPoints(far ? 12 : 24).filter((p) => p.y >= y1 - 0.001 && p.y <= y2 + 0.001);
+  const pts = outline(belly, waist).getPoints(far ? 10 : 16).filter((p) => p.y >= y1 - 0.001 && p.y <= y2 + 0.001);
   const line = pts.map((p) => new THREE.Vector2(p.x + off, p.y));
-  if (!wide) return new THREE.LatheGeometry(line, far ? 14 : 28);
-  const g = new THREE.LatheGeometry(line, far ? 6 : 12, -1, 2);
+  if (!wide) return new THREE.LatheGeometry(line, far ? 12 : 20);
+  const g = new THREE.LatheGeometry(line, far ? 5 : 8, -1, 2);
   // Pull each row in to its own width.
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -367,7 +367,7 @@ function TorsoView({ w, h, shirt, over, tie, apron, belly = 0, waist = false }: 
         <Lump key={k} at={[k * w * 0.2, h * 0.955, w * DEEP * 0.3]} s={[w * 0.2, h * 0.032, w * 0.15]} turn={[0.75, k * 0.4, k * -0.5]} c={collar} />
       ))}
       <mesh position={[0, h * 0.965, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.85, 1]} material={toon(collar)} castShadow>
-        <torusGeometry args={[w * 0.35, w * 0.075, far ? 5 : 8, far ? 10 : 20]} />
+        <torusGeometry args={[w * 0.35, w * 0.075, far ? 4 : 6, far ? 9 : 16]} />
       </mesh>
       {tie && (
         <>
@@ -385,7 +385,7 @@ function TorsoView({ w, h, shirt, over, tie, apron, belly = 0, waist = false }: 
     </group>
   );
 }
-export const Torso = asStatic(TorsoView);
+export const Torso = asStatic(TorsoView, true);
 
 // ---------------------------------------------------------------- hands and feet
 
@@ -401,7 +401,7 @@ function HandView({ skin, side = 1 }: { skin: string; side?: number }) {
     </group>
   );
 }
-export const Hand = asStatic(HandView);
+export const Hand = asStatic(HandView, true);
 
 /** A shoe, flat on the ground at the origin, toe along +z: `l` long. */
 function ShoeView({ l, c = "#2a1a12" }: { l: number; c?: string }) {
@@ -409,11 +409,11 @@ function ShoeView({ l, c = "#2a1a12" }: { l: number; c?: string }) {
   return (
     <group>
       <mesh position={[0, l * 0.03, l * 0.1]} scale={[0.4, 1, 1]} material={toon(mix(c, "#c8a070", 0.35))} castShadow receiveShadow>
-        <cylinderGeometry args={[l * 0.52, l * 0.52, l * 0.06, far ? 10 : 20]} />
+        <cylinderGeometry args={[l * 0.52, l * 0.52, l * 0.06, far ? 8 : 14]} />
       </mesh>
       <Lump g={DOME} at={[0, l * 0.05, l * 0.26]} s={[l * 0.2, l * 0.2, l * 0.33]} c={c} />
       <Lump g={DOME} at={[0, l * 0.05, -l * 0.08]} s={[l * 0.185, l * 0.34, l * 0.3]} c={c} />
     </group>
   );
 }
-export const Shoe = asStatic(ShoeView);
+export const Shoe = asStatic(ShoeView, true);

@@ -22,6 +22,8 @@ interface Part {
   g: THREE.BufferGeometry;
   m: THREE.Matrix4;
   paint: THREE.Color | null;
+  /** Already painted, corner by corner. */
+  colours?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 }
 
 function merge(parts: Part[], painted: boolean) {
@@ -40,7 +42,7 @@ function merge(parts: Part[], painted: boolean) {
   const nm = new THREE.Matrix3();
   let vo = 0;
   let io = 0;
-  for (const { g, m, paint } of parts) {
+  for (const { g, m, paint, colours } of parts) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position;
     const n = g.attributes.normal;
@@ -53,7 +55,11 @@ function merge(parts: Part[], painted: boolean) {
         uv[(vo + i) * 2] = t.getX(i);
         uv[(vo + i) * 2 + 1] = t.getY(i);
       }
-      if (col && paint) paint.toArray(col, (vo + i) * 3);
+      if (col && colours) {
+        col[(vo + i) * 3] = colours.getX(i);
+        col[(vo + i) * 3 + 1] = colours.getY(i);
+        col[(vo + i) * 3 + 2] = colours.getZ(i);
+      } else if (col && paint) paint.toArray(col, (vo + i) * 3);
     }
     // A mirrored piece (negative scale) needs its triangles turned back the right way round.
     const flip = m.determinant() < 0;
@@ -80,7 +86,7 @@ function meltable(o: THREE.Mesh) {
   if ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh) return false;
   if (Array.isArray(o.material) || o.renderOrder) return false;
   const m = o.material;
-  if ((m.transparent && !m.userData.decal) || m.vertexColors || (m as THREE.ShaderMaterial).isShaderMaterial) return false;
+  if ((m.transparent && !m.userData.decal) || (m.vertexColors && (m !== paintedToon() || !o.geometry.attributes.color)) || (m as THREE.ShaderMaterial).isShaderMaterial) return false;
   const { index, drawRange, morphAttributes, attributes } = o.geometry;
   return !Object.keys(morphAttributes).length && drawRange.start === 0 && drawRange.count === Infinity && !!attributes.position && (index ?? attributes.position).count % 3 === 0;
 }
@@ -96,25 +102,31 @@ function bake(root: THREE.Object3D, lights: boolean) {
     _m.multiplyMatrices(_inv, o.matrixWorld).decompose(c.position, c.quaternion, c.scale);
     out.add(c);
   };
-  const walk = (o: THREE.Object3D) => {
+  const walk = (o: THREE.Object3D, one: boolean) => {
     if (!o.visible && o !== root) return;
     // Something placed nowhere (a divide by zero) can't be drawn, and mustn't spoil the rest.
     if (!Number.isFinite(o.matrixWorld.determinant())) return;
+    one ||= !!o.userData.oneShadow;
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) {
-      if (!meltable(mesh)) keep(mesh);
+      // (Something melted down already, a person say, stays as it is unless it's part of a bigger one: a whole room
+      // in one lump would have to be drawn whenever any of it was in sight.)
+      if (!meltable(mesh) || (mesh.userData.baked && !one)) keep(mesh);
       else {
         const mat = mesh.material as THREE.Material;
-        const painted = isPlainToon(mat);
-        const key = `${painted ? "painted" : mat.uuid}|${mesh.castShadow}|${mesh.receiveShadow}`;
+        const ready = mat === paintedToon();
+        const painted = ready || isPlainToon(mat);
+        const cast = mesh.castShadow || (one && painted);
+        const receive = mesh.receiveShadow && !(one && painted);
+        const key = `${painted ? "painted" : mat.uuid}|${cast}|${receive}`;
         let b = batches.get(key);
-        if (!b) batches.set(key, (b = { parts: [], mat: painted ? paintedToon() : mat, cast: mesh.castShadow, receive: mesh.receiveShadow, painted }));
-        b.parts.push({ g: mesh.geometry, m: new THREE.Matrix4().multiplyMatrices(_inv, mesh.matrixWorld), paint: painted ? (mat as THREE.MeshToonMaterial).color : null });
+        if (!b) batches.set(key, (b = { parts: [], mat: painted ? paintedToon() : mat, cast, receive, painted }));
+        b.parts.push({ g: mesh.geometry, m: new THREE.Matrix4().multiplyMatrices(_inv, mesh.matrixWorld), paint: painted && !ready ? (mat as THREE.MeshToonMaterial).color : null, colours: ready ? mesh.geometry.attributes.color : undefined });
       }
     } else if ((o as THREE.Light).isLight ? lights : (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) keep(o);
-    for (const c of o.children) walk(c);
+    for (const c of o.children) walk(c, one);
   };
-  walk(root);
+  walk(root, false);
   const made: THREE.BufferGeometry[] = [];
   for (const b of batches.values()) {
     const g = merge(b.parts, b.painted);
@@ -122,6 +134,7 @@ function bake(root: THREE.Object3D, lights: boolean) {
     const mesh = new THREE.Mesh(g, b.mat);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.receive;
+    mesh.userData.baked = b.painted;
     out.add(mesh);
   }
   for (const c of out.children) {
@@ -133,7 +146,12 @@ function bake(root: THREE.Object3D, lights: boolean) {
 
 type Baked = ReturnType<typeof bake>;
 
-export function Static({ children }: { children: ReactNode }) {
+/**
+ * `oneShadow`: it all casts a shadow and none of it catches one, so the small
+ * parts that would do otherwise (a smile, a cuff, the soles of the shoes) aren't
+ * drawn on their own. For people and animals.
+ */
+export function Static({ children, oneShadow }: { children: ReactNode; oneShadow?: boolean }) {
   const root = useRef<THREE.Group>(null);
   const [baked, setBaked] = useState<Baked | null>(null);
   // Before the first paint, so the loose pieces are never drawn at all.
@@ -141,14 +159,14 @@ export function Static({ children }: { children: ReactNode }) {
     if (!baked && root.current) setBaked(bake(root.current, true));
   }, [baked]);
   useLayoutEffect(() => baked?.free, [baked]);
-  return baked ? <primitive object={baked.group} /> : <group ref={root}>{children}</group>;
+  return baked ? <primitive object={baked.group} /> : <group ref={root} userData={{ oneShadow }}>{children}</group>;
 }
 
 /** A component whose every use is <Static>. Its props must be plain data: it is built again if they change. */
-export function asStatic<P extends object>(View: ComponentType<P>) {
+export function asStatic<P extends object>(View: ComponentType<P>, oneShadow = false) {
   return function StaticView(props: P) {
     return (
-      <Static key={JSON.stringify(props)}>
+      <Static key={JSON.stringify(props)} oneShadow={oneShadow}>
         <View {...props} />
       </Static>
     );

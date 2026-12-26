@@ -137,4 +137,4 @@ function StillHorseView({ lean = 0.5, bridle, plume, ...look }: Still) {
     </group>
   );
 }
-export const StillHorse = asStatic(StillHorseView);
+export const StillHorse = asStatic(StillHorseView, true);

@@ -7,6 +7,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { toon } from "../../materials";
+import { asStatic, Static } from "../../Static";
 import { signTexture } from "../../textures";
 import { DartMesh } from "./Darts";
 import { CoatStand, Pint, PubTable, Stool } from "../Props";
@@ -128,34 +129,12 @@ export function Regular({
     }
     if (other.current && pose === "cheer") other.current.rotation.x = -2.75 + Math.sin(t * 5 + 1) * 0.2;
   });
-  const leg = (x: number) =>
-    sit ? (
-      <group key={x} position={[x, hipY, 0]}>
-        <mesh position={[0, 0, H * 0.12]} rotation={[Math.PI / 2, 0, 0]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[H * 0.055, H * 0.05, H * 0.24, 10]} />
-        </mesh>
-        <mesh position={[0, -H * 0.13, H * 0.24]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[H * 0.045, H * 0.04, H * 0.26, 10]} />
-        </mesh>
-        <group position={[0, -hipY, H * 0.25]}>
-          <Shoe l={H * 0.15} c="#1b1411" />
-        </group>
-      </group>
-    ) : (
-      <group key={x} position={[x, 0, 0]}>
-        <mesh position={[0, legH * 0.5 + H * 0.03, 0]} material={m.trousers} castShadow>
-          <cylinderGeometry args={[H * 0.058, H * 0.045, legH - H * 0.03, 16]} />
-        </mesh>
-        {/* shoes: what the ball mostly sees */}
-        <Shoe l={H * 0.16} c="#1b1411" />
-      </group>
-    );
   return (
     // (All of him or none of him turns see-through in front of the camera, never just his top half.)
     <group position={at} rotation={[0, rotation, 0]} userData={{ fadeWhole: true }}>
-      {leg(-H * 0.065)}
-      {leg(H * 0.065)}
+      <Legs sit={sit} trousers={trousers} />
       <group ref={torso} position={[0, hipY, 0]}>
+        <Static key={`${trousers}${shirt}${belly}${skin}${hair}`} oneShadow>
         <mesh position={[0, H * 0.03, 0]} scale={[1, 0.62, 0.66]} material={m.trousers} castShadow>
           <sphereGeometry args={[H * 0.122, 18, 12]} />
         </mesh>
@@ -165,20 +144,21 @@ export function Regular({
         <mesh position={[0, H * 0.37, 0]} material={m.skin}>
           <cylinderGeometry args={[H * 0.042, H * 0.046, H * 0.06, 16]} />
         </mesh>
+        {/* head */}
+        <group position={[0, H * 0.475, H * 0.01]} scale={H * 0.105}>
+          <Head skin={skin} hair={hair} cap={cap ? "#5a5644" : undefined} mood={pose === "cheer" ? "grin" : "smile"} {...face} />
+        </group>
+        </Static>
         {m.name && (
           <mesh position={[0, H * 0.25, -H * 0.107]} rotation={[0, Math.PI, 0]} material={m.name}>
             <planeGeometry args={[H * 0.2, H * 0.06]} />
           </mesh>
         )}
-        {/* head */}
-        <group position={[0, H * 0.475, H * 0.01]} scale={H * 0.105}>
-          <Head skin={skin} hair={hair} cap={cap ? "#5a5644" : undefined} mood={pose === "cheer" ? "grin" : "smile"} {...face} />
-        </group>
         {/* arms: the right one throws / holds the pint */}
         <group ref={arm} position={[H * 0.138, H * 0.305, 0]}>
           <Upper m={m.shirt} />
           <group ref={fore} position={[0, -H * 0.15, 0]}>
-            <Fore skin={skin} m={m.skin} side={-1} />
+            <Fore skin={skin} side={-1} />
             {pint && (
               <group ref={glass} position={[0, -H * 0.155, H * 0.02]}>
                 <group position={[0, 0, H * 0.035]}>
@@ -201,7 +181,7 @@ export function Regular({
         <group ref={other} position={[-H * 0.138, H * 0.305, 0]} rotation={[pose === "throw" ? -0.25 : sit ? -0.35 : 0, 0, -0.08]}>
           <Upper m={m.shirt} />
           <group position={[0, -H * 0.15, 0]} rotation={[sit ? -0.9 : -0.35, 0, 0]}>
-            <Fore skin={skin} m={m.skin} side={1} />
+            <Fore skin={skin} side={1} />
           </group>
         </group>
       </group>
@@ -209,32 +189,68 @@ export function Regular({
   );
 }
 
+/** Both legs, stood or sat. */
+const Legs = asStatic(({ sit, trousers }: { sit: boolean; trousers: string }) => {
+  const H = PERSON;
+  const legH = H * 0.47;
+  const hipY = sit ? H * 0.27 : legH;
+  const cloth = toon(trousers);
+  const leg = (x: number) =>
+    sit ? (
+      <group key={x} position={[x, hipY, 0]}>
+        <mesh position={[0, 0, H * 0.12]} rotation={[Math.PI / 2, 0, 0]} material={cloth} castShadow>
+          <cylinderGeometry args={[H * 0.055, H * 0.05, H * 0.24, 10]} />
+        </mesh>
+        <mesh position={[0, -H * 0.13, H * 0.24]} material={cloth} castShadow>
+          <cylinderGeometry args={[H * 0.045, H * 0.04, H * 0.26, 10]} />
+        </mesh>
+        <group position={[0, -hipY, H * 0.25]}>
+          <Shoe l={H * 0.15} c="#1b1411" />
+        </group>
+      </group>
+    ) : (
+      <group key={x} position={[x, 0, 0]}>
+        <mesh position={[0, legH * 0.5 + H * 0.03, 0]} material={cloth} castShadow>
+          <cylinderGeometry args={[H * 0.058, H * 0.045, legH - H * 0.03, 12]} />
+        </mesh>
+        {/* shoes: what the ball mostly sees */}
+        <Shoe l={H * 0.16} c="#1b1411" />
+      </group>
+    );
+  return (
+    <group>
+      {leg(-H * 0.065)}
+      {leg(H * 0.065)}
+    </group>
+  );
+}, true);
+
 /** Shoulder to elbow, in his sleeve. */
 function Upper({ m }: { m: THREE.Material }) {
   const H = PERSON;
   return (
     <mesh position={[0, -H * 0.075, 0]} material={m} castShadow>
-      <capsuleGeometry args={[H * 0.043, H * 0.15, 6, 16]} />
+      <capsuleGeometry args={[H * 0.043, H * 0.15, 3, 10]} />
     </mesh>
   );
 }
 
 /** Elbow to hand, sleeves rolled up. */
-function Fore({ skin, m, side }: { skin: string; m: THREE.Material; side: number }) {
+const Fore = asStatic(({ skin, side }: { skin: string; side: number }) => {
   const H = PERSON;
   return (
-    <>
-      <mesh position={[0, -H * 0.06, 0]} material={m} castShadow>
-        <cylinderGeometry args={[H * 0.034, H * 0.026, H * 0.14, 14]} />
+    <group>
+      <mesh position={[0, -H * 0.06, 0]} material={toon(skin)} castShadow>
+        <cylinderGeometry args={[H * 0.034, H * 0.026, H * 0.14, 10]} />
       </mesh>
       <group position={[0, -H * 0.15, 0]} rotation={[Math.PI, 0, 0]} scale={H * 0.036}>
         <group rotation={[0, Math.PI, 0]}>
           <Hand skin={skin} side={side} />
         </group>
       </group>
-    </>
+    </group>
   );
-}
+}, true);
 
 /** One team's faces, told apart by where they're standing. */
 const DARTS_FACES: { hair: string; skin: string; belly: number; face: Pick<Face, "style" | "beard" | "moustache" | "glasses"> }[] = [
