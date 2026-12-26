@@ -9,7 +9,9 @@ import { useFrame } from "@react-three/fiber";
 import type { WestDecorPiece } from "../holes/westTypes";
 import { PALETTE, SANDSTONE, toon } from "../materials";
 import { signTexture } from "../textures";
-import { asStatic } from "../Static";
+import { asStatic, Static } from "../Static";
+import { CrowBody, CrowHead, CrowWing } from "../beasts/Crow";
+import { Person, PersonArm, SHOULDER } from "../people/Person";
 import { gameRefs } from "../refs";
 import { useGame } from "../store";
 import { play } from "../sfx";
@@ -62,23 +64,21 @@ function blob() {
 }
 
 /** Somebody from the town, about waist high to the buildings. */
-function Folk({ coat, hat = "#3a2616", armRef }: { coat: string; hat?: string; armRef?: React.Ref<THREE.Group> }) {
+function Folk({ coat, hat = "#3a2616", seed = 0, armRef }: { coat: string; hat?: string; seed?: number; armRef?: React.Ref<THREE.Group> }) {
+  const [skin, hair] = [["#e2ab82", "#4a2c20"], ["#a86a44", "#1f1512"], ["#f0c09a", "#b5713a"], ["#d99a70", "#8a8278"], ["#7a4a30", "#1f1512"]][seed % 5];
+  const lady = seed % 5 === 2;
   return (
-    <group>
-      {[-0.09, 0.09].map((x) => (
-        <Box key={x} at={[x, 0.22, 0]} size={[0.13, 0.44, 0.15]} c="#3b3f52" />
-      ))}
-      <Box at={[0, 0.65, 0]} size={[0.38, 0.46, 0.22]} c={coat} />
-      <Box at={[-0.24, 0.63, 0]} size={[0.1, 0.4, 0.12]} c={coat} />
-      <group position={[0.24, 0.83, 0]} ref={armRef}>
-        <Box at={[0, -0.2, 0]} size={[0.1, 0.4, 0.12]} c={coat} />
-        <Box at={[0, -0.42, 0]} size={[0.09, 0.08, 0.1]} c="#d9a37c" />
+    <group scale={0.79}>
+      <Static>
+        <Person coat={coat} legs="#3b3f52" skin={skin} hair={hair} hat="stetson" hatColour={hat} dress={lady} face={lady ? undefined : { style: "short", moustache: seed % 2 === 0, beard: seed % 5 === 3 }} over={lady ? undefined : "#e9dfc8"} armless="right" />
+      </Static>
+      <group position={[SHOULDER.x, SHOULDER.y, 0]} ref={armRef}>
+        <Static>
+          <group rotation={[0, 0, 0.1]}>
+            <PersonArm coat={coat} skin={skin} side={-1} />
+          </group>
+        </Static>
       </group>
-      <mesh position={[0, 1.02, 0]} material={toon("#d9a37c")} castShadow>
-        <sphereGeometry args={[0.15, 10, 8]} />
-      </mesh>
-      <Rod at={[0, 1.11, 0]} r={0.29} h={0.03} c={hat} />
-      <Rod at={[0, 1.2, 0]} r={0.16} top={0.12} h={0.17} c={hat} />
     </group>
   );
 }
@@ -493,7 +493,7 @@ function Townsfolk({ piece }: P) {
       <group ref={all}>
         {Array.from({ length: many }, (_, i) => (
           <group key={i} position={[(i - (many - 1) / 2) * 0.7, 0, 0]}>
-            <Folk coat={coats[(i + Math.abs(Math.round(piece.at[2]))) % 5]} hat={i % 2 ? "#e2cfa0" : "#2b2019"} armRef={(a) => void (arms.current[i] = a)} />
+            <Folk coat={coats[(i + Math.abs(Math.round(piece.at[2]))) % 5]} hat={i % 2 ? "#e2cfa0" : "#4a3226"} seed={i + Math.abs(Math.round(piece.at[0] * 3 + piece.at[2]))} armRef={(a) => void (arms.current[i] = a)} />
           </group>
         ))}
       </group>
@@ -587,30 +587,21 @@ function Crow({ piece }: P) {
     const t = clock.elapsedTime;
     if (g.current) {
       g.current.position.y = piece.at[1] + up.current * 0.9 + (up.current > 0.1 ? Math.sin(t * 9) * 0.05 : 0);
-      g.current.children.forEach((c) => c.userData.wing && (c.rotation.z = c.userData.wing * (0.15 + up.current * (0.6 + 0.8 * Math.sin(t * 22)))));
+      g.current.children.forEach((c) => c.userData.wing && ((c.visible = up.current > 0.04), (c.rotation.z = c.userData.wing * (0.3 + 0.8 * Math.sin(t * 22)))));
     }
     if (head.current) head.current.rotation.y = Math.sin(Math.floor(t * 0.7) * 2.4) * 0.9;
   });
-  const c = "#1a1a22";
   return (
-    <group ref={g} position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} scale={piece.scale ?? 1}>
-      <mesh position={[0, 0.12, 0]} rotation={[0.4, 0, 0]} scale={[0.7, 0.75, 1.3]} material={toon(c)} castShadow>
-        <sphereGeometry args={[0.1, 8, 6]} />
-      </mesh>
-      <group ref={head} position={[0, 0.22, 0.09]}>
-        <mesh material={toon(c)}>
-          <sphereGeometry args={[0.06, 8, 6]} />
-        </mesh>
-        <mesh position={[0, -0.01, 0.08]} rotation={[Math.PI / 2, 0, 0]} material={toon("#6b5a3a")}>
-          <coneGeometry args={[0.02, 0.09, 5]} />
-        </mesh>
+    <group ref={g} position={piece.at} rotation={[0, piece.rotation ?? 0, 0]} scale={(piece.scale ?? 1) * 0.72}>
+      <CrowBody folded />
+      <group ref={head} position={[0, 0.47, 0.15]}>
+        <CrowHead />
       </group>
       {[-1, 1].map((k) => (
-        <group key={k} position={[k * 0.05, 0.15, 0]} userData={{ wing: k }}>
-          <Box at={[k * 0.08, 0, -0.03]} size={[0.16, 0.015, 0.16]} c="#24242e" />
+        <group key={k} position={[k * 0.08, 0.31, 0.02]} userData={{ wing: k }}>
+          <CrowWing side={k} />
         </group>
       ))}
-      <Box at={[0, 0.07, -0.17]} size={[0.07, 0.015, 0.14]} c={c} />
     </group>
   );
 }

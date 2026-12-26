@@ -12,6 +12,8 @@ import { useFrame } from "@react-three/fiber";
 import { BallCollider, CuboidCollider, CylinderCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import type { ChutePiece, CuePiece, DogPiece, PocketPiece, PoolBallPiece } from "../holes/pubTypes";
 import { toon } from "../materials";
+import { LyingDog } from "../beasts/Dog";
+import { Head, Shoe } from "../people/Folk";
 import { LOOSE_GROUPS, OBSTACLE_GROUPS } from "../groups";
 import { PHYSICS_STEP } from "../constants";
 import { CUE_ZONE, CUE_ZONE_AHEAD, cueAt } from "./rules";
@@ -263,7 +265,7 @@ function Limb({ a, b, r, r2, mat }: { a: THREE.Vector3; b: THREE.Vector3; r: num
   const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return (
     <mesh position={a.clone().add(b).multiplyScalar(0.5)} quaternion={quat} material={mat} castShadow>
-      <cylinderGeometry args={[r2 ?? r, r, len, 10]} />
+      <cylinderGeometry args={[r2 ?? r, r, len, 18]} />
     </mesh>
   );
 }
@@ -318,28 +320,24 @@ export function Cue({ piece }: { piece: CuePiece }) {
       <Limb a={v(fx + side[0] * 0.55, fy, fz + side[1] * 0.55)} b={hip.clone().add(v(side[0] * 0.5, 0, side[1] * 0.5))} r={0.55} r2={0.65} mat={trousers} />
       <Limb a={v(fx - side[0] * 0.55, fy, fz - side[1] * 0.55)} b={hip.clone().add(v(-side[0] * 0.5, 0, -side[1] * 0.5))} r={0.55} r2={0.65} mat={trousers} />
       {[1, -1].map((k) => (
-        <mesh key={k} position={[fx + side[0] * 0.55 * k + ux * 0.35, fy + 0.18, fz + side[1] * 0.55 * k + uz * 0.35]} rotation={[0, yaw, 0]} material={toon("#1d1510")}>
-          <boxGeometry args={[0.9, 0.5, 1.9]} />
-        </mesh>
+        <group key={k} position={[fx + side[0] * 0.55 * k, fy, fz + side[1] * 0.55 * k]} rotation={[0, yaw, 0]}>
+          <Shoe l={2.1} c="#1d1510" />
+        </group>
       ))}
       {/* torso, bent over the table */}
       <Limb a={hip} b={shoulder} r={1.5} r2={1.8} mat={shirt} />
       <mesh position={hip} material={trousers}>
-        <sphereGeometry args={[1.5, 12, 8]} />
+        <sphereGeometry args={[1.5, 24, 16]} />
       </mesh>
       <mesh position={shoulder} material={shirt}>
-        <sphereGeometry args={[1.8, 12, 8]} />
+        <sphereGeometry args={[1.8, 24, 16]} />
       </mesh>
       {/* head, chin down the cue */}
-      <mesh position={head} material={skin} castShadow>
-        <sphereGeometry args={[1.25, 14, 10]} />
-      </mesh>
-      <mesh position={head.clone().add(v(0, 0.6, 0))} material={toon("#6b6b6b")}>
-        <sphereGeometry args={[1.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
-      </mesh>
-      <mesh position={head.clone().add(v(ux * 1.15, -0.15, uz * 1.15))} material={toon("#c98a6a")}>
-        <sphereGeometry args={[0.28, 8, 6]} />
-      </mesh>
+      <group position={head} rotation={[0, yaw, 0]}>
+        <group rotation={[0.12, 0, 0]} scale={1.4}>
+          <Head skin="#e3b08a" hair="#6b6b6b" style="parted" beard />
+        </group>
+      </group>
       {/* bridge arm and hand: an open bridge, palm and spread fingers flat on the cloth, thumb cocked up so the cue runs in the V by the knuckle */}
       <Limb a={lShoulder} b={H(-0.85, 0.45, 0.32)} r={0.5} r2={0.55} mat={shirt} />
       <Limb a={H(-0.95, 0.45, 0.34)} b={H(-0.45, 0.4, 0.2)} r={0.24} r2={0.28} mat={skin} />
@@ -484,7 +482,6 @@ export function Dog({ piece }: { piece: DogPiece }) {
     return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
   });
   const coat = toon("#c89a62");
-  const dark = toon("#8a5f35");
   const holed = useGame((g) => g.balls[g.current]?.holed);
   const blink = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
@@ -500,8 +497,8 @@ export function Dog({ piece }: { piece: DogPiece }) {
     const near = p && v && Math.hypot(v.x, v.z) > 0.4 && Math.abs(p.y - y) < 1 && Math.hypot(p.x - x, p.z - z) < 4.5 * Math.max(1, s * 1.4);
     up.current += ((near ? 1 : 0) - up.current) * Math.min(1, dt * (near ? 6 : 1.5));
     if (head.current) {
-      head.current.position.y = (0.85 + up.current * 0.55) * s;
-      head.current.rotation.x = up.current * 0.25;
+      head.current.position.y = 0.85 + up.current * 0.55;
+      head.current.rotation.x = -up.current * 0.25;
     }
   });
   return (
@@ -510,59 +507,9 @@ export function Dog({ piece }: { piece: DogPiece }) {
         <CuboidCollider args={[1.0 * s, 0.7 * s, 2.6 * s]} position={[0, 0.7 * s, 0]} collisionGroups={OBSTACLE_GROUPS} />
         <CylinderCollider args={[0.6 * s, 0.9 * s]} position={[0, 0.6 * s, -3.0 * s]} collisionGroups={OBSTACLE_GROUPS} />
         <group ref={blink}>
-          {/* body */}
-          <mesh position={[0, 0.85 * s, 0]} scale={[1.15 * s, 0.85 * s, 2.7 * s]} material={coat} castShadow receiveShadow>
-            <sphereGeometry args={[1, 18, 12]} />
-          </mesh>
-          {/* paws out in front */}
-          {[-0.55, 0.55].map((k) => (
-            <mesh key={k} position={[k * s, 0.25 * s, -2.6 * s]} scale={[0.35 * s, 0.25 * s, 1.0 * s]} material={coat} castShadow>
-              <sphereGeometry args={[1, 10, 8]} />
-            </mesh>
-          ))}
-          {/* back legs tucked */}
-          {[-1, 1].map((k) => (
-            <mesh key={k} position={[k * 0.95 * s, 0.5 * s, 1.4 * s]} scale={[0.4 * s, 0.5 * s, 0.9 * s]} material={coat}>
-              <sphereGeometry args={[1, 10, 8]} />
-            </mesh>
-          ))}
-          {/* head resting on the paws */}
-          <group ref={head} position={[0, 0.85 * s, -3.0 * s]}>
-            <mesh scale={[0.8 * s, 0.7 * s, 0.9 * s]} material={coat} castShadow>
-              <sphereGeometry args={[1, 14, 10]} />
-            </mesh>
-            <mesh position={[0, -0.15 * s, -0.85 * s]} scale={[0.45 * s, 0.38 * s, 0.6 * s]} material={coat}>
-              <sphereGeometry args={[1, 10, 8]} />
-            </mesh>
-            <mesh position={[0, -0.05 * s, -1.42 * s]} material={toon("#1a1010")}>
-              <sphereGeometry args={[0.14 * s, 8, 6]} />
-            </mesh>
-            {[-1, 1].map((k) => (
-              <group key={k}>
-                {/* floppy ears */}
-                <mesh position={[k * 0.72 * s, -0.1 * s, 0.1 * s]} rotation={[0, 0, k * 0.4]} scale={[0.18 * s, 0.6 * s, 0.4 * s]} material={dark}>
-                  <sphereGeometry args={[1, 8, 6]} />
-                </mesh>
-                {/* eyes: shut (a line), open (a dot) once you've holed out */}
-                {holed ? (
-                  <mesh position={[k * 0.32 * s, 0.22 * s, -0.72 * s]} material={toon("#120a06")}>
-                    <sphereGeometry args={[0.1 * s, 8, 6]} />
-                  </mesh>
-                ) : (
-                  <mesh position={[k * 0.32 * s, 0.22 * s, -0.74 * s]} rotation={[0, 0, 0]} material={toon("#4a2e18")}>
-                    <boxGeometry args={[0.24 * s, 0.035 * s, 0.05 * s]} />
-                  </mesh>
-                )}
-              </group>
-            ))}
+          <group rotation={[0, Math.PI, 0]} scale={s}>
+            <LyingDog coat="#c89a62" collar="#b0262a" awake={!!holed} head={head} />
           </group>
-          {/* collar */}
-          <mesh position={[0, 0.95 * s, -2.25 * s]} rotation={[Math.PI / 2 - 0.3, 0, 0]} material={toon("#b0262a")}>
-            <torusGeometry args={[0.72 * s, 0.09 * s, 6, 16]} />
-          </mesh>
-          <mesh position={[0, 0.35 * s, -2.55 * s]} material={toon("#e6c040")}>
-            <sphereGeometry args={[0.13 * s, 8, 6]} />
-          </mesh>
         </group>
       </RigidBody>
       {/* the tail: a kinematic sweeper along the floor */}

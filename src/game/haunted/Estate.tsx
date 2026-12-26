@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
+import { PerchedCrow } from "../beasts/Crow";
 import { toon, toonMap } from "../materials";
 import { Static } from "../Static";
 import { holeBox } from "../Course";
@@ -320,34 +321,9 @@ export function Crow({ at }: { at: Vec3 }) {
     if (head.current) head.current.rotation.y = [0.7, -0.4, 0.1, 1.2, -0.9][Math.floor(t / 1.9) % 5];
     if (me.current) me.current.position.y = at[1] + (t % 9 < 0.25 ? 0.12 * Math.sin(((t % 9) / 0.25) * Math.PI) : 0);
   });
-  const black = toon("#1c1a2c");
   return (
     <group ref={me} position={at} scale={1.25}>
-      <mesh position={[0, 0.24, -0.02]} rotation={[0.55, 0, 0]} scale={[0.8, 0.85, 1.5]} material={black} castShadow>
-        <sphereGeometry args={[0.17, 12, 8]} />
-      </mesh>
-      <mesh position={[0, 0.16, -0.32]} rotation={[-1.25, 0, 0]} scale={[1, 1, 0.3]} material={black}>
-        <coneGeometry args={[0.09, 0.32, 5]} />
-      </mesh>
-      {[-0.05, 0.05].map((x) => (
-        <mesh key={x} position={[x, 0.05, 0.02]} material={toon("#5c5470")}>
-          <cylinderGeometry args={[0.012, 0.012, 0.14, 4]} />
-        </mesh>
-      ))}
-      <group ref={head} position={[0, 0.44, 0.13]}>
-        <mesh material={black} castShadow>
-          <sphereGeometry args={[0.115, 12, 8]} />
-        </mesh>
-        <mesh position={[0, -0.01, 0.16]} rotation={[Math.PI / 2, 0, 0]} material={toon("#6b6478")}>
-          <coneGeometry args={[0.04, 0.18, 5]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.085, 0.035, 0.065]}>
-            <sphereGeometry args={[0.022, 8, 6]} />
-            <meshBasicMaterial color="#ffd23f" />
-          </mesh>
-        ))}
-      </group>
+      <PerchedCrow head={head} />
     </group>
   );
 }

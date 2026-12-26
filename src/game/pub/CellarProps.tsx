@@ -10,7 +10,8 @@ import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
 import { BarrelMesh } from "../Contraptions";
 import { Static, asStatic } from "../Static";
-import { CatMesh } from "./CellarPieces";
+import { Head, Shoe } from "../people/Folk";
+import { CurledCat } from "../beasts/Cat";
 import {
   cellarWallTexture,
   chalkTexture,
@@ -443,9 +444,9 @@ function LandlordLegs() {
     <group ref={g}>
       {[-0.55, 0.55].map((x, i) => (
         <group key={x} position={[x, 0, i * 0.4]}>
-          <mesh position={[0, 0.25, 0.2]} material={boot} castShadow>
-            <boxGeometry args={[0.6, 0.5, 1.2]} />
-          </mesh>
+          <group position={[0, 0, 0.05]}>
+            <Shoe l={1.5} c="#2a1c12" />
+          </group>
           <mesh position={[0, 0.55, 0]} material={boot} castShadow>
             <cylinderGeometry args={[0.34, 0.36, 0.5, 12]} />
           </mesh>
@@ -523,13 +524,15 @@ function Spider() {
 function SleepyCat() {
   const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (g.current) g.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.5;
+    if (g.current) g.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.03;
   });
   return (
     <group>
       <BarrelMesh radius={0.42} height={1.05} seed={5} />
-      <group ref={g} position={[0, 1.05 + 0.375, 0]}>
-        <CatMesh w={1.0} />
+      <group ref={g} position={[0, 1.05, 0]}>
+        <group scale={0.36}>
+          <CurledCat fur="#d9822b" />
+        </group>
       </group>
     </group>
   );
@@ -713,47 +716,26 @@ function ChefHat() {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (g.current) {
-      g.current.position.x = Math.sin(t * 0.4) * 2.2;
-      g.current.position.y = Math.abs(Math.sin(t * 3)) * 0.12;
-      g.current.rotation.z = Math.sin(t * 3) * 0.04;
+      // (To and fro along the pass, never through the tiles.)
+      g.current.position.z = Math.sin(t * 0.4) * 2.2;
+      g.current.position.y = 0.9 + Math.abs(Math.sin(t * 3)) * 0.12;
+      g.current.rotation.x = Math.sin(t * 3) * 0.04;
     }
   });
   const white = toon("#f7f7f4");
-  const skin = toon("#e9c9a8");
   return (
     <group ref={g}>
       <Static>
-        <mesh position={[0, 0.1, 0]} material={skin} castShadow>
-          <sphereGeometry args={[0.95, 18, 14]} />
-        </mesh>
-        <mesh position={[0, 1.0, 0]} material={white} castShadow>
-          <cylinderGeometry args={[1.05, 0.98, 1.0, 20]} />
-        </mesh>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} position={[Math.cos(i * 1.256) * 0.5, 1.9, Math.sin(i * 1.256) * 0.5]} material={white} castShadow>
-            <sphereGeometry args={[0.75, 12, 10]} />
-          </mesh>
-        ))}
-        {/* A face on both sides would be odd: he looks over the pass (-x). */}
-        {[-0.32, 0.32].map((z) => (
-          <group key={z}>
-            <mesh position={[-0.86, 0.22, z]} material={toon("#1b120a")}>
-              <sphereGeometry args={[0.1, 8, 6]} />
-            </mesh>
-            <mesh position={[-0.92, -0.2, z * 0.8]} rotation={[z > 0 ? 1.2 : -1.2, 0, 0]} scale={[0.6, 1, 0.6]} material={toon("#4a2f1c")}>
-              <capsuleGeometry args={[0.14, 0.34, 4, 8]} />
-            </mesh>
-          </group>
-        ))}
-        <mesh position={[-1, 0.02, 0]} material={toon("#e0a184")}>
-          <sphereGeometry args={[0.18, 10, 8]} />
-        </mesh>
+        {/* He looks over the pass (-x). */}
+        <group position={[0, 0.15, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <Head skin="#e9c9a8" hair="#4a2f1c" moustache toque />
+        </group>
         {/* His whites, down to the floor, and a red neckerchief. */}
         <mesh position={[0, -0.85, 0]} material={toon("#c0392b")}>
           <cylinderGeometry args={[0.62, 0.86, 0.36, 16]} />
         </mesh>
-        <mesh position={[0, -2.4, 0]} material={white} castShadow>
-          <cylinderGeometry args={[0.95, 1.25, 2.9, 18]} />
+        <mesh position={[0, -2.9, 0]} material={white} castShadow>
+          <cylinderGeometry args={[0.95, 1.3, 3.9, 18]} />
         </mesh>
         <mesh position={[0, -1.02, 0]} scale={[1, 0.4, 1]} material={white}>
           <sphereGeometry args={[0.95, 18, 10]} />

@@ -291,12 +291,12 @@ function Conductor({ turn = -Math.PI / 2 }: { turn?: number }) {
       <Static>
         <Tube at={[0, 0.16, 0]} r={0.6} h={0.32} c="#8e1a32" n={20} />
         <Tube at={[0, 0.34, 0]} r={0.62} h={0.05} c={GOLD} n={20} />
-        <group position={[0, 0.34, 0]}><Person coat="#1f1d33" tie hair="#e9e4ea" reach={-0.2} /></group>
+        <group position={[0, 0.34, 0]}><Person coat="#1f1d33" tie hair="#e9e4ea" face={{ style: "bald", moustache: true }} armless /></group>
         <Tube at={[0, 0.9, 0.62]} r={0.03} h={1.1} c={GOLD} n={6} />
         <Bit at={[0, 1.46, 0.6]} size={[0.8, 0.5, 0.04]} rot={[-0.5, 0, 0]} c="#fff6ea" />
       </Static>
       {[-1, 1].map((s, i) => (
-        <group key={s} ref={(e) => void (arms.current[i] = e)} position={[s * 0.24, 1.48, 0]}>
+        <group key={s} ref={(e) => void (arms.current[i] = e)} position={[s * 0.2, 1.46, 0]}>
           <Tube at={[0, -0.3, 0]} r={0.06} r2={0.05} h={0.6} c="#1f1d33" n={8} />
           <Blob at={[0, -0.62, 0]} r={0.07} c="#f0b48c" />
           {i === 1 && <Tube at={[0, -0.95, 0.03]} r={0.014} h={0.7} c="#fff6ea" n={6} />}
@@ -377,10 +377,10 @@ function Baron({ piece: p }: { piece: BaronPiece }) {
       <group position={p.at} ref={body} scale={1.7}>
         <Static>
           <Tube at={[0, 0.02, 0]} r={0.36} h={0.05} c="#5d2f16" n={14} />
-          <Person coat="#23213a" legs="#1b1826" hat="top" hair="#1b1826" skin="#cfe0b8" />
+          <Person coat="#23213a" legs="#1b1826" hat="top" hair="#1b1826" skin="#cfe0b8" face={{ style: "short", mood: "grin" }} />
           {/* A cloak, a moustache you could hang coats on, and the lantern. */}
           <Tube at={[0, 0.68, -0.12]} r={0.2} r2={0.42} h={1.05} c="#5a1030" n={14} />
-          {[-1, 1].map((s) => <Blob key={s} at={[s * 0.11, 1.34, 0.17]} r={0.09} c="#1b1826" scale={[1.5, 0.35, 0.5]} rot={[0, 0, s * 0.5]} />)}
+          {[-1, 1].map((s) => <Blob key={s} at={[s * 0.1, 1.365, 0.215]} r={0.075} c="#1b1826" scale={[1.5, 0.35, 0.5]} rot={[0, 0, s * 0.5]} />)}
           <Tube at={[0.3, 1.02, 0.28]} r={0.04} h={0.5} rot={[1.4, 0, 0]} c="#23213a" n={6} />
           <mesh position={[0.3, 0.86, 0.52]} material={shining("#ffd36b")}><cylinderGeometry args={[0.1, 0.12, 0.24, 8]} /></mesh>
           <Tube at={[0.3, 1.0, 0.52]} r={0.03} r2={0.13} h={0.08} c={GOLD} n={8} />

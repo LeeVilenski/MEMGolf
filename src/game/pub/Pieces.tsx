@@ -10,7 +10,11 @@ import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier
 import type { CatFlapPiece, PopperPiece, PubPiece } from "../holes/pubTypes";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
-import { toon, toonMap } from "../materials";
+import { paintedToon, toon, toonMap } from "../materials";
+import { CatHead } from "../beasts/Cat";
+import { loft, once } from "../beasts/loft";
+import { Lump } from "../people/Folk";
+import { asStatic } from "../Static";
 import { brassTexture, oakTexture } from "./textures";
 import { flapAngle, flapOpen } from "./rules";
 import { BallReturn, Cue, Dog, Pocket, PoolBall } from "./GamesRoom";
@@ -115,10 +119,6 @@ function CatPopper({ piece }: { piece: PopperPiece }) {
     if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.02;
   });
   const r = piece.radius;
-  const black = toon("#343038");
-  const white = toon("#fffaf0");
-  const pink = toon("#e88a9a");
-  const eye = toon("#ffd83a");
   const S = 1.15;
   return (
     <group position={piece.at}>
@@ -127,67 +127,60 @@ function CatPopper({ piece }: { piece: PopperPiece }) {
       </RigidBody>
       <group rotation={[0, yaw, 0]} scale={S}>
         <group ref={body}>
-          {/* Sitting haunches and body, white bib and front legs. */}
-          <mesh position={[0, 0.42, -0.45]} scale={[0.55, 0.45, 0.6]} material={black} castShadow>
-            <sphereGeometry args={[1, 14, 10]} />
-          </mesh>
-          <mesh position={[0, 0.85, -0.25]} rotation={[0.35, 0, 0]} scale={[0.4, 0.55, 0.38]} material={black} castShadow>
-            <sphereGeometry args={[1, 14, 10]} />
-          </mesh>
-          <mesh position={[0, 0.8, 0.05]} scale={[0.26, 0.38, 0.14]} material={white}>
-            <sphereGeometry args={[1, 10, 8]} />
-          </mesh>
-          <mesh position={[0.16, 0.3, 0.05]} material={black} castShadow>
-            <cylinderGeometry args={[0.07, 0.08, 0.6, 8]} />
-          </mesh>
-          <mesh position={[0.16, 0.03, 0.1]} scale={[1, 0.6, 1.3]} material={white}>
-            <sphereGeometry args={[0.09, 8, 6]} />
-          </mesh>
+          <mesh geometry={satCat()} material={paintedToon()} castShadow />
+          <SatCatLegs />
         </group>
         {/* The batting paw, raised at the shoulder. */}
         <group ref={paw} position={[-0.17, 0.75, 0.0]}>
-          <mesh position={[0, -0.05, 0.28]} rotation={[Math.PI / 2 - 0.3, 0, 0]} material={black} castShadow>
-            <cylinderGeometry args={[0.065, 0.08, 0.6, 8]} />
-          </mesh>
-          <mesh position={[0, -0.15, 0.58]} scale={[1, 0.7, 1.2]} material={white}>
-            <sphereGeometry args={[0.1, 8, 6]} />
-          </mesh>
+          <CatPaw />
         </group>
         {/* Head, turned to look at the window seat: where she'll send it. */}
-        <group position={[0, 1.38, -0.12]} ref={head} rotation={[0, swipe * 0.7, 0]}>
-          <mesh scale={[0.32, 0.28, 0.3]} material={black} castShadow>
-            <sphereGeometry args={[1, 14, 10]} />
-          </mesh>
-          <mesh position={[0, -0.08, 0.24]} scale={[0.14, 0.1, 0.1]} material={white}>
-            <sphereGeometry args={[1, 10, 8]} />
-          </mesh>
-          <mesh position={[0, -0.02, 0.33]} material={pink}>
-            <sphereGeometry args={[0.035, 6, 5]} />
-          </mesh>
-          {[-1, 1].map((k) => (
-            <group key={k}>
-              <mesh position={[k * 0.15, 0.25, 0]} rotation={[0, 0, -k * 0.25]} material={black}>
-                <coneGeometry args={[0.1, 0.22, 4]} />
-              </mesh>
-              <mesh position={[k * 0.12, 0.05, 0.25]} scale={[1, 1.2, 0.5]} material={eye}>
-                <sphereGeometry args={[0.055, 8, 6]} />
-              </mesh>
-              <mesh position={[k * 0.12, 0.05, 0.28]} scale={[0.35, 1.1, 0.4]} material={toon("#101010")}>
-                <sphereGeometry args={[0.05, 6, 5]} />
-              </mesh>
-            </group>
-          ))}
+        <group position={[0, 1.4, -0.1]} ref={head} rotation={[0, swipe * 0.7, 0]}>
+          <group scale={0.76}>
+            <CatHead fur={INKY} eyes="#ffd83a" />
+          </group>
         </group>
         {/* Tail curled round, flicking. */}
         <group ref={tail} position={[0.2, 0.12, -0.85]}>
-          <mesh position={[0.25, 0, 0.1]} rotation={[0, 0, Math.PI / 2 - 0.2]} material={black} castShadow>
-            <cylinderGeometry args={[0.05, 0.07, 0.6, 8]} />
-          </mesh>
+          <mesh geometry={catTail()} rotation={[0, Math.PI / 2, 0]} material={toon(INKY)} castShadow />
         </group>
       </group>
     </group>
   );
 }
+const INKY = "#343038";
+/** Sat up, with a white bib. */
+const satCat = () =>
+  once("cat:sat", () => {
+    const [black, white] = [new THREE.Color(INKY), new THREE.Color("#fffaf0")];
+    return loft([[0.02, -0.42, 0.02, 0.02], [0.06, -0.42, 0.4, 0.42], [0.3, -0.42, 0.49, 0.48], [0.6, -0.33, 0.41, 0.41], [0.9, -0.2, 0.32, 0.31], [1.1, -0.15, 0.25, 0.25], [1.28, -0.12, 0.16, 0.16], [1.32, -0.12, 0.01, 0.01]], { long: 26, round: 20, paint: (u, k) => (u > 0.42 && k < -0.72 ? white : black) });
+  });
+const catTail = () => once("cat:sat:tail", () => loft([[0, -0.1, 0.02, 0.02], [0, 0, 0.075, 0.075], [-0.03, 0.25, 0.068, 0.068], [0, 0.5, 0.062, 0.062], [0.12, 0.66, 0.055, 0.055], [0.22, 0.7, 0.01, 0.01]], { long: 16, round: 10 }));
+const SatCatLegs = asStatic(() => (
+  <group>
+    {[-1, 1].map((k) => (
+      <group key={k}>
+        <Lump at={[k * 0.38, 0.3, -0.3]} s={[0.2, 0.3, 0.38]} c={INKY} />
+        <Lump at={[k * 0.4, 0.07, 0.06]} s={[0.11, 0.07, 0.2]} c="#fffaf0" />
+      </group>
+    ))}
+    <mesh position={[0.15, 0.38, 0.06]} material={toon(INKY)} castShadow>
+      <capsuleGeometry args={[0.085, 0.58, 4, 12]} />
+    </mesh>
+    <Lump at={[0.15, 0.07, 0.11]} s={[0.1, 0.07, 0.14]} c="#fffaf0" />
+  </group>
+));
+/** With the pads showing. */
+const CatPaw = asStatic(() => (
+  <group>
+    <mesh position={[0, -0.05, 0.28]} rotation={[Math.PI / 2 - 0.3, 0, 0]} material={toon(INKY)} castShadow>
+      <capsuleGeometry args={[0.08, 0.5, 4, 12]} />
+    </mesh>
+    <Lump at={[0, -0.14, 0.58]} s={[0.11, 0.09, 0.13]} c="#fffaf0" />
+    <Lump at={[0, -0.195, 0.62]} s={[0.045, 0.035, 0.045]} c="#e88a9a" />
+    {[-0.055, 0, 0.055].map((x) => <Lump key={x} at={[x, -0.16, 0.7]} s={[0.022, 0.024, 0.02]} c="#e88a9a" />)}
+  </group>
+));
 
 /** A big polished horse brass bolted low on the panelling: the kicker-bumper. It wobbles when it fires. */
 function Popper({ piece }: { piece: PopperPiece }) {

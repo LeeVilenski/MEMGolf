@@ -10,6 +10,8 @@ import { useFrame } from "@react-three/fiber";
 import type { DressingProps } from "./index";
 import type { HoleDef } from "../../holes/types";
 import type { PubLook } from "../time";
+import { loft, once } from "../../beasts/loft";
+import { Lump } from "../../people/Folk";
 import { toon, toonMap } from "../../materials";
 import { repeated } from "../../textures";
 import { Chalkboard, HideInOverview, Pint, Regular, SleepingDog, SnoozingRegular, Stool } from "../Props";
@@ -288,6 +290,29 @@ function FairyLights({ strings }: { strings: [V3, V3][] }) {
   );
 }
 
+const duck = () => once("duck", () => loft([[0.48, -0.78, 0.01, 0.01], [0.42, -0.68, 0.12, 0.07], [0.3, -0.45, 0.32, 0.24], [0.22, -0.05, 0.42, 0.33], [0.26, 0.32, 0.34, 0.31], [0.4, 0.5, 0.18, 0.19], [0.6, 0.54, 0.12, 0.13], [0.7, 0.55, 0.01, 0.01]], { long: 28, round: 14 }).rotateY(Math.PI / 2));
+/** Afloat, facing +x. */
+const Duck = asStatic(({ drake }: { drake: boolean }) => {
+  const [back, wing, head] = drake ? ["#b9b0a2", "#8a7f74", "#2e6a3a"] : ["#8a6a48", "#6b4e34", "#7a5a3a"];
+  return (
+    <group>
+      <mesh geometry={duck()} material={toon(back)} />
+      {drake && <Lump at={[0.4, 0.26, 0]} s={[0.24, 0.26, 0.3]} c="#6b3a28" />}
+      <Lump at={[0.57, 0.78, 0]} s={[0.24, 0.215, 0.2]} c={head} />
+      {drake && <Lump at={[0.535, 0.56, 0]} s={[0.15, 0.05, 0.145]} c="#f6f3ea" />}
+      <Lump at={[0.83, 0.735, 0]} s={[0.17, 0.045, 0.1]} turn={[0, 0, -0.08]} c="#e8a23a" />
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <Lump at={[-0.12, 0.36, k * 0.34]} s={[0.42, 0.19, 0.1]} turn={[k * 0.25, k * 0.08, 0.16]} c={wing} />
+          <Lump at={[-0.22, 0.31, k * 0.425]} s={[0.14, 0.05, 0.03]} turn={[0, 0, 0.16]} c="#3a62b0" />
+          <Lump at={[0.69, 0.84, k * 0.15]} s={0.036} c="#12100e" />
+          <Lump at={[0.71, 0.855, k * 0.175]} s={0.012} c="#ffffff" />
+        </group>
+      ))}
+    </group>
+  );
+});
+
 /** The duck pond: dark water with lily pads, reeds round the edge and two ducks paddling. */
 function DuckPond({ at, r }: { at: [number, number]; r: number }) {
   const ducks = useRef<THREE.Group>(null);
@@ -339,20 +364,7 @@ function DuckPond({ at, r }: { at: [number, number]; r: number }) {
       <group ref={ducks} position={[0, y, 0]}>
         {[0, 1].map((i) => (
           <group key={i} scale={0.5}>
-            <mesh position={[0, 0.25, 0]} scale={[1.4, 0.8, 0.9]} material={toon(i ? "#7a5a3a" : "#8a6a4a")}>
-              <sphereGeometry args={[0.45, 12, 8]} />
-            </mesh>
-            <mesh position={[0.55, 0.65, 0]} material={toon(i ? "#7a5a3a" : "#2e6a3a")}>
-              <sphereGeometry args={[0.24, 10, 8]} />
-            </mesh>
-            <mesh position={[0.82, 0.6, 0]} rotation={[0, 0, -Math.PI / 2]} material={toon("#e8a23a")}>
-              <coneGeometry args={[0.08, 0.24, 6]} />
-            </mesh>
-            {!i && (
-              <mesh position={[0.48, 0.48, 0]} rotation={[0, 0, Math.PI / 2]} material={toon("#f0f0f0")}>
-                <torusGeometry args={[0.14, 0.03, 4, 10]} />
-              </mesh>
-            )}
+            <Duck drake={!i} />
           </group>
         ))}
       </group>

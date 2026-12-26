@@ -15,6 +15,7 @@ import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { addShake, play } from "../sfx";
 import { ShowcaseContext } from "../showcase";
+import { Hand, Head, Lump, Torso } from "../people/Folk";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { useChimes } from "./chimes";
@@ -202,52 +203,50 @@ function Cross({ s = 1, y }: { s?: number; y: number }) {
 
 /** He's only having a lie-down. */
 function Vampire({ arms }: { arms: React.RefObject<THREE.Group | null> }) {
-  const cape = useMemo(() => new THREE.LatheGeometry([[0.5, 0], [0.46, 0.4], [0.36, 0.85], [0.2, 1.08], [0.42, 1.5]].map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI * 0.14, Math.PI * 1.72), []);
-  const pale = toon("#d3dccb");
+  const cape = useMemo(() => new THREE.LatheGeometry([[0.5, 0], [0.46, 0.4], [0.36, 0.85], [0.2, 1.08], [0.42, 1.5]].map(([x, y]) => new THREE.Vector2(x, y)), 28, Math.PI * 0.14, Math.PI * 1.72), []);
   const black = toon("#231c33");
   return (
     <>
       <mesh geometry={cape} material={useMemo(() => new THREE.MeshToonMaterial({ color: "#8c2338", side: THREE.DoubleSide, gradientMap: (toon("#fff") as THREE.MeshToonMaterial).gradientMap }), [])} />
       <Static>
-        <mesh position={[0, 0.5, 0]} scale={[1, 1, 0.7]} material={black} castShadow>
-          <cylinderGeometry args={[0.27, 0.3, 1, 10]} />
+        <mesh position={[0, 0.36, 0]} scale={[1, 1, 0.75]} material={black} castShadow>
+          <cylinderGeometry args={[0.25, 0.27, 0.72, 18]} />
         </mesh>
-        <Beam at={[0, 0.78, 0.2]} size={[0.2, 0.42, 0.04]} c="#efe7d2" />
-        <mesh position={[0, 1.34, 0.02]} scale={[0.9, 1.12, 0.9]} material={pale} castShadow>
-          <sphereGeometry args={[0.27, 14, 10]} />
-        </mesh>
-        <mesh position={[0, 1.47, -0.03]} scale={[1, 0.85, 1]} material={black}>
-          <sphereGeometry args={[0.26, 12, 8]} />
-        </mesh>
-        <mesh position={[0, 1.5, 0.19]} rotation={[0.5, 0, Math.PI]} material={black}>
-          <coneGeometry args={[0.09, 0.16, 4]} />
-        </mesh>
-        {[-1, 1].map((k) => (
-          <group key={k}>
-            <mesh position={[k * 0.24, 1.36, 0]} rotation={[0, 0, -k * 0.7]} material={pale}>
-              <coneGeometry args={[0.06, 0.2, 5]} />
-            </mesh>
-            <mesh position={[k * 0.09, 1.37, 0.235]} material={shining("#ff5a4a")}>
-              <sphereGeometry args={[0.038, 8, 6]} />
-            </mesh>
-            <mesh position={[k * 0.05, 1.16, 0.245]} rotation={[Math.PI, 0, 0]} material={toon("#ffffff")}>
-              <coneGeometry args={[0.022, 0.09, 5]} />
-            </mesh>
-          </group>
-        ))}
-        <Beam at={[0, 1.21, 0.24]} size={[0.15, 0.025, 0.02]} c="#5a1a28" />
+        <group position={[0, 0.42, 0]}>
+          <Torso w={0.29} h={0.66} shirt="#231c33" over="#efe7d2" />
+        </group>
+        {/* A medallion on a ribbon. */}
+        <Lump at={[0, 0.8, 0.235]} s={[0.05, 0.05, 0.02]} c={BRASS} />
+        <group position={[0, 1.34, 0.02]} scale={0.275}>
+          <Head skin="#d3dccb" hair="#231c33" style="parted" mood="grin" />
+          {[-1, 1].map((k) => (
+            <group key={k}>
+              {/* Pointed ears and fangs. */}
+              <Lump at={[k * 1.02, 0.24, -0.08]} s={[0.1, 0.34, 0.17]} turn={[-0.2, 0, k * -0.45]} c="#d3dccb" />
+              <mesh position={[k * 0.2, -0.56, 0.93]} rotation={[Math.PI, 0, 0]} material={toon("#ffffff")}>
+                <coneGeometry args={[0.07, 0.27, 8]} />
+              </mesh>
+            </group>
+          ))}
+          <Lump at={[0, 0.63, 0.74]} s={[0.17, 0.27, 0.12]} turn={[-0.45, 0, 0]} c="#231c33" />
+        </group>
       </Static>
-      <group ref={arms} position={[0, 0.88, 0]}>
-        {[-1, 1].map((k) => (
-          <group key={k}>
-            <mesh position={[k * 0.27, 0, 0.24]} rotation={[Math.PI / 2, 0, 0]} material={black}>
-              <cylinderGeometry args={[0.07, 0.09, 0.62, 7]} />
-            </mesh>
-            <mesh position={[k * 0.27, 0, 0.6]} material={pale}>
-              <sphereGeometry args={[0.085, 8, 6]} />
-            </mesh>
-          </group>
-        ))}
+      <group ref={arms} position={[0, 0.9, 0]}>
+        <Static>
+          {[-1, 1].map((k) => (
+            <group key={k}>
+              <mesh position={[k * 0.27, 0, 0.22]} rotation={[Math.PI / 2, 0, 0]} material={black} castShadow>
+                <capsuleGeometry args={[0.082, 0.46, 4, 12]} />
+              </mesh>
+              <mesh position={[k * 0.27, 0, 0.51]} rotation={[Math.PI / 2, 0, 0]} material={toon("#efe7d2")}>
+                <cylinderGeometry args={[0.078, 0.078, 0.05, 12]} />
+              </mesh>
+              <group position={[k * 0.27, 0, 0.6]} rotation={[Math.PI / 2, 0, 0]} scale={0.085}>
+                <Hand skin="#d3dccb" side={-k} />
+              </group>
+            </group>
+          ))}
+        </Static>
       </group>
     </>
   );

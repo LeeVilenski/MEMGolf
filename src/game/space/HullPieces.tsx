@@ -9,6 +9,7 @@ import type { MirrorsPiece, RadarPiece, TetherPiece } from "../holes/spaceTypes"
 import type { Vec3 } from "../holes/types";
 import { toon, toonGradient } from "../materials";
 import { gameRefs } from "../refs";
+import { Lump } from "../people/Folk";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { AMBER, GREEN, RED, clear, glow } from "./bits";
@@ -98,8 +99,10 @@ export function Astronaut({ wave }: { wave?: React.RefObject<THREE.Group | null>
       <Static>
         <Blob at={[0, 0, 0]} r={0.42} c="#f4f6fc" scale={[0.95, 1.15, 0.85]} />
         <Blob at={[0, 0.66, 0]} r={0.36} c="#f4f6fc" />
-        <Blob at={[0, 0.68, 0.13]} r={0.28} c="#3b4a80" />
-        <Blob at={[-0.09, 0.79, 0.34]} r={0.055} c="#ffffff" />
+        {/* His visor, in its rim. */}
+        <Lump at={[0, 0.68, 0.18]} s={[0.29, 0.25, 0.2]} c="#c3ccdf" />
+        <Lump at={[0, 0.68, 0.24]} s={[0.25, 0.21, 0.19]} c="#3b4a80" />
+        <Lump at={[-0.09, 0.78, 0.405]} s={[0.06, 0.03, 0.02]} turn={[-0.4, -0.3, 0.4]} c="#ffffff" />
         <Bit at={[0, 0.12, -0.42]} size={[0.62, 0.78, 0.34]} c="#c3ccdf" />
         <Bit at={[0, 0.08, 0.36]} size={[0.34, 0.2, 0.08]} c="#ff8a3d" />
         {[-1, 1].map((s) => (

@@ -16,6 +16,7 @@ import { gameRefs } from "../refs";
 import { Oil, eyesOf } from "./Oils";
 import type { Sitter } from "./paintOil";
 import { ShowcaseContext } from "../showcase";
+import { HorseNeck, HorseTail, HorseTrunk } from "../beasts/Horse";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { bookdoorAngle, carAt, sinceJack, sinceStrike } from "./clock";
@@ -876,38 +877,22 @@ export function Horse() {
             <torusGeometry args={[2.36, 0.055, 6, 22, Math.PI * 0.6]} />
           </mesh>
         ))}
-        <mesh position={[0, 1.3, 0]} rotation={[0, 0, Math.PI / 2]} material={grey} castShadow>
-          <capsuleGeometry args={[0.32, 0.8, 5, 12]} />
-        </mesh>
+        <group rotation={[0, Math.PI / 2, 0]} position={[0, 0.05, 0]}>
+          <HorseTrunk colour="#cfc9d8" />
+          <group position={[0, 1.4, 0.62]} rotation={[0.35, 0, 0]}><HorseNeck colour="#cfc9d8" mane="#4a3b66" bridle="#b8425a" /></group>
+          <group position={[0, 1.42, -0.8]}><HorseTail mane="#4a3b66" /></group>
+        </group>
         {[[-0.5, -0.26, -0.35], [-0.5, 0.26, -0.35], [0.5, -0.26, 0.35], [0.5, 0.26, 0.35]].map(([x, z, lean], i) => (
           <mesh key={i} position={[x + lean * 0.5, 0.72, z]} rotation={[0, 0, lean]} material={grey} castShadow>
-            <cylinderGeometry args={[0.11, 0.07, 1.15, 8]} />
+            <cylinderGeometry args={[0.11, 0.07, 1.15, 12]} />
           </mesh>
         ))}
-        <mesh position={[0.72, 1.75, 0]} rotation={[0, 0, -0.6]} material={grey} castShadow>
-          <cylinderGeometry args={[0.17, 0.27, 0.95, 10]} />
-        </mesh>
-        <mesh position={[1.12, 2.1, 0]} rotation={[0, 0, 1.15]} material={grey} castShadow>
-          <capsuleGeometry args={[0.16, 0.42, 4, 10]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <group key={s}>
-            <mesh position={[0.88, 2.38, s * 0.1]} material={grey}>
-              <coneGeometry args={[0.06, 0.22, 6]} />
-            </mesh>
-            <mesh position={[1.08, 2.18, s * 0.155]} material={toon("#1b1020")}>
-              <sphereGeometry args={[0.045, 8, 6]} />
-            </mesh>
-          </group>
-        ))}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} position={[0.78 - i * 0.12, 2.28 - i * 0.2, 0]} material={toon("#4a3b66")}>
-            <sphereGeometry args={[0.14, 8, 6]} />
+        {/* Dapples. */}
+        {[[-0.55, 1.45], [-0.32, 1.28], [-0.6, 1.2], [0.42, 1.3], [0.2, 1.12], [0.5, 1.08]].flatMap(([x, y]) => [-1, 1].map((s) => (
+          <mesh key={`${x}${s}`} position={[x, y, s * 0.245]} scale={[1, 1, 0.45]} material={toon("#aea6be")}>
+            <sphereGeometry args={[0.065, 10, 8]} />
           </mesh>
-        ))}
-        <mesh position={[-0.86, 1.32, 0]} rotation={[0, 0, 0.5]} material={toon("#4a3b66")}>
-          <coneGeometry args={[0.15, 0.95, 8]} />
-        </mesh>
+        )))}
         <mesh position={[-0.02, 1.62, 0]} scale={[1.1, 0.35, 1]} material={toon("#b8425a")} castShadow>
           <sphereGeometry args={[0.34, 12, 8]} />
         </mesh>

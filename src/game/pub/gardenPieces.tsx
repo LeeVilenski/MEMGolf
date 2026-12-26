@@ -9,6 +9,8 @@ import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody }
 import type { ChaserPiece, DimPiece, ShutterPiece, TubePiece } from "../holes/pubTypes";
 import { ShowcaseContext } from "../showcase";
 import { toon } from "../materials";
+import { DogOnFeet } from "../beasts/Dog";
+import { Hand, Head, Shoe, Torso } from "../people/Folk";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
 import { useKinematicTrack } from "../kinematics";
@@ -84,64 +86,10 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     });
     if (look.current) look.current.position.y = -DOG_LIFT + (sp > 0.2 ? Math.abs(Math.sin(stride.current)) * 0.06 : 0);
   });
-  const fur = toon("#b07a45");
-  const dark = toon("#5b3a22");
-  const pale = toon("#e8d2b0");
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + landRise(piece.land, pos.x, pos.z) + DOG_LIFT, pos.z]}>
       <group ref={look} position={[0, -DOG_LIFT, 0]} scale={DOG_SCALE}>
-        {/* body */}
-        <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>
-          <capsuleGeometry args={[0.13, 0.42, 6, 12]} />
-        </mesh>
-        <mesh position={[0, 0.25, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={pale}>
-          <capsuleGeometry args={[0.1, 0.3, 6, 10]} />
-        </mesh>
-        {/* head */}
-        <group position={[0, 0.45, 0.33]}>
-          <mesh material={fur} castShadow>
-            <sphereGeometry args={[0.12, 14, 10]} />
-          </mesh>
-          <mesh position={[0, -0.03, 0.12]} material={pale}>
-            <boxGeometry args={[0.1, 0.08, 0.14]} />
-          </mesh>
-          <mesh position={[0, 0.0, 0.2]} material={toon("#1c1410")}>
-            <sphereGeometry args={[0.025, 8, 6]} />
-          </mesh>
-          {[-1, 1].map((sx) => (
-            <mesh key={sx} position={[sx * 0.04, 0.04, 0.1]} material={toon("#1c1410")}>
-              <sphereGeometry args={[0.016, 6, 6]} />
-            </mesh>
-          ))}
-          {[-1, 1].map((sx) => (
-            <mesh key={`e${sx}`} position={[sx * 0.1, 0.02, -0.01]} rotation={[0, 0, sx * 0.3]} material={dark}>
-              <boxGeometry args={[0.04, 0.15, 0.08]} />
-            </mesh>
-          ))}
-          {/* red collar */}
-          <mesh position={[0, -0.08, -0.04]} rotation={[Math.PI / 2, 0, 0]} material={toon("#c0392b")}>
-            <torusGeometry args={[0.085, 0.018, 6, 14]} />
-          </mesh>
-        </group>
-        {/* legs */}
-        {[
-          [-0.08, 0.17],
-          [0.08, 0.17],
-          [-0.08, -0.17],
-          [0.08, -0.17],
-        ].map(([x, z], i) => (
-          <group key={i} position={[x, 0.24, z]} ref={(g) => void (legs.current[i] = g)}>
-            <mesh position={[0, -0.11, 0]} material={i < 2 ? fur : dark}>
-              <cylinderGeometry args={[0.032, 0.028, 0.24, 6]} />
-            </mesh>
-          </group>
-        ))}
-        {/* tail */}
-        <group ref={tail} position={[0, 0.36, -0.3]}>
-          <mesh position={[0, 0.06, -0.06]} rotation={[-0.8, 0, 0]} material={fur}>
-            <cylinderGeometry args={[0.02, 0.03, 0.18, 6]} />
-          </mesh>
-        </group>
+        <DogOnFeet coat="#b07a45" collar="#c0392b" legs={(i, g) => void (legs.current[i] = g)} tail={tail} />
       </group>
     </RigidBody>
   );
@@ -402,48 +350,44 @@ export function Landlord({ h }: { h: number }) {
   });
   const s = h / 1.9;
   const shirt = toon("#e9e2d0");
-  const apron = toon("#2f3b2a");
-  const skin = toon("#e0ab8c");
   return (
     <group position={[0, -h / 2, 0]} scale={s} rotation={[0, Math.PI / 2, 0]}>
       {/* legs */}
-      {[-0.11, 0.11].map((x) => (
-        <mesh key={x} position={[x, 0.38, 0]} material={toon("#2c2a30")} castShadow>
-          <cylinderGeometry args={[0.08, 0.07, 0.76, 8]} />
+      {[-0.12, 0.12].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.42, 0]} material={toon("#2c2a30")} castShadow>
+            <cylinderGeometry args={[0.115, 0.085, 0.76, 12]} />
+          </mesh>
+          <Shoe l={0.28} />
+        </group>
+      ))}
+      <mesh position={[0, 0.8, 0]} scale={[0.23, 0.14, 0.18]} material={toon("#2c2a30")} castShadow>
+        <sphereGeometry args={[1, 16, 10]} />
+      </mesh>
+      {/* belly, shirt, apron and bow tie */}
+      <group position={[0, 0.76, 0]}>
+        <Torso w={0.28} h={0.7} shirt="#e9e2d0" apron="#2f3b2a" belly={1} />
+      </group>
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * 0.045, 1.4, 0.13]} rotation={[0, 0, k * -1.57]} material={toon("#8e231c")}>
+          <coneGeometry args={[0.045, 0.08, 10]} />
         </mesh>
       ))}
-      {/* belly, shirt and apron */}
-      <mesh position={[0, 1.05, 0]} material={shirt} castShadow>
-        <capsuleGeometry args={[0.27, 0.42, 4, 12]} />
-      </mesh>
-      <mesh position={[0, 0.95, 0.2]} scale={[1, 1, 0.4]} material={apron}>
-        <cylinderGeometry args={[0.25, 0.28, 0.62, 12, 1, false, -Math.PI / 2, Math.PI]} />
-      </mesh>
-      {/* waistcoat stripe and bow tie */}
-      <mesh position={[0, 1.42, 0.2]} material={toon("#6e1f1a")}>
-        <boxGeometry args={[0.14, 0.06, 0.06]} />
-      </mesh>
       {/* head, bald with a ring of grey hair and a big moustache */}
-      <mesh position={[0, 1.64, 0]} material={skin} castShadow>
-        <sphereGeometry args={[0.17, 14, 10]} />
-      </mesh>
-      <mesh position={[0, 1.6, -0.02]} rotation={[Math.PI / 2, 0, 0]} material={toon("#b9b4ac")}>
-        <torusGeometry args={[0.16, 0.035, 6, 16]} />
-      </mesh>
-      <mesh position={[0, 1.58, 0.16]} rotation={[0, 0, Math.PI / 2]} material={toon("#d8d2c8")}>
-        <capsuleGeometry args={[0.03, 0.16, 4, 6]} />
-      </mesh>
-      {[-0.06, 0.06].map((x) => (
-        <mesh key={x} position={[x, 1.68, 0.15]} material={toon("#1c1410")}>
-          <sphereGeometry args={[0.018, 6, 6]} />
-        </mesh>
-      ))}
+      <group position={[0, 1.65, 0.02]} scale={0.205}>
+        <Head skin="#e0ab8c" hair="#d8d2c8" style="bald" moustache />
+      </group>
       {/* arms on the mop handle */}
       <group ref={arm} position={[0, 1.32, 0.08]}>
         {[-0.24, 0.24].map((x) => (
-          <mesh key={x} position={[x * 0.9, -0.16, 0.18]} rotation={[-0.9, 0, -x]} material={shirt} castShadow>
-            <capsuleGeometry args={[0.055, 0.34, 4, 6]} />
-          </mesh>
+          <group key={x} position={[x * 0.9, -0.16, 0.18]} rotation={[-0.9, 0, -x * 1.6]}>
+            <mesh material={shirt} castShadow>
+              <capsuleGeometry args={[0.07, 0.34, 6, 12]} />
+            </mesh>
+            <group position={[0, -0.26, 0]} rotation={[Math.PI, 0, 0]} scale={0.075}>
+              <Hand skin="#e0ab8c" side={-Math.sign(x)} />
+            </group>
+          </group>
         ))}
       </group>
       {/* the mop */}
@@ -479,47 +423,44 @@ export function Sweeper({ w, h }: { w: number; h: number }) {
   });
   const s = h / 1.9;
   const blouse = toon("#b8423a");
-  const apron = toon("#f1e8d6");
-  const skin = toon("#c98e6c");
-  const hair = toon("#3a2015");
   return (
     <group position={[0, -h / 2, 0]} rotation={[0, Math.PI / 2, 0]}>
       <group position={[0, 0, -w / 2 + 0.28]} scale={s}>
         {[-0.1, 0.1].map((x) => (
-          <mesh key={x} position={[x, 0.3, 0]} material={toon("#2c2a30")} castShadow>
-            <cylinderGeometry args={[0.07, 0.06, 0.6, 8]} />
-          </mesh>
+          <group key={x} position={[x, 0, 0]}>
+            <mesh position={[0, 0.32, 0]} material={toon("#c98e6c")} castShadow>
+              <cylinderGeometry args={[0.07, 0.05, 0.6, 12]} />
+            </mesh>
+            <Shoe l={0.25} />
+          </group>
         ))}
         {/* skirt, blouse and apron */}
-        <mesh position={[0, 0.72, 0]} material={toon("#2f3a52")} castShadow>
-          <cylinderGeometry args={[0.19, 0.29, 0.5, 14]} />
+        <mesh position={[0, 0.69, 0]} scale={[1, 1, 0.85]} material={toon("#2f3a52")} castShadow>
+          <cylinderGeometry args={[0.2, 0.3, 0.5, 20]} />
         </mesh>
-        <mesh position={[0, 1.15, 0]} material={blouse} castShadow>
-          <capsuleGeometry args={[0.19, 0.32, 4, 12]} />
+        <mesh position={[0, 0.72, 0]} scale={[1, 1, 0.85]} material={toon("#f1e8d6")} castShadow>
+          <cylinderGeometry args={[0.215, 0.3, 0.42, 14, 1, true, -0.8, 1.6]} />
         </mesh>
-        <mesh position={[0, 0.82, 0.13]} scale={[1, 1, 0.65]} material={apron}>
-          <cylinderGeometry args={[0.2, 0.25, 0.66, 12, 1, false, -Math.PI / 2, Math.PI]} />
+        <group position={[0, 0.84, 0]}>
+          <Torso w={0.235} h={0.62} shirt="#b8423a" apron="#f1e8d6" waist />
+        </group>
+        <mesh position={[0, 1.46, 0]} material={toon("#c98e6c")}>
+          <cylinderGeometry args={[0.07, 0.075, 0.12, 12]} />
         </mesh>
         {/* head, with her hair up */}
-        <mesh position={[0, 1.6, 0]} material={skin} castShadow>
-          <sphereGeometry args={[0.16, 14, 10]} />
-        </mesh>
-        <mesh position={[0, 1.65, -0.035]} material={hair} castShadow>
-          <sphereGeometry args={[0.165, 14, 10]} />
-        </mesh>
-        <mesh position={[0, 1.82, -0.08]} material={hair}>
-          <sphereGeometry args={[0.08, 10, 8]} />
-        </mesh>
-        {[-0.055, 0.055].map((x) => (
-          <mesh key={x} position={[x, 1.61, 0.148]} material={toon("#1c1410")}>
-            <sphereGeometry args={[0.018, 6, 6]} />
-          </mesh>
-        ))}
+        <group position={[0, 1.65, 0.02]} scale={0.19}>
+          <Head skin="#c98e6c" hair="#3a2015" style="bun" />
+        </group>
         {/* arms out to the broom handle */}
         {[-0.2, 0.2].map((x) => (
-          <mesh key={x} position={[x * 0.75, 1.13, 0.22]} rotation={[-1.05, 0, -x * 1.6]} material={blouse} castShadow>
-            <capsuleGeometry args={[0.05, 0.34, 4, 6]} />
-          </mesh>
+          <group key={x} position={[x * 0.75, 1.2, 0.2]} rotation={[-1.05, 0, -x * 1.6]}>
+            <mesh material={blouse} castShadow>
+              <capsuleGeometry args={[0.058, 0.34, 6, 12]} />
+            </mesh>
+            <group position={[0, -0.25, 0]} rotation={[Math.PI, 0, 0]} scale={0.065}>
+              <Hand skin="#c98e6c" side={-Math.sign(x)} />
+            </group>
+          </group>
         ))}
       </group>
       {/* the broom: a long handle down to a wide head on the floor */}

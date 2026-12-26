@@ -7,9 +7,11 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { BananaPiece, IslandPropPiece, PythonPiece, RiverPiece, SeesawPiece } from "../holes/islandTypes";
 import type { Vec2, Vec3 } from "../holes/types";
-import { toon, toonMap } from "../materials";
+import { paintedToon, toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
+import { loft, once } from "../beasts/loft";
+import { Lump } from "../people/Folk";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { plankTexture, repeated, waterTexture } from "../textures";
@@ -31,22 +33,34 @@ export function Monkey({ scale = 1 }: { scale?: number }) {
   const face = "#ffd6a8";
   return (
     <group scale={scale}>
-      <Blob at={[0, 0.34, 0]} r={0.3} c={fur} scale={[0.95, 1.1, 0.85]} />
-      <Blob at={[0, 0.32, 0.12]} r={0.22} c={face} scale={[0.9, 1.05, 0.7]} />
-      <Blob at={[0, 0.86, 0.04]} r={0.3} c={fur} />
-      <Blob at={[0, 0.8, 0.18]} r={0.21} c={face} scale={[1.05, 0.85, 0.8]} />
+      <Lump at={[0, 0.34, 0]} s={[0.27, 0.34, 0.25]} c={fur} />
+      <Lump at={[0, 0.32, 0.15]} s={[0.18, 0.23, 0.135]} c={face} />
+      <Lump at={[0, 0.88, 0.02]} s={[0.29, 0.28, 0.27]} c={fur} />
+      {/* A heart of bare face, and a big round muzzle. */}
+      {[-1, 1].map((k) => <Lump key={k} at={[k * 0.095, 0.93, 0.18]} s={[0.125, 0.13, 0.115]} c={face} />)}
+      <Lump at={[0, 0.79, 0.2]} s={[0.19, 0.13, 0.145]} c={face} />
+      <Lump at={[0, 0.865, 0.33]} s={[0.045, 0.026, 0.03]} c="#7a4a34" />
+      {/* A tuft. */}
+      {[-0.35, 0, 0.35].map((a) => <Lump key={a} at={[a * 0.12, 1.17, 0.03]} s={[0.03, 0.08, 0.03]} turn={[-0.3, 0, -a]} c={fur} />)}
       {[-1, 1].map((k) => (
         <group key={k}>
-          <Blob at={[k * 0.31, 0.88, 0]} r={0.12} c={face} scale={[0.6, 1, 1]} />
-          <Blob at={[k * 0.1, 0.92, 0.3]} r={0.07} c="#ffffff" />
-          <Blob at={[k * 0.09, 0.92, 0.355]} r={0.035} c="#241812" />
-          <Tube at={[k * 0.33, 0.4, 0.14]} r={0.06} r2={0.075} h={0.5} rot={[-0.7, 0, k * 0.35]} c={fur} n={7} />
-          <Blob at={[k * 0.36, 0.22, 0.34]} r={0.085} c={face} />
-          <Blob at={[k * 0.2, 0.1, 0.24]} r={0.13} c={fur} scale={[0.9, 0.8, 1.6]} />
+          <Lump at={[k * 0.3, 0.9, 0]} s={[0.075, 0.12, 0.1]} c={fur} />
+          <Lump at={[k * 0.318, 0.9, 0.025]} s={[0.062, 0.088, 0.085]} c={face} />
+          <Lump at={[k * 0.092, 0.945, 0.268]} s={[0.058, 0.068, 0.04]} c="#ffffff" />
+          <Lump at={[k * 0.088, 0.94, 0.3]} s={[0.032, 0.042, 0.02]} c="#241812" />
+          <Lump at={[k * 0.088 + 0.012, 0.957, 0.317]} s={0.01} c="#ffffff" />
+          <Lump at={[k * 0.095, 1.035, 0.25]} s={[0.06, 0.017, 0.03]} turn={[0, 0, k * 0.12]} c={fur} />
+          <mesh position={[k * 0.33, 0.4, 0.14]} rotation={[-0.7, 0, k * 0.35]} material={toon(fur)} castShadow>
+            <capsuleGeometry args={[0.062, 0.42, 4, 12]} />
+          </mesh>
+          <Lump at={[k * 0.38, 0.19, 0.34]} s={[0.07, 0.06, 0.09]} c={face} />
+          {/* Knees up, soles out. */}
+          <Lump at={[k * 0.2, 0.13, 0.2]} s={[0.12, 0.12, 0.22]} turn={[0, k * 0.25, 0]} c={fur} />
+          <Lump at={[k * 0.25, 0.11, 0.42]} s={[0.075, 0.1, 0.06]} turn={[0, k * 0.2, 0]} c={face} />
         </group>
       ))}
-      <mesh position={[0, 0.77, 0.36]} rotation={[0, 0, Math.PI]} material={toon("#7a3a30")}>
-        <torusGeometry args={[0.07, 0.016, 5, 12, Math.PI]} />
+      <mesh position={[0, 0.775, 0.325]} rotation={[0.25, 0, Math.PI]} material={toon("#7a3a30")}>
+        <torusGeometry args={[0.075, 0.013, 6, 14, Math.PI]} />
       </mesh>
       <mesh position={[0, 0.4, -0.42]} rotation={[0, Math.PI / 2, 0]} material={toon(fur)} castShadow>
         <torusGeometry args={[0.24, 0.045, 6, 18, 4.4]} />
@@ -383,6 +397,11 @@ function Stalk({ h, r }: { h: number; r: number }) {
 
 // ------------------------------------------------------------------ the river
 
+const crocBody = () =>
+  once("croc", () => {
+    const [back, belly] = [new THREE.Color("#5f8a4a"), new THREE.Color("#cfd89a")];
+    return loft([[0.02, -0.15, 0.02, 0.02], [0.05, -0.05, 0.36, 0.24], [0.08, 0.4, 0.46, 0.32], [0.08, 1.1, 0.68, 0.38], [0.08, 1.8, 0.7, 0.4], [0.05, 2.5, 0.52, 0.34], [0.03, 3.2, 0.3, 0.25], [0.01, 4, 0.16, 0.19], [0, 4.6, 0.05, 0.1], [0, 4.7, 0.005, 0.01]], { long: 40, round: 18, paint: (_, up) => (up < -0.4 ? belly : back) }).rotateY(Math.PI / 2);
+  });
 /** Snout to the west: it faces up the river. */
 function Croc({ jaw, scale = 1 }: { jaw: (g: THREE.Group | null) => void; scale?: number }) {
   const c = "#5f8a4a";
@@ -391,10 +410,23 @@ function Croc({ jaw, scale = 1 }: { jaw: (g: THREE.Group | null) => void; scale?
   return (
     <group scale={scale}>
       <Static>
-        <Blob at={[1.7, 0.05, 0]} r={0.75} c={c} scale={[1.9, 0.55, 1]} />
-        <Blob at={[3.6, 0, 0]} r={0.4} c={c} scale={[2.6, 0.5, 0.7]} />
-        {[0.7, 1.2, 1.7, 2.2, 2.8, 3.4, 4].map((x, i) => (
-          <Tube key={x} at={[x, 0.46 - Math.abs(i - 2) * 0.05, 0]} r={0.01} r2={0.15} h={0.26} c="#3f6a34" n={4} />
+        <mesh geometry={crocBody()} material={paintedToon()} castShadow receiveShadow />
+        {/* Two rows of plates that close up into one along the tail. */}
+        {Array.from({ length: 13 }, (_, i) => {
+          const x = 0.35 + i * 0.33;
+          const y = [0.36, 0.42, 0.47, 0.5, 0.5, 0.47, 0.42, 0.36, 0.31, 0.27, 0.23, 0.19, 0.15][i];
+          return (i < 7 ? [-0.2 + i * 0.012, 0.2 - i * 0.012] : [0]).map((z) => (
+            <mesh key={`${i}${z}`} position={[x, y, z]} rotation={[z * 1.4, 0, -0.15]} scale={[1.3, 1, 0.6]} material={toon("#3f6a34")} castShadow>
+              <coneGeometry args={[0.11, 0.2 + (i > 6 ? 0.06 : 0), 6]} />
+            </mesh>
+          ));
+        })}
+        {[[0.75, 1], [0.75, -1], [2.35, 1], [2.35, -1]].map(([x, k]) => (
+          <group key={`${x}${k}`} position={[x, -0.05, k * 0.6]}>
+            <Lump at={[0, 0, k * 0.08]} s={[0.27, 0.2, 0.24]} c={c} />
+            <Lump at={[-0.08, -0.16, k * 0.24]} s={[0.13, 0.2, 0.13]} c={c} />
+            {[-0.35, 0, 0.35].map((a) => <Lump key={a} at={[-0.24, -0.31, k * (0.27 + a * 0.3)]} s={[0.17, 0.05, 0.05]} turn={[0, k * a, 0]} c="#4c7440" />)}
+          </group>
         ))}
         <Blob at={[-1, -0.1, 0]} r={0.42} c={c} scale={[3, 0.3, 1]} />
         <Blob at={[-0.9, -0.02, 0]} r={0.36} c="#ff9a9a" scale={[2.7, 0.2, 0.9]} />
