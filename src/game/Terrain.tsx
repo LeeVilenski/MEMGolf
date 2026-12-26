@@ -23,8 +23,8 @@ import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
-import { DECKS as ROOMS } from "./holes/hotel/plan";
-import { kitchenTexture, laundryTexture, lawnTexture, yardTexture } from "./hotel/textures";
+import { roomsOf } from "./holes/hotel/plan";
+import { breakfastTexture, kitchenTexture, laundryTexture, lawnTexture, lobbyTexture, roadsideTexture, yardTexture } from "./hotel/textures";
 import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
 import { bridgeTexture, brinkTexture, moondustTexture, rockTexture, saucerFloorTexture } from "./space/farTextures";
@@ -247,7 +247,8 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       shapes[Math.max(0, on)].holes.push(new THREE.Path(outline(pit)));
     }
     if (hotel) {
-      // (The yard, the laundry and the kitchens each have their own floor, let into the lawns.)
+      // (Each room has its own floor, let into the lawns.)
+      const ROOMS = roomsOf(hole.number);
       const [w, n] = ROOMS[0][0];
       const [e, s] = ROOMS[ROOMS.length - 1][2];
       const cups = shapes[0].holes;
@@ -288,7 +289,8 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     }
     if (hotel) {
       const lay = (t: THREE.Texture, k: number) => new THREE.MeshToonMaterial({ map: repeated(t, k, k), gradientMap: gm });
-      const own = [lay(lawnTexture(), 1 / 12), lay(yardTexture(), 1 / 6), lay(laundryTexture(), 1 / 4), lay(kitchenTexture(), 1 / 4)];
+      const hall = lay(lobbyTexture(), 1 / 5);
+      const own = [lay(lawnTexture(), 1 / 12), ...(hole.number < 4 ? [lay(yardTexture(), 1 / 6), lay(laundryTexture(), 1 / 4), lay(kitchenTexture(), 1 / 4)] : [lay(breakfastTexture(), 1 / 6), hall, hall, lay(roadsideTexture(), 1 / 6)])];
       return { sand: own, bed: own[1], rock: own[1] };
     }
     if (island) {

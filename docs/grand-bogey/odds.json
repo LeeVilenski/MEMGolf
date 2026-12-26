@@ -59,40 +59,40 @@
   "bad": []
  },
  "4": {
-  "power": 0.518,
-  "line": 0.94,
+  "power": 0.512,
+  "line": 0.96,
   "at": [
    2.6
   ],
   "t": [
-   2.29
+   2.25
   ],
-  "careful": 0.146,
-  "sharp": 0.454,
-  "usual": 4.45,
-  "wild": 5.075,
-  "worst": 9,
-  "dare": -0.267,
-  "pays": 1.077,
+  "careful": 0.151,
+  "sharp": 0.464,
+  "usual": 4.35,
+  "wild": 4.775,
+  "worst": 8,
+  "dare": -0.257,
+  "pays": 1.071,
   "cheap": 0,
   "bad": []
  },
  "5": {
-  "power": 0.566,
+  "power": 0.558,
   "line": 0.8,
   "at": [
    4
   ],
   "t": [
-   1.86
+   1.82
   ],
-  "careful": 0.108,
-  "sharp": 0.429,
-  "usual": 3.375,
-  "wild": 4.025,
-  "worst": 6,
-  "dare": -0.546,
-  "pays": 0.504,
+  "careful": 0.113,
+  "sharp": 0.449,
+  "usual": 3.2,
+  "wild": 3.875,
+  "worst": 8,
+  "dare": -0.549,
+  "pays": 0.491,
   "cheap": 0,
   "bad": []
  },
@@ -107,11 +107,11 @@
   ],
   "careful": 0.146,
   "sharp": 0.461,
-  "usual": 3.775,
-  "wild": 4.25,
-  "worst": 9,
-  "dare": -0.363,
-  "pays": 0.795,
+  "usual": 3.675,
+  "wild": 4.525,
+  "worst": 8,
+  "dare": -0.377,
+  "pays": 0.749,
   "cheap": 0,
   "bad": []
  },

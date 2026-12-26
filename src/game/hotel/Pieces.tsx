@@ -18,29 +18,17 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
 import { BEEPS, FLOORS, beepAt, shutterUp, tillPing, tripAt } from "./clock";
+import { BRASS, CREAM, TEAL } from "./bits";
+import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Toaster } from "./LobbyPieces";
+import { useCue } from "./cue";
+import { lamp } from "./lamp";
 import { hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
 import { LIFT } from "./rules";
 import { play } from "../sfx";
 import { noticeTexture, slatsTexture, stripesTexture, sudsTexture, unlit } from "./textures";
 
-const BRASS = "#e2b355";
-const CREAM = "#fff3d6";
-const TEAL = "#1f7a72";
-const lamp = (c = "#3a4250") => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 const RED = "#ff5a48";
 const GREEN = "#5fe08a";
-
-/** Make a noise when `now` changes to something (if this is the hole being played, not just one in view). */
-function useCue(hole: string, sound: (now: number) => void) {
-  const was = useRef(-1);
-  return (now: number) => {
-    if (now === was.current) return;
-    const first = was.current < 0;
-    was.current = now;
-    const g = useGame.getState();
-    if (!first && g.hole.id === hole && (g.phase === "ready" || g.phase === "rolling")) sound(now);
-  };
-}
 
 // ------------------------------------------------------------------ the loading bay
 
@@ -404,6 +392,7 @@ function Pest({ piece }: { piece: PestPiece }) {
             <Tube at={[0, 0.41, 0]} r={0.05} h={0.12} c="#b4342a" />
           </>
         )}
+        <LobbyPest item={piece.item} />
       </group>
     </group>
   );
@@ -452,6 +441,7 @@ function BankTop({ look, on }: { look: HotelPropPiece["look"]; on: (x: number, z
       <Bit at={[0.98, 0.56, 0]} size={[0.85, 0.1, 0.14]} c="#4a5260" />
     </group>
   ));
+  if (look !== "veg") return <LobbyBankTop look={look} on={on} />;
   return (
     <>
       {[[0.16, 0.3, "#ff7a3d"], [0.36, 0.12, "#8ecb5a"], [0.12, 0.12, "#c95aa0"]].map(([x, z, c], i) => (
@@ -574,6 +564,7 @@ function Prop({ piece }: { piece: HotelPropPiece }) {
             <Tube at={[0.35, 1.65, -0.2]} r={0.04} h={1} rot={[0, 0, -0.5]} c="#b98449" n={8} />
           </>
         )}
+        <LobbyProp item={piece.item} l={l} />
       </Static>
     </group>
   );
@@ -589,6 +580,14 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Suds piece={piece} />;
     case "dumbwaiter":
       return <DumbWaiter piece={piece} />;
+    case "airpost":
+      return <AirPost piece={piece} />;
+    case "revolving":
+      return <Revolving piece={piece} />;
+    case "toaster":
+      return <Toaster piece={piece} />;
+    case "butter":
+      return <Butter piece={piece} />;
     case "pest":
       return <Pest piece={piece} />;
     case "hotelprop":

@@ -127,9 +127,13 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
           const i = tileAt(p, x, z);
           if (i >= 0 && p.marks[i] !== 3) ok = false;
         }
-        // (The station's airlock and baggage hatch, and the hotel's dryer and dumb waiter: open for a first putt, and no way to count on.)
+        // (The station's airlock and baggage hatch, and the hotel's machinery: open for a first putt, and no way to count on.)
         if (p.kind === "dryer" && x > p.body[0] && x < p.body[2] && z > p.body[1] && z < p.door.z) ok = false;
         if (p.kind === "dumbwaiter" && x > p.hatch.x && x < p.shaft[2] && z > p.shaft[1] && z < p.shaft[3]) ok = false;
+        if (p.kind === "airpost" && x > p.flap.x1 && x < p.flap.x2 && z < p.flap.z && z > p.desk[1]) ok = false;
+        if (p.kind === "revolving" && Math.hypot(x - p.at[0], z - p.at[1]) < p.radius + 0.3) ok = false;
+        if (p.kind === "toaster" && x > p.slot.x && x < p.body[2] && z > p.body[1] && z < p.body[3]) ok = false;
+        if (p.kind === "butter" && x > p.from[0] && x < p.to[0] && Math.abs(z - p.from[1]) < 0.4) ok = false;
         if (p.kind === "airlock" && x > p.room[0] && x < p.room[2] && z > p.room[1] && z < p.room[3]) ok = false;
         if (p.kind === "carousel" && x > p.edge && x < p.hatch[0] + 1 && Math.abs(z - p.hatch[1]) < p.width / 2) ok = false;
         // (The door on the fourteenth only opens for the tune: nobody gets round that way.)

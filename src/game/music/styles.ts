@@ -86,6 +86,17 @@ export const STYLES = {
     ],
   },
 
+  /** In the lobby: there they are, behind the palms, all three of them. */
+  palmCourt: {
+    tune: FOXTROT, beat: 0.37, swing: 0.14, rest: 1, echo: [0.18, 0.2, 2600],
+    leads: [["fiddle", 0], "piano", ["flute", 1], null],
+    parts: [
+      { by: "piano", plays: "0:b 1:c*.7 2:5 3:c*.7", vol: 0.034, hold: 0.45, pan: 0.3, stays: true },
+      { by: "bass", plays: "0:b 2:5*.9", vol: 0.05, hold: 0.9, pan: -0.2, stays: true },
+      { by: "drums", plays: "0:hat*.3 1:hat*.6 2:hat*.3 3:hat*.6", vol: 0.05, pan: -0.4 },
+    ],
+  },
+
   // ---------------------------------------------------------------- The Pub
   /** By the fire, late on: a slow air on the piano in the corner. */
   air: {

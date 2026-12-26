@@ -11,7 +11,9 @@ export const hotelFx: {
   v: Vec2;
   /** When each thing that can be knocked last was. */
   knocks: Partial<Record<HotelKnock, number>>;
-} = { event: null, at: -100, from: [0, 0, 0], v: [0, 0], knocks: {} };
+  /** The porter's got this player's ball on his trolley (since when). */
+  trolley: { player: number; at: number };
+} = { event: null, at: -100, from: [0, 0, 0], v: [0, 0], knocks: {}, trolley: { player: -1, at: -100 } };
 
 /** How things stand on the hole, which the ball rules go by too. */
 export const hotelLive: {
@@ -25,3 +27,5 @@ export const hotelLive: {
 
 export const sinceHotel = (e: HotelEvent, now: number) => (hotelFx.event === e ? now - hotelFx.at : 1e6);
 export const sinceHotelKnock = (k: HotelKnock, now: number) => now - (hotelFx.knocks[k] ?? -1e6);
+/** Is the breakfast room full of smoke (so there's no seeing where you're aiming)? */
+export const smoky = (hole: { id: string }) => hotelLive.jinxed && hole.id === "hotel-6";

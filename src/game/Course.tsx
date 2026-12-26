@@ -118,7 +118,7 @@ import { giltTexture, panelTexture, plushTexture } from "./theatre/textures";
 import type { IslandPiece } from "./holes/islandTypes";
 import type { HotelPiece } from "./holes/hotelTypes";
 import { HotelPieceView } from "./hotel/Pieces";
-import { kerbTexture, noticeTexture, tilesTexture } from "./hotel/textures";
+import { dadoTexture, kerbTexture, noticeTexture, skirtingTexture, tilesTexture } from "./hotel/textures";
 import type { SpacePiece } from "./holes/spaceTypes";
 import { SpacePieceView } from "./space/Pieces";
 import { hullTexture, panelTexture as screenTexture } from "./space/textures";
@@ -365,6 +365,8 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   hull: hullTexture,
   kerb: kerbTexture,
   tiles: tilesTexture,
+  lobby: skirtingTexture,
+  dado: dadoTexture,
 };
 
 /** How far apart two straight lines on the ground come (0 where they cross). */
@@ -2621,6 +2623,10 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "dryer":
           case "suds":
           case "dumbwaiter":
+          case "airpost":
+          case "revolving":
+          case "toaster":
+          case "butter":
           case "pest":
           case "hotelprop":
             return <HotelPieceView key={i} piece={p as HotelPiece} />;

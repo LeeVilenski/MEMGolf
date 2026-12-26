@@ -3,5 +3,6 @@
 import { contoured } from "../contours";
 import type { HoleDef } from "../types";
 import { BELOW_STAIRS } from "./belowStairs";
+import { LOBBY } from "./lobby";
 
-export const HOTEL: HoleDef[] = [...BELOW_STAIRS].map(contoured);
+export const HOTEL: HoleDef[] = [...BELOW_STAIRS, ...LOBBY].map(contoured);

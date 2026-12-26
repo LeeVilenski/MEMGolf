@@ -84,7 +84,52 @@ const drumTexture = () =>
         ctx.fill();
       }
   });
-export const HOTEL_TOPS = { setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
+/** The lobby's marble: cream squares with little coral diamonds where they meet. */
+const foyerTexture = () =>
+  canvasTexture("hotel:foyer", 256, 256, (ctx) => {
+    ctx.fillStyle = "#fdf0dc";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2; i++)
+      for (let j = 0; j < 2; j++) {
+        ctx.fillStyle = (i + j) % 2 ? "#fbe6cc" : "#fff7e8";
+        ctx.fillRect(i * 128 + 2, j * 128 + 2, 124, 124);
+      }
+    ctx.strokeStyle = "rgba(214,176,140,0.35)";
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.moveTo((k * 61) % 256, 0);
+      ctx.bezierCurveTo((k * 61 + 50) % 256, 80, (k * 61 + 10) % 256, 170, (k * 61 + 70) % 256, 256);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ef8a6a";
+    for (const x of [0, 128, 256])
+      for (const y of [0, 128, 256]) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 17);
+        ctx.lineTo(x + 17, y);
+        ctx.lineTo(x, y + 17);
+        ctx.lineTo(x - 17, y);
+        ctx.fill();
+      }
+  });
+/** The pavement: big pale flags. */
+const forecourtTexture = () => tiled("forecourt", "#d9dfe6", "#e6ebf0", "#b7c0ca", 2);
+/** The breakfast room's parquet: blocks laid in fours, turn about. */
+const diningTexture = () =>
+  canvasTexture("hotel:dining", 256, 256, (ctx) => {
+    ctx.fillStyle = "#b98a56";
+    ctx.fillRect(0, 0, 256, 256);
+    const tones = ["#e3b980", "#d9ab70", "#ebc48e", "#dfb277"];
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++)
+        for (let k = 0; k < 4; k++) {
+          ctx.fillStyle = tones[(i * 3 + j * 5 + k) % 4];
+          if ((i + j) % 2) ctx.fillRect(i * 64 + k * 16 + 1, j * 64 + 1, 14, 62);
+          else ctx.fillRect(i * 64 + 1, j * 64 + k * 16 + 1, 62, 14);
+        }
+  });
+export const HOTEL_TOPS = { foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
 
 // ------------------------------------------------------------------ the ground round them
 
@@ -98,6 +143,36 @@ export const yardTexture = () =>
 /** The laundry's own floor, and the kitchen's: big plain tiles, darker than what you play on. */
 export const laundryTexture = () => tiled("laundry", "#6fb0ac", "#7cbcb6", "#5e9c98", 2);
 export const kitchenTexture = () => tiled("kitchen", "#4a5a78", "#dfe6ee", "#8b98ad", 2);
+/** The lobby's own floor, off what you play on: deep teal carpet with a gold fan on it. */
+export const lobbyTexture = () =>
+  canvasTexture("hotel:lobby", 256, 256, (ctx) => {
+    ctx.fillStyle = "#1f6a70";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.lineWidth = 3;
+    for (let r = 0; r < 5; r++)
+      for (let i = -1; i < 5; i++)
+        for (const [k, c] of [[30, "#2b8188"], [21, "#c9973f"], [11, "#2b8188"]] as const) {
+          ctx.strokeStyle = c;
+          ctx.beginPath();
+          ctx.arc(i * 64 + (r % 2) * 32 + 32, r * 64 + 32, k, Math.PI, 0);
+          ctx.stroke();
+        }
+  });
+/** The breakfast room's: a coral carpet with cream spots. */
+export const breakfastTexture = () =>
+  canvasTexture("hotel:breakfast", 256, 256, (ctx) => {
+    ctx.fillStyle = "#e08468";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = (i + j) % 2 ? "#f3b79a" : "#c96c52";
+        ctx.beginPath();
+        ctx.arc(i * 64 + 32, j * 64 + 32, (i + j) % 2 ? 9 : 6, 0, 7);
+        ctx.fill();
+      }
+  });
+/** Out at the front: small dark setts. */
+export const roadsideTexture = () => tiled("roadside", "#8b97a6", "#95a1b0", "#7a8695", 4);
 /** The gardens, mown in stripes. */
 export const lawnTexture = () =>
   canvasTexture("hotel:lawn", 256, 256, (ctx) => {
@@ -129,6 +204,30 @@ export const tilesTexture = () =>
         ctx.fillStyle = r === 1 ? "#1f7a72" : (i + r) % 3 ? "#fbfdfb" : "#f1f6f4";
         ctx.fillRect(i * 64 + (r % 2) * 32 + 1, r * 32 + 1, 62, 30);
       }
+  });
+/** The lobby's skirting: mahogany, with a cream panel and a brass line. */
+export const skirtingTexture = () =>
+  canvasTexture("hotel:skirting", 256, 128, (ctx) => {
+    ctx.fillStyle = "#8a3f2a";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#e2b355";
+    ctx.fillRect(0, 10, 256, 8);
+    for (const x of [0, 128]) {
+      ctx.fillStyle = "#a5543a";
+      ctx.fillRect(x + 10, 32, 108, 78);
+      ctx.fillStyle = "#953f2c";
+      ctx.fillRect(x + 18, 40, 92, 62);
+    }
+  });
+/** The breakfast room's: painted boards, with a coral rail. */
+export const dadoTexture = () =>
+  canvasTexture("hotel:dado", 256, 128, (ctx) => {
+    ctx.fillStyle = "#eaf6f2";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#c7e2da";
+    for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 3, 128);
+    ctx.fillStyle = "#ef8a6a";
+    ctx.fillRect(0, 0, 256, 26);
   });
 export const brickworkTexture = () =>
   canvasTexture("hotel:brick", 256, 256, (ctx) => {

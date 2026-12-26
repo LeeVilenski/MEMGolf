@@ -1,6 +1,7 @@
 "use client";
 
 import { theatreFx } from "./theatre/fx";
+import { smoky } from "./hotel/fx";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -180,7 +181,7 @@ export function AimArrow() {
       (st.phase === "ready" && !st.overview && !st.players[st.current]?.cpu
         ? { ...gameRefs.aimDir, power: 0 }
         : null);
-    if (!aim || !b || st.effects[st.current]?.fogged || st.replaying || (theatreFx.dazzled === st.turnId && !st.effects[st.current]?.shield)) {
+    if (!aim || !b || st.effects[st.current]?.fogged || st.replaying || smoky(st.hole) || (theatreFx.dazzled === st.turnId && !st.effects[st.current]?.shield)) {
       g.visible = false;
       if (dots.current) dots.current.visible = false;
       return;
