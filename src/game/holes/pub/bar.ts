@@ -253,8 +253,13 @@ function roundOfDrinks(): HoleDef {
       top(-0.1, -6.7, 5.0, -2.65, TABLE_Y, "oak", 0.35),
       pint(0.9, -5.9, TABLE_Y),
       pint(4.3, -5.6, TABLE_Y),
-      pint(1.4, -3.3, TABLE_Y),
+      // (Clear of the stick: from the bench there's a straight putt over it to the cup.)
+      pint(1.7, -4.95, TABLE_Y),
       beerMat(3.9, -4.4, TABLE_Y),
+      // A low brass rail round the far corner, so a putt that runs past the cup, or comes
+      // off the beer mat, stays on the table. (The tray's side is open.)
+      { kind: "wall", from: [5.0, -6.7], to: [5.0, -2.65], y: TABLE_Y, height: 0.25, thickness: 0.16, style: "brass" },
+      { kind: "wall", from: [5.0, -2.65], to: [3.7, -2.65], y: TABLE_Y, height: 0.25, thickness: 0.16, style: "brass" },
       // The barmaid's tray: picks up beside the bar's front edge, sets down by the cup.
       { ...rideCart([1.55, BAR_Y, 3.22], [2.7, TABLE_Y + 0.04, -2.05], [0, -1], 2.4, 1.4), style: "tray", stand: -3.2, stride: 0.5, small: 0.85 },
       // Things on the bar.
