@@ -104,10 +104,59 @@ export interface ButterPiece {
   to: Vec2;
 }
 
+/** Number 7: in at the door while the boot boy's got it open, past the bed without waking the guest, and out of the far door (on the latch, from the inside only). */
+export interface GuestRoomPiece {
+  kind: "guestroom";
+  door: { z: number; x1: number; x2: number };
+  latch: { z: number; x1: number; x2: number };
+  bed: Oblong;
+  /** Where the floorboards creak, and how fast a ball can go over them and not wake him. */
+  ear: number;
+  quiet: number;
+  /** Seconds from one opening of the door to the next, and how long it's open for. */
+  period: number;
+  open: number;
+}
+
+/** Two sprung beds: up the turned-down blanket, off one, off the other (if dad's rolled over), off the headboard and down on to the rug. */
+export interface BedsPiece {
+  kind: "beds";
+  /** The bottom of the blanket (its west side), and the way a ball should be going when it gets there. */
+  ramp: { x: number; z1: number; z2: number };
+  line: Vec2;
+  /** Where it lands, one after another. */
+  first: Vec3;
+  second: Vec3;
+  head: Vec3;
+  rug: Vec3;
+  /** Down between the beds, and where it comes out. */
+  gap: Vec3;
+  foot: Vec3;
+  /** How fast it has to be going: from, to. */
+  pace: [number, number];
+  /** Seconds from one time dad rolls over to the next, and how long the middle of his bed's free for. */
+  period: number;
+  free: number;
+}
+
+/** The minibar: in at the fridge door while the night porter's got it open, and along the shelf between the miniatures. */
+export interface MinibarPiece {
+  kind: "minibar";
+  door: { z: number; x1: number; x2: number };
+  /** Cold, and slick. */
+  shelf: Oblong;
+  /** Knock one over and it's a stroke. */
+  bottles: Vec2[];
+  /** What else you can be charged for touching, once somebody's told them to watch you: x, z, radius. */
+  dear: [number, number, number][];
+  period: number;
+  open: number;
+}
+
 /** Something on a wall to upset other players with (so it's only there if there are any). For what it does, see hotel/mess.ts. */
 export interface PestPiece {
   kind: "pest";
-  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial";
+  item: "saucer" | "powder" | "bell" | "porterbell" | "pushplate" | "dial" | "boots" | "alarm" | "bill";
   at: Vec3;
   /** Out from the wall (x, z; length 1). */
   facing: Vec2;
@@ -120,12 +169,12 @@ export interface SudsPiece {
   over: Oblong;
 }
 
-export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit";
+export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface HotelPropPiece {
   kind: "hotelprop";
-  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope";
+  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike";
   at: Vec3;
   rotation?: number;
   /** The length of anything across a lane or along a wall; how far back along each wall a bank cuts, and what's on it. */
@@ -133,4 +182,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | GuestRoomPiece | BedsPiece | MinibarPiece | PestPiece | SudsPiece | HotelPropPiece;

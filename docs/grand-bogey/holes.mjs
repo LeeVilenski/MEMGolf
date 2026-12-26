@@ -183,69 +183,70 @@ const H = [];
   });
 }
 {
-  const tee = [25, 3.75], cup = [19, 22.75], p = offZ(tee, cup, 1), at = (z) => atZ(p, cup, z);
+  const tee = [25, 3.75], cup = [19, 22.75], p = offZ(tee, cup, 1.25), at = (z) => atZ(p, cup, z);
   H.push({
     n: 7, name: "Do Not Disturb", par: 4, stars: 78, tee, cup, cost: 1, arrive: 2,
     intro: "Sssh.",
     place: "A second floor corridor at two in the morning: worn carpet, humming lights, a row of shoes out to be cleaned, and a lot of snoring.",
     floors: [R(1, 1, 28, 6.5), R(1, 1, 6.5, 25.5), R(1, 20, 28, 25.5), alongZ(p, cup, 6.5, 20, 1)],
-    walls: [], banks: [[p[0] - 1.1, 1, p[0] + 1.1, 1]],
+    walls: [], banks: [[p[0] - 1.1, 1.25, p[0] + 1.1, 1.25]],
     route: [tee, [3.75, 3.75], [3.75, 22.75], cup],
     ace: [["roll", [tee, p, cup]]], marks: [p, at(7), at(13.5)],
-    tests: [{ at: at(7), half: 0.31, t: 0.22 }, { at: at(13.5), half: 0.45, speed: [0, 8.1] }, { at: cup, half: 0.18, speed: [0, 4.61] }],
-    set: [["A", b(at(7)[0] - 1.2, 6.5, at(7)[0] + 1.2, 7.3), "The door of number 7. The boot boy opens it every 8 seconds to put a pair of shoes back"], ["B", b(24.6, 11, 27.6, 16), "The guest, asleep. The lamp by the bed flickers if you're nearly too loud"], ["C", c(14, 2.1, 0.6), "Shoes, in pairs"], ["C", c(9.4, 4.8, 0.6), ""], ["D", b(3, 12.4, 4.6, 13.8), "Breakfast tray on the floor"], ["E", c(11.7, 24.4, 0.7), "A guest looking for the ice machine"]],
-    solid: ["C", "D", "E"],
+    tests: [{ at: at(7), half: 0.31, t: 0.27 }, { at: at(13.5), half: 0.45, speed: [0, 8.1] }, { at: cup, half: 0.18, speed: [0, 4.61] }],
+    set: [["A", b(at(7)[0] - 1.2, 6.5, at(7)[0] + 1.2, 7.3), "The door of number 7. The boot boy opens it every 8 seconds to put a pair of shoes back"], ["B", b(23.4, 10.6, 27.4, 14.6), "The guest, asleep. The lamp by the bed flickers if you're nearly too loud"], ["C", c(14, 1.85, 0.6), "Shoes, in pairs"], ["C", c(9.4, 4.7, 0.6), ""], ["D", c(4.7, 13.1, 0.66), "Breakfast tray on the floor"], ["E", c(11.7, 24.65, 0.5), "A guest looking for the ice machine"], ["F", c(16.2, 21.5, 0.8), "Somebody's luggage"]],
+    solid: ["C", "D", "E", "F"], built: true,
     way: "Along the corridor between the shoes, round two corners, and back past the ice machine. Bump what you like: only the guest in 7 minds.",
     aceName: "On tiptoe",
     steps: ["Off the top skirting and in at number 7 while the boot boy has it open.", "Past the bed at no more than a jog. Any faster and the floorboards creak.", "Out of the far door, which is only on the latch, and across the other corridor to the cup. Quiet enough not to wake him is only just hard enough to get there."],
     needs: ["Pace", "Timing", "Bank"],
     miss: "He wakes up, and puts you out of the door you came in by. Too soft and you're left on his rug, with a putt out.",
-    mess: "Kick a pair of shoes down the corridor and every other ball lying in it gets a guest opening a door on it.",
+    mess: "Kick a pair of shoes down the corridor and every other ball lying in it gets a door opened on it, and is knocked 7 feet back.",
     view: "Down the stairwell to the lobby (4). Next door, somebody's bouncing on the beds (8).",
   });
 }
 {
-  const tee = [4, 25], ramp = [7, 14], cup = [22, 13], p = offX(tee, ramp, 1);
+  const tee = [4, 25], ramp = [7, 14], cup = [22, 13], p = offX(tee, ramp, 1.25);
   H.push({
     n: 8, name: "Twin Beds", par: 3, stars: 90, tee, cup, cost: 0.8, arrive: 9,
     intro: "You did ask for a double.",
     place: "A family room seen from the carpet: two sprung beds like hillsides, a dropped teddy, and somebody rolling over.",
     floors: [R(1, 1, 7, 28), R(1, 1, 25, 6.5), R(19, 1, 25, 17)],
-    walls: [], banks: [[1, p[1] - 1.1, 1, p[1] + 1.1]],
+    walls: [], banks: [[1.25, p[1] - 1.1, 1.25, p[1] + 1.1]],
     route: [tee, [4, 3.75], [22, 3.75], cup],
     ace: [["roll", [tee, p, ramp]], ["air", [ramp, [8.8, 12.8], [10.4, 11.8]]], ["air", [[10.4, 11.8], [12.8, 10.6], [15.6, 9.8]]], ["air", [[15.6, 9.8], [17.8, 9.8], [19.6, 10.8]]], ["roll", [[19.6, 10.8], cup]]],
     marks: [p, [10.4, 11.8], [15.6, 9.8]],
-    tests: [{ at: ramp, half: 0.17, speed: [8.62, 9.36], t: 0.22 }],
-    set: [["A", b(7.6, 8, 12.6, 16), "The first bed. The turned-down corner makes a ramp"], ["B", b(13.6, 8, 18.6, 16), "The second bed. Dad rolls over in it every 6 seconds, and the middle's only free for one of them"], ["C", c(4.6, 11.4, 0.7), "Teddy"], ["D", b(11, 3, 13, 4.4), "Open suitcase"], ["E", c(16.4, 5, 0.6), "Slippers"]],
-    solid: ["C", "D", "E"],
+    // (A shade tighter than it was built, so that this flat model comes out where the game's own audit does.)
+    tests: [{ at: ramp, half: 0.17, speed: [8.55, 9.4], t: 0.21 }],
+    set: [["A", b(7.9, 7.9, 12.3, 16), "The first bed. The turned-down corner makes a ramp"], ["B", b(13.7, 7.9, 18.5, 16), "The second bed. Dad rolls over in it every 6 seconds, and the middle's only free for one of them"], ["C", c(4.6, 11.4, 0.7), "Teddy"], ["D", c(12, 3.5, 0.7), "Open suitcase"], ["E", c(16.4, 5.2, 0.55), "Slippers"]],
+    solid: ["C", "D", "E"], built: true,
     way: "Round the outside of the beds: past the teddy, between the suitcase and the wall, and down to the bedside rug.",
     aceName: "No jumping on the beds",
     steps: ["Off the left-hand skirting and up the turned-down blanket, quick enough to take off.", "The first mattress throws you as far as you came. A narrow range of pace lands in the middle of the second; short, and you go down the gap between them.", "Bounce there while dad's over on his own side, off the headboard, and down on to the rug with a few feet still to roll."],
     needs: ["Pace", "Accuracy", "Timing"],
     miss: "Down between the beds. It rolls out at the foot, back in the first lane.",
-    mess: "Hit the alarm clock and dad sits bolt upright: any ball on that side of the room is bounced back one corner.",
+    mess: "Hit the alarm clock and dad sits bolt upright: there's no room in his bed on anybody else's next turn.",
     view: "The corridor (7) under the door, and the minibar (9) glowing through the wall.",
   });
 }
 {
-  const tee = [23, 23], cup = [17, 3.75], p = offZ(tee, cup, 26), at = (z) => atZ(p, cup, z);
+  const tee = [23, 23], cup = [17, 3.75], p = offZ(tee, cup, 25.75), at = (z) => atZ(p, cup, z);
   H.push({
     n: 9, name: "The Minibar", par: 4, stars: 105, tee, cup, cost: 1.1, arrive: 3,
     intro: "It's only a small bottle of water. It's nine pounds.",
     place: "Midnight, by the light of the minibar: tiny bottles standing like skittles on a glass shelf, and a price list as long as the hole.",
     floors: [R(1, 20, 26, 26), R(1, 11.5, 6.5, 26), R(1, 11.5, 13, 16.5), R(7.5, 1, 13, 16.5), R(7.5, 1, 26, 6.5), alongZ(p, cup, 6.5, 20, 1.3)],
-    walls: [], banks: [[p[0] - 1.1, 26, p[0] + 1.1, 26]],
+    walls: [], banks: [[p[0] - 1.1, 25.75, p[0] + 1.1, 25.75]],
     route: [tee, [3.75, 23], [3.75, 14], [10.25, 14], [10.25, 3.75], cup],
     ace: [["roll", [tee, p, cup]]], marks: [p, at(18.4), at(11)],
     tests: [{ at: at(19), half: 0.37, t: 0.34 }, { at: at(16), half: 0.26 }, { at: at(12.5), half: 0.26 }, { at: at(9), half: 0.26 }, { at: cup, half: 0.15, speed: [0, 4.44] }],
-    set: [["A", b(at(19)[0] - 1.4, 18.8, at(19)[0] + 1.4, 19.7), "The fridge door. The night porter helps himself every 9 seconds"], ["B", c(at(16)[0] - 0.92, 16, 0.4), "Miniatures. The gaps are under a foot wide, and staggered"], ["B", c(at(12.5)[0] + 0.92, 12.5, 0.4), ""], ["B", c(at(9)[0] - 0.92, 9, 0.4), ""], ["C", c(14, 24.9, 0.8), "Champagne bucket"], ["D", c(4.4, 18.4, 0.6), "Room service tray"], ["E", b(14, 1.6, 15, 2.8), "The bill, on a spike"]],
-    solid: ["C", "D", "E"],
+    set: [["A", b(at(19)[0] - 1.4, 18.8, at(19)[0] + 1.4, 19.7), "The fridge door. The night porter helps himself every 9 seconds"], ["B", c(at(16)[0] - 0.92, 16, 0.4), "Miniatures. The gaps are under a foot wide, and staggered"], ["B", c(at(12.5)[0] + 0.92, 12.5, 0.4), ""], ["B", c(at(9)[0] - 0.92, 9, 0.4), ""], ["C", c(14, 24.7, 0.7), "Champagne bucket"], ["D", c(4.6, 18.4, 0.55), "Room service tray"], ["E", c(14.4, 2.3, 0.5), "Old bills, on a spike"]],
+    solid: ["C", "D", "E"], built: true,
     way: "Along the carpet, up round the wardrobe in two short bends, and back along the desk. Nothing on it costs extra.",
     aceName: "Just looking",
     steps: ["Off the skirting, square through the fridge while the porter's got the door open.", "Between three miniatures, left, right and left. It's one dead straight line, and there's a hand's width to spare on each side.", "Touch nothing and you roll out over the lip at the cup. The shelf's cold and slick, so it's an easy putt to hit too hard."],
     needs: ["Dead straight line", "Bank", "Timing", "Pace"],
     miss: "Each miniature you knock over goes on your bill: a penalty stroke, once a putt. About half of a careful player's misses hit one. The rest roll through and leave you near the cup.",
-    mess: "Hit the bill and the next player to touch anything in the room is charged for it as well.",
+    mess: "Hit the bill on the wall and everybody else is watched on their next turn: touch the champagne, the tray or the spike and it's a stroke.",
     view: "Twin beds (8) through the connecting door. Out of the window, the pool lights (10).",
   });
 }

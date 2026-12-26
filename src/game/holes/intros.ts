@@ -110,6 +110,9 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Somebody will be with you shortly. They won't.",
     "In, round, out. In theory.",
     "Breakfast finishes at ten. It's nine fifty-nine.",
+    "Sssh.",
+    "You did ask for a double.",
+    "It's only a small bottle of water. It's nine pounds.",
   ],
   pub: [
     "In off the street, through the lobby to the bar.",

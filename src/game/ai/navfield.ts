@@ -133,6 +133,9 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
         if (p.kind === "airpost" && x > p.flap.x1 && x < p.flap.x2 && z < p.flap.z && z > p.desk[1]) ok = false;
         if (p.kind === "revolving" && Math.hypot(x - p.at[0], z - p.at[1]) < p.radius + 0.3) ok = false;
         if (p.kind === "toaster" && x > p.slot.x && x < p.body[2] && z > p.body[1] && z < p.body[3]) ok = false;
+        if (p.kind === "guestroom" && x > p.door.x1 && x < p.door.x2 && Math.abs(z - p.door.z) < 0.4) ok = false;
+        if (p.kind === "beds" && x > p.ramp.x - 0.1 && x < p.ramp.x + 1.3 && z > p.ramp.z1 && z < p.ramp.z2) ok = false;
+        if (p.kind === "minibar" && x > p.door.x1 && x < p.door.x2 && Math.abs(z - p.door.z) < 0.4) ok = false;
         if (p.kind === "butter" && x > p.from[0] && x < p.to[0] && Math.abs(z - p.from[1]) < 0.4) ok = false;
         if (p.kind === "airlock" && x > p.room[0] && x < p.room[2] && z > p.room[1] && z < p.room[3]) ok = false;
         if (p.kind === "carousel" && x > p.edge && x < p.hatch[0] + 1 && Math.abs(z - p.hatch[1]) < p.width / 2) ok = false;

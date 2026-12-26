@@ -129,7 +129,83 @@ const diningTexture = () =>
           else ctx.fillRect(i * 64 + 1, j * 64 + k * 16 + 1, 62, 14);
         }
   });
-export const HOTEL_TOPS = { foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
+/** The corridor's runner: worn red, with a gold trellis. */
+const runnerTexture = () =>
+  canvasTexture("hotel:runner", 256, 256, (ctx) => {
+    ctx.fillStyle = "#c4505a";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#e0a45c";
+    for (let i = -2; i < 4; i++)
+      for (const s of [1, -1]) {
+        ctx.beginPath();
+        ctx.moveTo(i * 128, s > 0 ? 0 : 256);
+        ctx.lineTo(i * 128 + 256, s > 0 ? 256 : 0);
+        ctx.stroke();
+      }
+    for (const [x, y] of [[64, 0], [192, 0], [0, 64], [128, 64], [256, 64], [64, 128], [192, 128], [0, 192], [128, 192], [256, 192], [64, 256], [192, 256]]) {
+      ctx.fillStyle = "#f4cf8e";
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = "#a63d4c";
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, 7);
+      ctx.fill();
+    }
+  });
+/** Bare floorboards, going north and south. */
+const creakyTexture = () =>
+  canvasTexture("hotel:creaky", 256, 256, (ctx) => {
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = ["#c99760", "#bd8a55", "#d3a26a", "#c39058"][i];
+      ctx.fillRect(i * 64, 0, 64, 256);
+      ctx.fillStyle = "#7d5534";
+      ctx.fillRect(i * 64, 0, 3, 256);
+      ctx.fillRect(i * 64, (i * 97 + 40) % 256, 64, 3);
+      for (const s of [14, 50]) ctx.fillRect(i * 64 + s, (i * 97 + 48) % 256, 5, 5);
+    }
+  });
+/** The family room's carpet: blue, with stars. */
+const bedsideTexture = () =>
+  canvasTexture("hotel:bedside", 256, 256, (ctx) => {
+    ctx.fillStyle = "#6fa3d8";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#8dbbe6";
+    for (let i = 0; i < 4; i++) ctx.fillRect(i * 64, 0, 32, 256);
+    ctx.fillStyle = "#ffe08a";
+    for (const [x, y, r] of [[48, 48, 13], [176, 112, 13], [80, 190, 9], [220, 220, 11]]) {
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) ctx.lineTo(x + Math.sin((k * Math.PI) / 5) * (k % 2 ? r * 0.45 : r), y - Math.cos((k * Math.PI) / 5) * (k % 2 ? r * 0.45 : r));
+      ctx.fill();
+    }
+  });
+/** The last room's: a deep green shagpile. */
+const shagpileTexture = () =>
+  canvasTexture("hotel:shagpile", 256, 256, (ctx) => {
+    ctx.fillStyle = "#4f9a86";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      ctx.strokeStyle = i % 3 ? "#5fae98" : "#43887a";
+      ctx.lineWidth = 2.5;
+      const [x, y] = [(i * 73.3) % 256, (i * 41.9 + (i % 7) * 13) % 256];
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + ((i * 7) % 9) - 4, y + 7);
+      ctx.stroke();
+    }
+  });
+/** A glass shelf, lit from underneath. */
+const frostedTexture = () =>
+  canvasTexture("hotel:frosted", 256, 256, (ctx) => {
+    ctx.fillStyle = "#c8f4ff";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#e6fbff";
+    for (let i = 0; i < 4; i++) ctx.fillRect(i * 64 + 6, 0, 40, 256);
+    ctx.fillStyle = "#9adcf0";
+    for (let i = 0; i < 4; i++) ctx.fillRect(i * 64, 0, 4, 256);
+  });
+export const HOTEL_TOPS = { runner: runnerTexture, creaky: creakyTexture, bedside: bedsideTexture, shagpile: shagpileTexture, frosted: frostedTexture, foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
 
 // ------------------------------------------------------------------ the ground round them
 
@@ -171,6 +247,10 @@ export const breakfastTexture = () =>
         ctx.fill();
       }
   });
+/** Upstairs, off what you play on: plain boards in the corridor, and the rooms' own carpets. */
+export const landingTexture = () => tiled("landing", "#5b4a6e", "#63527a", "#4d3f60", 2);
+export const nurseryTexture = () => tiled("nursery", "#4a6796", "#5271a3", "#42608c", 2);
+export const singleTexture = () => tiled("single", "#5a4a72", "#62527c", "#4e4066", 2);
 /** Out at the front: small dark setts. */
 export const roadsideTexture = () => tiled("roadside", "#8b97a6", "#95a1b0", "#7a8695", 4);
 /** The gardens, mown in stripes. */

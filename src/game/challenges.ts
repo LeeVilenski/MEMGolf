@@ -72,7 +72,7 @@ export function earned(r: Reward, p: Progress) {
   return p.stars >= r.stars;
 }
 
-/** For stars from any course, in the order they're earned: something every few holes to begin with, and the last for all 342. */
+/** For stars from any course, in the order they're earned: something every few holes to begin with, and the last for all 351. */
 export const REWARDS: Reward[] = [
   { kind: "ball", id: "stripe", name: "Stripe", stars: 3 },
   { kind: "hat", id: "visor", name: "Visor", stars: 5 },
@@ -104,7 +104,7 @@ export const REWARDS: Reward[] = [
   { kind: "putter", id: "gold", name: "Solid gold", stars: 260 },
   { kind: "trail", id: "rainbow", name: "Rainbow", stars: 280 },
   { kind: "hat", id: "halo", name: "Halo", stars: 300 },
-  { kind: "ball", id: "galaxy", name: "Galaxy", stars: 342 },
+  { kind: "ball", id: "galaxy", name: "Galaxy", stars: 351 },
 ];
 
 /** Each course's own: for half its stars, and for a full set of aces, on your own two feet (no Magnet). A new course needs both. */

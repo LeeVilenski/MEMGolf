@@ -2627,6 +2627,9 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "revolving":
           case "toaster":
           case "butter":
+          case "guestroom":
+          case "beds":
+          case "minibar":
           case "pest":
           case "hotelprop":
             return <HotelPieceView key={i} piece={p as HotelPiece} />;

@@ -8,6 +8,14 @@ import { useGame } from "../store";
 import { hotelFx, hotelLive } from "./fx";
 import { hotelScript, type HotelKnock } from "./rules";
 
+/** Machinery that isn't having it. */
+const REFUSED: Record<number, string> = {
+  6: "One go each at the toaster",
+  7: "Do not disturb. Wait for the third knock",
+  8: "The blanket's tucked in",
+  9: "The fridge is shut. Listen for the porter",
+};
+
 /** The porter takes away the ball that's nearest the cup. (Not one still on the tee, and not one with a Shield up.) */
 function porter(hole: HoleDef, player: number) {
   const g = useGame.getState();
@@ -24,6 +32,22 @@ function porter(hole: HoleDef, player: number) {
   o.restTimer = o.rollTime = 0;
   hotelFx.trolley = { player: i, at: gameRefs.physTime };
   return g.players[i].name;
+}
+
+/** Doors open all along the corridor, on to every other ball that's lying there. */
+function rouse(hole: HoleDef, player: number) {
+  const g = useGame.getState();
+  let hit = 0;
+  for (const [i, o] of gameRefs.balls.entries()) {
+    if (i === player || !o.body?.isEnabled() || o.haunt || g.balls[i]?.holed || g.effects[i]?.shield) continue;
+    const p = o.body.translation();
+    if (Math.hypot(p.x - hole.tee[0], p.z - hole.tee[2]) < 1) continue;
+    o.haunt = { script: hotelScript(hole, "ousted", p, o.radius, { t: gameRefs.physTime, v: [0, 0] }), leg: 0, t: 0, from: { x: p.x, y: p.y, z: p.z } };
+    o.moving = true;
+    o.restTimer = o.rollTime = 0;
+    hit++;
+  }
+  return hit;
 }
 
 export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
@@ -51,11 +75,18 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast("The hatch is shut");
     play("wood", 0.7);
   } else if (e === "refused") {
-    toast(hole.number === 4 ? "Nobody's answering. Wait for the third ding" : hole.number === 5 ? "Way out only" : "One go each at the toaster");
-    play(hole.number === 5 ? "glass" : "metal", 0.6);
+    toast(hole.number === 4 ? "Nobody's answering. Wait for the third ding" : hole.number === 5 ? "Way out only" : REFUSED[hole.number]);
+    play(hole.number === 5 ? "glass" : hole.number === 7 ? "wood" : hole.number === 8 ? "soft" : "metal", 0.6);
   } else if (e === "buttered") {
     toast("Straight through the butter!");
     play("splash", 0.4);
+  } else if (e === "tiptoed") {
+    toast("Not a peep...");
+  } else if (e === "billed") {
+    play("glass", 0.8);
+    if (hotelFx.billed === g.turnId) return;
+    hotelFx.billed = g.turnId;
+    g.penalty(player, 1, "That's going on your bill");
   } else if (g.players.length < 2) {
     // (Nobody to upset: they aren't there.)
     return;
@@ -87,5 +118,22 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     if (!surprise()) return play("tick", 0.8);
     toast("Turned up to eleven! Smoke everywhere");
     play("whoosh", 0.7);
+  } else if (e === "rapped") {
+    play("knock", 0.9);
+    if (hotelLive.messed.includes(player)) return;
+    const n = rouse(hole, player);
+    if (!n) return toast("Sssh! Nobody out here to upset yet");
+    hotelLive.messed = [...hotelLive.messed, player];
+    toast("Now you've woken everybody! Mind the doors");
+    addShake(0.08);
+  } else if (e === "alarmed") {
+    play("bell", 0.9, 1568);
+    if (!surprise()) return;
+    toast("BRRRING! Dad's bolt upright. No room in that bed");
+    addShake(0.05);
+  } else if (e === "invoiced") {
+    if (!surprise()) return play("soft", 0.6);
+    toast("They're watching the others now: touch it and you've bought it");
+    play("chime", 0.7);
   }
 }
