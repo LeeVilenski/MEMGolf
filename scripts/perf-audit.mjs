@@ -52,7 +52,8 @@ for (const n of list.split(",")) {
     gl.info.autoReset = false;
     gl.info.reset();
     const f0 = gl.info.render.frame;
-    await new Promise((r) => { let k = 0; const f = () => (++k > 10 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    // (An even number of frames: the shadows are drawn on every other one.)
+    await new Promise((r) => { const f = () => (gl.info.render.frame - f0 >= 20 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
     const frames = gl.info.render.frame - f0 || 1;
     const out = { calls: Math.round(gl.info.render.calls / frames), tris: Math.round(gl.info.render.triangles / frames), meshes, casters, points, materials: mats.size, programs: gl.info.programs.length };
     gl.info.autoReset = true;
