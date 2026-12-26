@@ -116,7 +116,7 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Find the gaps in the wires, or hop them off the lips.",
     "Round the jukebox. The bass has quite a kick.",
     "Fast as glass, and the regulars are still bowling.",
-    "Mind the trapdoor, then down the cellar steps.",
+    "Slide, steps, or let the trapdoor throw you.",
     "Weave through the barrels. Don't touch the webs.",
     "Round the kitchen worktops at the busiest time of the week.",
     "Over the patio and the lawn. The dog wants your ball.",

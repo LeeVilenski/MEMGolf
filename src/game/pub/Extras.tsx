@@ -6,6 +6,7 @@
 // the same physics clock the rules use.
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { BarrelMesh } from "../Contraptions";
 import { useFrame } from "@react-three/fiber";
 import type { HoleDef, Vec3 } from "../holes/types";
 import type { PubPiece } from "../holes/pubTypes";
@@ -434,12 +435,59 @@ function Hole12() {
   );
 }
 
+/** The keg that can't hold its beer: it shudders, then blows its bung and floods the floor. */
+function LeakyKeg({ hole }: { hole: HoleDef }) {
+  const flood = hole.pieces.find((p) => p.kind === "current");
+  const keg = useRef<THREE.Group>(null);
+  const jet = useRef<THREE.Group>(null);
+  const k = useRef(0);
+  const beer = useMemo(() => new THREE.MeshBasicMaterial({ color: "#e8a62c", transparent: true, opacity: 0.85, side: THREE.DoubleSide }), []);
+  /** The arc from the bunghole down to the floor. */
+  const arc = useMemo(() => {
+    const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.45, 0.06, 0), new THREE.Vector3(0.8, -0.5, 0));
+    return new THREE.TubeGeometry(c, 12, 0.075, 8);
+  }, []);
+  useFrame((_, dt) => {
+    if (flood?.kind !== "current" || !keg.current || !jet.current) return;
+    const t = gameRefs.physTime;
+    const on = currentFlowing(flood, t);
+    const soon = !on && currentFlowing(flood, t + 1.2);
+    k.current += ((on ? 1 : soon ? 0.12 : 0) - k.current) * Math.min(1, dt * 9);
+    keg.current.rotation.x = Math.sin(t * 47) * (soon ? 0.035 : on ? 0.015 : 0);
+    jet.current.visible = k.current > 0.03;
+    const w = k.current * (0.9 + 0.1 * Math.sin(t * 31));
+    jet.current.scale.set(0.35 + 0.65 * k.current, 1, w);
+  });
+  if (flood?.kind !== "current") return null;
+  const z = (flood.from[1] + flood.to[1]) / 2;
+  const x = Math.min(flood.from[0], flood.to[0]) - 0.25;
+  return (
+    <group position={[x, 0, z]}>
+      <group ref={keg} position={[0, 0.5, 0]}>
+        <group rotation={[0, 0, Math.PI / 2]}>
+          <BarrelMesh radius={0.4} height={0.85} seed={3} />
+        </group>
+      </group>
+      {/* The stillage it lies on. */}
+      {[-0.2, -0.65].map((dx) => (
+        <mesh key={dx} position={[dx, 0.06, 0]} material={toon("#4b3019")} castShadow>
+          <boxGeometry args={[0.12, 0.14, 0.75]} />
+        </mesh>
+      ))}
+      <group ref={jet} position={[0, 0.5, 0]} visible={false}>
+        <mesh geometry={arc} material={beer} />
+      </group>
+    </group>
+  );
+}
+
 /** 13: the landlord, not pleased to have company. */
-function Hole13() {
+function Hole13({ hole }: { hole: HoleDef }) {
   return (
     <>
+      <LeakyKeg hole={hole} />
       <Says at={[-3.4, 4.1, 2.6]} text="Mind that lid!" size={1.1} when={() => (gameRefs.physTime + 4) % 21 < 2.4} />
-      <Drift at={[3.6, 0.04, -1.5]} spread={[1.7, 0.7]} rise={0.35} n={12} colour="#dff2ff" size={0.12} speed={0.5} />
+      <Drift at={[3.6, 0.04, -1.5]} spread={[1.7, 0.7]} rise={0.35} n={12} colour="#ffe9b8" size={0.12} speed={0.5} />
     </>
   );
 }
@@ -605,7 +653,7 @@ export default function PubExtras({ hole }: { hole: HoleDef }) {
     case 12:
       return <Hole12 />;
     case 13:
-      return <Hole13 />;
+      return <Hole13 hole={hole} />;
     case 14:
       return <Hole14 />;
     case 15:

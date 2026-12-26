@@ -16,6 +16,7 @@ export const TIPS = {
   "pub:3": [{ deg: [130, 180], power: [0.4, 1], n: 900 }],
   "pub:10": [{ deg: [177, 183], power: [0.5, 1], n: 300 }],
   "pub:12": [{ deg: [172, 184], power: [0.6, 1], n: 500 }],
+  "pub:13": [{ deg: [178.5, 180.5], power: [0.5, 1], n: 500 }],
   "pub:14": [{ deg: [142, 151], power: [0.4, 1], n: 400, opts: { charged: true } }],
   "pub:16": [{ deg: [163, 172], power: [0.4, 1], n: 500, opts: { jumpZ: [6.6, 9.2] } }],
   "pub:17": [{ deg: [201, 213], power: [0.6, 1], n: 600 }],

@@ -1,5 +1,5 @@
 // The Pub, holes 13-15: the cellar and the kitchen (evening).
-// 13 Down the Hatch: through the trapdoor and down the cellar steps (or the barrel slide).
+// 13 Down the Hatch: down the barrel slide with the beer, thrown down by the trapdoor, or down the cellar steps.
 // 14 Cobwebs: an S through the barrel racks (or burn straight through with Lightning).
 // 15 Sunday Roast: a U of kitchen counters (or two kickers across the island).
 import type { HoleDef, Piece, Vec2, Vec3, WallPiece } from "../types";
@@ -32,6 +32,18 @@ const stone = <T extends Piece>(p: T): T => ({ ...p, surface: "stone" }) as T;
 const steel = <T extends Piece>(p: T): T => ({ ...p, surface: "steel" }) as T;
 
 // ---------------------------------------------------------------- 13
+/** Where the keg that leaks is, and how its beer comes: a flood every time the trapdoor goes up. */
+const LEAK_Z = -1.55;
+const BEER = { period: 7, on: 2.6, drag: 1.1, look: "beer" as const };
+/** The empties, racked like skittles with the head one straight below the slide. */
+const EMPTIES: Vec2[] = [
+  [2.46, -4.2],
+  [1.95, -4.75],
+  [1.85, -3.95],
+  [1.35, -5.3],
+  [1.2, -4.45],
+  [1.15, -3.65],
+];
 function downTheHatch(): HoleDef {
   const bar = 1.4; // the floor behind the bar
   const step = 0.35;
@@ -69,8 +81,9 @@ function downTheHatch(): HoleDef {
     wallStyle: "stone",
     pubArea: "cellar",
     parSign: { at: [-5.2, bar, 12.5], rotation: 0.4 },
-    powerups: [[-3.8, bar, 7.5]],
-    shortcutHint: "Through the open hatch onto the steel barrel slide: off the bottom of it, the water running across the flags carries a well-judged ball to the cup, and a fast one into the drain",
+    // At the foot of the steps: the long way round has something to be said for it.
+    powerups: [[-0.9, 0, -0.35]],
+    shortcutHint: "Down the steel barrel slide while the hatch is open, just as the keg bursts: the beer carries a well-judged ball round the end of the empties to the cup, and a fast one into the drain. Or stop on the trapdoor and let it throw you",
     pieces: split(13, [
       // Behind the bar (floorboards), with a ledge either side of the hatch.
       { ...floor(-6, hatchS, 6, 15, bar), surface: "boards" },
@@ -98,9 +111,12 @@ function downTheHatch(): HoleDef {
         shut: 0,
         open: Math.PI / 2 - 0.06,
         period: 7,
-        openFor: 0.19,
+        openFor: 0.21,
         phase: 0.15,
         style: "trapdoor",
+        // It bangs open, and throws whatever's lying on it down the cellar: from the front edge, nearly to the cup.
+        snap: 0.06,
+        toss: { near: -1.2, far: -4.3, y: 0, secs: 0.95 },
         // Over the slide, the ball ducks under the propped-up lid with nearly all the pace it came with.
         under: { at: slideX, half: 0.35, drop: 0.36, keep: 0.8 },
       },
@@ -112,8 +128,10 @@ function downTheHatch(): HoleDef {
       ...wall([-2.3, hatchS], [-2.3, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.22, style: "stone" }),
       ...wall([2.0, hatchS], [2.0, 0.1], { y: 0, height: bar - step + 0.25, thickness: 0.16, style: "stone" }),
       slide,
-      // Water from the beer cooler, running across the foot of the slide: it nudges a ball off line to the right, a slow one most.
-      { ...current(1.75, -2.4, 5.6, -0.7, 0, [1, 0], 1.6), drag: 0.8, look: "puddle" },
+      // The leaking keg: beer floods across the floor as the trapdoor opens, past the foot of the slide, then away down the right to the drain.
+      ...hidden(wall([-5.7, LEAK_Z], [-4.9, LEAK_Z], { y: 0, height: 0.9, thickness: 0.8 })),
+      { ...current(-4.7, -2.4, 5.0, -0.7, 0, [1, 0], 2.2), ...BEER, phase: 0.06 },
+      { ...current(4.2, -6.6, 6, -2.4, 0, [0, -1], 2.0), ...BEER, phase: 0.17 },
       // The cellar floor, with the drain gully along the back wall (out of bounds).
       stone(floor(-6, -6.6, 6, 0.1, 0)),
       ...walls(
@@ -133,14 +151,12 @@ function downTheHatch(): HoleDef {
       // The wall under the bar floor, either side of the steps and the slide.
       ...wall([-6, 0.1], [-2.4, 0.1], { style: "stone" }),
       ...wall([3.0, 0.1], [6, 0.1], { style: "stone" }),
-      // Barrels waiting to go up, and the ones round the cup.
-      barrel(-3.6, -2.2, 0, 0.38),
-      barrel(-2.9, -2.9, 0, 0.34),
-      barrel(-0.6, -4.3, 0, 0.36),
-      barrel(5.4, -4.3, 0, 0.36),
-      barrel(0.6, -5.9, 0, 0.36),
-      barrel(5.2, -5.9, 0, 0.38),
+      // Full barrels, waiting to go up: these don't budge.
+      barrel(-3.9, -3.6, 0, 0.38),
+      barrel(-3.1, -4.2, 0, 0.34),
       barrel(-4.8, -5.7, 0, 0.4),
+      // The empties, stood in a rack between everything and the cup: bowl one over and it's out of the way for good.
+      ...EMPTIES.map(([x, z], i): Piece => ({ kind: "kegpin", at: [x, 0, z], radius: 0.28, height: 0.6, to: [x - 1.1 - (i % 3) * 0.35, -0.12, -7.1] })),
       pubDecor("drain", [0, 0.0, -7.1], { size: [12, 1.0] }),
 
       // ---- dressing

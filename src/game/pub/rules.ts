@@ -1,15 +1,15 @@
 // Ball rules for the Pub's own pieces. stepBallRules calls stepPubRules once a
 // physics step for a ball on a Pub hole; anything that changes the ball's
 // velocity must call clearImpact so the wall-knock check doesn't undo it.
-import type { CatFlapPiece, ChutePiece, CobwebPiece, CuePiece, FlapPiece, PocketPiece, PopperPiece, ShutterPiece, SlickPiece } from "../holes/pubTypes";
+import type { CatFlapPiece, ChutePiece, CobwebPiece, CuePiece, FlapPiece, KegPinPiece, PocketPiece, PopperPiece, ShutterPiece, SlickPiece } from "../holes/pubTypes";
 import type { HoleDef } from "../holes/types";
-import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
-import { GRAVITY_SCALE } from "../constants";
+import { clearImpact, courseBelow, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
+import { GRAVITY, GRAVITY_SCALE } from "../constants";
 import { cornerRule, type CornerEvent } from "./corner/rules";
 import { shutterDown } from "./clock";
 import { tubeEntry } from "./yard";
 
-export type PubRuleEvent = "shut" | "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | Exclude<CornerEvent, null>;
+export type PubRuleEvent = "shut" | "slapped" | "popped" | "pocket" | "cue" | "cueWait" | "chute" | "web" | "burn" | "tube" | "rattle" | "tossed" | "strike" | Exclude<CornerEvent, null>;
 
 /** A cat flap's swing (radians) at physics time t: + swings one way, - the other. */
 export function flapAngle(p: CatFlapPiece, t: number) {
@@ -378,14 +378,20 @@ export function hingeAngle(p: FlapPiece, t: number) {
   // Door: at `shut`, a quick swing to `open`, held there for `openFor`, a quick swing back.
   const f = p.openFor ?? 0.5;
   const swing = Math.min(0.12, (1 - f) / 3);
+  const snap = p.snap ?? swing;
   let k: number;
-  if (u < swing) k = u / swing;
-  else if (u < swing + f) k = 1;
-  else if (u < 2 * swing + f) k = 1 - (u - swing - f) / swing;
+  if (u < snap) k = u / snap;
+  else if (u < snap + f) k = 1;
+  else if (u < snap + swing + f) k = 1 - (u - snap - f) / swing;
   else k = 0;
   k = k * k * (3 - 2 * k);
   return p.shut + (p.open - p.shut) * k;
 }
+
+/** Seconds until a flap next starts to swing open. */
+export const untilOpen = (p: FlapPiece, t: number) => (1 - ((((t / p.period + (p.phase ?? 0)) % 1) + 1) % 1)) * p.period;
+/** How long a throwing trapdoor rattles before it goes (seconds). */
+export const RATTLE = 1.1;
 
 /** Height of a flap's top face over (x, z) at time t, while it lies roughly flat (else null). */
 export function flapTop(p: FlapPiece, t: number, x: number, z: number): number | null {
@@ -409,6 +415,225 @@ export function onFlap(hole: HoleDef, pos: { x: number; y: number; z: number }, 
     if (y !== null && Math.abs(pos.y - r - y) < 0.08) return true;
   }
   return false;
+}
+
+/** How fast a ball dropping through the hatch is steered clear of its edges (units/s). */
+const HATCH_STEER = 1.5;
+/** A ball that stopped on the trapdoor still rolls off this fast towards the way down. */
+const HATCH_ROLL = 0.6;
+
+/**
+ * The trapdoor catching a ball that's just rolling on to its edge as it lifts
+ * (or any ball, if it isn't one that throws them): there's no room for the ball between
+ * the lid and the beam behind it, so the lid would fling it at the ceiling.
+ * Instead it drops through the hatch, on to the steps or the slide (whichever
+ * it was over), and the lid goes up without it. Is it dropping?
+ */
+function dropThrough(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
+  const r = ctx.radius;
+  for (const p of ctx.hole.pieces) {
+    if (p.kind !== "flap" || p.style !== "trapdoor") continue;
+    const a = hingeAngle(p, ctx.time);
+    const opening = a > 0.01 && hingeAngle(p, ctx.time + dt) > a;
+    const l = Math.hypot(p.out[0], p.out[1]) || 1;
+    const ox = p.out[0] / l;
+    const oz = p.out[1] / l;
+    const thick = p.thickness ?? 0.06;
+    /** Along the leaf from the hinge, and out from its top face. */
+    const onLeaf = (q: { x: number; y: number; z: number }) => {
+      const u = (q.x - p.hinge[0]) * ox + (q.z - p.hinge[2]) * oz;
+      const up = q.y - p.hinge[1];
+      return { along: u * Math.cos(a) + up * Math.sin(a), off: up * Math.cos(a) - u * Math.sin(a) };
+    };
+    if (!st.hatch) {
+      const pos = b.translation();
+      const at = onLeaf(pos);
+      const w = (pos.x - p.hinge[0]) * -oz + (pos.z - p.hinge[2]) * ox;
+      const v = b.linvel();
+      // (Or rolling on over the edge of it as it comes up, which would hoist it just the same.)
+      const boarding = at.along > p.length - r && v.x * ox + v.z * oz < -0.05;
+      if (!opening || a > 0.5 || at.along < 0 || at.along > p.length + (boarding ? r : 0) || at.off < (boarding ? -thick : 0) || at.off > r + 0.06 || Math.abs(w) > p.width / 2) continue;
+      st.hatch = { x: pos.x, y: pos.y, z: pos.z, vx: v.x, vy: 0, vz: v.z };
+    }
+    const h = st.hatch;
+    h.vy += GRAVITY * dt;
+    h.x += h.vx * dt;
+    h.z += h.vz * dt;
+    // Clear of the hinge, the edge of the floor, and (either side of the slide) the slide's own edge.
+    const steer = (now: number, to: number) => now + Math.max(-HATCH_STEER * dt, Math.min(HATCH_STEER * dt, to - now));
+    const u = (h.x - p.hinge[0]) * ox + (h.z - p.hinge[2]) * oz;
+    const du = steer(u, Math.max(thick + r + 0.05, Math.min(p.length - r - 0.05, u))) - u;
+    const w = (h.x - p.hinge[0]) * -oz + (h.z - p.hinge[2]) * ox;
+    const edge = p.width / 2 - r - 0.12;
+    let to = Math.max(-edge, Math.min(edge, w));
+    if (p.under) {
+      const mid = (p.under.at - p.hinge[0]) * -oz;
+      const s = w - mid;
+      const inside = Math.max(0.02, p.under.half - r - 0.08);
+      const outside = p.under.half + r + 0.13;
+      to = Math.abs(s) < (inside + outside) / 2 + 0.05 || Math.abs(mid + Math.sign(s) * outside) > edge ? mid + Math.max(-inside, Math.min(inside, s)) : mid + Math.sign(s) * Math.max(outside, Math.abs(s));
+      to = Math.max(-edge, Math.min(edge, to));
+    }
+    const dw = steer(w, to) - w;
+    // Up against an edge: it stops going that way (or it'd hop the side of the slide).
+    const vw = h.vx * -oz + h.vz * ox;
+    if (vw * (to - w) < 0) {
+      h.vx += oz * vw;
+      h.vz -= ox * vw;
+    }
+    h.x += ox * du - oz * dw;
+    h.z += oz * du + ox * dw;
+    h.y += h.vy * dt;
+    const ground = courseBelow(ctx.hole, h.x, h.z, p.hinge[1] + 0.01);
+    if (ground !== null && h.y < ground + r) {
+      h.y = ground + r;
+      h.vy = 0;
+    }
+    // The lid's gone past: it's an ordinary ball again.
+    const clear = onLeaf(h).off < -(thick + r) || !opening;
+    if (clear) {
+      const roll = -(h.vx * ox + h.vz * oz);
+      if (roll < HATCH_ROLL) {
+        h.vx -= ox * (HATCH_ROLL - roll);
+        h.vz -= oz * (HATCH_ROLL - roll);
+      }
+      st.hatch = undefined;
+    }
+    b.setTranslation({ x: h.x, y: h.y, z: h.z }, true);
+    b.setLinvel({ x: h.vx, y: h.vy, z: h.vz }, true);
+    b.setAngvel({ x: h.vz / r, y: 0, z: -h.vx / r }, true);
+    st.air = 0;
+    st.perched = !clear;
+    clearImpact(st);
+    return true;
+  }
+  return false;
+}
+
+/** A thrown ball lands with a thump: this much of its pace is left to roll on with. */
+const TOSS_KEEP = 0.3;
+
+/**
+ * The trapdoor that throws: a ball on it stays "in play" until the lid goes
+ * (rattling first, as a warning), then it's up, over the beam and down in the
+ * cellar. The nearer the front edge it lay, the further it goes.
+ */
+function tossUp(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number): PubRuleEvent | null {
+  const r = ctx.radius;
+  for (const p of ctx.hole.pieces) {
+    if (p.kind !== "flap" || !p.toss) continue;
+    const pos = b.translation();
+    const v = b.linvel();
+    const f = st.tossed;
+    if (f) {
+      f.left -= dt;
+      f.vy += GRAVITY * dt;
+      // Something in the way (a barrel, a wall), or down: the rest is up to it.
+      const down = f.left <= 0 || (f.vy < 0 && pos.y - r < p.toss.y + 0.03);
+      if (down) {
+        st.tossed = undefined;
+        b.setLinvel({ x: v.x * TOSS_KEEP, y: Math.min(0, f.vy) * 0.5, z: v.z * TOSS_KEEP }, true);
+        b.setAngvel({ x: (v.z * TOSS_KEEP) / r, y: 0, z: (-v.x * TOSS_KEEP) / r }, true);
+        clearImpact(st);
+        return null;
+      }
+      f.over ||= pos.y - r > p.hinge[1] + 0.45;
+      const left = Math.max(dt, f.left);
+      b.setLinvel({ x: f.over ? (f.x - pos.x) / left : 0, y: f.vy, z: f.over ? (f.z - pos.z) / left : 0 }, true);
+      st.air = 0.5;
+      st.perched = true;
+      clearImpact(st);
+      return null;
+    }
+    const a = hingeAngle(p, ctx.time);
+    const l = Math.hypot(p.out[0], p.out[1]) || 1;
+    const u = ((pos.x - p.hinge[0]) * p.out[0] + (pos.z - p.hinge[2]) * p.out[1]) / l;
+    const w = ((pos.x - p.hinge[0]) * -p.out[1] + (pos.z - p.hinge[2]) * p.out[0]) / l;
+    const up = pos.y - r - p.hinge[1];
+    if (st.hatch || u < 0 || u > p.length - r || Math.abs(w) > p.width / 2 || up < -0.03 || up > 0.12 || a > 0.15) {
+      st.rattled = false;
+      continue;
+    }
+    if (a > 0.004 && hingeAngle(p, ctx.time + dt) > a) {
+      const k = Math.min(1, u / (p.length - r));
+      const z = p.toss.near + (p.toss.far - p.toss.near) * k;
+      const drop = pos.y - r - p.toss.y;
+      const vy = (-drop - 0.5 * GRAVITY * p.toss.secs ** 2) / p.toss.secs;
+      st.tossed = { x: pos.x, z, left: p.toss.secs, vy, over: false };
+      st.rattled = false;
+      st.perched = true;
+      b.setLinvel({ x: 0, y: vy, z: 0 }, true);
+      clearImpact(st);
+      return "tossed";
+    }
+    // It can't be left there: the turn's not over till the lid goes.
+    if (a < 0.004) {
+      st.perched = true;
+      if (!st.rattled && untilOpen(p, ctx.time) < RATTLE) {
+        st.rattled = true;
+        return "rattle";
+      }
+    }
+  }
+  return null;
+}
+
+/** A barrel goes over if it's hit at least this hard; the ball carries on with this much of what it hit it with. */
+const PIN_SPEED = 1.6;
+const PIN_THROUGH = 0.3;
+/** One barrel going over takes the next with it, if that's this close (middle to middle) and the hit was at least this hard. */
+const PIN_CHAIN = 0.95;
+const PIN_CHAIN_SPEED = 4;
+
+/** The barrels stood about the cellar: bowled over by a firm hit, and a soft one just bounces off. */
+function kegPins(b: RuleBody, st: RuleState, ctx: RuleCtx): PubRuleEvent | null {
+  const pieces = ctx.hole.pieces;
+  const r = ctx.radius;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p.kind !== "kegpin" || ctx.ghost || ctx.burnt?.has(i)) continue;
+    const pos = b.translation();
+    const dx = pos.x - p.at[0];
+    const dz = pos.z - p.at[2];
+    const d = Math.hypot(dx, dz) || 1e-4;
+    const reach = p.radius + r;
+    if (d > reach || pos.y - r > p.at[1] + p.height || pos.y < p.at[1] - 0.1) continue;
+    const v = b.linvel();
+    const [nx, nz] = [dx / d, dz / d];
+    const into = -(v.x * nx + v.z * nz);
+    // Dropping on to its lid counts as well.
+    const onTop = v.y < -1.5 && pos.y - r > p.at[1] + p.height * 0.7;
+    const hit = Math.max(into, onTop ? -v.y : 0);
+    st.tossed = undefined;
+    clearImpact(st);
+    if (hit > PIN_SPEED) {
+      bowl(ctx, i, hit, [-nx, -nz]);
+      const k = into > 0 ? into * (1 - PIN_THROUGH) : 0;
+      b.setLinvel({ x: v.x + nx * k, y: onTop ? 1 : v.y, z: v.z + nz * k }, true);
+      const q = b.linvel();
+      b.setAngvel({ x: q.z / r, y: 0, z: -q.x / r }, true);
+      return "strike";
+    }
+    const k = into > 0 ? into * 1.5 : 0;
+    b.setTranslation({ x: p.at[0] + nx * (reach + 0.002), y: pos.y, z: p.at[2] + nz * (reach + 0.002) }, true);
+    b.setLinvel({ x: v.x + nx * k, y: v.y, z: v.z + nz * k }, true);
+    if (into > 0.1) ctx.onWall?.(into);
+  }
+  return null;
+}
+
+/** Over it goes, and into the next one behind it if it's hit hard enough. */
+function bowl(ctx: RuleCtx, i: number, hit: number, way: [number, number]) {
+  ctx.burn?.(i);
+  if (hit < PIN_CHAIN_SPEED) return;
+  const from = ctx.hole.pieces[i] as KegPinPiece;
+  ctx.hole.pieces.forEach((q, j) => {
+    if (q.kind !== "kegpin" || j === i || ctx.burnt?.has(j)) return;
+    const dx = q.at[0] - from.at[0];
+    const dz = q.at[2] - from.at[2];
+    const d = Math.hypot(dx, dz);
+    if (d < PIN_CHAIN && (dx * way[0] + dz * way[1]) / d > 0.6) bowl(ctx, j, hit * 0.7, [dx / d, dz / d]);
+  });
 }
 
 /** Near a flap's sweep and rising fast? That's the flap flicking it, not a glitch: let it fly. */
@@ -461,6 +686,12 @@ function flapFlick(b: RuleBody, st: RuleState, ctx: RuleCtx) {
 }
 
 export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: number): PubRuleEvent | null {
+  const thrown = tossUp(b, st, ctx, _dt);
+  if (thrown) return thrown;
+  const struck = kegPins(b, st, ctx);
+  if (struck) return struck;
+  if (st.tossed) return null;
+  if (dropThrough(b, st, ctx, _dt)) return null;
   softLanding(b, st, ctx);
   flapFlick(b, st, ctx);
   const web = cobwebs(b, st, ctx, _dt);

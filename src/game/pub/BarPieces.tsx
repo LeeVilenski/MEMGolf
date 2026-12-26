@@ -321,7 +321,9 @@ export function BeerSurge({ piece }: { piece: CurrentPiece }) {
     }
     if (foam.current) {
       foam.current.visible = level.current > 0.05;
-      foam.current.scale.set(1, 0.2 + level.current, 1);
+      // (Out of a keg it only bubbles up; the big glass makes a proper splash.)
+      const k = piece.glass ? 1 : 0.3;
+      foam.current.scale.set(piece.glass ? 1 : 0.8, (0.2 + level.current) * k, 1);
     }
   });
   const fx = piece.dir[0] > 0 ? Math.min(x1, x2) : piece.dir[0] < 0 ? Math.max(x1, x2) : (x1 + x2) / 2;
@@ -329,9 +331,12 @@ export function BeerSurge({ piece }: { piece: CurrentPiece }) {
     <group>
       <mesh geometry={sheet} material={flow} renderOrder={2} />
       {/* Froth where it splashes down. */}
-      <mesh ref={foam} position={[fx + piece.dir[0] * 0.6, piece.y + 0.05, (z1 + z2) / 2]} material={toon("#fbf1d6")}>
-        <sphereGeometry args={[0.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      </mesh>
+      {/* (Not where it's only turning a corner.) */}
+      {piece.dir[0] !== 0 && (
+        <mesh ref={foam} position={[fx + piece.dir[0] * 0.6, piece.y + 0.05, (z1 + z2) / 2]} material={toon("#fbf1d6")}>
+          <sphereGeometry args={[0.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        </mesh>
+      )}
       {piece.glass && <TippingGlass piece={piece} />}
     </group>
   );
