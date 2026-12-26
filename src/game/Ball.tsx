@@ -351,6 +351,8 @@ export default function Ball({ player }: { player: number }) {
   const { world } = useRapier();
   /** How fast it was falling a step ago (to hear it land). */
   const falling = useRef(0);
+  /** Over the cup just now? (Then if it comes out again, it caught the rim.) */
+  const overCup = useRef(false);
   /** Is the ball touching a wall, post, door or cart (rather than just the floor)? Which way does its face point? */
   const nearObstacle = useMemo(
     () => (p: { x: number; y: number; z: number }, r: number) => obstacleNormal(world as never, p, r, body.current ?? undefined),
@@ -470,15 +472,26 @@ export default function Ball({ player }: { player: number }) {
       if (player === g.current && (g.phase === "aiming" || g.phase === "swinging")) gameRefs.aim = null;
       g.ballHoled(player);
       rt.moving = false;
-      play("cup");
+      play("cup", speed / 6);
       buzz([25, 60, 40]);
-      // A hole-in-one: the works. Under par: a little chime.
+      overCup.current = false;
+      // A hole-in-one: the works. Under par: a little chime. Otherwise, just a couple of notes.
       const st = useGame.getState().balls[player];
       if (st?.strokes === 1) {
         play("ace");
         buzz([40, 60, 40, 60, 40, 60, 200]);
-      } else if (st && st.strokes < g.hole.par) play("birdie");
+      } else if (st) play(st.strokes < g.hole.par ? "birdie" : st.strokes === g.hole.par ? "par" : "bogey");
       return;
+    }
+
+    // Over the edge of the cup and out the other side: it's heard on the rim.
+    const off = Math.hypot(pos.x - hole.cup[0], pos.z - hole.cup[2]);
+    if (off < CUP_RADIUS) {
+      // (Not flying over the top. It may well hop as it comes out, though.)
+      if (Math.abs(pos.y - radius - hole.cup[1]) < 0.12) overCup.current = true;
+    } else if (overCup.current && off > CUP_RADIUS + radius * 0.5) {
+      overCup.current = false;
+      play("rim", speed / 8);
     }
 
     // Rolled over a power-up crate?

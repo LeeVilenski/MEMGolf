@@ -31,6 +31,7 @@ import { gameRefs } from "./refs";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
+import RollSound from "./RollSound";
 import PubRoom from "./pub/PubRoom";
 import PubExtras from "./pub/Extras";
 import { BeerGarden } from "./pub/areas/garden";
@@ -274,6 +275,7 @@ export default function Game() {
         />
         <SunLight dim={mine} look={sky} />
         <SfxEvents />
+        <RollSound />
 
         <Suspense fallback={null}>
           <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate paused={slowMo}>

@@ -2,7 +2,7 @@
 // hole is made of, so a pint glass rings, a brass rail pings, a cushion thumps
 // and a sleeping dog goes "whumph". Sounds only: nothing here affects play.
 import type { HoleDef, Piece, WallStyle } from "./holes/types";
-import { surfaceOf } from "./ballRules";
+import { bunkerDip, surfaceOf } from "./ballRules";
 import type { Sfx } from "./sfx";
 
 /** How far past touching something can be and still count as what was hit. */
@@ -185,8 +185,37 @@ export function impactSound(hole: HoleDef, p: P3, r: number): Sfx {
   return best;
 }
 
-/** The sound of a ball coming down on the course at p (null: nothing worth hearing). */
-export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
+/** What a ball can be rolling on, as far as anyone can hear. */
+export type Ground = "soft" | "wood" | "stone" | "metal" | "glass" | "grit" | "wet";
+
+const FLOORS: Record<NonNullable<Extract<Piece, { kind: "floor" }>["surface"]>, Ground> = {
+  felt: "soft", water: "wet", boards: "wood", dirt: "grit",
+  // The Pub
+  carpet: "soft", rug: "soft", cushion: "soft", mat: "soft", stone: "stone", oak: "wood", slick: "wet", bar: "wood", driptray: "metal", towel: "soft", baize: "soft", maple: "wood", steel: "metal", lawn: "soft",
+  // Haunted Mansion
+  drive: "grit", moss: "soft", porch: "wood", hall: "soft", flags: "stone", cloth: "soft", parquet: "wood", study: "soft", playroom: "soft", tombs: "stone", lab: "stone", attic: "wood", aisle: "stone", slates: "stone",
+  // Mulligan's Island
+  beach: "grit", wetsand: "grit", trail: "grit", mud: "wet", riverbed: "wet", deck: "wood", temple: "stone", ledge: "stone", basalt: "stone", crust: "stone",
+  // The Royal Albatross
+  paving: "stone", terrace: "stone", plush: "soft", marble: "stone", counter: "wood", circle: "soft", pitboards: "wood", stage: "wood", forest: "soft", quay: "wood", stars: "soft", corridor: "stone", lino: "stone", shopfloor: "wood", cellar: "stone", coir: "soft", arena: "soft", treadmill: "soft", blackglass: "glass", catwalk: "metal", wetblue: "wet", wetred: "wet",
+  // One Small Putt
+  lounge: "stone", baggage: "metal", gravdeck: "metal", airlock: "metal", grip: "soft", matting: "soft", compost: "grit", canteen: "stone", farm: "soft", soil: "grit", cryo: "stone", hullplate: "metal", solar: "glass", regolith: "grit", dust: "grit", pasture: "soft", saucer: "metal", disco: "glass", arcade: "soft", goo: "wet", asteroid: "stone", walkway: "metal", warp: "glass", flightdeck: "metal",
+  // The Grand Bogey
+  setts: "stone", washroom: "stone", quarry: "stone", pass: "metal", dock: "wood", drum: "metal", foyer: "stone", forecourt: "stone", dining: "wood", runner: "soft", creaky: "wood", bedside: "soft", shagpile: "soft", frosted: "glass", sundeck: "wood", poolside: "stone", warmstone: "stone", couch: "soft", ballroom: "wood", dancefloor: "wood",
+};
+
+function madeOf(q: Piece): Ground {
+  if (q.kind === "floor") return FLOORS[q.surface ?? "felt"] ?? "soft";
+  if (q.kind === "stairs") return "wood";
+  if (q.kind === "strip" || q.kind === "path") {
+    const s = q.style ?? "felt";
+    return s === "felt" || s === "runner" || s === "hidden" ? "soft" : s === "rock" ? "stone" : s === "rail" || s === "brass" || s === "steel" ? "metal" : "wood";
+  }
+  return "soft";
+}
+
+/** What's under a ball at p, if it's no further than `gap` off it. */
+function groundUnder(hole: HoleDef, p: P3, r: number, gap: number): Ground | null {
   let top = -Infinity;
   let on: Piece | null = null;
   for (const q of hole.pieces) {
@@ -196,33 +225,24 @@ export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
       on = q;
     }
   }
-  if (!on || p.y - r - top > 0.3) return null;
-  if (on.kind === "floor") {
-    switch (on.surface) {
-      case "oak":
-      case "boards":
-      case "bar":
-      case "maple":
-      case "porch":
-      case "parquet":
-        return "wood";
-      case "airlock":
-        return "metal";
-      case "stone":
-      case "drive":
-      case "flags":
-        return "stone";
-      case "steel":
-      case "driptray":
-        return "metal";
-      default:
-        return "soft";
+  if (!on) return null;
+  // In a bunker? (Those are dug into the floor.)
+  if (on.kind === "floor")
+    for (const q of hole.pieces) {
+      if (q.kind !== "sand" || Math.abs(q.at[1] - (on.land ? on.center[1] : top)) > 0.02) continue;
+      const dip = bunkerDip(q, p.x, p.z);
+      if (dip > 0) return p.y - r - (top - dip) > gap ? null : "grit";
     }
-  }
-  if (on.kind === "stairs") return "wood";
-  if (on.kind === "strip" || on.kind === "path") {
-    const s = on.style ?? "felt";
-    return s === "felt" || s === "runner" || s === "hidden" ? "soft" : s === "rock" ? "stone" : s === "rail" || s === "brass" || s === "steel" ? "metal" : "wood";
-  }
-  return "soft";
+  return p.y - r - top > gap ? null : madeOf(on);
+}
+
+/** What a ball at p is rolling on (null: it's in the air). */
+export const rollingOn = (hole: HoleDef, p: P3, r: number) => groundUnder(hole, p, r, 0.05);
+
+const LANDING: Record<Ground, Sfx> = { soft: "soft", wood: "wood", stone: "stone", metal: "metal", glass: "glass", grit: "soft", wet: "soft" };
+
+/** The sound of a ball coming down on the course at p (null: nothing worth hearing). */
+export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
+  const g = groundUnder(hole, p, r, 0.3);
+  return g && LANDING[g];
 }
