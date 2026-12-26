@@ -1,5 +1,6 @@
 // What's been picked on the Choose holes screen, kept on this device.
 import { COURSES, holesById, type CourseId } from "./holes/courses";
+import { openHoles } from "./keys";
 import { MAX_DEAL, MIXES, type MixId } from "./holes/mixes";
 import type { HoleDef } from "./holes/types";
 
@@ -15,9 +16,9 @@ export interface HolePick {
 
 export const DEFAULT_PICK: HolePick = { how: "course", mix: null, count: 9, dealt: [], own: [] };
 
-/** The round as picked. (The course itself is the menu's: it's what's shown behind it.) */
-export const pickedHoles = (p: HolePick, course: CourseId): HoleDef[] =>
-  p.how === "course" ? COURSES[course].holes : holesById(p.how === "mix" ? p.dealt : p.own);
+/** The round as picked. (The course itself is the menu's: it's what's shown behind it. Holes that want more stars than these are left out.) */
+export const pickedHoles = (p: HolePick, course: CourseId, stars: number): HoleDef[] =>
+  openHoles(p.how === "course" ? COURSES[course].holes : holesById(p.how === "mix" ? p.dealt : p.own), stars);
 
 const KEY = "memgolf.pick.v1";
 

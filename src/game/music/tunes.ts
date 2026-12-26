@@ -172,3 +172,23 @@ export const VISITORS = tune(4, `
   F# | C#5/1 E5/.5 D5/.5 C#5/1 A#4/1
   Bm | B4/3 -/1
 `);
+
+/** The Grand Bogey: the palm court trio, who've been playing the same foxtrot since the place opened. */
+export const FOXTROT = tune(4, `
+  F   | C5/.5 A4/.5 C5/1 D5/1 C5/1
+  D7  | F#4/.5 A4/.5 C5/2 A4/1
+  Gm7 | Bb4/.5 A4/.5 Bb4/1 D5/1 F5/1
+  C7  | E5/3 -/1
+  F   | F5/.5 E5/.5 F5/1 A5/1 F5/1
+  Bb  | D5/1.5 F5/.5 D5/2
+  C7  | E5/.5 D5/.5 C5/1 Bb4/1 G4/1
+  F   | A4/3 -/1
+  Am7 | E5/1 G5/.5 E5/.5 C5/2
+  Dm  | F5/1 A5/.5 F5/.5 D5/2
+  G7  | B4/.5 D5/.5 F5/1 E5/1 D5/1
+  C7  | C5/3 C5/.5 C#5/.5
+  Bb  | D5/1 F5/1 Bb5/2
+  F   | A5/1.5 F5/.5 C5/2
+  C7  | E5/.5 G5/.5 Bb5/1 A5/1 G5/1
+  F   | F5/3 -/1
+`);

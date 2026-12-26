@@ -2,6 +2,19 @@
 
 // Bits shared by the menu's screens.
 import { COURSES, COURSE_ORDER, type CourseId } from "./holes/courses";
+import type { HoleDef } from "./holes/types";
+import { starsToGo } from "./keys";
+
+/** A hole that wants more stars before it'll open. */
+export function LockedHole({ hole, stars }: { hole: HoleDef; stars: number }) {
+  return (
+    <button className="mhole locked" disabled>
+      <span className="mhole-n">{hole.number}</span>
+      <span className="mhole-name">{hole.name}</span>
+      <span className="mhole-par">🗝️ {starsToGo(hole, stars)}</span>
+    </button>
+  );
+}
 
 /** One of a row of options. */
 export function Choice<T extends string | number>({

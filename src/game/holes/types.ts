@@ -11,12 +11,13 @@ export type { WestPiece, WestDecorPiece } from "./westTypes";
 import type { IslandPiece } from "./islandTypes";
 import type { TheatrePiece } from "./theatreTypes";
 import type { SpacePiece } from "./spaceTypes";
+import type { HotelPiece } from "./hotelTypes";
 export type { CatFlapPiece, PopperPiece, PubPiece, FlapPiece, CobwebPiece, SlickPiece, PocketPiece, PoolBallPiece, CuePiece, DogPiece, ChutePiece } from "./pubTypes";
 
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 
-export type Theme = "wild-west" | "pub" | "haunted" | "island" | "theatre" | "space";
+export type Theme = "wild-west" | "pub" | "haunted" | "island" | "theatre" | "space" | "hotel";
 
 /** The six parts of the Pub course (three holes each), which pick the room dressing round a hole. */
 export type PubArea = "front" | "bar" | "games" | "corner" | "cellar" | "garden";
@@ -44,6 +45,9 @@ export type TheatreSurface = "paving" | "terrace" | "plush" | "marble" | "counte
 /** The station's: "lounge", "baggage" and "gravdeck" (each area's deck) and "airlock" (bare plating) roll like felt; "grip" is Velcro, and very slow. So are "matting" (rubber) and "compost". The ring's "canteen", "farm", "soil" and "cryo", and the hull's "hullplate" and "solar", roll like felt too. */
 export type SpaceSurface = "lounge" | "baggage" | "gravdeck" | "airlock" | "grip" | "matting" | "compost" | "canteen" | "farm" | "soil" | "cryo" | "hullplate" | "solar" | "regolith" | "dust" | "pasture" | "saucer" | "disco" | "arcade" | "goo" | "asteroid" | "walkway" | "warp" | "flightdeck";
 
+/** The hotel's: "setts" (the yard), "washroom" (the laundry's lino), "quarry" (kitchen tiles), "pass" (a steel-topped counter), "dock" (the loading bay's boards) and "drum" (bare steel). They all roll like felt. */
+export type HotelSurface = "setts" | "washroom" | "quarry" | "pass" | "dock" | "drum";
+
 /** Flat playing surface. `center.y` is the height of the top surface. */
 export interface FloorPiece {
   kind: "floor";
@@ -54,7 +58,7 @@ export interface FloorPiece {
    * Top surface look. Default chequered felt. "dirt" is bare, packed earth
    * (a graveyard's paths): it rolls a little slower than felt.
    */
-  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface | TheatreSurface | SpaceSurface;
+  surface?: "felt" | "water" | "boards" | "dirt" | PubSurface | HauntedSurface | IslandSurface | TheatreSurface | SpaceSurface | HotelSurface;
   /** A short cut with nothing along its edges: a way to go, but not the way to count on (for the computer players). */
   risky?: boolean;
   /** Oak boards with a coat of paint on them, so they show up on a pub floor that's oak as well. */
@@ -280,7 +284,7 @@ export interface WallPiece {
 /** What a hole's bumper walls are made of. */
 /** "spring" is a padded rubber rail that bounces the ball off harder than it came in. */
 /** "oak" is dark polished pub woodwork (skirting, settle backs); "brass" a polished brass rail. */
-export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood" | "gilt" | "hull";
+export type WallStyle = "sandstone" | "logs" | "planks" | "adobe" | "stone" | "sleepers" | "iron" | "spring" | "oak" | "brass" | "cushion" | "brick" | "hedge" | "graveyard" | "ebony" | "shield" | "driftwood" | "gilt" | "hull" | "kerb" | "tiles";
 /** "graveyard" is mossy old stone, "ebony" the mansion's near-black woodwork. "shield": a suit of armour's, which gives back nearly all a ball brings. */
 /** "gilt" is the theatre's mahogany and gold leaf. */
 /** "cushion" is a pool table cushion: cloth-covered rubber, bouncier than a wall but much softer than "spring". */
@@ -615,7 +619,8 @@ export type Piece =
   | HauntedPiece
   | IslandPiece
   | TheatrePiece
-  | SpacePiece;
+  | SpacePiece
+  | HotelPiece;
 
 /**
  * One slope, hump or hollow. Near a cup keep it to 2-4 in 100 (0.02-0.04): on
@@ -640,6 +645,8 @@ export interface HoleDef {
   course: Theme;
   number: number;
   name: string;
+  /** It's locked until you've this many stars (The Grand Bogey: see keys.ts). */
+  stars?: number;
   par: number;
   tee: Vec3;
   cup: Vec3;

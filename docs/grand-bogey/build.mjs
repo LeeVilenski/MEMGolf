@@ -1,4 +1,4 @@
-// Draws the plan: node docs/fore-seasons/build.mjs  ->  index.html beside this file.
+// Draws the plan: node docs/grand-bogey/build.mjs  ->  index.html beside this file.
 // (Run odds.mjs first if a hole has changed: the figures come from the odds.json it writes.)
 import { readFileSync, writeFileSync } from "node:fs";
 import { HOLES, PARTS } from "./holes.mjs";
@@ -106,7 +106,7 @@ const stakes = (h) => {
 function hole(h, part) {
   const [w, l] = size(h);
   const keys = h.set.filter(([, , t]) => t).map(([k, , t]) => `<li><b>${k}</b>${esc(t)}</li>`).join("");
-  return `<article id="hole-${h.n}"><header><span class="no">${h.n}</span><div><h3>${esc(h.name)}</h3><p class="intro">${esc(h.intro)}</p></div><p class="dims"><b>Par ${h.par}</b><span>Key at ${h.stars} stars</span><span>${w} × ${l} ft</span><span>${Math.round(length(way(h)))} ft the usual way</span><span>${heights(h)}</span></p></header>
+  return `<article id="hole-${h.n}"><header><span class="no">${h.n}</span><div><h3>${esc(h.name)}</h3><p class="intro">${esc(h.intro)}</p></div><p class="dims"><b>Par ${h.par}</b><span>Key at ${h.stars} stars</span><span>${w} × ${l} ft</span><span>${Math.round(length(way(h)))} ft the usual way</span><span>${heights(h)}</span>${h.built ? "<b>Built</b>" : ""}</p></header>
 <div class="two"><figure><div class="scroll" tabindex="0" aria-label="Drawing of hole ${h.n}">${draw(h, part)}</div><ul class="keys">${keys}</ul></figure>
 <div class="words"><p>${esc(h.place)}</p><h4>The usual way</h4><p>${esc(h.way)}</p>
 <div class="ace"><h4>The ace: ${esc(h.aceName)}</h4><ol>${h.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol><p class="needs">${h.needs.map((x) => `<span>${esc(x)}</span>`).join("")}</p></div>
@@ -130,7 +130,7 @@ ${row(130, 282, 330, 1)}${row(130, 372, 420, 2)}${row(201, 232, 470, 4)}${row(29
 <path d="M186 246H504V270H186Z" fill="#c9793f"/><path d="M186 254H504M186 262H504M200 246v8M230 246v8M260 246v8M290 246v8M320 246v8M380 246v8M410 246v8M440 246v8M470 246v8M215 254v8M245 254v8M275 254v8M305 254v8M385 254v8M415 254v8M445 254v8M475 254v8M200 262v8M230 262v8M260 262v8M290 262v8M320 262v8M380 262v8M410 262v8M440 262v8M470 262v8" stroke="#a65d2c" stroke-width="2"/>
 <path d="M180 398H510V462H180Z" fill="#0e4d55"/><path d="M186 404H504V462H186Z" fill="#ffe3a6"/><path d="M194 462v-52h42v52z" fill="#8a4b32"/><path d="M215 410v52" stroke="#ffd166" stroke-width="3"/><path d="M300 462v-18h62v18z" fill="#f0654a"/><path d="M408 462v-14h76v14z" fill="#3a98a0"/>
 <path d="M168 398h176l-10 16H178z" fill="#f0654a"/>
-<text x="345" y="393" text-anchor="middle" style="font-family:Righteous,sans-serif;font-size:17px;fill:#0e4d55">The Fore Seasons</text>
+<text x="345" y="393" text-anchor="middle" style="font-family:Righteous,sans-serif;font-size:17px;fill:#0e4d55">The Grand Bogey</text>
 <path d="M190 480H440V544H190Z" fill="#fff6e3"/><path d="M310 480v64" stroke="#8a4b32" stroke-width="5"/><circle cx="286" cy="516" r="17" fill="#3a98a0" stroke="#0e4d55" stroke-width="4"/><path d="M398 500h32v36h-32z" fill="#c9793f"/><path d="M60 478h118v46H60z" fill="#d7a77f"/><path d="M76 500h26v18H76z" fill="#fff6e3"/>
 <path d="M164 124L160 176L150 214L166 252L150 290L166 330L150 370L166 410L174 446" fill="none" stroke="#0e4d55" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/><path d="M164 124L160 176L150 214L166 252L150 290L166 330L150 370L166 410L174 446" fill="none" stroke="#c7dfe0" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><path d="M164 124L262 122" stroke="#0e4d55" stroke-width="6"/>
 <path d="M518 170v48M542 170v48" stroke="#0e4d55" stroke-width="2"/><path d="M510 218h42v8h-42z" fill="#f0654a"/>
@@ -144,7 +144,7 @@ const problems = HOLES.flatMap((h) => [...check(h), ...ODDS[h.n].bad].map((b) =>
 if (problems.length) throw new Error(problems.join("\n"));
 const par = HOLES.reduce((a, h) => a + h.par, 0);
 const sum = (f) => HOLES.reduce((a, h) => a + f(h), 0);
-const pars = [["The Pub", 61], ["Wild West", 62], ["Haunted Mansion", 70], ["Mulligan's Island", 73], ["One Small Putt", 74], ["The Fore Seasons", par], ["The Royal Albatross", 87]];
+const pars = [["The Pub", 61], ["Wild West", 62], ["Haunted Mansion", 70], ["Mulligan's Island", 73], ["One Small Putt", 74], ["The Grand Bogey", par], ["The Royal Albatross", 87]];
 const bends = sum((h) => corners(h).length);
 const usual = sum((h) => ODDS[h.n].usual);
 const range = (k, f) => { const v = HOLES.map((h) => f(ODDS[h.n][k])); return [Math.min(...v), Math.max(...v)]; };
@@ -155,14 +155,13 @@ const QUESTIONS = [
   ["Are the aces hard enough?", `A careful player gets one of these about ${c1} to ${c2}% of the time, and a practised one ${s1} to ${s2}%. The ones further up are harder. I can make them all meaner, but much below a third with practice and they stop being worth going for.`],
   ["Is one really costly miss all right?", "Falling off the ledge on 14 always costs a penalty. The pool on 10 and the minibar on 9 often do. Everywhere else a miss costs you the putt and that's all."],
   ["Can one player's key let everybody in?", "In a game with friends, I'd let anyone's key open the hole for the whole group, so nobody's left in the corridor. The stars you earn there would still be your own."],
-  ["Keep the name?", "It's a play on a real hotel chain. If you'd rather steer clear, The Grand Bogey would do, and nothing else in the plan changes."],
 ];
 
 const bar = (h) => { const o = ODDS[h.n]; return `<a href="#hole-${h.n}"><b>${h.n}</b><span class="nm">${esc(h.name)}</span><span class="tr"><i class="s" style="width:${pc(o.sharp) * 1.75}%"></i><i class="c" style="width:${pc(o.careful) * 1.75}%"></i><em style="left:${pc(o.sharp) * 1.75}%">${pc(o.sharp)}%</em></span><span class="ct">${COST(h)}</span></a>`; };
 const legend = `<p class="key"><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#fff" stroke-width="3" stroke-dasharray="7 4"/></svg>Usual way</span><span><svg viewBox="0 0 34 12"><path d="M2 6H32" stroke="#ffd166" stroke-width="4"/></svg>Ace, your putt</span><span><svg viewBox="0 0 34 12"><path d="M4 6H32" stroke="#ffd166" stroke-width="5" stroke-dasharray="1 8" stroke-linecap="round"/></svg>Ace, carried</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#ff7a2f" stroke-width="6" stroke-linecap="round"/></svg>Bank for the ace</span><span><svg viewBox="0 0 34 12"><path d="M4 6H30" stroke="#5ff0f5" stroke-width="6"/></svg>Bank round a bend</span></p>`;
 
 writeFileSync(new URL("./index.html", import.meta.url), `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>The Fore Seasons plan</title>
+<html lang="en"><head><meta charset="utf-8"><title>The Grand Bogey plan</title>
 <meta name="claude:search" content="A design plan for an unlockable 18-hole fantasy minigolf course set in a seaside grand hotel, where stars earned elsewhere open each hole. Every hole has a top-down drawing with dimensions, the usual way round, the hole-in-one trick with its measured odds, and what a miss costs. Teal, coral and brass art deco look, with a cutaway of the hotel; a game level design document.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
@@ -203,11 +202,12 @@ dl{margin:0}dt{font-weight:700;color:var(--hot);margin-top:10px}dd{margin:0}
 @media(max-width:860px){.top .in,.two{grid-template-columns:minmax(0,1fr)}article header{grid-template-columns:auto minmax(0,1fr)}.dims{grid-column:1/-1;flex-flow:row wrap;gap:2px 16px;align-items:baseline}}
 @media(max-width:640px){.keys{columns:1}figure svg{min-width:500px}.odds a{grid-template-columns:28px minmax(0,1fr) auto}.odds .tr{grid-column:1/-1}.ct{grid-column:3;grid-row:1;text-align:right;font-size:13px;max-width:9em}}
 </style></head><body>
-<header class="band top"><div class="in"><div><h1>The Fore Seasons</h1><p style="margin-top:14px">A seventh course, and a prize in itself: a grand hotel on the seafront with eighteen locked doors. Every star you earn, on any course, counts towards the next key. You start at the bins and finish on the roof.</p><p>18 holes, par ${par}. Every number on the drawing is a hole.</p></div>${cutaway()}</div></header>
+<header class="band top"><div class="in"><div><h1>The Grand Bogey</h1><p style="margin-top:14px">A seventh course, and a prize in itself: a grand hotel on the seafront with eighteen locked doors. The first three are open for business. Every star you earn, on any course, counts towards the next key. You start at the bins and finish on the roof.</p><p>18 holes, par ${par}. Every number on the drawing is a hole.</p></div>${cutaway()}</div></header>
 <section class="band"><div class="in"><h2>The usual way is for everyone. The ace is for the good.</h2><div class="rules" style="margin-top:14px">
 <div><h4>Anybody can get round</h4><p>All ${bends} bends have a bank in the outside corner and room to go past it. Nothing on the usual way can put you out of bounds: there's a wall, a rail or a kerb all the way round every hole. Tested with a careful player, it takes about ${Math.round(usual)} strokes against a par of ${par}. Somebody twice as wild still finished every hole.</p></div>
 <div><h4>An ace is always worth having</h4><p>There isn't a par 2 on the course, so one saves at least two strokes, and six on the last. It gets you all three of the hole's stars at once as well, since an ace always counts as clean.</p></div>
 <div><h4>But only if you can do it</h4><p>On every hole, going for the ace costs a careful player strokes on average, and saves them for one who's practised it. That's the test each one had to pass. Several were changed because they didn't.</p></div>
+<div><h4>No going round the banks in one</h4><p>On the first three, one hard putt round the banks could have gone in, or nearly. Something now stands across each last stretch, with room to play past it. Every hole is checked for it: the first bend is tried about 170 ways at 17 strengths, and none of the eighteen gives it away.</p></div>
 <div><h4>Nothing is dropped in the cup for you</h4><p>Lifts, dryers and slides let go of the ball short of the cup, and it has to roll the rest. How you went in decides how you come out. That help is only there for a first putt, as on the other courses.</p></div>
 </div></div></section>
 <section class="band" style="padding-top:0"><div class="in"><h2>Risk and reward, hole by hole</h2><p style="margin-top:8px">How often the ace goes in, and what a miss costs.</p><p class="how"><span><i style="background:#c2412a"></i>Careful player</span><span><i style="background:#f0a48f"></i>Practised player, half as far out each time</span></p><div class="odds">${HOLES.map((h) => bar(h).replace("<a ", h.cost > 1.05 ? '<a class="dear" ' : "<a ")).join("")}</div></div></section>
@@ -215,12 +215,12 @@ dl{margin:0}dt{font-weight:700;color:var(--hot);margin-top:10px}dd{margin:0}
 ${PARTS.map((p) => `<section><div class="band part" style="background:${p.colour}"><div class="in"><h2>${esc(p.name)}</h2><p style="margin:0;font-weight:500">${p.rating ? `${p.rating}-star` : "No stars yet"}</p>${legend}</div></div>
 <div class="band" style="padding-block:0"><div class="in">${p.holes.map((k) => hole(HOLES[k - 1], p)).join("")}</div></div></section>`).join("")}
 <section class="band ask" id="questions"><div class="in"><h2>Questions for you</h2><ol>${QUESTIONS.map(([q, t]) => `<li><b>${esc(q)}</b><p>${esc(t)}</p></li>`).join("")}</ol></div></section>
-<section class="band"><div class="in"><h2>Before it's built</h2><div class="rules">
+<section class="band"><div class="in"><h2>Before the rest is built</h2><div class="rules">
 <div><h4>How it was tested</h4><p>Each ace putt was rolled 3,200 times, and each usual way played 80 times, with the same mis-hits the game's own ace audit uses. It's a flat model: moving obstacles and slopes are left out, so the real usual way will take a little longer. Pars have room for that.</p></div>
-<div><h4>What that doesn't tell us</h4><p>The machines haven't been tried in the real physics. The odds here cover the putt that gets you to them, so they're the target to build to. Each hole would go through the game's own audits before you got it.</p></div>
-<div><h4>What the game can't do yet</h4><p>Holes with locks on, a conveyor you go round twice (6), a room that listens (7), wind that blows outwards (17) and a slide made of closing flaps (18). 8, 17 and 18 are the riskiest to build, so I'd try those first.</p></div>
+<div><h4>What that doesn't tell us</h4><p>The odds here cover the putt that gets you to each machine, so they're the target to build to. Holes 1 to 3 are in the game and have been through its own audits: a careful player aces them about 15% of the time and a practised one between a third and a half. From 4 on, the machines haven't been tried in the real physics.</p></div>
+<div><h4>What the game can't do yet</h4><p>A conveyor you go round twice (6), a room that listens (7), wind that blows outwards (17) and a slide made of closing flaps (18). 8, 17 and 18 are the riskiest to build, so I'd try those first.</p></div>
 <div><h4>Closest to what you have</h4><p>3 is a lift, like the chandelier. 10 lands you on something, like Skipping Stones. 15 uses Fire, though to set off an alarm. If any feels too close, those are the ones to change.</p></div>
-</div><h4 style="margin-top:26px">Par, next to the other courses</h4><div class="bars">${pars.map(([k, v]) => `<span>${esc(k)}</span><i class="${k === "The Fore Seasons" ? "me" : ""}" style="width:${Math.round((v / 87) * 100)}%">${v}</i>`).join("")}</div></div></section>
+</div><h4 style="margin-top:26px">Par, next to the other courses</h4><div class="bars">${pars.map(([k, v]) => `<span>${esc(k)}</span><i class="${k === "The Grand Bogey" ? "me" : ""}" style="width:${Math.round((v / 87) * 100)}%">${v}</i>`).join("")}</div></div></section>
 </body></html>
 `);
 console.log("index.html written");

@@ -42,6 +42,9 @@ import { isTheatreCarried, isTheatreKnock, theatreScript } from "./theatre/rules
 import { islandFx, splashAt } from "./island/fx";
 import { islandCarry, islandKnock, islandPutt } from "./island/mess";
 import { islandScript, isIslandCarried, isIslandMess } from "./island/rules";
+import { hotelFx } from "./hotel/fx";
+import { hotelKnock } from "./hotel/mess";
+import { hotelScript, isHotelCarried, isHotelKnock } from "./hotel/rules";
 import { spaceFx } from "./space/fx";
 import { spaceKnock } from "./space/mess";
 import { isSpaceCarried, isSpaceKnock, spaceScript } from "./space/rules";
@@ -310,6 +313,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.isle = undefined;
   rt.house = undefined;
   rt.space = undefined;
+  rt.hotel = undefined;
   rt.inWeb = undefined;
   rt.hatch = undefined;
   rt.tossed = undefined;
@@ -538,6 +542,7 @@ export default function Ball({ player }: { player: number }) {
       rt.tube = undefined;
     rt.haunt = undefined;
       rt.space = undefined;
+      rt.hotel = undefined;
       rt.hatch = undefined;
       rt.tossed = undefined;
       rt.rattled = undefined;
@@ -733,6 +738,18 @@ export default function Ball({ player }: { player: number }) {
       // (That's the bomb gone off.)
       if (event === "cracked") g.setEffect(player, { bomb: false });
       rt.haunt = { script: spaceScript(hole, event, t, radius, gameRefs.physTime), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
+      return;
+    }
+    if (isHotelKnock(event)) hotelKnock(event, hole, player);
+    if (isHotelCarried(event)) {
+      const t = b.translation();
+      const q = b.linvel();
+      hotelFx.event = event;
+      hotelFx.at = gameRefs.physTime;
+      hotelFx.from = [t.x, t.y, t.z];
+      hotelFx.v = [q.x, q.z];
+      rt.hotel = undefined;
+      rt.haunt = { script: hotelScript(hole, event, t, radius, { t: gameRefs.physTime, v: hotelFx.v }), leg: 0, t: 0, from: { x: t.x, y: t.y, z: t.z } };
       return;
     }
     if (event === "washed") {

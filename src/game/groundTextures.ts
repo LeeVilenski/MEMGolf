@@ -13,6 +13,7 @@ const MATS: Record<HoleDef["course"], [string, string, string, string, string]> 
   island: ["#3f9a55", "#36884a", "#c98a45", "#fff0c4", "#fff6da"],
   theatre: ["#1f4a44", "#1a403b", "#d9a441", "#7a1024", "#fff3d6"],
   space: ["#3a4a86", "#334178", "#dfe5f4", "#ff8a3d", "#8ff0ff"],
+  hotel: ["#1f5a63", "#1a4d55", "#c9973f", "#fff3d6", "#ffd9a0"],
 };
 
 /** The mat you tee off from: turf in a bound edge woven in the course's own pattern, with a spot for the ball. */

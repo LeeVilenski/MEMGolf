@@ -1,7 +1,7 @@
 // How the band plays in each place: who's in it, what they do, and how fast.
 import { perform, type Style } from "./band";
 import type { Kit } from "../haunted/score";
-import { CASTAWAY, JIG, ORBIT, SHOWDOWN, SHOWSTOPPER, TEMPLE, TRAIL, VILLAIN, VISITORS } from "./tunes";
+import { CASTAWAY, FOXTROT, JIG, ORBIT, SHOWDOWN, SHOWSTOPPER, TEMPLE, TRAIL, VILLAIN, VISITORS } from "./tunes";
 
 export const STYLES = {
   // ---------------------------------------------------------------- Wild West
@@ -71,6 +71,18 @@ export const STYLES = {
     parts: [
       { by: "piano", plays: "0:b*1.2 1:c*.6 2:5*1.2 3:c*.6", vol: 0.044, hold: 0.45, stays: true },
       { by: "drums", plays: "1:clip 3:clip/1:clip 2.5:clip*.6 3:clip", vol: 0.055, pan: 0.5 },
+    ],
+  },
+
+  // ---------------------------------------------------------------- The Grand Bogey
+  /** Below stairs, where you only hear the trio through the ceiling: the boiler and the pans keep time. */
+  belowStairs: {
+    tune: FOXTROT, beat: 0.42, swing: 0.12, rest: 1, echo: [0.21, 0.2, 2000],
+    leads: [["fiddle", 0], ["piano", 0], null, "vibes"],
+    parts: [
+      { by: "piano", plays: "0:b 1:c*.6 2:5 3:c*.6", vol: 0.03, hold: 0.4, pan: 0.25, stays: true },
+      { by: "bass", plays: "0:b 2:5*.9", vol: 0.05, hold: 0.9, stays: true },
+      { by: "drums", plays: "1:clip*.8 3:clip*.8 3.5:clip*.4/1:clip*.8 2.5:triangle*.5 3:clip*.8", vol: 0.05, pan: -0.5 },
     ],
   },
 

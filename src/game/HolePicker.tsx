@@ -7,7 +7,8 @@ import { COURSES, holesById, type CourseId } from "./holes/courses";
 import { MAX_DEAL, MIXES, MIX_ORDER, deal, resize, shuffle, type MixId } from "./holes/mixes";
 import type { HoleDef } from "./holes/types";
 import type { HolePick } from "./holePick";
-import { Choice, CourseTabs } from "./MenuParts";
+import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
+import { Choice, CourseTabs, LockedHole } from "./MenuParts";
 
 const COUNTS = [3, 6, 9, 18];
 const idsOf = (holes: HoleDef[]) => holes.map((h) => h.id);
@@ -65,6 +66,7 @@ export default function HolePicker({
   courseId,
   onCourse,
   note,
+  stars,
 }: {
   pick: HolePick;
   onPick: (p: HolePick) => void;
@@ -72,21 +74,26 @@ export default function HolePicker({
   onCourse: (id: CourseId) => void;
   /** Your best on a course, if there is one. */
   note: (id: CourseId) => string;
+  /** How many stars you've got: some holes want so many before they'll open. */
+  stars: number;
 }) {
   /** Which course's holes are being looked through. */
   const [from, setFrom] = useState(courseId);
   const change = (p: Partial<HolePick>) => onPick({ ...pick, ...p });
-  const dealt = holesById(pick.dealt);
-  const own = holesById(pick.own);
+  const dealt = openHoles(holesById(pick.dealt), stars);
+  const own = openHoles(holesById(pick.own), stars);
+  const locked = nextKey(COURSES[courseId].holes, stars);
+  const waiting = nextKey(COURSES[from].holes, stars);
 
-  const dealMix = (mix: MixId) => change({ mix, dealt: idsOf(deal(mix, pick.count)) });
+  const dealMix = (mix: MixId) => change({ mix, dealt: idsOf(deal(mix, pick.count, stars)) });
   const setCount = (n: number) => {
     const count = Math.max(1, Math.min(MAX_DEAL, n));
-    change({ count, dealt: pick.mix ? idsOf(resize(pick.mix, dealt, count)) : [] });
+    change({ count, dealt: pick.mix ? idsOf(resize(pick.mix, dealt, count, stars)) : [] });
   };
   const toggle = (h: HoleDef) => change({ own: pick.own.includes(h.id) ? pick.own.filter((id) => id !== h.id) : [...pick.own, h.id] });
   const all = COURSES[from].holes;
-  const hasAll = all.every((h) => pick.own.includes(h.id));
+  const open = openHoles(all, stars);
+  const hasAll = open.length > 0 && open.every((h) => pick.own.includes(h.id));
 
   return (
     <>
@@ -102,11 +109,22 @@ export default function HolePicker({
       />
 
       {pick.how === "course" && (
-        <CourseTabs
-          value={courseId}
-          onPick={onCourse}
-          note={(id) => [`${COURSES[id].holes.length} holes`, `Par ${parOf(COURSES[id].holes)}`, note(id)].filter(Boolean).join(" · ")}
-        />
+        <>
+          <CourseTabs
+            value={courseId}
+            onPick={onCourse}
+            note={(id) => {
+              const every = COURSES[id].holes;
+              const ready = openHoles(every, stars);
+              return [ready.length < every.length ? `${ready.length} of ${every.length} holes open` : `${every.length} holes`, ready.length > 0 && `Par ${parOf(ready)}`, note(id)].filter(Boolean).join(" · ");
+            }}
+          />
+          {locked && (
+            <span className="mhint">
+              🗝️ {starsToGo(locked, stars)} for the key to {locked.name}. Stars from any course count.
+            </span>
+          )}
+        </>
       )}
 
       {pick.how === "mix" && (
@@ -150,19 +168,21 @@ export default function HolePicker({
             note={(id) => `${COURSES[id].holes.filter((h) => pick.own.includes(h.id)).length} picked`}
           />
           <div className="morder-head">
-            <span className="mhint">Tap holes in the order you want to play them.</span>
+            <span className="mhint">{waiting ? `🗝️ ${starsToGo(waiting, stars)} for the next key.` : "Tap holes in the order you want to play them."}</span>
             <button
               className="mmini"
+              disabled={!open.length}
               onClick={() =>
-                change({ own: hasAll ? pick.own.filter((id) => !all.some((h) => h.id === id)) : [...new Set([...pick.own, ...idsOf(all)])] })
+                change({ own: hasAll ? pick.own.filter((id) => !all.some((h) => h.id === id)) : [...new Set([...pick.own, ...idsOf(open)])] })
               }
             >
-              {hasAll ? "Remove all" : `Add all ${all.length}`}
+              {hasAll ? "Remove all" : `Add all ${open.length || ""}`}
             </button>
           </div>
           <div className="mholes">
             {all.map((h) => {
-              const at = pick.own.indexOf(h.id);
+              if (!isOpen(h, stars)) return <LockedHole key={h.id} hole={h} stars={stars} />;
+              const at = own.indexOf(h);
               return (
                 <button key={h.id} className={`mhole pick ${at >= 0 ? "on" : ""}`} aria-pressed={at >= 0} onClick={() => toggle(h)}>
                   <span className="mhole-n">{h.number}</span>

@@ -1,11 +1,12 @@
 // How hard each ace is, and whether the usual way can be played by anybody:
-//   node docs/fore-seasons/odds.mjs        (add -- 7 for one hole)
+//   node docs/grand-bogey/odds.mjs        (add -- 7 for one hole)
 //
-// Three questions, all asked with the misses that `npm run audit:aces` uses (MISS in scripts/ace-odds.mjs:
+// Four questions, all asked with the misses that `npm run audit:aces` uses (MISS in scripts/ace-odds.mjs:
 // aim, power and timing; "practised" is half as far out):
 //   1. How often does the ace putt get everything right on its first leg (`tests` in holes.mjs)?
 //   2. How many strokes does the usual way take, for a careful player and for a wild one (twice as far out)?
 //   3. So is going for the ace worth it? It should lose strokes on average for a careful player, and gain them for a practised one.
+//   4. Can one hard putt go round the usual banks and in (`fluke`)? It shouldn't: an ace wants a clever trick.
 // It rolls balls on the flat with the game's own numbers. Slopes, what moves and the size of the ball
 // are left out, so it's for setting targets before anything's built. The real audits have the last word.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +17,8 @@ import { check, corners, inFloor, length, way } from "../royal-albatross/check.m
 import { MISS } from "../../scripts/ace-odds.mjs";
 
 const RATE = { drag: 0.4, stop: 0.8, max: 26, curve: 1.5, bounce: 0.95, wall: 0.7 };
+/** The cup helps a first putt, so it holds one a good deal quicker than usual, and from further off. */
+const CATCH = 7, REACH = 0.3;
 let seed = 7;
 const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
@@ -85,8 +88,8 @@ export function ace(h) {
   return { power, line, at: exact.seen.map((s) => s && +s.v.toFixed(1)), t: exact.seen.map((s) => s && +s.t.toFixed(2)), careful: odds(1), sharp: odds(0.5) };
 }
 
-/** Somebody going round the usual way: looks at a fan of putts, picks the one that leaves least to do, and hits it a little out. */
-export function round(h, k, rounds = 40) {
+/** The usual way as a table to roll balls on: `roll` one, or `plan` the putt that leaves least to do. */
+export function table(h) {
   const floors = h.floors.filter((f) => !f.risky), route = way(h);
   // (A little past both ends, so there's no way in between a bank and the wall.)
   const banks = corners(h).map(({ face: [a, b, c, d] }) => { const l = dist([a, b], [c, d]) / 0.3; return [a - (c - a) / l, b - (d - b) / l, c + (c - a) / l, d + (d - b) / l]; });
@@ -117,11 +120,11 @@ export function round(h, k, rounds = 40) {
     });
     return best;
   };
-  const roll = (from, ang, power) => {
+  const roll = (from, ang, power, catches = 4, reach = 0.16) => {
     let v = RATE.max * Math.min(1, Math.max(0.03, power)) ** RATE.curve, dir = [Math.cos(ang), Math.sin(ang)], at = from;
     for (let n = 0; v > 0.12 && n < 3000; n++) {
       const step = 0.06, next = [at[0] + dir[0] * step, at[1] + dir[1] * step];
-      if (v < 4 && dist(next, h.cup) < 0.16) return { in: true, at: h.cup };
+      if (v < catches && dist(next, h.cup) < reach) return { in: true, at: h.cup };
       const bank = banks.find((f) => hit(at, next, f.slice(0, 2), f.slice(2)));
       const wall = h.walls.flatMap((w) => w.slice(1).map((e, i) => [...w[i], ...e])).find((f) => hit(at, next, f.slice(0, 2), f.slice(2)));
       if (wall) { const q = mirror([dir[0] * v, dir[1] * v], wall, RATE.wall); v = Math.hypot(...q); dir = [q[0] / v, q[1] / v]; continue; }
@@ -150,6 +153,33 @@ export function round(h, k, rounds = 40) {
     for (let i = -3; i <= 3; i++) for (const e of [-0.06, 0, 0.06]) look(a0 + (i / 90) * 1.6, p0 + e);
     return best;
   };
+  return { roll, plan };
+}
+
+/**
+ * The cheap way: one hard putt from the tee, round the usual banks and in. (No clever trick, so there has to be
+ * something across the last stretch to stop it.) The best such putt anybody could find, and how often it comes off.
+ */
+export function fluke(h) {
+  const { roll } = table(h), hits = [];
+  const goes = (a, p) => roll(h.tee, a, p, CATCH, REACH).in;
+  // (Finely, off towards the first bend: a quarter of a degree's two inches by the time it's gone 40 ft.)
+  const to = way(h)[1], on = Math.atan2(to[1] - h.tee[1], to[0] - h.tee[0]);
+  for (let a = on - 0.3; a < on + 0.3; a += 0.0035) for (let p = 0.6; p <= 1.001; p += 0.025) if (goes(a, p)) hits.push([a, p]);
+  const near = (x) => hits.filter((y) => Math.abs(x[0] - y[0]) < 0.02 && Math.abs(x[1] - y[1]) < 0.07).length;
+  const best = hits.map((x) => [near(x), x]).sort((a, b) => b[0] - a[0]).slice(0, 12);
+  let most = { careful: 0, sharp: 0 };
+  for (const [, [a, p]] of best) {
+    const odds = (k) => { let n = 0; for (let i = 0; i < 500; i++) n += goes(a + (gauss() * MISS[0] * k * Math.PI) / 180, Math.min(1, p + gauss() * MISS[1] * k)) ? 1 : 0; return n / 500; };
+    const o = { careful: odds(1), sharp: odds(0.5), deg: (a * 180) / Math.PI, power: p };
+    if (o.sharp + o.careful > most.sharp + most.careful) most = o;
+  }
+  return { ...most, ways: hits.length };
+}
+
+/** Somebody going round the usual way: looks at a fan of putts, picks the one that leaves least to do, and hits it a little out. */
+export function round(h, k, rounds = 40) {
+  const { roll, plan } = table(h);
   const tee = plan(h.tee), all = [];
   for (let i = 0; i < rounds; i++) {
     let at = h.tee, n = 0;
@@ -174,7 +204,7 @@ export function weigh(h) {
   const out = { ...a, usual: usual.mean, wild: wild.mean, worst: wild.worst, dare: usual.mean - go(a.careful), pays: usual.mean - go(a.sharp) };
   const bad = check(h).slice();
   // Nothing that stands about is on the ace's line, or on the bank shots of the usual way.
-  for (const [key, s] of h.set) if (h.solid.includes(key)) for (const [kind, pts] of [...h.ace, ["usual", way(h)]]) if (kind === "roll" || kind === "usual") pts.slice(1).forEach((q, i) => {
+  for (const [key, s] of h.set) if (h.solid.includes(key)) for (const [kind, pts] of [...h.ace, ["usual", way(h)]]) if (!(kind === "usual" && h.block?.includes(key))) if (kind === "roll" || kind === "usual") pts.slice(1).forEach((q, i) => {
     for (let t = 0; t <= 1; t += 0.01) {
       const p = [pts[i][0] + (q[0] - pts[i][0]) * t, pts[i][1] + (q[1] - pts[i][1]) * t];
       if (s.c ? dist(p, s.c) < s.c[2] + 0.25 : p[0] > s.b[0] - 0.25 && p[0] < s.b[2] + 0.25 && p[1] > s.b[1] - 0.25 && p[1] < s.b[3] + 0.25) { bad.push(`${key} is on the ${kind === "usual" ? "usual way" : "ace"}'s line`); break; }
@@ -187,7 +217,9 @@ export function weigh(h) {
   if (usual.mean > h.par + 0.3) bad.push(`the usual way takes ${usual.mean.toFixed(1)}, over par`);
   if (usual.mean < h.par - 1.2) bad.push(`the usual way takes ${usual.mean.toFixed(1)}, well under par`);
   if (wild.mean > h.par + 1.5 || wild.worst >= 15) bad.push(`somebody wild takes ${wild.mean.toFixed(1)} the usual way (${wild.worst} at worst)`);
-  return { ...out, bad };
+  const cheap = fluke(h);
+  if (cheap.careful > 0.03 || cheap.sharp > 0.06) bad.push(`one putt round the banks goes in ${(cheap.careful * 100).toFixed(0)}% of the time (${(cheap.sharp * 100).toFixed(0)}% practised)`);
+  return { ...out, cheap: cheap.careful, bad };
 }
 
 /** All of them (or some), shared out between the machine's cores. */

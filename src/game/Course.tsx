@@ -116,6 +116,9 @@ import { IslandPieceView } from "./island/Pieces";
 import { TheatreMoverMesh, TheatrePieceView, TicketWheel } from "./theatre/Pieces";
 import { giltTexture, panelTexture, plushTexture } from "./theatre/textures";
 import type { IslandPiece } from "./holes/islandTypes";
+import type { HotelPiece } from "./holes/hotelTypes";
+import { HotelPieceView } from "./hotel/Pieces";
+import { kerbTexture, noticeTexture, tilesTexture } from "./hotel/textures";
 import type { SpacePiece } from "./holes/spaceTypes";
 import { SpacePieceView } from "./space/Pieces";
 import { hullTexture, panelTexture as screenTexture } from "./space/textures";
@@ -146,7 +149,7 @@ const BUMPER = { friction: 0.1, restitution: 0.85 };
 
 function useSandstone() {
   const theme = useContext(ThemeContext);
-  return useMemo(() => (theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
+  return useMemo(() => (theme === "hotel" ? toon("#9a8f86") : theme === "theatre" ? toonMap(repeated(panelTexture(), 0.5, 0.5)) : theme === "space" ? toon("#8d99bd") : theme === "island" ? toonMap(repeated(duneTexture(), 0.4, 0.4)) : theme === "haunted" ? toonMap(repeated(graveyardTexture(), 0.5, 0.8)) : theme === "pub" ? toonMap(oakTexture()) : toonMap(bandTexture(SANDSTONE))), [theme]);
 }
 
 /**
@@ -360,6 +363,8 @@ const WALL_TEX: Record<Exclude<WallStyle, "sandstone" | "logs">, () => THREE.Tex
   driftwood: driftwoodTexture,
   gilt: giltTexture,
   hull: hullTexture,
+  kerb: kerbTexture,
+  tiles: tilesTexture,
 };
 
 /** How far apart two straight lines on the ground come (0 where they cross). */
@@ -1959,8 +1964,8 @@ function Signpost({ at, rotation = 0, text, post, side }: { at: [number, number,
 function WoodenSign({ at, rotation = 0, text, post = 2.5, side = 0 }: { at: [number, number, number]; rotation?: number; text: string; post?: number; side?: number }) {
   const theme = useGame((s) => s.hole.course);
   const { board, wood } = useMemo(() => {
-    const face = toonMap(theme === "space" ? screenTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : signTexture(text, theme));
-    const wood = toon(theme === "space" ? "#eef2fb" : PALETTE.woodDark);
+    const face = toonMap(theme === "space" ? screenTexture(`sign:${text}`, 512, 256, [{ text, size: 130 }]) : theme === "hotel" ? noticeTexture(`sign:${text}`, 512, 256, [{ text, size: 120 }]) : signTexture(text, theme));
+    const wood = toon(theme === "space" ? "#eef2fb" : theme === "hotel" ? "#e2b355" : PALETTE.woodDark);
     return { board: [wood, wood, wood, wood, face, wood], wood };
   }, [text, theme]);
   return (
@@ -1983,6 +1988,7 @@ const FLAGS: Record<HoleDef["course"], [string, string, string]> = {
   island: ["#f28a1c", "#a8480c", "#fff6da"],
   theatre: ["#b01c38", "#d9a441", "#fff3d6"],
   space: ["#2f3f9e", "#ff8a3d", "#ffffff"],
+  hotel: ["#1f6f78", "#d9a441", "#fff3d6"],
 };
 
 function flagTexture(course: HoleDef["course"], number: number) {
@@ -2283,7 +2289,7 @@ function behindTee(hole: HoleDef, x: number, z: number, room: number) {
 /** Desert dressing around the hole: mesas on the horizon, cacti, dunes, a river. */
 function autoScenery(hole: HoleDef, own: Rect[], avoid: Rect[] = [], sign: { at: [number, number, number] } | null = null): DecorPiece[] {
   // The pub dresses itself (PubRoom and each area's scenery), not with desert props.
-  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "theatre" || hole.course === "space") return [];
+  if (hole.noScenery || hole.course === "pub" || hole.course === "haunted" || hole.course === "island" || hole.course === "theatre" || hole.course === "space" || hole.course === "hotel") return [];
   // Keep the desert dressing off the neighbouring holes too.
   const rects = [...own, ...avoid];
   const open = (x: number, z: number, margin: number) => clear(avoid, x, z, margin);
@@ -2611,6 +2617,13 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "well":
           case "alarm":
             return <SpacePieceView key={i} piece={p as SpacePiece} cup={hole.cup} />;
+          case "baydoor":
+          case "dryer":
+          case "suds":
+          case "dumbwaiter":
+          case "pest":
+          case "hotelprop":
+            return <HotelPieceView key={i} piece={p as HotelPiece} />;
           case "slab":
           case "grave":
           case "knocker":

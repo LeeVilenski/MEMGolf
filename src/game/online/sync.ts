@@ -24,6 +24,8 @@ import { hauntFx } from "../haunted/fx";
 import { islandScript } from "../island/rules";
 import { theatreFx } from "../theatre/fx";
 import { theatreScript } from "../theatre/rules";
+import { hotelFx, hotelLive } from "../hotel/fx";
+import { hotelScript } from "../hotel/rules";
 import { spaceFx, spaceLive } from "../space/fx";
 import { spaceScript } from "../space/rules";
 import { islandFx, islandLive } from "../island/fx";
@@ -119,6 +121,8 @@ plain("islandLive", islandLive);
 plain("theatre", theatreFx);
 plain("space", spaceFx);
 plain("spaceLive", spaceLive);
+plain("hotel", hotelFx);
+plain("hotelLive", hotelLive);
 plain("corner", cornerFx);
 mirrors.set("refs", {
   get: () => [gameRefs.cannonFired, gameRefs.kegBlown, gameRefs.horseKicked, [...gameRefs.websBurnt], gameRefs.horseSwished, gameRefs.gunLoaded],
@@ -359,11 +363,14 @@ export function mirrorBall(player: number, b: RapierRigidBody, rt: BallRuntime) 
       const island = g.hole.course === "island";
       const theatre = g.hole.course === "theatre";
       const space = g.hole.course === "space";
-      const [x, y, z] = theatre ? theatreFx.from : space ? spaceFx.from : island ? islandFx.from : hauntFx.from;
+      const hotel = g.hole.course === "hotel";
+      const [x, y, z] = theatre ? theatreFx.from : space ? spaceFx.from : hotel ? hotelFx.from : island ? islandFx.from : hauntFx.from;
       const script = theatre
         ? theatreFx.event && theatreScript(g.hole, theatreFx.event, { x, y, z }, rt.radius, { t: theatreFx.at, v: theatreFx.v })
         : space
         ? spaceFx.event && spaceScript(g.hole, spaceFx.event, { x, y, z }, rt.radius, spaceFx.at)
+        : hotel
+        ? hotelFx.event && hotelScript(g.hole, hotelFx.event, { x, y, z }, rt.radius, { t: hotelFx.at, v: hotelFx.v })
         : island
         ? islandFx.event && islandScript(g.hole, islandFx.event, { x, y, z }, rt.radius)
         : hauntFx.event && hauntScript(g.hole, hauntFx.event, { x, y, z }, rt.radius);

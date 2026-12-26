@@ -1,10 +1,12 @@
-// The Fore Seasons: the plan for a seventh course, one that's unlocked a hole at a time, as data.
+// The Grand Bogey: the plan for a seventh course, one that's unlocked a hole at a time, as data.
 //
 // Laid out like docs/royal-albatross/holes.mjs (x = east, z = south, a unit is a foot, y is up,
 // each hole with its own 0,0), and drawn and checked by the same rules. What's new here:
 //
 //   stars   how many it takes to get this hole's key
 //   solid   things on the usual way that a ball has to go round (what moves can be waited for)
+//   block   what's right across the last stretch, so one hard putt round the banks doesn't run on into the cup
+//   built   it's in the game (and that's where to look for the last word on it)
 //   arrive  how fast the ace putt should still be going (ft/s) at the end of its first leg: 0 to stop there
 //   tests   what the ace putt has to get right on that leg, in order:
 //           at (where), half (how far off line it can be, ft), speed ([least, most], ft/s),
@@ -44,21 +46,21 @@ export const PARTS = [
 
 const H = [];
 {
-  const tee = [3, 16.5], cup = [8, 3.5], p = offZ(tee, cup, 20), at = (z) => atZ(p, cup, z);
+  const tee = [3, 16.5], cup = [8, 2.7], p = offZ(tee, cup, 19.75), at = (z) => atZ(p, cup, z);
   H.push({
     n: 1, name: "Tradesman's Entrance", par: 3, stars: 10, tee, cup, cost: 0.8, arrive: 3,
     intro: "Round the back, please. Deliveries only.",
-    place: "The service yard at dawn: bins, milk crates, a cat on a warm bonnet, and a laundry van that can't seem to park.",
-    floors: [R(1, 14.5, 23, 20), R(17.5, 1, 23, 20), R(1, 1, 23, 6, 0.6), alongZ(p, cup, 6, 14.5, 0.8, 0.3)],
-    walls: [], banks: [[p[0] - 1.1, 20, p[0] + 1.1, 20]],
+    place: "The service yard at dawn: bins, milk crates, a cat somewhere, and a bread van that can't seem to park.",
+    floors: [R(1, 14.5, 23, 20), R(17.5, 1, 23, 20), R(1, 1, 23, 6), alongZ(p, cup, 6, 14.5, 0.8)],
+    walls: [], banks: [[p[0] - 1.1, 19.75, p[0] + 1.1, 19.75]],
     route: [tee, [20.25, 17.25], [20.25, 3.5], cup],
     ace: [["roll", [tee, p, cup]]], marks: [p, at(13.6), at(5)],
     tests: [{ at: at(13.6), half: 0.2, t: 0.17 }, { at: cup, half: 0.13, speed: [0, 3.98] }],
-    set: [["A", b(at(13.6)[0] - 1.3, 13.1, at(13.6)[0] + 1.3, 14.1), "The loading bay shutter. It goes up each time the van backs in, and down again when the driver gives up"], ["B", b(9.4, 8, 15.6, 12.4), "The laundry van, backing and stopping every 7 seconds. Three beeps, then the shutter"], ["C", c(12.5, 16.2, 0.6), "Dustbins"], ["D", c(20.6, 10.5, 0.6), "The porter, on his tea break"], ["E", b(13, 3.5, 14, 4.7), "Milk crates"]],
-    solid: ["C", "D", "E"],
-    way: "Along the yard past the bins, off the bank and up the path round the porter, then off the next to the kitchen door. Kerbs all the way round.",
+    set: [["A", b(at(13.6)[0] - 1.3, 13.1, at(13.6)[0] + 1.3, 14.1), "The loading bay shutter. It goes up each time the van backs in, and down again when the driver gives up"], ["B", b(9.4, 8, 15.6, 12.4), "The bread van, backing and stopping every 7 seconds. Three beeps, then the shutter"], ["C", c(12.5, 15.5, 0.6), "Dustbins"], ["D", c(18.4, 10.5, 0.45), "The porter, with too many parcels"], ["E", b(11.35, 1, 11.85, 4.35), "Milk crates, across most of the way to the cup"]],
+    solid: ["C", "D", "E"], block: ["E"], built: true,
+    way: "Along the yard past the bins, off the bank and up the path round the porter, then off the next to the kitchen door. Then past the crates: there's room below them.",
     aceName: "Beep, beep, beep",
-    steps: ["Off the bottom kerb and up at the loading bay. The shutter's shut for nearly all of the time.", "Count the van's three beeps: the shutter's only up for a moment after the last. Putt on the second.", "It's a dock plate uphill to the cup, so it has to be firm, but a hard one runs over the hole and out along the lane."],
+    steps: ["Off the bottom kerb and up at the loading bay. The shutter's shut for nearly all of the time.", "Count the van's three beeps: the shutter's only up for a moment after the last. Putt on the second.", "It has to be firm to get there, but a hard one runs over the hole and out along the lane."],
     needs: ["Bank", "Timing", "Pace"],
     miss: "Off the shutter and back into the yard, near where you started. It costs the putt.",
     mess: "Hit the cat's saucer and she lies down in front of the shutter for the next player's putt.",
@@ -77,8 +79,8 @@ const H = [];
     ace: [["roll", [tee, p, door]], ["ride", [door, [13, 14.5], [15.6, 12], [13, 9.4], [10.4, 12], [13, 14.5], [15.6, 12], [13, 7]]], ["roll", [[13, 7], cup]]],
     marks: [p, door, [13, 7]],
     tests: [{ at: door, half: 0.13, speed: [5.58, 6.42], t: 0.17 }],
-    set: [["A", c(13, 12, 3.6), "The dryer. It turns for 8 seconds, pings, and throws out whatever's in it"], ["B", l([16.2, 16.4], [18, 16.4]), "The dial, counting down to the ping"], ["C", b(15.6, 18, 17, 19.2), "Laundry basket on wheels, pushed to and fro"], ["D", c(21, 11, 0.7), "A pile of pillowcases"], ["E", b(14.4, 1.2, 16, 2.4), "Ironing board"]],
-    solid: ["C", "D", "E"],
+    set: [["A", c(13, 12, 3.6), "The dryer. It turns for 8 seconds, pings, and throws out whatever's in it"], ["B", l([16.2, 16.4], [18, 16.4]), "The dial, counting down to the ping"], ["C", b(16, 17.5, 17.2, 18.7), "Laundry basket on wheels"], ["D", c(19.5, 11, 0.62), "A pile of pillows"], ["E", b(15.35, 2.95, 15.85, 5.8), "Ironing board, across most of the way to the cup"]],
+    solid: ["C", "D", "E"], block: ["E"], built: true,
     way: "Along past the basket, up between the shelves and back under the sheets, with a bank at both corners.",
     aceName: "Ping!",
     steps: ["Off the bottom skirting and in at the glass door, with enough pace to get up over the lip. Too much and it comes straight back off the drum.", "Get in for the last turn and a half. Any sooner and it's been round too often: it's thrown out dizzy, back into the lane.", "On the ping it's thrown out of the back, and still has to roll across to the cup. How fast you went in is how fast it comes out."],
@@ -94,14 +96,14 @@ const H = [];
     n: 3, name: "The Dumb Waiter", par: 4, stars: 30, tee, cup, cost: 0.9, arrive: 3.8,
     intro: "Three floors, one lift, and it's for the soup.",
     place: "The kitchens in the middle of dinner: copper pans like bathtubs, a very loud chef, and a little lift going up and down with the plates.",
-    floors: [R(1, 1, 6, 23), R(1, 17.5, 23, 23), R(17.5, 9.5, 23, 17.5, 1.5, { ramp: "N" }), R(9, 3.5, 23, 9.5, 3)],
+    floors: [R(1, 1, 6, 23), R(1, 17.5, 23, 23), R(17.5, 9.5, 23, 17.5, 0.75, { ramp: "N" }), R(9, 3.5, 23, 9.5, 1.5)],
     walls: [], banks: [[1, p[1] - 1.1, 1, p[1] + 1.1]],
     route: [tee, [3.5, 20.25], [20.25, 20.25], [20.25, 6.5], cup],
     ace: [["roll", [tee, p, hatch]], ["ride", [hatch, [8, 13], [8, 8.2], [9.6, 8.2]]], ["roll", [[9.6, 8.2], cup]]],
     marks: [p, hatch, [9.6, 8.2]],
     tests: [{ at: hatch, half: 0.13, speed: [3.3, 4.23], t: 0.17 }],
-    set: [["A", b(6.3, 11.7, 9.4, 14.3), "The dumb waiter. Its hatch is open for a moment every 7 seconds"], ["B", b(10.6, 11.4, 15.6, 13), "The bell board. The lamp shows which floor it's going to next: soup, fish or pudding"], ["C", c(11, 20.3, 0.8), "Stockpot, bubbling"], ["D", b(14.6, 18.4, 16, 20), "Swing door that the waiters come through"], ["E", c(20.5, 7.7, 0.55), "Pepper mill"]],
-    solid: ["C", "D", "E"],
+    set: [["A", b(6.3, 11.7, 9.4, 14.3), "The dumb waiter. Its hatch is open for a moment every 7 seconds"], ["B", b(6.4, 8.9, 8.6, 9.7), "The bell board. The lamp shows which floor it's going to next: soup, fish or pudding"], ["C", c(11, 18.7, 0.75), "Stockpot, bubbling"], ["D", b(16.35, 5.4, 16.85, 9.3), "Pepper mills, across most of the way to the cup"]],
+    solid: ["C", "D"], block: ["D"], built: true,
     way: "Down past the hatch, along between the ranges, and up the ramp to the pass. It's a gentle ramp, with sides.",
     aceName: "Going up",
     steps: ["Off the left-hand tiles, gently, across to the hatch.", "Only one trip in three goes to the pass, where the cup is. The bell board shows the next one: go when the fish lamp's lit.", "It has to roll in and stay in, under the plates. At the top the hatch tips it out, and it rolls the last few feet by itself."],

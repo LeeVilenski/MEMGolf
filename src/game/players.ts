@@ -3,7 +3,7 @@
 import type { StyleId } from "./avatar/styles";
 
 /** Things to wear and play with, unlocked with stars, aces and badges (challenges.ts has the list). */
-export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion" | "plusfours" | "vampire" | "pirate" | "magician" | "astronaut";
+export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champion" | "plusfours" | "vampire" | "pirate" | "magician" | "astronaut" | "bellhop";
 /** "bare": nothing on the head, whatever the golfer or their outfit came with. */
 export type HatId = "bare" | "visor" | "party" | "bobble" | "topper" | "propeller" | "halo" | "stetson" | "boater" | "viking" | "cone" | "laurel";
 export type SpecsId = "shades" | "aviators" | "rose";
@@ -11,7 +11,7 @@ export type PutterId = "hickory" | "candy" | "neon" | "gold" | "cue" | "copper" 
 export type TrailId = "sparkle" | "bubbles" | "petals" | "confetti" | "rainbow" | "mist" | "comet";
 export type BallDesign =
   | "stripe" | "beach" | "eight" | "marble" | "gold" | "melon" | "football" | "galaxy"
-  | "poncho" | "pint" | "spook" | "coconut" | "glitterball" | "planet"
+  | "poncho" | "pint" | "spook" | "coconut" | "glitterball" | "planet" | "deskbell"
   | "pinball" | "duck";
 
 export interface GolferLook {

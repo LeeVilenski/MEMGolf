@@ -1,0 +1,237 @@
+// What the hotel's floors, walls and notices are painted with.
+import * as THREE from "three";
+import { faceOf } from "../faces";
+import { canvasTexture } from "../textures";
+
+type Ctx = CanvasRenderingContext2D;
+const dots = (ctx: Ctx, n: number, w: number, h: number, colours: string[], r = 1.4) => {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = colours[i % colours.length];
+    ctx.fillRect((i * 97.3) % w, (i * 61.7 + (i % 7) * 13) % h, r, r);
+  }
+};
+/** Tiles, two colours turn about, `n` each way. */
+const tiled = (key: string, a: string, b: string, grout: string, n = 4, more?: (ctx: Ctx, x: number, y: number, s: number, odd: boolean) => void) =>
+  canvasTexture(`hotel:${key}`, 256, 256, (ctx) => {
+    ctx.fillStyle = grout;
+    ctx.fillRect(0, 0, 256, 256);
+    const s = 256 / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const odd = (i + j) % 2 === 1;
+        ctx.fillStyle = odd ? b : a;
+        ctx.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+        more?.(ctx, i * s, j * s, s, odd);
+      }
+  });
+
+// ------------------------------------------------------------------ what you play on
+
+/** The yard's fairway: small square setts, swept. */
+const settsTexture = () =>
+  canvasTexture("hotel:setts", 256, 256, (ctx) => {
+    ctx.fillStyle = "#8f9bab";
+    ctx.fillRect(0, 0, 256, 256);
+    const tones = ["#b9c4d1", "#c3cdd8", "#b1bdcb", "#cbd4de"];
+    for (let r = 0; r < 8; r++)
+      for (let i = -1; i < 8; i++) {
+        ctx.fillStyle = tones[(i * 3 + r * 5 + 8) % 4];
+        ctx.beginPath();
+        ctx.roundRect(i * 32 + (r % 2) * 16 + 1.5, r * 32 + 1.5, 29, 29, 5);
+        ctx.fill();
+      }
+  });
+/** Laundry lino: mint and cream. */
+const washroomTexture = () => tiled("washroom", "#bfe8dc", "#e9f7ee", "#a6d6c8", 2);
+/** Kitchen quarry tiles: red and buff. */
+const quarryTexture = () => tiled("quarry", "#d8775a", "#efc79a", "#b4604a", 4, (ctx, x, y, s, odd) => {
+  ctx.fillStyle = odd ? "rgba(255,245,220,0.35)" : "rgba(255,190,160,0.25)";
+  ctx.fillRect(x + 4, y + 4, s - 8, 5);
+});
+/** The top of the pass: brushed steel with a check cloth's worth of shine. */
+const passTexture = () =>
+  canvasTexture("hotel:pass", 256, 256, (ctx) => {
+    ctx.fillStyle = "#cfd9e2";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.35)" : "rgba(140,160,180,0.16)";
+      ctx.fillRect(0, (i * 41) % 256, 256, 1 + (i % 3));
+    }
+    ctx.strokeStyle = "rgba(120,140,165,0.4)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, 256, 256);
+  });
+const dockTexture = () =>
+  canvasTexture("hotel:dock", 256, 256, (ctx) => {
+    ["#c79257", "#b98449", "#d09c62", "#bd8a50"].forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(i * 64, 0, 62, 256);
+      ctx.fillStyle = "rgba(90,50,20,0.25)";
+      for (let k = 0; k < 5; k++) ctx.fillRect(i * 64 + 8 + k * 10, (k * 67 + i * 31) % 200, 2, 60);
+    });
+    ctx.fillStyle = "#7a5228";
+    for (let i = 1; i <= 4; i++) ctx.fillRect(i * 64 - 2, 0, 2, 256);
+  });
+const drumTexture = () =>
+  canvasTexture("hotel:drum", 128, 128, (ctx) => {
+    ctx.fillStyle = "#b8c3cf";
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = "#8492a2";
+        ctx.beginPath();
+        ctx.arc(i * 32 + 16, j * 32 + 16, 5, 0, 7);
+        ctx.fill();
+      }
+  });
+export const HOTEL_TOPS = { setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
+
+// ------------------------------------------------------------------ the ground round them
+
+/** The yard: tarmac, once. */
+export const yardTexture = () =>
+  canvasTexture("hotel:yard", 256, 256, (ctx) => {
+    ctx.fillStyle = "#6d7788";
+    ctx.fillRect(0, 0, 256, 256);
+    dots(ctx, 900, 256, 256, ["#7b8697", "#626c7d", "#8792a2"], 2);
+  });
+/** The laundry's own floor, and the kitchen's: big plain tiles, darker than what you play on. */
+export const laundryTexture = () => tiled("laundry", "#6fb0ac", "#7cbcb6", "#5e9c98", 2);
+export const kitchenTexture = () => tiled("kitchen", "#4a5a78", "#dfe6ee", "#8b98ad", 2);
+/** The gardens, mown in stripes. */
+export const lawnTexture = () =>
+  canvasTexture("hotel:lawn", 256, 256, (ctx) => {
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? "#7cc070" : "#8bcd7b";
+      ctx.fillRect(i * 64, 0, 64, 256);
+    }
+    dots(ctx, 700, 256, 256, ["#93d684", "#6fb464"], 2);
+  });
+
+// ------------------------------------------------------------------ walls
+
+/** Stone kerbs. */
+export const kerbTexture = () =>
+  canvasTexture("hotel:kerb", 256, 64, (ctx) => {
+    ctx.fillStyle = "#e8e2d2";
+    ctx.fillRect(0, 0, 256, 64);
+    dots(ctx, 160, 256, 64, ["#d8d0bc", "#f4efe2"], 3);
+    ctx.fillStyle = "#b9af9a";
+    for (const x of [0, 128]) ctx.fillRect(x, 0, 3, 64);
+  });
+/** White tiles with a dark green line along the top, as in all the best sculleries. */
+export const tilesTexture = () =>
+  canvasTexture("hotel:tiles", 256, 128, (ctx) => {
+    ctx.fillStyle = "#c9d5d6";
+    ctx.fillRect(0, 0, 256, 128);
+    for (let r = 0; r < 4; r++)
+      for (let i = -1; i < 4; i++) {
+        ctx.fillStyle = r === 1 ? "#1f7a72" : (i + r) % 3 ? "#fbfdfb" : "#f1f6f4";
+        ctx.fillRect(i * 64 + (r % 2) * 32 + 1, r * 32 + 1, 62, 30);
+      }
+  });
+export const brickworkTexture = () =>
+  canvasTexture("hotel:brick", 256, 256, (ctx) => {
+    ctx.fillStyle = "#e6c9a8";
+    ctx.fillRect(0, 0, 256, 256);
+    const tones = ["#cf7d5c", "#c87354", "#d98a68", "#c46b4c"];
+    for (let r = 0; r < 12; r++)
+      for (let i = -1; i < 5; i++) {
+        ctx.fillStyle = tones[(i * 3 + r * 7 + 9) % 4];
+        ctx.fillRect(i * 64 + (r % 2) * 32 + 1.5, (r * 256) / 12 + 1.5, 61, 256 / 12 - 3);
+      }
+  });
+/** The hotel itself, one bay of it (a window, and its balcony). */
+export const facadeTexture = () =>
+  canvasTexture("hotel:facade", 256, 256, (ctx) => {
+    ctx.fillStyle = "#fdf1dc";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#f4e2c4";
+    ctx.fillRect(0, 226, 256, 30);
+    ctx.fillStyle = "#d9b77c";
+    ctx.fillRect(0, 222, 256, 6);
+    // The window, and its curtains.
+    ctx.fillStyle = "#2f7f86";
+    ctx.beginPath();
+    ctx.roundRect(66, 38, 124, 160, [62, 62, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = "#a8e0ec";
+    ctx.beginPath();
+    ctx.roundRect(76, 48, 104, 150, [52, 52, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = "#fff6e6";
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(128 + s * 52, 60);
+      ctx.quadraticCurveTo(128 + s * 10, 110, 128 + s * 44, 198);
+      ctx.lineTo(128 + s * 52, 198);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#2f7f86";
+    ctx.fillRect(124, 48, 8, 150);
+    ctx.fillRect(76, 112, 104, 7);
+    // The balcony.
+    ctx.strokeStyle = "#c9973f";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(50, 168, 156, 46);
+    for (let x = 66; x < 206; x += 16) ctx.strokeRect(x, 168, 1, 46);
+  });
+/** Striped canvas, for awnings and aprons. */
+export const stripesTexture = (a: string, b: string) =>
+  canvasTexture(`hotel:stripes:${a}${b}`, 64, 64, (ctx) => {
+    ctx.fillStyle = a;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = b;
+    ctx.fillRect(0, 0, 32, 64);
+  });
+export const slatsTexture = () =>
+  canvasTexture("hotel:slats", 64, 256, (ctx) => {
+    for (let i = 0; i < 8; i++) {
+      const g = ctx.createLinearGradient(0, i * 32, 0, i * 32 + 32);
+      g.addColorStop(0, "#7fd0c6");
+      g.addColorStop(0.75, "#4aa79d");
+      g.addColorStop(1, "#2d756e");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, i * 32, 64, 32);
+    }
+  });
+/** Bubbles, seen from above, with gaps. */
+export const sudsTexture = () =>
+  canvasTexture("hotel:suds", 256, 256, (ctx) => {
+    for (let i = 0; i < 150; i++) {
+      const x = (i * 83.7) % 256;
+      const y = (i * 47.3 + (i % 5) * 31) % 256;
+      const r = 6 + ((i * 7) % 15);
+      for (const dx of [0, -256, 256])
+        for (const dy of [0, -256, 256]) {
+          ctx.fillStyle = "rgba(244,252,255,0.75)";
+          ctx.beginPath();
+          ctx.arc(x + dx, y + dy, r, 0, 7);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(150,205,240,0.7)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+    }
+  });
+
+/** A notice, in the hotel's lettering: cream on green, edged with brass (or as asked). */
+export function noticeTexture(key: string, w: number, h: number, lines: { text: string; size: number; colour?: string }[], back = "#1f5a63", edge = "#e2b355") {
+  return canvasTexture(`hotel:notice:${key}`, w, h, (ctx) => {
+    ctx.fillStyle = back;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    let y = (h - lines.reduce((a, l) => a + l.size * 1.2, 0)) / 2;
+    for (const l of lines) {
+      ctx.font = `${l.size}px ${faceOf("hotel")}`;
+      ctx.fillStyle = l.colour ?? "#fff3d6";
+      ctx.fillText(l.text, w / 2, y + l.size * 0.62, w - 44);
+      y += l.size * 1.2;
+    }
+  });
+}
+export const unlit = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });

@@ -245,6 +245,30 @@ const ASTRONAUT: Fabric = {
   sleeve: plain('#eef1f5'),
 };
 
+const BELLHOP: Fabric = {
+  id: 'outfit-bellhop',
+  base: 0xb4342a,
+  torso: (p) => {
+    plain('#b4342a')(p);
+    // Two rows of brass buttons, with braid across between them.
+    for (let i = 0; i < 5; i++) {
+      const y = p.y(1.36 - i * 0.075);
+      p.c.fillStyle = '#e2b355';
+      p.c.fillRect(p.w * 0.44, y - 3, p.w * 0.12, 6);
+      for (const s of [-1, 1]) {
+        p.c.beginPath();
+        p.c.arc(p.w * (0.5 + s * 0.065), y, 9, 0, Math.PI * 2);
+        p.c.fill();
+      }
+    }
+    // A stand-up collar and a belt.
+    p.c.fillRect(p.w * 0.38, p.y(1.44), p.w * 0.24, 8);
+    p.c.fillStyle = '#2a2d48';
+    p.c.fillRect(0, p.y(1.02), p.w, 24);
+  },
+  sleeve: plain('#b4342a'),
+};
+
 type Add = (geo: THREE.BufferGeometry, color: number, y: number) => THREE.Mesh;
 
 /** Something worn on the head: placed at heights above the middle of the head. */
@@ -256,6 +280,15 @@ const hat = (build: (add: Add) => void) => (g: THREE.Object3D, mat: Mat) => {
     return m;
   });
 };
+
+/** A pillbox, a little on one side, with gold braid and a chinstrap's worth of cheek. */
+const pillbox = hat((add) => {
+  const box = add(new THREE.CylinderGeometry(0.098, 0.1, 0.075, 30), 0xb4342a, 0.105);
+  box.rotation.z = -0.1;
+  const braid = add(new THREE.CylinderGeometry(0.103, 0.103, 0.018, 30), 0xe2b355, 0.078);
+  braid.rotation.z = -0.1;
+  add(new THREE.SphereGeometry(0.014, 12, 8), 0xe2b355, 0.147);
+});
 
 const NARROW = HEAD_W / 0.094;
 
@@ -533,6 +566,10 @@ const OUTFITS: Record<OutfitId, { look: Partial<Look>; hat?: Look['hairPieces'] 
   astronaut: {
     look: { fabric: ASTRONAUT, shirt: 0xeef1f5, longSleeves: true, legs: { kind: 'trousers', color: 0xe4e8ee }, shoes: 0x8a94a3 },
     hat: spaceHelmet,
+  },
+  bellhop: {
+    look: { fabric: BELLHOP, shirt: 0xb4342a, longSleeves: true, legs: { kind: 'trousers', color: 0x2a2d48 }, shoes: 0x15161a },
+    hat: pillbox,
   },
 };
 

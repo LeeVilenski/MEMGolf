@@ -23,6 +23,8 @@ import { Heel } from "./island/Heel";
 import { duneTexture } from "./island/textures";
 import { cobblesTexture } from "./theatre/textures";
 import { COAST, LAGOON } from "./holes/island/plan";
+import { DECKS as ROOMS } from "./holes/hotel/plan";
+import { kitchenTexture, laundryTexture, lawnTexture, yardTexture } from "./hotel/textures";
 import { decksOf } from "./holes/space/plan";
 import { galleyTexture, hallTexture as stationTexture, outsideTexture } from "./space/textures";
 import { bridgeTexture, brinkTexture, moondustTexture, rockTexture, saucerFloorTexture } from "./space/farTextures";
@@ -210,6 +212,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
   const island = hole.course === "island";
   const theatre = hole.course === "theatre";
   const space = hole.course === "space";
+  const hotel = hole.course === "hotel";
   const indoors = hole.setting === "manor" && !hole.outdoors;
   const outdoors = pub && !!hole.outdoors;
   // Neighbouring holes drawn as scenery: cut their ravines, cups and bunkers out of the desert too.
@@ -243,13 +246,23 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       const on = space ? decksOf(hole.number).findIndex((d) => inside(d, pit[0])) : 0;
       shapes[Math.max(0, on)].holes.push(new THREE.Path(outline(pit)));
     }
+    if (hotel) {
+      // (The yard, the laundry and the kitchens each have their own floor, let into the lawns.)
+      const [w, n] = ROOMS[0][0];
+      const [e, s] = ROOMS[ROOMS.length - 1][2];
+      const cups = shapes[0].holes;
+      shapes[0].holes = [new THREE.Path(outline([[w, n], [e, n], [e, s], [w, s]]))];
+      shapes.push(...ROOMS.map((d) => new THREE.Shape(outline(d))));
+      const all = [...allPits, ...sunkenHoles(hole), ...extra.sunk];
+      all.forEach((pit, i) => shapes[ROOMS.findIndex((d) => inside(d, pit[0])) + 1].holes.push(cups[i] as THREE.Path));
+    }
     const g = new THREE.ShapeGeometry(shapes);
     g.rotateX(-Math.PI / 2);
     g.translate(0, GROUND_Y, 0);
     const pos = g.attributes.position.array as ArrayLike<number>;
     const index = g.index ? Array.from(g.index.array as ArrayLike<number>) : [...Array(pos.length / 3).keys()];
     return { geom: g, arrays: { vertices: Float32Array.from(pos), indices: Uint32Array.from(index) } };
-  }, [hole, cx, cz, allPits, extra, island, space]);
+  }, [hole, cx, cz, allPits, extra, island, space, hotel]);
 
   const mats = useMemo(() => {
     const gm = gradientOf();
@@ -272,6 +285,11 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
       }
       const road = new THREE.MeshToonMaterial({ map: repeated(cobblesTexture(), 1 / 4, 1 / 4), gradientMap: gm });
       return { sand: road, bed: road, rock: road };
+    }
+    if (hotel) {
+      const lay = (t: THREE.Texture, k: number) => new THREE.MeshToonMaterial({ map: repeated(t, k, k), gradientMap: gm });
+      const own = [lay(lawnTexture(), 1 / 12), lay(yardTexture(), 1 / 6), lay(laundryTexture(), 1 / 4), lay(kitchenTexture(), 1 / 4)];
+      return { sand: own, bed: own[1], rock: own[1] };
     }
     if (island) {
       const dune = new THREE.MeshToonMaterial({ map: repeated(duneTexture(), 1 / 5, 1 / 5), gradientMap: gm });
@@ -306,7 +324,7 @@ export default function Terrain({ hole, around = [] }: { hole: HoleDef; around?:
     rock.polygonOffsetFactor = 2;
     rock.polygonOffsetUnits = 8;
     return { sand, bed, rock };
-  }, [pub, outdoors, haunted, indoors, island, theatre, hole.number, space]);
+  }, [pub, outdoors, haunted, indoors, island, theatre, hole.number, space, hotel]);
   const walls = useMemo(() => allPits.map(pitWalls), [allPits]);
 
   if (!ground) {
