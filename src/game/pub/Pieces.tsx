@@ -52,8 +52,8 @@ function CatFlap({ piece }: { piece: CatFlapPiece }) {
           <boxGeometry args={[0.1, h + 0.1, 0.42]} />
         </mesh>
       ))}
-      {/* The flap, hinged along its top. */}
-      <group ref={flap} position={[0, h, 0]}>
+      {/* The flap, hinged along its top (just under the frame, so its edge doesn't turn up into it). */}
+      <group ref={flap} position={[0, h - 0.025, 0]}>
         <mesh position={[0, -h / 2 + 0.02, 0]} material={panel} castShadow>
           <boxGeometry args={[w - 0.04, h - 0.04, 0.04]} />
         </mesh>
