@@ -76,7 +76,7 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "clonked") {
     toast("Too fast! Straight back out");
     play("metal", 0.8);
-  } else if (e === "latched") {
+  } else if (e === "washershut") {
     toast("The door's shut. It's washing");
     play("glass", 0.5);
   } else if (e === "floured") {
