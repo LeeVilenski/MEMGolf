@@ -533,25 +533,33 @@ export function Sweeper({ w, h }: { w: number; h: number }) {
 }
 
 /**
- * The last-orders bell's clapper: a brass ball on a rod that always reaches
- * back up to the bell's pivot, so it reads as a pendulum swinging across the bar.
+ * The last-orders bell and its clapper: a brass ball on a rod that runs up
+ * inside the bell to its pivot. The bell tips with the rod, so the two read as
+ * one thing swinging across the bar. (What it hangs from is in the dressing.)
  */
 export function Clapper({ h, pivot }: { h: number; pivot: [number, number, number] }) {
   const g = useRef<THREE.Group>(null);
   const rod = useRef<THREE.Mesh>(null);
-  const tmp = useMemo(() => new THREE.Vector3(), []);
+  const bell = useRef<THREE.Group>(null);
+  const local = useMemo(() => new THREE.Vector3(), []);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  // The bell's outline from its flared lip up to its crown, the pivot at 0.
+  const shape = useMemo(() => [[0.36, -0.56], [0.33, -0.5], [0.26, -0.4], [0.22, -0.26], [0.2, -0.14], [0.13, -0.04], [0, 0]].map(([x, y]) => new THREE.Vector2(x, y)), []);
   const brass = toon("#d8a93a");
+  const metal = useMemo(() => {
+    const m = toon("#e0b040").clone();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
   useFrame(() => {
-    const grp = g.current;
-    const r = rod.current;
-    if (!grp || !r) return;
-    grp.getWorldPosition(tmp);
-    const top = new THREE.Vector3(...pivot);
-    const local = grp.worldToLocal(top.clone());
-    const len = local.length();
-    r.position.copy(local).multiplyScalar(0.5);
-    r.scale.set(1, len, 1);
-    r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), local.clone().normalize());
+    if (!g.current || !rod.current || !bell.current) return;
+    g.current.worldToLocal(local.set(...pivot));
+    rod.current.position.copy(local).multiplyScalar(0.5);
+    rod.current.scale.set(1, local.length(), 1);
+    rod.current.quaternion.setFromUnitVectors(up, dir.copy(local).normalize());
+    bell.current.position.copy(local);
+    bell.current.quaternion.copy(rod.current.quaternion);
   });
   return (
     <group ref={g}>
@@ -561,6 +569,14 @@ export function Clapper({ h, pivot }: { h: number; pivot: [number, number, numbe
       <mesh ref={rod} material={toon("#4a3a22")}>
         <cylinderGeometry args={[0.025, 0.025, 1, 6]} />
       </mesh>
+      <group ref={bell}>
+        <mesh material={metal} castShadow>
+          <latheGeometry args={[shape, 20]} />
+        </mesh>
+        <mesh position={[0, -0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={toon("#a87820")}>
+          <torusGeometry args={[0.36, 0.025, 6, 20]} />
+        </mesh>
+      </group>
     </group>
   );
 }
