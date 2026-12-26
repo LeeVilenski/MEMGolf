@@ -80,7 +80,7 @@ const hotWash: HoleDef = {
   powerups: [spot(2, 22.4, 8.6), spot(2, 9.6, 1.9)],
   pits: [],
   catches: 0.4,
-  shortcutHint: "Off the padded skirting and in at the tumble dryer's door, just before the ping. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
+  shortcutHint: "Off the padded skirting and in at the tumble dryer's door for its last second. It ticks three times, then pings: putt on the second tick. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
   pieces: [
     lay(2, [[1, 22], [24, 22], [24, 1], [1, 1], [1, 6], [18.5, 6], [18.5, 17], [1, 17]], "washroom"),
     { ...lay(2, box(DRYER.x1, 14.9, DRYER.x2, 17), "drum"), risky: true },
@@ -89,7 +89,7 @@ const hotWash: HoleDef = {
     ...bank(2, [24, 22], -1, -1, 2.75, 2.5, "baskets"),
     ...bank(2, [24, 1], -1, 1, 2.75, 2.5, "sheets"),
     ...buffer(2, [OFF2[0] - 1.1, SKIRT], [OFF2[0] + 1.1, SKIRT]),
-    { kind: "dryer", body: oblong(2, [9.2, 6.9, 16.8, 16.4]), door: { z: 17 + 1, x1: DRYER.x1 + 31, x2: DRYER.x2 + 31 }, out: flat(2, 12.6, 5.5), period: 8, last: [0.3, 0.65] },
+    { kind: "dryer", body: oblong(2, [9.2, 6.9, 16.8, 16.4]), door: { z: 17 + 1, x1: DRYER.x1 + 31, x2: DRYER.x2 + 31 }, out: flat(2, 12.6, 5.5), period: 8, last: [0, 1.2] },
     ...across(2, [15.6, 2.95], [15.6, 5.55], "ironing"),
     ...thing(2, "basket", 16.6, 18.1, 0.6, 1.2),
     ...thing(2, "pillows", 19.5, 11, 0.62, 1),

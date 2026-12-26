@@ -29,13 +29,13 @@
   "t": [
    1.35
   ],
-  "careful": 0.118,
-  "sharp": 0.462,
+  "careful": 0.146,
+  "sharp": 0.468,
   "usual": 2.725,
   "wild": 3.775,
   "worst": 7,
-  "dare": -0.502,
-  "pays": 0.366,
+  "dare": -0.431,
+  "pays": 0.382,
   "cheap": 0,
   "bad": []
  },

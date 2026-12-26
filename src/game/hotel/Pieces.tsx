@@ -184,7 +184,7 @@ function Dryer({ piece }: { piece: DryerPiece }) {
   const ticks = useMemo(() => Array.from({ length: 8 }, () => lamp()), []);
   const glass = useMemo(() => new THREE.MeshToonMaterial({ color: "#bfeaf5", transparent: true, opacity: 0.35, gradientMap: toonGradient(), depthWrite: false }), []);
   // (A tick for each of the last three seconds, then the ping.)
-  const cue = useCue("hotel-2", (n) => n === 9 ? play("bell", 0.45, 1047) : n > 0 && play("tick", 0.4));
+  const cue = useCue("hotel-2", (n) => n === 9 ? play("bell", 0.45, 1047) : n > 0 && play("blip", 0.45, [990, 784, 660][n - 1]));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const left = tillPing(piece, t);
@@ -192,8 +192,8 @@ function Dryer({ piece }: { piece: DryerPiece }) {
     const fresh = piece.period - left;
     if (drum.current) drum.current.rotation.z = -t * Math.PI * 1.35;
     if (hand.current) hand.current.rotation.z = (left / piece.period) * Math.PI * 2;
-    ping.color.set(fresh < 0.7 ? "#fff6b0" : left < 1 ? "#ffb43a" : "#5a4a3a");
-    ticks.forEach((m, i) => m.color.set(i < Math.ceil(left) ? (left < 2 ? "#ffb43a" : GREEN) : "#33505a"));
+    ping.color.set(fresh < 0.7 ? "#fff6b0" : left <= piece.last[1] ? GREEN : left < 3 ? "#ffb43a" : "#5a4a3a");
+    ticks.forEach((m, i) => m.color.set(i < Math.ceil(left) ? (left < 3 ? "#ffb43a" : GREEN) : "#33505a"));
     // (It's locked once the first putt's gone.)
     const shut = !firstPutt();
     if (door.current) door.current.rotation.y = ease(door.current.rotation.y, shut ? 0 : -1.9, dt, 9);

@@ -127,10 +127,12 @@ export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: n
     };
     const view = { from: [mid - 4.5, 4.6, p.door.z + 8] as Vec3, look: [mid, 1.7, deep] as Vec3 };
     if (e === "dizzied") {
+      // (It's only just pinged, or it won't for a while.)
+      const late = tillPing(p, t) > p.period - 1.5;
       const go = round(2.25);
       return {
         legs: [
-          { dur: ROUND, view, to: go(1), path: go, toast: "Too early! It's still going round", sound: "whoosh" },
+          { dur: ROUND, view, to: go(1), path: go, toast: late ? "Too late! It's just pinged" : "Too early! Get in for the last second", sound: "whoosh" },
           { dur: TOSS, view, to: [(p.door.x1 + p.door.x2) / 2, hole.tee[1] + r + 0.02, p.door.z + 0.55], arc: 0.2, sound: "thud", toast: "Dizzy. Out by the front" },
         ],
         end: [-0.9, 2.2],
