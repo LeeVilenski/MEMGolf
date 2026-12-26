@@ -20,14 +20,19 @@ import { flapAngle, flapOpen } from "./rules";
 import { BallReturn, Cue, Dog, Pocket, PoolBall } from "./GamesRoom";
 import { RealTable } from "./RealTable";
 import { CORNER_KINDS, CornerPieceView } from "./corner/CornerPieces";
-import { Cobweb, Flap, Slick } from "./CellarPieces";
+import { Cobweb, Flap, KegPin, Slick } from "./CellarPieces";
 import { useGame } from "../store";
-import type { CobwebPiece } from "../holes/pubTypes";
+import type { CobwebPiece, KegPinPiece } from "../holes/pubTypes";
 
 /** A cobweb needs its index in the hole (that's how the burnt ones are remembered). */
 function CobwebAt({ piece }: { piece: CobwebPiece }) {
   const hole = useGame((s) => s.hole);
   return <Cobweb piece={piece} index={hole.pieces.indexOf(piece)} />;
+}
+/** So does a barrel that can be bowled over. */
+function KegPinAt({ piece }: { piece: KegPinPiece }) {
+  const hole = useGame((s) => s.hole);
+  return <KegPin piece={piece} index={hole.pieces.indexOf(piece)} />;
 }
 import { Chaser, Dim, Shutter, Tube } from "./gardenPieces";
 
@@ -280,6 +285,8 @@ export function PubPieceView({ piece }: { piece: PubPiece }) {
       return <BallReturn piece={piece} />;
     case "flap":
       return <Flap piece={piece} />;
+    case "kegpin":
+      return <KegPinAt piece={piece} />;
     case "slick":
       return <Slick piece={piece} />;
     case "cobweb":

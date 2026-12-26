@@ -99,7 +99,7 @@ export const gameRefs: {
   kegBlown: number;
   /** Physics time a kicking horse last let fly (for its buck). */
   horseKicked: number;
-  /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. */
+  /** Cobwebs (indices into the hole's pieces) burnt away by a charged ball; they grow back next turn. And barrels bowled over, which stay down till the next hole. */
   websBurnt: Set<number>;
 } = {
   websBurnt: new Set(),

@@ -7,7 +7,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
-import type { CobwebPiece, FlapPiece, SlickPiece } from "../holes/pubTypes";
+import type { CobwebPiece, FlapPiece, KegPinPiece, SlickPiece } from "../holes/pubTypes";
 import type { WindPiece } from "../holes/types";
 import { asStatic } from "../Static";
 import { loft, once } from "../beasts/loft";
@@ -16,8 +16,9 @@ import { toon } from "../materials";
 import { PHYSICS_STEP } from "../constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "../groups";
 import { windAt } from "../ballRules";
-import { hingeAngle as flapAngle } from "./rules";
+import { RATTLE, hingeAngle as flapAngle, untilOpen } from "./rules";
 import { gameRefs } from "../refs";
+import { BarrelMesh } from "../Contraptions";
 import { useKinematicTrack } from "../kinematics";
 
 const LID = { friction: 0.8, restitution: 0.05 };
@@ -46,6 +47,15 @@ export function Flap({ piece }: { piece: FlapPiece }) {
     return { q: { x: r.x, y: r.y, z: r.z, w: r.w } };
   });
   const lid = piece.style === "trapdoor";
+  // It rattles before it goes (only to look at: the lid itself doesn't move yet).
+  const shaken = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!shaken.current || !piece.toss) return;
+    const left = untilOpen(piece, gameRefs.physTime);
+    const k = left < RATTLE ? 1 - left / RATTLE : 0;
+    shaken.current.rotation.x = -Math.abs(Math.sin(gameRefs.physTime * 38)) * 0.045 * k;
+    shaken.current.rotation.z = Math.sin(gameRefs.physTime * 51) * 0.006 * k;
+  });
   const leaf =
     piece.style === "trapdoor" ? (
       <TrapdoorLeaf w={piece.width} l={piece.length} t={t} />
@@ -70,7 +80,7 @@ export function Flap({ piece }: { piece: FlapPiece }) {
         position={[0, -t / 2, piece.length / 2]}
         collisionGroups={lid ? SURFACE_GROUPS : OBSTACLE_GROUPS}
       />
-      {leaf}
+      <group ref={shaken}>{leaf}</group>
     </RigidBody>
   );
 }
@@ -186,6 +196,42 @@ export function Cobweb({ piece, index }: { piece: CobwebPiece; index: number }) 
       <mesh position={[0, h * 0.55, 0]} scale={[hw, h * 0.5, 1]} material={fluff}>
         <circleGeometry args={[1, 20]} />
       </mesh>
+    </group>
+  );
+}
+
+/** An empty barrel stood on end: once it's been hit, it topples and rolls off out of the way. */
+export function KegPin({ piece, index }: { piece: KegPinPiece; index: number }) {
+  const place = useRef<THREE.Group>(null);
+  const tip = useRef<THREE.Group>(null);
+  const spin = useRef<THREE.Group>(null);
+  /** How far through going over it is (seconds). */
+  const t = useRef(0);
+  const dx = piece.to[0] - piece.at[0];
+  const dz = piece.to[2] - piece.at[2];
+  const far = Math.hypot(dx, dz);
+  const { radius: r, height: h } = piece;
+  useFrame((_, dt) => {
+    if (!place.current || !tip.current || !spin.current) return;
+    t.current = gameRefs.websBurnt.has(index) ? t.current + dt : 0;
+    const over = Math.min(1, t.current / 0.35);
+    const u = Math.min(1, Math.max(0, t.current - 0.1) / (0.5 + far * 0.3));
+    const roll = 1 - (1 - u) ** 2;
+    // Down on its side, lying across the way it rolls.
+    const lie = over * over;
+    const drop = roll > 0.85 ? (roll - 0.85) / 0.15 : 0;
+    place.current.position.set(piece.at[0] + dx * roll, piece.at[1] + (piece.to[1] - piece.at[1]) * drop + r * lie + Math.sin(over * Math.PI) * 0.12, piece.at[2] + dz * roll);
+    tip.current.rotation.z = (lie * Math.PI) / 2;
+    spin.current.position.y = (-h / 2) * lie;
+    spin.current.rotation.y = -(far * roll) / r;
+  });
+  return (
+    <group ref={place} position={piece.at} rotation={[0, Math.atan2(dx, dz), 0]}>
+      <group ref={tip}>
+        <group ref={spin}>
+          <BarrelMesh radius={r} height={h} seed={index} />
+        </group>
+      </group>
     </group>
   );
 }
