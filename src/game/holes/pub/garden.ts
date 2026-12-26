@@ -480,8 +480,9 @@ function timeGentlemen(): HoleDef {
           [5.7, barY + 0.45, -10.35],
           [6.9, 2.4, -9.3],
           [6.6, 3.1, -6.2],
-          [2.6, 3.1, -0.6],
-          [-2.2, 2.3, 5.0],
+          // (Downhill from here on, so there's always something to roll it along.)
+          [2.6, 2.75, -0.6],
+          [-2.2, 2.0, 5.0],
           [-4.6, 1.0, 7.6],
           [-5, 0.25, 8.7],
           [-5, 0.12, 9.2],

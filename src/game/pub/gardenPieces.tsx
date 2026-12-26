@@ -16,6 +16,8 @@ import { play, watching } from "../online/role";
 import { useMirror } from "../online/useMirror";
 import { useGame } from "../store";
 import { dimAt, shutterDown, shutterWarning } from "./clock";
+import { BALL_RADIUS } from "../constants";
+import { BULB_R, BULB_UP, GLASS_R, glassPath } from "./glass";
 import { landRise } from "../holes/contours";
 import { chaserAt, noseBall, stepChaser, type ChaserState, type Chased } from "./chaser";
 
@@ -272,28 +274,27 @@ function DimVeil({ piece }: { piece: DimPiece }) {
 
 // ---------------------------------------------------------------- yard of ale
 
+/** How wide the way out of the bulb is (radians, from its middle). */
+const BULB_HOLE = 0.5;
+
 export function Tube({ piece }: { piece: TubePiece }) {
   const { curve, glass, ale } = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3(
-      piece.points.map(([x, y, z]) => new THREE.Vector3(x, y + 0.11, z)),
-      false,
-      "centripetal",
-    );
+    // (The very line the ball rolls along: see glass.ts.)
+    const curve = glassPath(piece, BALL_RADIUS).pipe;
     const glass = new THREE.MeshPhysicalMaterial({
       color: "#ffe6b8",
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.3,
       roughness: 0.05,
       metalness: 0,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const ale = new THREE.MeshBasicMaterial({ color: "#f0a020", transparent: true, opacity: 0.85, depthWrite: false });
+    const ale = new THREE.MeshBasicMaterial({ color: "#f0a020", transparent: true, opacity: 0.4, depthWrite: false });
     return { curve, glass, ale };
-  }, [piece.points]);
+  }, [piece]);
   const start = piece.points[0];
   const end = piece.points[piece.points.length - 1];
-  const second = piece.points[1];
   const inYaw = Math.atan2(piece.inDir[0], piece.inDir[1]);
   const outYaw = Math.atan2(piece.exitDir[0], piece.exitDir[1]);
   // A few hangers from the ceiling beam.
@@ -302,15 +303,14 @@ export function Tube({ piece }: { piece: TubePiece }) {
     for (let i = 1; i < 6; i++) out.push(curve.getPointAt(0.15 + (i / 6) * 0.7));
     return out;
   }, [curve]);
-  void second;
   return (
     <group>
       <mesh material={glass} renderOrder={2}>
-        <tubeGeometry args={[curve, 160, 0.13, 14, false]} />
+        <tubeGeometry args={[curve, 160, GLASS_R, 14, false]} />
       </mesh>
-      {/* the dregs of ale along the bottom of the glass */}
-      <mesh material={ale} position={[0, -0.045, 0]}>
-        <tubeGeometry args={[curve, 120, 0.08, 8, false]} />
+      {/* the dregs of ale along the bottom of the glass (thin enough to see the ball through) */}
+      <mesh material={ale} position={[0, -0.075, 0]}>
+        <tubeGeometry args={[curve, 120, 0.05, 8, false]} />
       </mesh>
       {/* the funnel mouth, resting on the bar */}
       <group position={[start[0], start[1], start[2]]} rotation={[0, inYaw, 0]}>
@@ -323,17 +323,23 @@ export function Tube({ piece }: { piece: TubePiece }) {
         </mesh>
       </group>
       {/* the bulb at the far end */}
-      <group position={[end[0], end[1] + 0.2, end[2]]} rotation={[0, outYaw, 0]}>
-        <mesh material={glass} renderOrder={2}>
-          <sphereGeometry args={[0.36, 22, 16]} />
-        </mesh>
+      <group position={[end[0], end[1] + BULB_UP, end[2]]} rotation={[0, outYaw, 0]}>
+        {/* (open low down at the front, where the ball comes out) */}
+        <group rotation={[Math.PI / 2 + 0.3, 0, 0]}>
+          <mesh material={glass} renderOrder={2}>
+            <sphereGeometry args={[BULB_R, 24, 18, 0, Math.PI * 2, BULB_HOLE, Math.PI - BULB_HOLE]} />
+          </mesh>
+          <mesh position={[0, BULB_R * Math.cos(BULB_HOLE), 0]} rotation={[Math.PI / 2, 0, 0]} material={glass} renderOrder={2}>
+            <torusGeometry args={[BULB_R * Math.sin(BULB_HOLE), 0.018, 8, 24]} />
+          </mesh>
+        </group>
         <mesh position={[0, -0.16, 0]} material={ale}>
           <sphereGeometry args={[0.18, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
         </mesh>
       </group>
       {/* leather straps up to the beam */}
       {hangers.map((h, i) => (
-        <mesh key={i} position={[h.x, h.y + 1.2, h.z]} material={toon("#4a2e1a")}>
+        <mesh key={i} position={[h.x, h.y + GLASS_R + 1.2, h.z]} material={toon("#4a2e1a")}>
           <boxGeometry args={[0.04, 2.4, 0.04]} />
         </mesh>
       ))}
