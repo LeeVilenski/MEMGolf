@@ -15,6 +15,7 @@ import { toon, toonGradient, toonMap } from "../materials";
 import { watching } from "../online/role";
 import { gameRefs } from "../refs";
 import { ShowcaseContext } from "../showcase";
+import { StillHorse } from "../beasts/Horse";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { faceOf } from "../faces";
@@ -688,16 +689,9 @@ function Porter({ piece, h }: { piece: MoverPiece; h: number }) {
 }
 
 function CabHorse() {
-  const c = "#7a4a2c";
   return (
-    <group>
-      <Blob at={[-0.1, 1.05, 0]} r={0.36} c={c} scale={[1.6, 0.95, 0.85]} />
-      {[-0.5, 0.35].map((x) => [-1, 1].map((s) => <Tube key={`${x}${s}`} at={[x, 0.42, s * 0.17]} r={0.075} r2={0.055} h={0.86} c={c} n={7} />))}
-      <Tube at={[-0.72, 1.45, 0]} r={0.12} r2={0.2} h={0.75} rot={[0, 0, 0.6]} c={c} n={9} />
-      <Blob at={[-1.02, 1.74, 0]} r={0.18} c={c} scale={[1.6, 0.85, 0.8]} rot={[0, 0, 0.5]} />
-      <Blob at={[-0.66, 1.62, 0]} r={0.2} c="#2b1a14" scale={[0.5, 1.7, 0.35]} rot={[0, 0, 0.6]} />
-      <Tube at={[-0.84, 2.1, 0]} r={0.02} r2={0.05} h={0.4} c="#d11f36" n={6} />
-      <Tube at={[0.52, 0.95, 0]} r={0.05} r2={0.1} h={0.7} rot={[0, 0, 0.2]} c="#2b1a14" n={7} />
+    <group position={[-0.05, 0, 0]} rotation={[0, -Math.PI / 2, 0]} scale={0.92}>
+      <StillHorse colour="#7a4a2c" mane="#2b1a14" bridle="#1b1826" plume="#d11f36" socks blaze lean={0.4} />
     </group>
   );
 }

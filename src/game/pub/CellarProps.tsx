@@ -10,8 +10,8 @@ import { toon, toonMap } from "../materials";
 import { repeated } from "../textures";
 import { BarrelMesh } from "../Contraptions";
 import { Static, asStatic } from "../Static";
-import { Head, Shoe } from "./Folk";
-import { CatMesh } from "./CellarPieces";
+import { Head, Shoe } from "../people/Folk";
+import { CurledCat } from "../beasts/Cat";
 import {
   cellarWallTexture,
   chalkTexture,
@@ -524,13 +524,15 @@ function Spider() {
 function SleepyCat() {
   const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (g.current) g.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.5;
+    if (g.current) g.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.03;
   });
   return (
     <group>
       <BarrelMesh radius={0.42} height={1.05} seed={5} />
-      <group ref={g} position={[0, 1.05 + 0.375, 0]}>
-        <CatMesh w={1.0} />
+      <group ref={g} position={[0, 1.05, 0]}>
+        <group scale={0.36}>
+          <CurledCat fur="#d9822b" />
+        </group>
       </group>
     </group>
   );

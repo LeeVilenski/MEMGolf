@@ -16,6 +16,8 @@ import { Bridges, Farce, GOLD, Rails, Rod, Traps, now, still, useChange, useDeal
 import { cannonballAt, chariotAt, downRun, flyerAt, outriderAt, spotAt } from "./clock";
 import { sinceCarried, theatreFx } from "./fx";
 import { TAKES, beltSpeed, curve, lampAt, pointsFor } from "./late";
+import { HorseLeg, HorseNeck, HorseTail, HorseTrunk } from "../beasts/Horse";
+import { FarOff, Head, Lump } from "../people/Folk";
 import { Person } from "./People";
 
 // ------------------------------------------------------------------ 14: the chariots
@@ -33,16 +35,20 @@ function Horse({ at, c, seed }: { at: Vec3; c: string; seed: number }) {
     <group position={at}>
       <group ref={body}>
         <Static>
-          <Blob at={[0, 0.92, 0]} r={0.31} c={c} scale={[0.85, 0.95, 1.75]} />
-          <Tube at={[0, 1.24, -0.6]} r={0.1} r2={0.18} h={0.66} rot={[-0.75, 0, 0]} c={c} n={9} />
-          <Blob at={[0, 1.5, -0.9]} r={0.15} c={c} scale={[0.8, 0.85, 1.7]} rot={[0.4, 0, 0]} />
-          <Blob at={[0, 1.44, -0.56]} r={0.2} c="#2b1a14" scale={[0.3, 1.5, 0.7]} rot={[-0.7, 0, 0]} />
-          <Tube at={[0, 1.8, -0.8]} r={0.02} r2={0.09} h={0.36} c="#c9243c" n={7} />
-          <Tube at={[0, 0.95, 0.62]} r={0.09} r2={0.03} h={0.6} rot={[-0.9, 0, 0]} c="#2b1a14" n={7} />
-          <Tube at={[0, 0.95, -0.3]} r={0.29} h={0.1} rot={[Math.PI / 2, 0, 0]} c="#c9243c" n={14} />
+          <group rotation={[0, Math.PI, 0]} scale={0.76}>
+            <HorseTrunk colour={c} />
+            <group position={[0, 1.4, 0.62]} rotation={[0.85, 0, 0]}>
+              <HorseNeck colour={c} mane="#2b1a14" bridle="#c9243c" ears={0.3} />
+              {[0, 1, 2].map((i) => <Lump key={i} at={[0, 1.05 + i * 0.1, -0.08 - i * 0.05]} s={[0.05 + i * 0.012, 0.1, 0.05 + i * 0.012]} c="#c9243c" />)}
+            </group>
+            <group position={[0, 1.42, -0.8]} rotation={[0.9, 0, 0]}><HorseTail mane="#2b1a14" /></group>
+            {[0.36, -0.3].map((z) => <mesh key={z} position={[0, z > 0 ? 1.2 : 1.28, z]} scale={[z > 0 ? 0.82 : 0.86, 1, 1]} material={toon("#c9243c")}><torusGeometry args={[z > 0 ? 0.335 : 0.3, 0.035, 6, 22]} /></mesh>)}
+          </group>
         </Static>
-        {[[-0.14, -0.38], [0.14, -0.38], [-0.14, 0.36], [0.14, 0.36]].map(([x, z], i) => (
-          <group key={i} ref={(e) => void (legs.current[i] = e)} position={[x, 0.8, z]}><Tube at={[0, -0.36, 0]} r={0.07} r2={0.045} h={0.72} c={c} n={7} /></group>
+        {([[0.13, -0.38], [-0.13, -0.38], [0.13, 0.4], [-0.13, 0.4]] as const).map(([x, z], i) => (
+          <group key={i} ref={(e) => void (legs.current[i] = e)} position={[x, 0.76, z]}>
+            <Static><group rotation={[0, Math.PI, 0]} scale={0.76}><HorseLeg colour={c} hind={i > 1} /></group></Static>
+          </group>
         ))}
       </group>
     </group>
@@ -135,16 +141,13 @@ function Dancer({ at, i, k }: { at: Vec3; i: number; k: { current: { open: numbe
       <Static>
         <Tube at={[0, 0.82, 0]} r={0.15} r2={0.27} h={0.24} c={c} n={12} />
         <Tube at={[0, 1.06, 0]} r={0.16} r2={0.13} h={0.34} c="#c9243c" n={12} />
-        <Blob at={[0, 1.42, 0]} r={0.16} c={["#f0b48c", "#8a5a3c", "#d99a70"][i % 3]} />
-        <Blob at={[0, 1.48, -0.05]} r={0.16} c={["#2b1a14", "#e2b36b", "#8a4a22"][i % 3]} />
-        {[-1, 1].map((s) => <Blob key={s} at={[s * 0.055, 1.43, 0.145]} r={0.02} c="#1b1826" />)}
-        <Tube at={[0.05, 1.72, 0]} r={0.15} h={0.26} rot={[0, 0, -0.25]} c="#1b1826" n={14} />
-        <Tube at={[0.02, 1.6, 0]} r={0.23} h={0.03} rot={[0, 0, -0.25]} c="#1b1826" n={14} />
+        <Tube at={[0, 1.26, 0]} r={0.05} h={0.12} c={["#f0b48c", "#8a5a3c", "#d99a70"][i % 3]} n={10} />
+        <group position={[0, 1.42, 0.01]} scale={0.17}><FarOff value><Head skin={["#f0b48c", "#8a5a3c", "#d99a70"][i % 3]} hair={["#2b1a14", "#e2b36b", "#8a4a22"][i % 3]} style="bob" hat="top" mood="grin" /></FarOff></group>
         {[-1, 1].map((s) => <Tube key={s} at={[s * 0.3, 1.16, -0.03]} r={0.045} h={0.44} rot={[0, 0, s * 1.35]} c="#fff6ea" n={7} />)}
       </Static>
       {[-1, 1].map((s, j) => (
         <group key={s} ref={(e) => void (legs.current[j] = e)} position={[s * 0.09, 0.74, 0]}>
-          <Static><Tube at={[0, -0.33, 0]} r={0.075} r2={0.05} h={0.66} c="#f0b48c" n={8} /><Blob at={[0, -0.68, 0.05]} r={0.075} c="#c9243c" scale={[0.9, 0.6, 1.5]} /></Static>
+          <Static><Tube at={[0, -0.33, 0]} r={0.075} r2={0.05} h={0.66} c={["#f0b48c", "#8a5a3c", "#d99a70"][i % 3]} n={8} /><Blob at={[0, -0.68, 0.05]} r={0.075} c="#c9243c" scale={[0.9, 0.6, 1.5]} /></Static>
         </group>
       ))}
     </group>
@@ -220,10 +223,9 @@ function Flyer({ p, who, coat, hair }: { p: TrapezePiece; who: "first" | "second
         <Static>
           {[-1, 1].map((s) => <Tube key={s} at={[s * 0.14, 0.3, 0]} r={0.045} h={0.58} rot={[0, 0, s * 0.12]} c="#f0b48c" n={8} />)}
           {[-1, 1].map((s) => <Blob key={s} at={[s * 0.1, 0, 0]} r={0.065} c="#f0b48c" />)}
-          <Blob at={[0, 0.5, face * 0.04]} r={0.16} c="#f0b48c" />
-          <Blob at={[0, 0.43, -face * 0.04]} r={0.16} c={hair} />
+          {/* Upside down, of course. */}
+          <group position={[0, 0.47, 0]} rotation={[0, face > 0 ? 0 : Math.PI, Math.PI]} scale={0.175}><Head skin="#f0b48c" hair={hair} style={who === "first" ? "bob" : "quiff"} moustache={who !== "first"} mood="grin" /></group>
           {who === "first" && <Tube at={[0, 0.2, -face * 0.08]} r={0.05} r2={0.02} h={0.4} c={hair} n={7} />}
-          {[-1, 1].map((s) => <Blob key={s} at={[s * 0.06, 0.5, face * 0.19]} r={0.022} c="#1b1826" />)}
           <Tube at={[0, 0.92, 0]} r={0.15} r2={0.19} h={0.56} c={coat} n={12} />
           <Tube at={[0, 1.22, 0]} r={0.17} h={0.08} c={GOLD} n={12} />
           {[-1, 1].map((s) => <Tube key={s} at={[s * 0.09, 1.56, 0]} r={0.065} r2={0.085} h={0.66} c="#fff6ea" n={8} />)}

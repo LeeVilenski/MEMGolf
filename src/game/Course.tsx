@@ -51,6 +51,8 @@ import { canvasTexture,
   waterTexture,
 } from "./textures";
 import { Building, Door, DustDevil, ExtraDecor, Floor, JumpPad, Joins, PLANK_LIFT, Path, RampBase, Sand, bunkerOnFloor, floorOutline } from "./Pieces";
+import { Lump } from "./people/Folk";
+import { Sitting } from "./people/Person";
 import { SCORPION_SIZE, pathSamples, pointInPoly, stripRise, stripSloped, terrainY } from "./ballRules";
 import RideCart from "./RideCart";
 import { BarClothMesh, Barman, BeerSurge, HandFan, PintRaiser, PubPostMesh } from "./pub/BarPieces";
@@ -671,9 +673,9 @@ function Mover({ piece }: { piece: MoverPiece }) {
     const c = critter.current;
     if (!c) return;
     // Wiggle.
-    c.children.forEach((ch, i) => {
+    (style === "scorpion" ? (c.children[0]?.children ?? []) : c.children).forEach((ch, i) => {
       if (ch.userData.seg !== undefined) ch.position.z = Math.sin(clock.elapsedTime * 9 + ch.userData.seg * 0.9) * (style === "snake" ? 0.06 : 0.01);
-      if (ch.userData.tail) ch.rotation.x = -0.4 + Math.sin(clock.elapsedTime * 5) * 0.25;
+      if (ch.userData.tail) ch.rotation.x = Math.sin(clock.elapsedTime * 5) * 0.22;
       void i;
     });
   });
@@ -808,7 +810,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
             {/* local x = direction of travel */}
             <CuboidCollider args={[w / 2, Math.max(h, 0.16) / 2, d / 2]} collisionGroups={OBSTACLE_GROUPS} />
             {/* A big scorpion is the same beast, scaled up (tail, claws and all). */}
-            <group ref={critter} scale={style === "scorpion" ? w / SCORPION_SIZE[0] : 1}>
+            {/* (The way it goes is -x; most of these are drawn facing +x.) */}
+            <group ref={critter} rotation={[0, FACES_EAST.has(style) ? Math.PI : 0, 0]} scale={style === "scorpion" ? w / SCORPION_SIZE[0] : 1}>
               {style === "scorpion" ? (
                 <ScorpionMesh w={SCORPION_SIZE[0]} d={(d * SCORPION_SIZE[0]) / w} />
               ) : style === "cow" ? (
@@ -896,6 +899,8 @@ function Mover({ piece }: { piece: MoverPiece }) {
   );
 }
 
+const FACES_EAST = new Set(["scorpion", "snake", "cow", "stagecoach", "hearse", "mouse"]);
+
 let wheelGeometry: THREE.BufferGeometry | null = null;
 /** A spoked cart wheel, 1 in radius, standing up and facing along z, with a stub of its axle reaching in behind. */
 function cartWheel() {
@@ -905,178 +910,294 @@ function cartWheel() {
   return (wheelGeometry = mergeGeometries(parts)!);
 }
 
-/** A stagecoach and its horse (local +x = the way it's heading). */
-function StagecoachMesh({ w, h }: { w: number; h: number }) {
-  const body = toon("#7a2e22");
-  const trim = toon("#d4a640");
-  const wood = toon(PALETTE.woodDark);
-  const wheel = toon("#3a2414");
-  const cx = -w / 2 + 0.85;
-  const base = -h / 2;
+/** Wheels, axles, the driver's seat (up on the front of the roof, clear of the horse) and the shafts: what both coaches stand on. */
+function Running({ cx, base, wheel, wood, hub }: { cx: number; base: number; wheel: string; wood: string; hub: string }) {
   return (
     <group>
-      <mesh position={[cx, base + 0.95, 0]} material={body} castShadow>
-        <boxGeometry args={[1.4, 0.85, 1.0]} />
+      {[-1, 1].map((s) =>
+        [cx - 0.5, cx + 0.5].map((x, i) => {
+          const r = i ? 0.32 : 0.4;
+          return (
+            <group key={`${s}${x}`} position={[x, base + r, s * 0.6]}>
+              <mesh geometry={cartWheel()} scale={[r, r, 0.4]} material={toon(wheel)} castShadow />
+              <Lump at={[0, 0, s * 0.06]} s={[0.055, 0.055, 0.04]} c={hub} />
+            </group>
+          );
+        }),
+      )}
+      {/* His seat, a footboard and the lamps either side of it. */}
+      <mesh position={[cx + 0.4, base + 1.5, 0]} material={toon(wood)} castShadow>
+        <boxGeometry args={[0.3, 0.14, 0.7]} />
       </mesh>
-      <mesh position={[cx, base + 1.42, 0]} material={wood} castShadow>
-        <boxGeometry args={[1.5, 0.08, 1.06]} />
+      <mesh position={[cx + 0.78, base + 1.2, 0]} rotation={[0, 0, 0.45]} material={toon(wood)} castShadow>
+        <boxGeometry args={[0.3, 0.04, 0.6]} />
       </mesh>
-      {/* luggage on the roof */}
-      <mesh position={[cx - 0.2, base + 1.58, 0]} material={toon("#8c6a3a")}>
-        <boxGeometry args={[0.6, 0.25, 0.7]} />
-      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[cx + 0.75, base + 1.2, s * 0.5]}>
+          <mesh material={toon("#ffe39a")}>
+            <boxGeometry args={[0.1, 0.13, 0.1]} />
+          </mesh>
+          <mesh position={[0, 0.1, 0]} rotation={[0, Math.PI / 4, 0]} material={toon(hub)} castShadow>
+            <coneGeometry args={[0.1, 0.08, 4]} />
+          </mesh>
+          <mesh position={[0, -0.08, 0]} material={toon(hub)}>
+            <boxGeometry args={[0.13, 0.03, 0.13]} />
+          </mesh>
+        </group>
+      ))}
+      {[-0.31, 0.31].map((z) => (
+        <mesh key={z} position={[cx + 1.4, base + 0.75, z]} rotation={[0, 0, Math.PI / 2 - 0.1]} material={toon(wood)} castShadow>
+          <cylinderGeometry args={[0.025, 0.025, 1.3, 8]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+let coachShape: THREE.BufferGeometry | null = null;
+/** The coach's side view, bowed underneath like a boat, 0.96 across. */
+function coachBody() {
+  if (coachShape) return coachShape;
+  const s = new THREE.Shape();
+  s.moveTo(-0.7, 0.42);
+  s.lineTo(-0.74, 0);
+  s.quadraticCurveTo(-0.7, -0.32, -0.42, -0.38);
+  s.quadraticCurveTo(0, -0.46, 0.42, -0.38);
+  s.quadraticCurveTo(0.7, -0.32, 0.74, 0);
+  s.lineTo(0.7, 0.42);
+  s.closePath();
+  return (coachShape = new THREE.ExtrudeGeometry(s, { depth: 0.88, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.44));
+}
+
+/** The coach itself, without its horse. */
+const Stagecoach = asStatic(({ w, h }: { w: number; h: number }) => {
+  const [red, gold, wood] = ["#8f3424", "#d4a640", PALETTE.woodDark];
+  const cx = -w / 2 + 0.85;
+  const base = -h / 2;
+  const box = (at: [number, number, number], size: [number, number, number], c: string, key?: string | number) => (
+    <mesh key={key} position={at} material={toon(c)} castShadow>
+      <boxGeometry args={size} />
+    </mesh>
+  );
+  return (
+    <group>
+      <mesh geometry={coachBody()} position={[cx, base + 0.95, 0]} material={toon(red)} castShadow />
+      {box([cx, base + 1.42, 0], [1.6, 0.07, 1.08], wood)}
+      {box([cx, base + 0.5, 0], [1.3, 0.07, 0.3], wood)}
       {[-1, 1].map((s) => (
         <group key={s}>
-          <mesh position={[cx, base + 1.05, s * 0.505]} material={toon("#2c3e55")}>
-            <boxGeometry args={[0.5, 0.35, 0.02]} />
-          </mesh>
-          <mesh position={[cx, base + 0.6, s * 0.505]} material={trim}>
-            <boxGeometry args={[1.4, 0.06, 0.02]} />
-          </mesh>
-          {[cx - 0.5, cx + 0.5].map((x, i) => (
-            <mesh key={x} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
+          {/* A door between two windows, all picked out in gold. */}
+          {[-0.45, 0, 0.45].map((x) => (
+            <group key={x} position={[cx + x, base + 1.13, s * 0.485]}>
+              {box([0, 0, 0], [0.33, 0.33, 0.012], gold)}
+              {box([0, 0, s * 0.006], [0.27, 0.27, 0.012], "#2c3e55")}
+              {/* Leather blinds, half down. */}
+              {box([0, x ? 0.085 : 0.105, s * 0.012], [0.27, x ? 0.1 : 0.06, 0.012], "#b58a52")}
+            </group>
           ))}
+          {box([cx, base + 0.77, s * 0.483], [0.33, 0.3, 0.012], gold)}
+          {box([cx, base + 0.77, s * 0.489], [0.27, 0.24, 0.012], "#a8432e")}
+          <Lump at={[cx + 0.12, base + 0.93, s * 0.5]} s={0.02} c={gold} />
+          {[-0.45, 0.45].map((x) => box([cx + x, base + 0.93, s * 0.483], [0.46, 0.035, 0.012], gold, x))}
+          {/* The rail round the roof. */}
+          {box([cx, base + 1.58, s * 0.48], [1.44, 0.03, 0.03], gold)}
+          {[-0.7, -0.23, 0.23, 0.7].map((x) => box([cx + x, base + 1.51, s * 0.48], [0.03, 0.14, 0.03], gold, x))}
         </group>
       ))}
-      {/* driver's bench and the shafts to the horse */}
-      <mesh position={[cx + 0.8, base + 1.1, 0]} material={wood}>
-        <boxGeometry args={[0.25, 0.08, 0.9]} />
-      </mesh>
-      {[-0.3, 0.3].map((z) => (
-        <mesh key={z} position={[cx + 1.3, base + 0.75, z]} rotation={[0, 0, Math.PI / 2]} material={wood}>
-          <cylinderGeometry args={[0.025, 0.025, 1.1, 5]} />
-        </mesh>
-      ))}
-      <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} />
+      {/* Luggage: a trunk, a carpet bag and the strongbox. */}
+      {box([cx - 0.46, base + 1.6, 0.05], [0.44, 0.28, 0.66], "#8c6a3a")}
+      {[-0.17, 0.17].map((z) => box([cx - 0.46, base + 1.6, 0.05 + z], [0.46, 0.3, 0.05], "#4a2f1b", z))}
+      <Lump at={[cx - 0.02, base + 1.55, -0.2]} s={[0.17, 0.13, 0.15]} c="#6d5a7e" />
+      {box([cx - 0.02, base + 1.55, 0.2], [0.3, 0.2, 0.26], "#4a4f58")}
+      {box([cx - 0.02, base + 1.55, 0.2], [0.05, 0.21, 0.27], gold)}
+      <Running cx={cx} base={base} wheel="#c9923a" wood={wood} hub="#3a2414" />
+      <group position={[cx + 0.4, base + 1.58, 0]} rotation={[0, Math.PI / 2, 0]} scale={0.8}>
+        <Sitting coat="#5a4a34" legs="#3b3f52" skin="#d99a70" hair="#8a8278" hat="stetson" hatColour="#6b4a2c" over="#b8412e" face={{ beard: true, moustache: true, style: "short" }} />
+      </group>
+    </group>
+  );
+});
+
+/** A stagecoach and its horse (local +x = the way it's heading). */
+function StagecoachMesh({ w, h }: { w: number; h: number }) {
+  return (
+    <group>
+      <Stagecoach w={w} h={h} />
+      <Horse at={[w / 2 - 0.75, -h / 2, 0]} rotation={Math.PI / 2} scale={0.8} harness />
     </group>
   );
 }
 
-/** The undertaker's glass-sided hearse, coffin and all, drawn by a black horse. */
-function HearseMesh({ w, h }: { w: number; h: number }) {
-  const body = toon("#1c191f");
-  const trim = toon("#c9c3b4");
-  const glass = toon("#8fb3c4");
-  const wheel = toon("#141214");
-  const coffin = toon("#6b3d1f");
+const Hearse = asStatic(({ w, h }: { w: number; h: number }) => {
+  const [black, silver] = ["#262130", "#c9c3b4"];
   const cx = -w / 2 + 0.85;
   const base = -h / 2;
+  const box = (at: [number, number, number], size: [number, number, number], c: string, key?: string | number) => (
+    <mesh key={key} position={at} material={toon(c)} castShadow>
+      <boxGeometry args={size} />
+    </mesh>
+  );
   return (
     <group>
-      {/* chassis and roof, with the glass sides between */}
-      <mesh position={[cx, base + 0.6, 0]} material={body} castShadow>
-        <boxGeometry args={[1.5, 0.22, 0.95]} />
-      </mesh>
-      <mesh position={[cx, base + 1.36, 0]} material={body} castShadow>
-        <boxGeometry args={[1.62, 0.12, 1.05]} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={`g${s}`} position={[cx, base + 1.0, s * 0.45]} material={glass}>
-          <boxGeometry args={[1.36, 0.5, 0.03]} />
-        </mesh>
-      ))}
-      {/* corner posts */}
-      {[-0.7, 0.7].flatMap((x) =>
+      {box([cx, base + 0.58, 0], [1.5, 0.2, 0.95], black)}
+      {box([cx, base + 0.7, 0], [1.54, 0.035, 0.99], silver)}
+      {box([cx, base + 1.33, 0], [1.6, 0.07, 1.04], black)}
+      {box([cx, base + 1.4, 0], [1.4, 0.09, 0.86], black)}
+      {box([cx, base + 1.285, 0], [1.56, 0.03, 1.0], silver)}
+      {/* Turned posts, with swags of black cloth between them. The sides are open, so you can see who's inside. */}
+      {[-0.7, 0, 0.7].flatMap((x) =>
         [-0.45, 0.45].map((z) => (
-          <mesh key={`p${x}${z}`} position={[cx + x, base + 1.0, z]} material={trim}>
-            <boxGeometry args={[0.06, 0.62, 0.06]} />
-          </mesh>
-        )),
-      )}
-      {/* the coffin inside */}
-      <mesh position={[cx, base + 0.82, 0]} material={coffin}>
-        <boxGeometry args={[1.1, 0.2, 0.42]} />
-      </mesh>
-      {/* black plumes on the roof */}
-      {[-0.6, 0.6].flatMap((x) =>
-        [-0.42, 0.42].map((z) => (
-          <mesh key={`f${x}${z}`} position={[cx + x, base + 1.56, z]} material={body}>
-            <coneGeometry args={[0.08, 0.32, 6]} />
-          </mesh>
+          <group key={`${x}${z}`} position={[cx + x, base + 1.0, z]}>
+            <mesh material={toon(silver)} castShadow>
+              <cylinderGeometry args={[0.024, 0.024, 0.58, 10]} />
+            </mesh>
+            {[-0.22, 0, 0.22].map((y) => <Lump key={y} at={[0, y, 0]} s={[0.042, 0.03, 0.042]} c={silver} />)}
+          </group>
         )),
       )}
       {[-1, 1].map((s) =>
-        [cx - 0.5, cx + 0.5].map((x, i) => (
-          <mesh key={`w${s}${x}`} geometry={cartWheel()} position={[x, base + (i ? 0.32 : 0.4), s * 0.6]} scale={[i ? 0.32 : 0.4, i ? 0.32 : 0.4, 0.4]} material={wheel} castShadow />
+        [-0.35, 0.35].map((x) => (
+          <group key={`${s}${x}`} position={[cx + x, base + 1.25, s * 0.44]}>
+            {[-0.2, 0, 0.2].map((o) => <Lump key={o} at={[o, 0, 0]} s={[0.125, o ? 0.075 : 0.11, 0.022]} c="#4b2140" />)}
+            <Lump at={[0, -0.13, 0]} s={[0.018, 0.04, 0.018]} c={silver} />
+          </group>
         )),
       )}
-      <mesh position={[cx + 0.85, base + 1.05, 0]} material={body}>
-        <boxGeometry args={[0.25, 0.08, 0.9]} />
+      {/* The coffin, wide at the shoulder, with flowers on. */}
+      <mesh position={[cx - 0.02, base + 0.84, 0]} rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 1.45]} material={toon("#7a4826")} castShadow>
+        <cylinderGeometry args={[0.13, 0.17, 1.1, 6]} />
       </mesh>
-      {[-0.3, 0.3].map((z) => (
-        <mesh key={z} position={[cx + 1.3, base + 0.75, z]} rotation={[0, 0, Math.PI / 2]} material={body}>
-          <cylinderGeometry args={[0.025, 0.025, 1.1, 5]} />
-        </mesh>
-      ))}
-      <Horse at={[w / 2 - 0.75, base, 0]} rotation={Math.PI / 2} scale={0.8} colour="#3b2a20" />
+      {[[-0.25, "#e87a9a"], [-0.12, "#fff3ea"], [0.02, "#e87a9a"], [0.15, "#fff3ea"]].map(([x, c], i) => <Lump key={i} at={[cx + (x as number), base + 1.0, i % 2 ? 0.05 : -0.04]} s={[0.07, 0.05, 0.07]} c={c as string} />)}
+      {/* Black plumes on the roof. */}
+      {[-0.66, 0.66].flatMap((x) =>
+        [-0.42, 0.42].map((z) => (
+          <group key={`${x}${z}`} position={[cx + x, base + 1.4, z]}>
+            <Lump at={[0, 0.02, 0]} s={[0.045, 0.05, 0.045]} c={silver} />
+            <Lump at={[0, 0.15, 0]} s={[0.045, 0.12, 0.045]} c={black} />
+            {[0, 1, 2, 3].map((i) => <Lump key={i} at={[Math.cos(i * 1.57) * 0.05, 0.22, Math.sin(i * 1.57) * 0.05]} s={[0.04, 0.075, 0.04]} turn={[Math.sin(i * 1.57) * 0.6, 0, -Math.cos(i * 1.57) * 0.6]} c="#3b3448" />)}
+          </group>
+        )),
+      )}
+      <Running cx={cx} base={base} wheel="#2f2938" wood={black} hub={silver} />
+      <group position={[cx + 0.4, base + 1.58, 0]} rotation={[0, Math.PI / 2, 0]} scale={0.8}>
+        <Sitting coat="#231f2c" legs="#231f2c" skin="#d9cdb8" hair="#2b2630" hat="top" hatColour="#1b1822" over="#f4efe6" face={{ style: "short" }} />
+      </group>
+    </group>
+  );
+});
+
+/** The undertaker's hearse, coffin and all, drawn by a black horse. */
+function HearseMesh({ w, h }: { w: number; h: number }) {
+  return (
+    <group>
+      <Hearse w={w} h={h} />
+      <Horse at={[w / 2 - 0.75, -h / 2, 0]} rotation={Math.PI / 2} scale={0.8} colour="#3b3438" harness />
     </group>
   );
 }
 
-function ScorpionMesh({ w, d }: { w: number; d: number }) {
-  const shell = toon("#5a2d14");
-  const claw = toon("#7a3b18");
-  return (
-    <group>
-      {[0, 1, 2].map((i) => (
-        <mesh key={i} userData={{ seg: i }} position={[w * (0.18 - i * 0.18), 0, 0]} material={shell} castShadow>
-          <sphereGeometry args={[d * 0.34 - i * 0.02, 16, 10]} />
-        </mesh>
-      ))}
-      {/* tail curling up over the back */}
-      <group userData={{ tail: true }} position={[-w * 0.38, 0.02, 0]}>
-        {[0, 1, 2, 3].map((i) => (
-          <mesh key={i} position={[-0.05 + i * 0.06, 0.06 + i * 0.09, 0]} material={shell} castShadow>
-            <sphereGeometry args={[0.055 - i * 0.006, 12, 8]} />
-          </mesh>
+const StillScorpion = asStatic(({ part, d }: { part: "head" | "tail" | "legs" | number; d: number }) => {
+  const [shell, claw, edge] = ["#6b3517", "#8f4a1f", "#4a230f"];
+  if (typeof part === "number")
+    // One plate of its back, the next one tucked under it.
+    return (
+      <group>
+        <Lump at={[0, 0, 0]} s={[0.062, 0.058 - part * 0.005, d * (0.3 - part * 0.035)]} c={shell} />
+        <Lump at={[-0.03, 0.008, 0]} s={[0.034, 0.052 - part * 0.005, d * (0.285 - part * 0.035)]} c={edge} />
+      </group>
+    );
+  if (part === "tail")
+    return (
+      <group>
+        {[[0, 0.02, 0.046], [-0.055, 0.075, 0.043], [-0.08, 0.15, 0.04], [-0.065, 0.225, 0.037], [-0.015, 0.285, 0.034]].map(([x, y, r], i) => (
+          <group key={i}>
+            <Lump at={[x, y, 0]} s={r} c={i % 2 ? claw : shell} />
+          </group>
         ))}
-        <mesh position={[0.2, 0.38, 0]} rotation={[0, 0, -2.2]} material={toon("#2b1408")}>
-          <coneGeometry args={[0.03, 0.12, 6]} />
+        <Lump at={[0.05, 0.315, 0]} s={[0.046, 0.04, 0.036]} c={claw} />
+        <mesh position={[0.108, 0.3, 0]} rotation={[0, 0, -2.0]} material={toon("#1f0e05")} castShadow>
+          <coneGeometry args={[0.019, 0.075, 10]} />
         </mesh>
       </group>
-      {/* claws: an arm, a fat pincer and two curved fingers */}
-      {[-1, 1].map((s) => (
-        <group key={s} position={[w * 0.3, 0, s * d * 0.3]} rotation={[0, s * -0.5, 0]}>
-          <mesh position={[0.08, 0.01, 0]} rotation={[0, 0, Math.PI / 2]} material={claw} castShadow>
-            <capsuleGeometry args={[0.025, 0.12, 4, 8]} />
-          </mesh>
-          <group position={[0.2, 0.02, s * -0.03]} rotation={[0, s * 0.9, 0]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} material={claw} castShadow>
-              <capsuleGeometry args={[0.022, 0.08, 4, 8]} />
-            </mesh>
-            <mesh position={[0.1, 0, 0]} scale={[1.3, 0.75, 0.9]} material={shell} castShadow>
-              <sphereGeometry args={[0.05, 12, 8]} />
-            </mesh>
-            {[-1, 1].map((f) => (
-              <mesh key={f} position={[0.18, 0, f * 0.022]} rotation={[0, f * 0.35, -Math.PI / 2]} material={claw}>
-                <coneGeometry args={[0.018, 0.1, 8]} />
+    );
+  if (part === "legs")
+    return (
+      <group>
+        {[-1, 1].flatMap((s) =>
+          [0, 1, 2, 3].map((i) => (
+            <group key={`${s}${i}`} position={[0.09 - i * 0.055, -0.01, s * d * 0.2]} rotation={[0, s * (1.3 - i) * 0.38, 0]}>
+              <mesh position={[0, 0.035, s * 0.055]} rotation={[s * 1.0, 0, 0]} material={toon(claw)} castShadow>
+                <cylinderGeometry args={[0.011, 0.014, 0.14, 7]} />
               </mesh>
-            ))}
+              <Lump at={[0, 0.073, s * 0.113]} s={0.014} c={edge} />
+              <mesh position={[0, -0.005, s * 0.145]} rotation={[s * -0.38, 0, 0]} material={toon(claw)} castShadow>
+                <cylinderGeometry args={[0.012, 0.005, 0.17, 7]} />
+              </mesh>
+            </group>
+          )),
+        )}
+      </group>
+    );
+  return (
+    <group>
+      <Lump at={[0, 0, 0]} s={[0.085, 0.056, d * 0.27]} c={shell} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Lump at={[0.052, 0.045, s * 0.032]} s={[0.02, 0.022, 0.022]} c="#ffffff" />
+          <Lump at={[0.066, 0.047, s * 0.034]} s={[0.011, 0.015, 0.015]} c="#111111" />
+          <Lump at={[0.05, 0.062, s * 0.036]} s={[0.024, 0.011, 0.026]} turn={[s * -0.35, 0, -0.3]} c={edge} />
+          {/* An arm, a fat pincer, and its two curved fingers. */}
+          <mesh position={[0.075, -0.005, s * 0.115]} rotation={[s * 0.95, 0, -0.75]} material={toon(claw)} castShadow>
+            <capsuleGeometry args={[0.019, 0.1, 4, 10]} />
+          </mesh>
+          <Lump at={[0.115, 0, s * 0.155]} s={0.025} c={edge} />
+          <group position={[0.17, 0.01, s * 0.15]} rotation={[0, s * 0.3, 0]}>
+            <Lump at={[0, 0, 0]} s={[0.066, 0.04, 0.048]} c={claw} />
+            <Lump at={[0.078, 0.002, s * 0.026]} s={[0.05, 0.02, 0.015]} turn={[0, s * 0.35, 0]} c={shell} />
+            <Lump at={[0.076, 0.002, s * -0.022]} s={[0.045, 0.017, 0.013]} turn={[0, s * -0.4, 0]} c={shell} />
           </group>
         </group>
       ))}
-      {/* legs: four a side, bent at the knee */}
-      {[-1, 1].map((s) =>
-        [0, 1, 2, 3].map((i) => (
-          <group key={`${s}${i}`} position={[w * (0.12 - i * 0.1), 0, s * d * 0.18]} rotation={[0, s * (0.5 - i * 0.35), 0]}>
-            <mesh position={[0, 0.04, s * 0.07]} rotation={[s * -0.9, 0, 0]} material={claw}>
-              <cylinderGeometry args={[0.011, 0.014, 0.13, 6]} />
-            </mesh>
-            <mesh position={[0, -0.02, s * 0.16]} rotation={[s * 0.5, 0, 0]} material={claw}>
-              <cylinderGeometry args={[0.006, 0.011, 0.12, 6]} />
-            </mesh>
-          </group>
-        )),
-      )}
-      {/* beady eyes */}
-      {[-1, 1].map((s) => (
-        <mesh key={`e${s}`} position={[w * 0.18 + d * 0.3, d * 0.16, s * 0.03]} material={toon("#111111")}>
-          <sphereGeometry args={[0.014, 6, 5]} />
-        </mesh>
+    </group>
+  );
+});
+function ScorpionMesh({ w, d }: { w: number; d: number }) {
+  return (
+    <group scale={w / 0.6}>
+      <group userData={{ seg: 0 }} position={[0.09, -0.02, 0]}>
+        <StillScorpion part="head" d={d} />
+      </group>
+      {[1, 2, 3, 4].map((i) => (
+        <group key={i} userData={{ seg: i }} position={[0.09 - i * 0.065, -0.018 + (i === 4 ? 0.004 : 0.008), 0]}>
+          <StillScorpion part={i - 1} d={d} />
+        </group>
       ))}
+      <StillScorpion part="legs" d={d} />
+      {/* tail curling up over the back */}
+      <group userData={{ tail: true }} position={[-0.235, 0, 0]}>
+        <StillScorpion part="tail" d={d} />
+      </group>
     </group>
   );
 }
+
+/** A flat wedge of a head, wide at the jaw, with a scowl. */
+const SnakeHead = asStatic(() => (
+  <group>
+    <Lump at={[-0.02, 0.004, 0]} s={[0.075, 0.042, 0.068]} c="#9a7b3e" />
+    <Lump at={[0.045, -0.002, 0]} s={[0.068, 0.034, 0.045]} c="#9a7b3e" />
+    <Lump at={[0.015, -0.02, 0]} s={[0.095, 0.022, 0.052]} c="#e2cf96" />
+    <Lump at={[-0.03, 0.038, 0]} s={[0.04, 0.013, 0.03]} c="#4a3418" />
+    {[-1, 1].map((s) => (
+      <group key={s}>
+        <Lump at={[0.022, 0.026, s * 0.042]} s={[0.022, 0.022, 0.018]} c="#e8c020" />
+        <Lump at={[0.027, 0.026, s * 0.055]} s={[0.006, 0.017, 0.007]} c="#111111" />
+        <Lump at={[0.018, 0.045, s * 0.042]} s={[0.032, 0.01, 0.024]} turn={[0, 0, -0.25]} c="#4a3418" />
+        <Lump at={[0.105, 0.008, s * 0.016]} s={0.006} c="#3a2812" />
+      </group>
+    ))}
+  </group>
+));
 
 /** A diamondback rattler: tapered, patterned body that slithers, head up, rattle shaking. */
 function SnakeMesh({ w }: { w: number }) {
@@ -1128,7 +1249,7 @@ function SnakeMesh({ w }: { w: number }) {
         return (
           <group key={i}>
             <mesh ref={(el) => void (segs.current[i] = el)} scale={[1.6, 0.85, 1]} material={i % 3 === 0 ? belly : scales} castShadow>
-              <sphereGeometry args={[r, 8, 6]} />
+              <sphereGeometry args={[r, 12, 8]} />
             </mesh>
             {i % 2 === 1 && (
               <mesh ref={(el) => void (marks.current[i] = el)} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.25, 1]} material={i % 4 === 1 ? diamond : pale}>
@@ -1140,22 +1261,7 @@ function SnakeMesh({ w }: { w: number }) {
       })}
       {/* triangular head with eyes and a forked tongue, raised off the ground */}
       <group ref={head} position={[len / 2 - 0.02, 0.1, 0]}>
-        <mesh rotation={[0, 0, -Math.PI / 2]} scale={[1, 1, 0.55]} material={scales} castShadow>
-          <coneGeometry args={[0.085, 0.2, 3]} />
-        </mesh>
-        <mesh position={[-0.02, 0.025, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.3, 1]} material={diamond}>
-          <boxGeometry args={[0.07, 0.07, 0.07]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <group key={s} position={[0.01, 0.03, s * 0.05]}>
-            <mesh material={toon("#e8c020")}>
-              <sphereGeometry args={[0.017, 6, 5]} />
-            </mesh>
-            <mesh position={[0.008, 0.002, s * 0.008]} material={toon("#111111")}>
-              <boxGeometry args={[0.006, 0.026, 0.006]} />
-            </mesh>
-          </group>
-        ))}
+        <SnakeHead />
         <group ref={tongue} position={[0.1, -0.01, 0]}>
           <mesh position={[0.04, 0, 0]} material={toon("#c0283a")}>
             <boxGeometry args={[0.08, 0.006, 0.008]} />

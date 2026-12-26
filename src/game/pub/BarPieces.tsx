@@ -20,7 +20,7 @@ import { beerSpillTexture, repeated, towelTexture } from "../textures";
 import { courseBelow, currentFlowing, currentUntilNext } from "../ballRules";
 import { useGame } from "../store";
 import { Stool } from "./Props";
-import { Hand, Head, Shoe, Torso, type Clothes, type Face } from "./Folk";
+import { Hand, Head, Shoe, Torso, type Clothes, type Face } from "../people/Folk";
 import { gameRefs } from "../refs";
 
 /** The pub floor (the ground), far below the bar top. */

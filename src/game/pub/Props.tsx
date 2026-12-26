@@ -14,7 +14,9 @@ import { brassTexture, oakTexture } from "./textures";
 import { useGame } from "../store";
 import { SoftShadow } from "./Shade";
 import { Static, asStatic } from "../Static";
-import { FarOff, Hand, Head, Shoe, Torso, type Clothes, type Face } from "./Folk";
+import { CatOnFeet, CurledCat } from "../beasts/Cat";
+import { LyingDog } from "../beasts/Dog";
+import { FarOff, Hand, Head, Shoe, Torso, type Clothes, type Face } from "../people/Folk";
 
 type V3 = [number, number, number];
 
@@ -407,33 +409,17 @@ function HorseBrassView({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: nu
 
 /** A big pub dog asleep (scenery: holes that need it to move use a mover). */
 export function SleepingDog({ at, rotation = 0, scale = 1, colour = "#8a5a2e" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
-  const body = useRef<THREE.Mesh>(null);
+  const body = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.1) * 0.04;
+    if (body.current) body.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.1) * 0.025;
   });
-  const fur = toon(colour);
-  const dark = toon("#4a2e16");
   return (
-    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh ref={body} position={[0, 1.1, 0]} rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 0.85]} material={fur} castShadow>
-        <capsuleGeometry args={[1.15, 2.8, 4, 12]} />
-      </mesh>
-      <mesh position={[2.6, 0.9, 0.5]} material={fur} castShadow>
-        <sphereGeometry args={[0.95, 14, 10]} />
-      </mesh>
-      <mesh position={[3.4, 0.7, 0.6]} material={fur} castShadow>
-        <boxGeometry args={[0.9, 0.6, 0.7]} />
-      </mesh>
-      <mesh position={[3.85, 0.75, 0.6]} material={dark}>
-        <sphereGeometry args={[0.18, 8, 6]} />
-      </mesh>
-      {[0.1, 1.0].map((z) => (
-        <mesh key={z} position={[2.4, 1.3, z]} rotation={[0.4, 0, -0.6]} material={dark} castShadow>
-          <boxGeometry args={[0.25, 0.9, 0.55]} />
-        </mesh>
-      ))}
-      <mesh position={[-2.6, 0.5, -0.4]} rotation={[0, 0.6, 1.3]} material={fur} castShadow>
-        <capsuleGeometry args={[0.25, 1.6, 4, 6]} />
+    <group position={at} rotation={[0, rotation + Math.PI / 2, 0]} scale={scale * 0.92}>
+      <group ref={body}>
+        <LyingDog coat={colour} />
+      </group>
+      <mesh position={[0.3, 0.2, -2.6]} rotation={[-Math.PI / 2, 0, 0.5]} material={toon(colour)} castShadow>
+        <capsuleGeometry args={[0.2, 1.7, 4, 12]} />
       </mesh>
     </group>
   );
@@ -441,24 +427,12 @@ export function SleepingDog({ at, rotation = 0, scale = 1, colour = "#8a5a2e" }:
 
 /** A cat curled up (scenery). */
 function CatView({ at, rotation = 0, scale = 1, colour = "#2e2a28" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
-  const fur = toon(colour);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
       <SoftShadow size={[3.6, 3.6]} />
-      <mesh position={[0, 0.7, 0]} scale={[1.4, 0.8, 1]} material={fur} castShadow>
-        <sphereGeometry args={[1, 14, 10]} />
-      </mesh>
-      <mesh position={[1.2, 1.0, 0.3]} material={fur} castShadow>
-        <sphereGeometry args={[0.6, 12, 8]} />
-      </mesh>
-      {[0.05, 0.55].map((z) => (
-        <mesh key={z} position={[1.3, 1.55, z]} material={fur}>
-          <coneGeometry args={[0.18, 0.4, 4]} />
-        </mesh>
-      ))}
-      <mesh position={[-0.2, 0.35, 1.0]} rotation={[Math.PI / 2, 0, 0]} material={fur}>
-        <torusGeometry args={[0.9, 0.16, 6, 14, Math.PI]} />
-      </mesh>
+      <group scale={1.25}>
+        <CurledCat fur={colour} />
+      </group>
     </group>
   );
 }
@@ -611,12 +585,6 @@ export function HideInOverview({ children }: { children: React.ReactNode }) {
  * About 2.6 long and 1.6 to the ear tips at scale 1.
  */
 export function WalkingCat({ at, rotation = 0, scale = 1, colour = "#c9822e" }: { at: V3; rotation?: number; scale?: number; colour?: string }) {
-  const fur = toon(colour);
-  const stripe = toon("#9a5a1c");
-  const pale = toon("#f3dcc0");
-  const pink = toon("#e88a9a");
-  const eye = toon("#7ad040");
-  const pupil = toon("#101010");
   const legs = useRef<(THREE.Group | null)[]>([]);
   const tail = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
@@ -624,96 +592,14 @@ export function WalkingCat({ at, rotation = 0, scale = 1, colour = "#c9822e" }: 
     const t = clock.elapsedTime * 7;
     legs.current.forEach((l, i) => {
       // Diagonal pairs step together.
-      if (l) l.rotation.z = Math.sin(t + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45;
+      if (l) l.rotation.x = Math.sin(t + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45;
     });
-    if (tail.current) tail.current.rotation.x = Math.sin(clock.elapsedTime * 2.2) * 0.35;
+    if (tail.current) tail.current.rotation.z = Math.sin(clock.elapsedTime * 2.2) * 0.35;
     if (head.current) head.current.rotation.y = Math.sin(clock.elapsedTime * 0.9) * 0.25;
   });
-  const legAt: [number, number][] = [
-    [0.75, 0.3],
-    [0.75, -0.3],
-    [-0.75, 0.3],
-    [-0.75, -0.3],
-  ];
   return (
-    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      {/* body */}
-      <mesh position={[0, 0.95, 0]} scale={[1.25, 0.42, 0.42]} material={fur} castShadow>
-        <sphereGeometry args={[1, 16, 10]} />
-      </mesh>
-      {/* tabby stripes over the back */}
-      {[-0.6, -0.2, 0.2, 0.6].map((x) => (
-        <mesh key={x} position={[x, 1.08, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={stripe}>
-          <torusGeometry args={[0.36, 0.05, 4, 12, Math.PI]} />
-        </mesh>
-      ))}
-      {/* pale chest */}
-      <mesh position={[1.0, 0.85, 0]} scale={[0.3, 0.32, 0.3]} material={pale}>
-        <sphereGeometry args={[1, 10, 8]} />
-      </mesh>
-      {/* legs, pivoting at the hip */}
-      {legAt.map(([x, z], i) => (
-        <group key={i} position={[x, 0.85, z]} ref={(g) => void (legs.current[i] = g)}>
-          <mesh position={[0, -0.42, 0]} material={fur} castShadow>
-            <cylinderGeometry args={[0.11, 0.09, 0.85, 8]} />
-          </mesh>
-          <mesh position={[0.04, -0.84, 0]} scale={[1.3, 0.6, 1]} material={pale}>
-            <sphereGeometry args={[0.11, 8, 6]} />
-          </mesh>
-        </group>
-      ))}
-      {/* head */}
-      <group ref={head} position={[1.35, 1.3, 0]}>
-        <mesh scale={[0.42, 0.38, 0.45]} material={fur} castShadow>
-          <sphereGeometry args={[1, 14, 10]} />
-        </mesh>
-        {/* muzzle and nose */}
-        <mesh position={[0.32, -0.1, 0]} scale={[0.16, 0.13, 0.22]} material={pale}>
-          <sphereGeometry args={[1, 10, 8]} />
-        </mesh>
-        <mesh position={[0.46, -0.04, 0]} material={pink}>
-          <sphereGeometry args={[0.05, 6, 5]} />
-        </mesh>
-        {/* ears */}
-        {[-1, 1].map((k) => (
-          <group key={k} position={[0.02, 0.34, k * 0.22]} rotation={[k * -0.25, 0, -0.1]}>
-            <mesh material={fur}>
-              <coneGeometry args={[0.14, 0.3, 4]} />
-            </mesh>
-            <mesh position={[0.04, -0.02, 0]} scale={[0.6, 0.7, 0.6]} material={pink}>
-              <coneGeometry args={[0.14, 0.3, 4]} />
-            </mesh>
-          </group>
-        ))}
-        {/* eyes */}
-        {[-1, 1].map((k) => (
-          <group key={k} position={[0.33, 0.08, k * 0.17]}>
-            <mesh scale={[0.5, 1, 1]} material={eye}>
-              <sphereGeometry args={[0.085, 8, 6]} />
-            </mesh>
-            <mesh position={[0.035, 0, 0]} scale={[0.4, 1, 0.35]} material={pupil}>
-              <sphereGeometry args={[0.07, 6, 5]} />
-            </mesh>
-          </group>
-        ))}
-        {/* whiskers */}
-        {[-1, 1].flatMap((k) =>
-          [-0.05, 0.05].map((dy) => (
-            <mesh key={`${k}${dy}`} position={[0.4, -0.1 + dy, k * 0.25]} rotation={[k * 0.25 + dy * 3, k * 1.4, 0]} material={pale}>
-              <cylinderGeometry args={[0.008, 0.008, 0.4, 3]} />
-            </mesh>
-          )),
-        )}
-      </group>
-      {/* tail: up from the rump and hooked over at the tip */}
-      <group ref={tail} position={[-1.15, 1.05, 0]}>
-        <mesh position={[-0.15, 0.45, 0]} rotation={[0, 0, 0.35]} material={fur} castShadow>
-          <cylinderGeometry args={[0.07, 0.1, 0.95, 8]} />
-        </mesh>
-        <mesh position={[-0.12, 1.0, 0]} rotation={[0, 0, -0.9]} material={stripe}>
-          <cylinderGeometry args={[0.06, 0.07, 0.4, 8]} />
-        </mesh>
-      </group>
+    <group position={at} rotation={[0, rotation + Math.PI / 2, 0]} scale={scale * 0.92}>
+      <CatOnFeet fur={colour} legs={(i, g) => void (legs.current[i] = g)} tail={tail} head={head} />
     </group>
   );
 }

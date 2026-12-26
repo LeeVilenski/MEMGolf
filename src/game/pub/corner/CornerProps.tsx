@@ -10,7 +10,7 @@ import { toon } from "../../materials";
 import { signTexture } from "../../textures";
 import { DartMesh } from "./Darts";
 import { CoatStand, Pint, PubTable, Stool } from "../Props";
-import { Hand, Head, Shoe, Torso, type Face } from "../Folk";
+import { Hand, Head, Shoe, Torso, type Face } from "../../people/Folk";
 import type { PubPropPiece } from "../../holes/pubCornerTypes";
 
 type V3 = [number, number, number];

@@ -9,6 +9,9 @@ import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
 import type { CobwebPiece, FlapPiece, SlickPiece } from "../holes/pubTypes";
 import type { WindPiece } from "../holes/types";
+import { asStatic } from "../Static";
+import { loft, once } from "../beasts/loft";
+import { Lump } from "../people/Folk";
 import { toon } from "../materials";
 import { PHYSICS_STEP } from "../constants";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "../groups";
@@ -229,7 +232,6 @@ export function Slick({ piece }: { piece: SlickPiece }) {
 /** Size [length, height, width] of the movers that run about the cellar and kitchen. */
 export const CRITTER_SIZE = {
   mouse: [0.42, 0.18, 0.2] as [number, number, number],
-  cat: [1.3, 0.75, 0.42] as [number, number, number],
   barrel: [0.9, 0.9, 0.9] as [number, number, number],
 };
 
@@ -237,8 +239,6 @@ export const CRITTER_SIZE = {
 export function MouseMesh({ w }: { w: number }) {
   const tail = useRef<THREE.Mesh>(null);
   const body = useRef<THREE.Group>(null);
-  const fur = toon("#8d8a86");
-  const pink = toon("#e9a3a8");
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (tail.current) tail.current.rotation.y = Math.sin(t * 14) * 0.5;
@@ -248,109 +248,37 @@ export function MouseMesh({ w }: { w: number }) {
   return (
     <group scale={s} position={[0, -0.09, 0]}>
       <group ref={body}>
-        <mesh position={[0, 0.08, 0]} scale={[1.5, 0.85, 0.9]} material={fur} castShadow>
-          <sphereGeometry args={[0.08, 12, 10]} />
-        </mesh>
-        <mesh position={[0.13, 0.085, 0]} rotation={[0, 0, -Math.PI / 2]} material={fur} castShadow>
-          <coneGeometry args={[0.055, 0.12, 10]} />
-        </mesh>
-        <mesh position={[0.195, 0.085, 0]} material={pink}>
-          <sphereGeometry args={[0.012, 6, 6]} />
-        </mesh>
-        {[-1, 1].map((sd) => (
-          <group key={sd}>
-            <mesh position={[0.09, 0.145, sd * 0.045]} rotation={[0, 0, 0.2]} material={pink}>
-              <cylinderGeometry args={[0.035, 0.035, 0.008, 12]} />
-            </mesh>
-            <mesh position={[0.15, 0.11, sd * 0.03]} material={toon("#111")}>
-              <sphereGeometry args={[0.01, 6, 6]} />
-            </mesh>
-          </group>
-        ))}
+        <MouseBody />
       </group>
-      <mesh ref={tail} position={[-0.11, 0.05, 0]} material={pink}>
-        <mesh position={[-0.085, -0.01, 0]} rotation={[0, 0, Math.PI / 2 + 0.25]} material={pink}>
-          <cylinderGeometry args={[0.005, 0.01, 0.17, 5]} />
-        </mesh>
-        <sphereGeometry args={[0.012, 5, 5]} />
-      </mesh>
+      <mesh ref={tail} position={[-0.115, 0.05, 0]} rotation={[0, 0, 0]} geometry={mouseTail()} material={toon("#e9a3a8")} castShadow />
     </group>
   );
 }
-
-/** The pub cat, strolling (local +x = the way it walks). */
-export function CatMesh({ w }: { w: number }) {
-  const legs = useRef<THREE.Group>(null);
-  const tail = useRef<THREE.Group>(null);
-  const fur = toon("#d9822b");
-  const stripe = toon("#a65a17");
-  const white = toon("#f3ece0");
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    legs.current?.children.forEach((l, i) => (l.rotation.z = Math.sin(t * 5 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.35));
-    if (tail.current) tail.current.rotation.x = Math.sin(t * 1.6) * 0.35;
-  });
-  const s = w / CRITTER_SIZE.cat[0];
-  return (
-    <group scale={s} position={[0, -0.375, 0]}>
-      <mesh position={[0, 0.42, 0]} scale={[1.6, 0.75, 0.75]} material={fur} castShadow>
-        <sphereGeometry args={[0.25, 14, 10]} />
-      </mesh>
-      {[-0.15, 0, 0.15].map((x) => (
-        <mesh key={x} position={[x, 0.6, 0]} scale={[0.25, 0.1, 0.8]} material={stripe}>
-          <sphereGeometry args={[0.25, 8, 6]} />
-        </mesh>
-      ))}
-      {/* head */}
-      <group position={[0.45, 0.6, 0]}>
-        <mesh material={fur} castShadow>
-          <sphereGeometry args={[0.17, 14, 10]} />
-        </mesh>
-        <mesh position={[0.12, -0.05, 0]} scale={[0.6, 0.5, 0.8]} material={white}>
-          <sphereGeometry args={[0.12, 10, 8]} />
-        </mesh>
-        {[-1, 1].map((sd) => (
-          <group key={sd}>
-            <mesh position={[0.02, 0.16, sd * 0.09]} rotation={[sd * 0.25, 0, 0]} material={fur}>
-              <coneGeometry args={[0.06, 0.12, 4]} />
-            </mesh>
-            <mesh position={[0.14, 0.04, sd * 0.07]} scale={[0.5, 1, 1]} material={toon("#2f7a2a")}>
-              <sphereGeometry args={[0.03, 8, 6]} />
-            </mesh>
-            <mesh position={[0.165, 0.04, sd * 0.07]} scale={[0.3, 1, 0.35]} material={toon("#111")}>
-              <sphereGeometry args={[0.028, 6, 6]} />
-            </mesh>
-          </group>
-        ))}
-        <mesh position={[0.18, -0.02, 0]} material={toon("#e58a95")}>
-          <sphereGeometry args={[0.02, 6, 6]} />
-        </mesh>
-      </group>
-      <group ref={legs}>
-        {[
-          [0.25, 0.1],
-          [0.25, -0.1],
-          [-0.25, 0.1],
-          [-0.25, -0.1],
-        ].map(([x, z], i) => (
-          <group key={i} position={[x, 0.32, z]}>
-            <mesh position={[0, -0.16, 0]} material={i < 2 ? white : fur} castShadow>
-              <cylinderGeometry args={[0.045, 0.05, 0.32, 8]} />
-            </mesh>
-          </group>
+const mouse = () => once("mouse", () => loft([[0.06, -0.135, 0.005, 0.005], [0.068, -0.12, 0.045, 0.045], [0.08, -0.06, 0.072, 0.072], [0.08, 0.01, 0.07, 0.07], [0.085, 0.07, 0.058, 0.058], [0.088, 0.12, 0.045, 0.045], [0.078, 0.17, 0.022, 0.022], [0.075, 0.19, 0.005, 0.005]], { long: 22, round: 14 }).rotateY(Math.PI / 2));
+const mouseTail = () => once("mouse:tail", () => loft([[0, 0.02, 0.008, 0.008], [0, -0.02, 0.011, 0.011], [-0.025, -0.08, 0.008, 0.008], [-0.01, -0.14, 0.006, 0.006], [0.025, -0.19, 0.002, 0.002]], { long: 14, round: 6 }).rotateY(Math.PI / 2));
+const MouseBody = asStatic(() => (
+  <group>
+    <mesh geometry={mouse()} material={toon("#9a958f")} castShadow />
+    <Lump at={[0.0, 0.045, 0]} s={[0.1, 0.035, 0.05]} c="#cfc9c0" />
+    <Lump at={[0.192, 0.077, 0]} s={0.012} c="#e9a3a8" />
+    {[-1, 1].map((k) => (
+      <group key={k}>
+        {/* Big round ears. */}
+        <Lump at={[0.082, 0.155, k * 0.046]} s={[0.014, 0.042, 0.04]} turn={[k * 0.3, k * -0.35, 0]} c="#9a958f" />
+        <Lump at={[0.091, 0.155, k * 0.048]} s={[0.009, 0.031, 0.029]} turn={[k * 0.3, k * -0.35, 0]} c="#e9a3a8" />
+        <Lump at={[0.142, 0.107, k * 0.034]} s={0.013} c="#111111" />
+        <Lump at={[0.15, 0.113, k * 0.039]} s={0.004} c="#ffffff" />
+        <Lump at={[0.07, 0.014, k * 0.04]} s={[0.024, 0.01, 0.012]} c="#e9a3a8" />
+        <Lump at={[-0.06, 0.014, k * 0.05]} s={[0.032, 0.011, 0.014]} c="#e9a3a8" />
+        {[-0.2, 0.2].map((a) => (
+          <mesh key={a} position={[0.172, 0.075 + a * 0.02, k * 0.045]} rotation={[Math.PI / 2 + a, 0, k * 0.3]} material={toon("#f3ece0")}>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.07, 3]} />
+          </mesh>
         ))}
       </group>
-      <group ref={tail} position={[-0.38, 0.5, 0]}>
-        <mesh position={[-0.1, 0.22, 0]} rotation={[0, 0, 0.45]} material={fur} castShadow>
-          <cylinderGeometry args={[0.035, 0.05, 0.5, 8]} />
-        </mesh>
-        <mesh position={[-0.2, 0.46, 0]} material={stripe}>
-          <sphereGeometry args={[0.045, 8, 6]} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
+    ))}
+  </group>
+));
 
 /**
  * A gas ring on the hob that flares on a pulse: the flames roar out along the

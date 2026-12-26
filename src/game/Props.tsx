@@ -6,8 +6,13 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { PALETTE, toon, toonMap } from "./materials";
-import { boardsTexture, furTexture, hideTexture, wantedTexture, type WantedFace } from "./textures";
+import { PALETTE, paintedToon, toon, toonMap } from "./materials";
+import { HORSE_LEGS, HorseLeg, HorseNeck, HorseTail, HorseTrunk } from "./beasts/Horse";
+import { loft, once } from "./beasts/loft";
+import { Lump } from "./people/Folk";
+import { Person, PersonArm, SHOULDER } from "./people/Person";
+import { Static, asStatic } from "./Static";
+import { boardsTexture, hideTexture, wantedTexture, type WantedFace } from "./textures";
 import { useGame } from "./store";
 import { CPU_PLAYERS } from "./players";
 import { BackBar, BrokenBottles, BrokenChair, Cards, LostHat, ToppledChair, UpturnedTable } from "./Brawl";
@@ -40,6 +45,79 @@ function Limb({ a, b, r, r2, mat }: { a: V3; b: V3; r: number; r2?: number; mat:
   );
 }
 
+/** Rump to brisket, with the stump of her neck. */
+const cowTrunk = () =>
+  once("cow:trunk", () =>
+    loft([[1.02, -0.84, 0.01, 0.01], [1.04, -0.8, 0.18, 0.2], [1.03, -0.62, 0.31, 0.32], [0.98, -0.25, 0.35, 0.36], [0.97, 0.1, 0.35, 0.37], [1, 0.42, 0.3, 0.35], [1.07, 0.62, 0.2, 0.28], [1.14, 0.8, 0.15, 0.21], [1.18, 0.9, 0.11, 0.14], [1.19, 0.94, 0.01, 0.01]], { long: 20, round: 14 }),
+  );
+const cowLeg = (hind: boolean) =>
+  once(`cow:leg:${hind}`, () =>
+    loft(hind ? [[0.16, 0.02, 0.02, 0.02], [0.08, 0.02, 0.13, 0.22], [-0.12, 0.02, 0.11, 0.16], [-0.32, -0.05, 0.07, 0.09], [-0.42, -0.06, 0.066, 0.078], [-0.62, -0.01, 0.058, 0.064], [-0.74, 0, 0.07, 0.076], [-0.77, 0, 0.02, 0.02]] : [[0.1, 0, 0.02, 0.02], [0.03, 0, 0.12, 0.17], [-0.18, 0, 0.09, 0.11], [-0.38, 0.01, 0.075, 0.082], [-0.6, 0, 0.056, 0.06], [-0.74, 0, 0.07, 0.076], [-0.77, 0, 0.02, 0.02]], { long: 18, round: 10 }),
+  );
+
+function CowBody() {
+  const hide = toonMap(hideTexture());
+  const white = toon("#f4efe6");
+  return (
+    <group>
+      <mesh geometry={cowTrunk()} material={hide} castShadow />
+      {[-1, 1].map((x) =>
+        [-1, 1].map((z) => (
+          <group key={`${x}${z}`} position={[x * 0.2, 0.84, z * 0.5]}>
+            <mesh geometry={cowLeg(z < 0)} material={white} castShadow />
+            {/* Cloven. */}
+            {[-0.034, 0.034].map((q) => <Lump key={q} at={[q, -0.79, 0.025]} s={[0.042, 0.055, 0.082]} c="#2a2522" />)}
+          </group>
+        )),
+      )}
+      <Lump at={[0, 0.65, -0.34]} s={[0.17, 0.13, 0.18]} c="#eaa6a0" />
+      {[-1, 1].map((x) => [-1, 1].map((z) => <Lump key={`${x}${z}`} at={[x * 0.075, 0.54, -0.34 + z * 0.07]} s={[0.021, 0.045, 0.021]} c="#d98f8a" />))}
+      {/* A collar and a bell. */}
+      <mesh position={[0, 1.13, 0.72]} rotation={[-0.45, 0, 0]} scale={[1, 1.35, 1]} material={toon("#8a3a24")}>
+        <torusGeometry args={[0.178, 0.02, 6, 20]} />
+      </mesh>
+      <mesh position={[0, 0.86, 0.87]} material={toon("#e0b23a")} castShadow>
+        <cylinderGeometry args={[0.035, 0.062, 0.1, 12]} />
+      </mesh>
+    </group>
+  );
+}
+function CowHead() {
+  const black = "#2a2522";
+  return (
+    <group>
+      <Lump at={[0, 0.02, 0.12]} s={[0.165, 0.19, 0.2]} c="#f4efe6" />
+      <Lump at={[0, -0.03, 0.3]} s={[0.125, 0.14, 0.18]} c="#f4efe6" />
+      {/* A big soft nose. */}
+      <Lump at={[0, -0.075, 0.45]} s={[0.155, 0.12, 0.115]} c="#eaa6a0" />
+      <Lump at={[0, -0.155, 0.41]} s={[0.115, 0.055, 0.1]} c="#d98f8a" />
+      <Lump at={[0, 0.2, 0.08]} s={[0.085, 0.07, 0.1]} c={black} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Lump at={[s * 0.066, -0.05, 0.55]} s={[0.026, 0.032, 0.018]} c="#6a3a3a" />
+          {/* Black round the eyes, and long lashes. */}
+          <Lump at={[s * 0.118, 0.055, 0.225]} s={[0.062, 0.095, 0.09]} turn={[0.2, s * 0.4, 0]} c={black} />
+          <Lump at={[s * 0.15, 0.065, 0.272]} s={[0.034, 0.05, 0.044]} turn={[0, s * 0.6, 0]} c="#ffffff" />
+          <Lump at={[s * 0.166, 0.06, 0.294]} s={[0.022, 0.034, 0.028]} turn={[0, s * 0.6, 0]} c="#1a1210" />
+          <Lump at={[s * 0.176, 0.078, 0.314]} s={0.008} c="#ffffff" />
+          <Lump at={[s * 0.152, 0.105, 0.275]} s={[0.044, 0.02, 0.058]} turn={[0.15, s * 0.6, 0]} c={black} />
+          {/* Ears out sideways, drooping. */}
+          <group position={[s * 0.15, 0.12, 0.05]} rotation={[0, s * 0.25, s * -0.3]}>
+            <Lump at={[s * 0.11, 0, 0]} s={[0.13, 0.06, 0.035]} c={black} />
+            <Lump at={[s * 0.115, -0.006, 0.018]} s={[0.095, 0.04, 0.026]} c="#eaa6a0" />
+          </group>
+          <mesh position={[s * 0.1, 0.27, 0.05]} rotation={[0, 0, s > 0 ? -0.9 : Math.PI - 0.7]} material={toon("#efe2c0")} castShadow>
+            <torusGeometry args={[0.09, 0.024, 8, 10, 1.6]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+const StillCowBody = asStatic(CowBody);
+const StillCowHead = asStatic(CowHead);
+const cowTail = () => once("cow:tail", () => loft([[0.02, 0.05, 0.01, 0.01], [0.01, -0.01, 0.032, 0.032], [-0.15, -0.07, 0.026, 0.026], [-0.52, -0.07, 0.02, 0.02], [-0.58, -0.07, 0.05, 0.05], [-0.68, -0.06, 0.055, 0.055], [-0.8, -0.05, 0.005, 0.005]], { long: 24, round: 8, paint: (u) => new THREE.Color(u > 0.62 ? "#2a2522" : "#f4efe6") }));
+
 export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
   const head = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
@@ -50,94 +128,87 @@ export function Cow({ at, rotation = 0, scale = 1 }: PropProps) {
     if (head.current) head.current.rotation.x = 0.15 + Math.max(0, Math.sin(t * 0.4)) * 0.6;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 2.2) * 0.35;
   });
-  const hide = useMemo(() => toonMap(hideTexture()), []);
-  const white = toon("#f4efe6");
-  const black = toon("#2a2522");
-  const pink = toon("#eaa6a0");
-  const horn = toon("#efe2c0");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      {/* barrel-shaped body with a hip and shoulder */}
-      <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.9]} material={hide} castShadow>
-        <capsuleGeometry args={[0.34, 0.78, 8, 18]} />
-      </mesh>
-      <mesh position={[0, 1.02, -0.45]} scale={[1, 0.85, 1]} material={hide} castShadow>
-        <sphereGeometry args={[0.33, 16, 12]} />
-      </mesh>
-      {[-1, 1].map((x) =>
-        [-1, 1].map((z) => (
-          <group key={`${x}${z}`} position={[x * 0.22, 0, z * 0.52]}>
-            <Limb a={[0, 0.85, 0]} b={[0, 0.42, z * 0.02]} r={0.11} r2={0.075} mat={white} />
-            <mesh position={[0, 0.42, z * 0.02]} material={white}>
-              <sphereGeometry args={[0.078, 10, 8]} />
-            </mesh>
-            <Limb a={[0, 0.42, z * 0.02]} b={[0, 0.08, 0]} r={0.072} r2={0.062} mat={white} />
-            <mesh position={[0, 0.05, 0.01]} material={black} castShadow>
-              <cylinderGeometry args={[0.07, 0.085, 0.1, 10]} />
-            </mesh>
-          </group>
-        )),
-      )}
-      {/* udder */}
-      <mesh position={[0, 0.63, -0.32]} scale={[1, 0.75, 1.1]} material={pink}>
-        <sphereGeometry args={[0.15, 12, 10]} />
-      </mesh>
-      {[-1, 1].map((x) =>
-        [-1, 1].map((z) => (
-          <mesh key={`t${x}${z}`} position={[x * 0.06, 0.53, -0.32 + z * 0.06]} material={pink}>
-            <cylinderGeometry args={[0.018, 0.014, 0.07, 6]} />
-          </mesh>
-        )),
-      )}
-      {/* neck and head */}
-      <mesh position={[0, 1.08, 0.66]} scale={[0.85, 0.9, 1]} material={hide} castShadow>
-        <sphereGeometry args={[0.27, 14, 10]} />
-      </mesh>
-      <group ref={head} position={[0, 1.15, 0.78]}>
-        <mesh position={[0, 0, 0.2]} scale={[1, 1.05, 1.35]} material={white} castShadow>
-          <sphereGeometry args={[0.19, 16, 12]} />
-        </mesh>
-        {/* a black patch over one eye */}
-        <mesh position={[0.07, 0.06, 0.28]} scale={[1, 1, 1.1]} material={black}>
-          <sphereGeometry args={[0.14, 12, 10, 0, Math.PI, 0, Math.PI]} />
-        </mesh>
-        <mesh position={[0, -0.08, 0.45]} scale={[1.15, 0.85, 0.85]} material={pink} castShadow>
-          <sphereGeometry args={[0.16, 14, 10]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <group key={s}>
-            <mesh position={[s * 0.06, -0.05, 0.585]} material={black}>
-              <sphereGeometry args={[0.025, 8, 6]} />
-            </mesh>
-            <mesh position={[s * 0.25, 0.06, 0.12]} rotation={[0, s * 0.3, s * -0.5]} scale={[1.7, 0.45, 1]} material={white}>
-              <sphereGeometry args={[0.08, 10, 8]} />
-            </mesh>
-            <mesh position={[s * 0.27, 0.06, 0.14]} rotation={[0, s * 0.3, s * -0.5]} scale={[1.3, 0.3, 0.7]} material={pink}>
-              <sphereGeometry args={[0.07, 10, 8]} />
-            </mesh>
-            <mesh position={[s * 0.14, 0.21, 0.1]} rotation={[0.2, 0, s * -0.9]} material={horn}>
-              <coneGeometry args={[0.035, 0.18, 8]} />
-            </mesh>
-            <mesh position={[s * 0.13, 0.07, 0.36]} material={toon("#ffffff")}>
-              <sphereGeometry args={[0.04, 10, 8]} />
-            </mesh>
-            <mesh position={[s * 0.14, 0.07, 0.385]} material={black}>
-              <sphereGeometry args={[0.024, 8, 6]} />
-            </mesh>
-          </group>
-        ))}
+      <StillCowBody />
+      <group ref={head} position={[0, 1.24, 0.82]}>
+        <StillCowHead />
       </group>
-      <group ref={tail} position={[0, 1.2, -0.82]}>
-        <Limb a={[0, 0, 0]} b={[0, -0.6, -0.05]} r={0.028} r2={0.02} mat={white} />
-        <mesh position={[0, -0.64, -0.05]} scale={[1, 1.7, 1]} material={black}>
-          <sphereGeometry args={[0.05, 8, 6]} />
-        </mesh>
+      <group ref={tail} position={[0, 1.24, -0.76]}>
+        <mesh geometry={cowTail()} material={paintedToon()} castShadow />
       </group>
     </group>
   );
 }
 
-export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26" }: PropProps & { colour?: string }) {
+/** The blanket, the saddle and its stirrups. */
+function Saddle() {
+  const leather = "#4a2c16";
+  const over = (r: number, len: number, c: string, z: number, arc: number) => (
+    <mesh position={[0, 1.22, z]} rotation={[Math.PI / 2, 0, 0]} scale={[0.93, 1, 1]} material={toon(c)} castShadow>
+      <cylinderGeometry args={[r, r, len, 22, 1, true, Math.PI - arc, arc * 2]} />
+    </mesh>
+  );
+  return (
+    <group>
+      {over(0.325, 0.72, "#e8c88a", 0.02, 1.5)}
+      {over(0.332, 0.64, "#b03a2e", 0.02, 1.5)}
+      {over(0.345, 0.4, leather, 0.04, 1.1)}
+      <Lump at={[0, 1.555, 0.03]} s={[0.16, 0.055, 0.24]} c={leather} />
+      <Lump at={[0, 1.62, -0.2]} s={[0.17, 0.095, 0.05]} turn={[-0.3, 0, 0]} c={leather} />
+      <Lump at={[0, 1.6, 0.24]} s={[0.1, 0.07, 0.05]} c={leather} />
+      <mesh position={[0, 1.68, 0.25]} material={toon(leather)} castShadow>
+        <cylinderGeometry args={[0.022, 0.03, 0.1, 8]} />
+      </mesh>
+      <Lump at={[0, 1.735, 0.25]} s={[0.05, 0.025, 0.05]} c="#6b4426" />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[s * 0.325, 1.02, 0.1]} material={toon(leather)}>
+            <boxGeometry args={[0.018, 0.34, 0.05]} />
+          </mesh>
+          <mesh position={[s * 0.33, 0.81, 0.1]} rotation={[0, Math.PI / 2, 0]} material={toon("#a8abb2")} castShadow>
+            <torusGeometry args={[0.055, 0.014, 6, 14]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+/** What a coach horse wears instead. */
+function Harness() {
+  return (
+    <group>
+      <mesh position={[0, 1.3, 0.62]} rotation={[-0.42, 0, 0]} scale={[0.82, 1.12, 1]} material={toon("#3a2414")} castShadow>
+        <torusGeometry args={[0.29, 0.05, 8, 24]} />
+      </mesh>
+      {[[-0.02, 0.33, 0.94], [-0.5, 0.325, 0.95]].map(([z, r, w]) => (
+        <mesh key={z} position={[0, 1.24, z]} scale={[w, 1.02, 1]} material={toon("#3a2414")}>
+          <torusGeometry args={[r - 0.012, 0.024, 6, 24]} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.3, 1.18, -0.08]} rotation={[Math.PI / 2, 0, 0]} material={toon("#3a2414")}>
+          <cylinderGeometry args={[0.02, 0.02, 1.25, 6]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+const StillSaddle = asStatic(Saddle);
+const StillHarness = asStatic(Harness);
+const StillNeck = asStatic(HorseNeck);
+const StillLegs = asStatic(({ colour }: { colour: string }) => (
+  <group>
+    {HORSE_LEGS.map(([x, z]) => (
+      <group key={`${x}${z}`} position={[x, 1, z]}>
+        <HorseLeg colour={colour} socks hind={z < 0} />
+      </group>
+    ))}
+  </group>
+));
+
+/** Saddled up, unless it's in harness. */
+export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26", harness }: PropProps & { colour?: string; harness?: boolean }) {
   const neck = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const ph = phase(at);
@@ -146,117 +217,16 @@ export function Horse({ at, rotation = 0, scale = 1, colour = "#7a4a26" }: PropP
     if (neck.current) neck.current.rotation.x = 0.55 + Math.sin(t * 0.7) * 0.08;
     if (tail.current) tail.current.rotation.z = Math.sin(t * 1.6) * 0.25;
   });
-  const coat = useMemo(() => toonMap(furTexture(), colour), [colour]);
-  const leg = toon(colour);
-  const sock = toon("#efe6d6");
-  const mane = toon("#2b1a0e");
-  const hoof = toon("#3a2a1e");
-  const saddle = toon("#4a2c16");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      <mesh position={[0, 1.25, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.92, 1, 1]} material={coat} castShadow>
-        <capsuleGeometry args={[0.3, 0.9, 8, 18]} />
-      </mesh>
-      {/* chest and rump */}
-      <mesh position={[0, 1.24, 0.48]} scale={[0.9, 1, 1]} material={coat} castShadow>
-        <sphereGeometry args={[0.31, 16, 12]} />
-      </mesh>
-      <mesh position={[0, 1.3, -0.5]} scale={[0.95, 0.95, 1]} material={coat} castShadow>
-        <sphereGeometry args={[0.32, 16, 12]} />
-      </mesh>
-      {[-1, 1].map((x) =>
-        [-1, 1].map((z) => (
-          <group key={`${x}${z}`} position={[x * 0.16, 0, z * 0.52]}>
-            <Limb a={[0, 1.1, 0]} b={[0, 0.62, z * -0.03]} r={0.1} r2={0.06} mat={leg} />
-            <mesh position={[0, 0.62, z * -0.03]} material={leg}>
-              <sphereGeometry args={[0.062, 10, 8]} />
-            </mesh>
-            <Limb a={[0, 0.62, z * -0.03]} b={[0, 0.16, 0]} r={0.052} r2={0.045} mat={leg} />
-            {/* white socks on the back legs */}
-            <mesh position={[0, 0.16, 0]} material={z < 0 ? sock : leg}>
-              <sphereGeometry args={[0.062, 10, 8]} />
-            </mesh>
-            <mesh position={[0, 0.06, 0.01]} material={hoof} castShadow>
-              <cylinderGeometry args={[0.06, 0.075, 0.12, 10]} />
-            </mesh>
-          </group>
-        )),
-      )}
-      {/* saddle, blanket, stirrups */}
-      <mesh position={[0, 1.55, 0.05]} material={toon("#b03a2e")}>
-        <boxGeometry args={[0.5, 0.03, 0.62]} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[s * 0.27, 1.45, 0.05]} rotation={[0, 0, s * 1.15]} material={toon("#b03a2e")}>
-            <boxGeometry args={[0.24, 0.03, 0.62]} />
-          </mesh>
-          <mesh position={[s * 0.3, 1.18, 0.12]} rotation={[0, 0, s * 0.05]} material={saddle}>
-            <boxGeometry args={[0.015, 0.4, 0.03]} />
-          </mesh>
-          <mesh position={[s * 0.31, 0.97, 0.12]} rotation={[Math.PI / 2, 0, 0]} material={toon("#9a9aa0")}>
-            <torusGeometry args={[0.05, 0.012, 5, 12]} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 1.6, 0.05]} scale={[0.22, 0.08, 0.27]} material={saddle} castShadow>
-        <sphereGeometry args={[1, 16, 10]} />
-      </mesh>
-      <mesh position={[0, 1.66, -0.2]} scale={[0.18, 0.08, 0.06]} material={saddle}>
-        <sphereGeometry args={[1, 12, 8]} />
-      </mesh>
-      <mesh position={[0, 1.7, 0.27]} material={saddle}>
-        <cylinderGeometry args={[0.04, 0.05, 0.14, 8]} />
-      </mesh>
+      <HorseTrunk colour={colour} />
+      <StillLegs colour={colour} />
+      {harness ? <StillHarness /> : <StillSaddle />}
       <group ref={neck} position={[0, 1.4, 0.62]}>
-        <Limb a={[0, -0.05, 0]} b={[0, 0.78, 0.04]} r={0.21} r2={0.13} mat={coat} />
-        {/* mane down the back of the neck */}
-        <mesh position={[0, 0.42, -0.15]} scale={[0.45, 4.2, 1]} material={mane}>
-          <sphereGeometry args={[0.1, 8, 10]} />
-        </mesh>
-        <group position={[0, 0.8, 0.05]} rotation={[1.55, 0, 0]}>
-          <mesh position={[0, 0.17, 0]} scale={[0.9, 1, 1]} material={coat} castShadow>
-            <capsuleGeometry args={[0.13, 0.34, 6, 14]} />
-          </mesh>
-          <mesh position={[0, 0.44, 0.02]} scale={[0.95, 0.85, 0.95]} material={coat} castShadow>
-            <sphereGeometry args={[0.13, 14, 10]} />
-          </mesh>
-          {/* white blaze down the face */}
-          <mesh position={[0, 0.22, -0.115]} scale={[0.3, 2.2, 0.25]} material={sock}>
-            <sphereGeometry args={[0.06, 8, 8]} />
-          </mesh>
-          {/* bridle */}
-          <mesh position={[0, 0.38, 0.01]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]} material={saddle}>
-            <torusGeometry args={[0.135, 0.014, 5, 16]} />
-          </mesh>
-          {/* forelock */}
-          <mesh position={[0, -0.05, -0.12]} scale={[0.6, 1.2, 0.5]} material={mane}>
-            <sphereGeometry args={[0.08, 8, 6]} />
-          </mesh>
-          {[-1, 1].map((s) => (
-            <group key={s}>
-              <mesh position={[s * 0.08, -0.1, -0.1]} rotation={[-0.5, 0, s * -0.2]} material={coat}>
-                <coneGeometry args={[0.04, 0.15, 8]} />
-              </mesh>
-              <mesh position={[s * 0.11, 0.04, -0.06]} material={toon("#1b120a")}>
-                <sphereGeometry args={[0.028, 8, 6]} />
-              </mesh>
-              <mesh position={[s * 0.05, 0.54, -0.06]} material={toon("#2b1a0e")}>
-                <sphereGeometry args={[0.018, 6, 5]} />
-              </mesh>
-            </group>
-          ))}
-        </group>
+        <StillNeck colour={colour} blaze bridle="#4a2c16" />
       </group>
       <group ref={tail} position={[0, 1.42, -0.8]}>
-        {[-0.04, 0, 0.04].map((x, i) => (
-          <mesh key={i} position={[x, -0.33, -0.12 - i * 0.01]} rotation={[Math.PI + 0.35, 0, x * 2]} material={mane} castShadow>
-            <coneGeometry args={[0.075, 0.8, 8]} />
-          </mesh>
-        ))}
-        <mesh position={[0, -0.02, -0.02]} material={mane}>
-          <sphereGeometry args={[0.065, 8, 6]} />
-        </mesh>
+        <HorseTail />
       </group>
     </group>
   );
@@ -272,71 +242,42 @@ export function Miner({ at, rotation = 0, scale = 1 }: PropProps) {
     // Slow wind-up, fast strike, short rest.
     const k = t < 0.9 ? t / 0.9 : t < 1.05 ? 1 - (t - 0.9) / 0.15 : 0;
     if (arms.current) arms.current.rotation.x = -2.4 * k + 0.5;
-    if (body.current) body.current.rotation.x = 0.15 - k * 0.15;
+    if (body.current) body.current.rotation.x = 0.1 - k * 0.12;
   });
-  const shirt = toon("#a8382c");
-  const pants = toon("#3b4a6b");
-  const skin = toon("#e9b98f");
-  const beard = toon("#8a8278");
-  const hat = toon("#e0b23a");
-  const iron = toon("#6e7378");
-  const wood = toon(PALETTE.woodDark);
+  const [red, skin] = ["#a8382c", "#e9b98f"];
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      {[-0.11, 0.11].map((x) => (
-        <group key={x}>
-          <mesh position={[x, 0.38, 0]} material={pants} castShadow>
-            <boxGeometry args={[0.16, 0.76, 0.18]} />
-          </mesh>
-          <mesh position={[x, 0.05, 0.05]} material={toon("#3a2414")}>
-            <boxGeometry args={[0.18, 0.1, 0.28]} />
-          </mesh>
-        </group>
-      ))}
-      <group ref={body} position={[0, 0.76, 0]}>
-        <mesh position={[0, 0.32, 0]} material={shirt} castShadow>
-          <boxGeometry args={[0.44, 0.64, 0.26]} />
-        </mesh>
-        {[-0.12, 0.12].map((x) => (
-          <mesh key={x} position={[x, 0.32, 0.135]} material={toon("#3a2414")}>
-            <boxGeometry args={[0.05, 0.64, 0.01]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.8, 0]} material={skin} castShadow>
-          <boxGeometry args={[0.3, 0.32, 0.3]} />
-        </mesh>
-        <mesh position={[0, 0.68, 0.12]} material={beard}>
-          <boxGeometry args={[0.3, 0.22, 0.1]} />
-        </mesh>
-        <mesh position={[0, 0.84, 0.155]} material={toon("#c98a6a")}>
-          <boxGeometry args={[0.07, 0.08, 0.04]} />
-        </mesh>
-        {/* hard hat with candle lamp */}
-        <mesh position={[0, 0.99, 0]} material={hat}>
-          <cylinderGeometry args={[0.2, 0.22, 0.12, 10]} />
-        </mesh>
-        <mesh position={[0, 0.93, 0]} material={hat}>
-          <cylinderGeometry args={[0.27, 0.27, 0.03, 12]} />
-        </mesh>
-        <mesh position={[0, 1.02, 0.2]} material={toon("#fff1a8")}>
-          <sphereGeometry args={[0.045, 6, 5]} />
-        </mesh>
-        {/* arms + pickaxe, swinging from the shoulders */}
-        <group ref={arms} position={[0, 0.56, 0.05]}>
+      <group ref={body}>
+        <Static>
+          <Person coat={red} legs="#3b4a6b" skin={skin} hair="#8a8278" hat="helmet" hatColour="#e0b23a" face={{ style: "short", beard: true, moustache: true }} belly={0.7} armless />
+          {/* Braces. */}
           {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.2, 0, 0.25]} rotation={[Math.PI / 2, 0, -s * 0.35]} material={shirt}>
-              <boxGeometry args={[0.12, 0.5, 0.12]} />
+            <mesh key={s} position={[s * 0.085, 0.95, 0.02]} rotation={[0, 0, s * 0.05]} scale={[0.1, 1, 1.02]} material={toon("#3a2414")}>
+              <torusGeometry args={[0.2, 0.03, 6, 20]} />
             </mesh>
           ))}
-          <mesh position={[0, 0, 0.5]} material={skin}>
-            <boxGeometry args={[0.14, 0.12, 0.12]} />
-          </mesh>
-          <mesh position={[0, 0, 0.75]} rotation={[Math.PI / 2, 0, 0]} material={wood}>
-            <cylinderGeometry args={[0.03, 0.03, 0.75, 6]} />
-          </mesh>
-          <mesh position={[0, 0, 1.1]} rotation={[0, 0, 0]} material={iron}>
-            <boxGeometry args={[0.06, 0.5, 0.06]} />
-          </mesh>
+        </Static>
+        {/* arms + pickaxe, swinging from the shoulders */}
+        <group ref={arms} position={[0, SHOULDER.y, 0]}>
+          <Static>
+            {[-1, 1].map((s) => (
+              <group key={s} position={[s * SHOULDER.x, 0, 0]} rotation={[-Math.PI / 2, 0, -s * 0.34]}>
+                <PersonArm coat={red} skin={skin} side={-s} />
+              </group>
+            ))}
+            <mesh position={[0, 0, 0.72]} rotation={[Math.PI / 2, 0, 0]} material={toon("#8a5a2e")} castShadow>
+              <cylinderGeometry args={[0.03, 0.022, 0.8, 10]} />
+            </mesh>
+            {/* A curved iron head, pointed at both ends. */}
+            {[-1, 1].map((s) => (
+              <mesh key={s} position={[0, s * 0.15, 1.06]} rotation={[s * -0.22 + (s < 0 ? Math.PI : 0), 0, 0]} material={toon("#7d838a")} castShadow>
+                <cylinderGeometry args={[0.006, 0.038, 0.32, 8]} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0, 1.08]} material={toon("#5d6268")}>
+              <boxGeometry args={[0.085, 0.11, 0.09]} />
+            </mesh>
+          </Static>
         </group>
       </group>
       {/* the rock he's working */}
@@ -712,63 +653,50 @@ export function Chicken({ at, rotation = 0, scale = 1 }: PropProps) {
       body.current.rotation.y = Math.sin(t * 0.5) * 0.8;
     }
   });
-  const white = toon("#f6f1e6");
-  const cream = toon("#e9dfc8");
-  const red = toon("#d33a2c");
-  const yellow = toon("#e0a030");
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale}>
-      {[-0.04, 0.04].map((x) => (
-        <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, 0.08, 0]} material={yellow}>
-            <cylinderGeometry args={[0.009, 0.011, 0.15, 6]} />
-          </mesh>
-          {[-0.6, 0, 0.6].map((a) => (
-            <mesh key={a} position={[Math.sin(a) * 0.025, 0.006, Math.cos(a) * 0.025]} rotation={[Math.PI / 2, 0, -a]} material={yellow}>
-              <cylinderGeometry args={[0.006, 0.006, 0.05, 5]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+      <ChickenLegs />
       <group ref={body} position={[0, 0.14, 0]}>
-        <mesh position={[0, 0.1, -0.01]} scale={[0.9, 0.85, 1.15]} material={white} castShadow>
-          <sphereGeometry args={[0.12, 14, 10]} />
-        </mesh>
-        {/* fanned tail feathers */}
-        {[-0.35, 0, 0.35].map((a) => (
-          <mesh key={a} position={[a * 0.06, 0.2, -0.12]} rotation={[-0.5, 0, a]} scale={[1, 1, 0.4]} material={a === 0 ? white : cream}>
-            <coneGeometry args={[0.04, 0.16, 8]} />
-          </mesh>
-        ))}
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.1, 0.11, -0.02]} rotation={[0.3, 0, 0]} scale={[0.3, 0.6, 1]} material={cream}>
-            <sphereGeometry args={[0.1, 10, 8]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.24, 0.09]} material={white} castShadow>
-          <sphereGeometry args={[0.065, 12, 10]} />
-        </mesh>
-        {/* comb, wattle, beak, eyes */}
-        {[-0.02, 0.01, 0.04].map((z, i) => (
-          <mesh key={z} position={[0, 0.305 + (i === 1 ? 0.012 : 0), 0.08 + z]} material={red}>
-            <sphereGeometry args={[0.022, 8, 6]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.19, 0.15]} scale={[0.7, 1.3, 0.7]} material={red}>
-          <sphereGeometry args={[0.02, 8, 6]} />
-        </mesh>
-        <mesh position={[0, 0.235, 0.165]} rotation={[Math.PI / 2, 0, 0]} material={yellow}>
-          <coneGeometry args={[0.02, 0.055, 8]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.05, 0.25, 0.13]} material={toon("#1b1b22")}>
-            <sphereGeometry args={[0.01, 6, 5]} />
-          </mesh>
-        ))}
+        <ChickenBody />
       </group>
     </group>
   );
 }
+
+const hen = () => once("hen", () => loft([[0.25, -0.2, 0.005, 0.005], [0.225, -0.17, 0.035, 0.05], [0.14, -0.1, 0.09, 0.105], [0.09, 0, 0.112, 0.115], [0.13, 0.08, 0.085, 0.1], [0.21, 0.105, 0.052, 0.062], [0.28, 0.1, 0.05, 0.058], [0.32, 0.1, 0.01, 0.01]], { long: 16, round: 12 }));
+const ChickenLegs = asStatic(() => (
+  <group>
+    {[-0.045, 0.045].map((x) => (
+      <group key={x} position={[x, 0, 0]}>
+        <Lump at={[0, 0.15, 0]} s={[0.032, 0.05, 0.036]} c="#e9dfc8" />
+        <mesh position={[0, 0.07, 0]} material={toon("#e0a030")} castShadow>
+          <cylinderGeometry args={[0.009, 0.011, 0.13, 7]} />
+        </mesh>
+        {[-0.6, 0, 0.6, Math.PI].map((a) => <Lump key={a} at={[Math.sin(a) * 0.028, 0.008, Math.cos(a) * 0.028]} s={[0.008, 0.008, a > 3 ? 0.02 : 0.034]} turn={[0, a, 0]} c="#e0a030" />)}
+      </group>
+    ))}
+  </group>
+));
+const ChickenBody = asStatic(() => (
+  <group>
+    <mesh geometry={hen()} material={toon("#f6f1e6")} castShadow />
+    {/* Fanned tail, folded wings. */}
+    {[-0.5, -0.25, 0, 0.25, 0.5].map((a) => <Lump key={a} at={[a * 0.09, 0.265 - Math.abs(a) * 0.05, -0.185]} s={[0.022, 0.085, 0.034]} turn={[-0.55, 0, -a * 0.8]} c={a ? "#e9dfc8" : "#f6f1e6"} />)}
+    {[-1, 1].map((s) => (
+      <group key={s}>
+        <Lump at={[s * 0.1, 0.12, -0.01]} s={[0.026, 0.06, 0.09]} turn={[0.35, s * 0.1, 0]} c="#e9dfc8" />
+        {[0, 1, 2].map((i) => <Lump key={i} at={[s * 0.112, 0.105 + i * 0.024, -0.075 - i * 0.012]} s={[0.012, 0.015, 0.05]} turn={[0.45, s * 0.12, 0]} c="#d8cbb0" />)}
+        <Lump at={[s * 0.047, 0.268, 0.135]} s={[0.013, 0.017, 0.015]} c="#1b1b22" />
+        <Lump at={[s * 0.056, 0.274, 0.144]} s={0.0045} c="#ffffff" />
+        <Lump at={[s * 0.018, 0.195, 0.158]} s={[0.013, 0.03, 0.013]} c="#d33a2c" />
+      </group>
+    ))}
+    {[0.055, 0.085, 0.115, 0.14].map((z, i) => <Lump key={z} at={[0, [0.325, 0.345, 0.338, 0.318][i], z]} s={[0.012, 0.027, 0.021]} c="#d33a2c" />)}
+    <mesh position={[0, 0.245, 0.18]} rotation={[Math.PI / 2 + 0.12, 0, 0]} material={toon("#e0a030")} castShadow>
+      <coneGeometry args={[0.022, 0.065, 10]} />
+    </mesh>
+  </group>
+));
 
 /** A stretch of raised boardwalk with a rail. */
 export function Boardwalk({ at, rotation = 0, scale = 1 }: PropProps) {

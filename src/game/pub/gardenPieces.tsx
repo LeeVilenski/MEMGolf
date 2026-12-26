@@ -9,7 +9,8 @@ import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody }
 import type { ChaserPiece, DimPiece, ShutterPiece, TubePiece } from "../holes/pubTypes";
 import { ShowcaseContext } from "../showcase";
 import { toon } from "../materials";
-import { Hand, Head, Shoe, Torso } from "./Folk";
+import { DogOnFeet } from "../beasts/Dog";
+import { Hand, Head, Shoe, Torso } from "../people/Folk";
 import { OBSTACLE_GROUPS } from "../groups";
 import { gameRefs } from "../refs";
 import { useKinematicTrack } from "../kinematics";
@@ -83,64 +84,10 @@ export function Chaser({ piece }: { piece: ChaserPiece }) {
     });
     if (look.current) look.current.position.y = -DOG_LIFT + (sp > 0.2 ? Math.abs(Math.sin(stride.current)) * 0.06 : 0);
   });
-  const fur = toon("#b07a45");
-  const dark = toon("#5b3a22");
-  const pale = toon("#e8d2b0");
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[pos.x, piece.home[1] + landRise(piece.land, pos.x, pos.z) + DOG_LIFT, pos.z]}>
       <group ref={look} position={[0, -DOG_LIFT, 0]} scale={DOG_SCALE}>
-        {/* body */}
-        <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} material={fur} castShadow>
-          <capsuleGeometry args={[0.13, 0.42, 6, 12]} />
-        </mesh>
-        <mesh position={[0, 0.25, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={pale}>
-          <capsuleGeometry args={[0.1, 0.3, 6, 10]} />
-        </mesh>
-        {/* head */}
-        <group position={[0, 0.45, 0.33]}>
-          <mesh material={fur} castShadow>
-            <sphereGeometry args={[0.12, 14, 10]} />
-          </mesh>
-          <mesh position={[0, -0.03, 0.12]} material={pale}>
-            <boxGeometry args={[0.1, 0.08, 0.14]} />
-          </mesh>
-          <mesh position={[0, 0.0, 0.2]} material={toon("#1c1410")}>
-            <sphereGeometry args={[0.025, 8, 6]} />
-          </mesh>
-          {[-1, 1].map((sx) => (
-            <mesh key={sx} position={[sx * 0.04, 0.04, 0.1]} material={toon("#1c1410")}>
-              <sphereGeometry args={[0.016, 6, 6]} />
-            </mesh>
-          ))}
-          {[-1, 1].map((sx) => (
-            <mesh key={`e${sx}`} position={[sx * 0.1, 0.02, -0.01]} rotation={[0, 0, sx * 0.3]} material={dark}>
-              <boxGeometry args={[0.04, 0.15, 0.08]} />
-            </mesh>
-          ))}
-          {/* red collar */}
-          <mesh position={[0, -0.08, -0.04]} rotation={[Math.PI / 2, 0, 0]} material={toon("#c0392b")}>
-            <torusGeometry args={[0.085, 0.018, 6, 14]} />
-          </mesh>
-        </group>
-        {/* legs */}
-        {[
-          [-0.08, 0.17],
-          [0.08, 0.17],
-          [-0.08, -0.17],
-          [0.08, -0.17],
-        ].map(([x, z], i) => (
-          <group key={i} position={[x, 0.24, z]} ref={(g) => void (legs.current[i] = g)}>
-            <mesh position={[0, -0.11, 0]} material={i < 2 ? fur : dark}>
-              <cylinderGeometry args={[0.032, 0.028, 0.24, 6]} />
-            </mesh>
-          </group>
-        ))}
-        {/* tail */}
-        <group ref={tail} position={[0, 0.36, -0.3]}>
-          <mesh position={[0, 0.06, -0.06]} rotation={[-0.8, 0, 0]} material={fur}>
-            <cylinderGeometry args={[0.02, 0.03, 0.18, 6]} />
-          </mesh>
-        </group>
+        <DogOnFeet coat="#b07a45" collar="#c0392b" legs={(i, g) => void (legs.current[i] = g)} tail={tail} />
       </group>
     </RigidBody>
   );

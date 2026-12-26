@@ -734,7 +734,7 @@ export function Butler({ piece }: { piece: DishPiece }) {
   const lid = useRef<THREE.Group>(null);
   const man = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
-  const body = useMemo(() => lathe([[0.02, 0.1], [0.12, 0.35], [0.2, 0.75], [0.3, 1.2], [0.33, 1.6], [0.36, 1.95], [0.26, 2.14], [0.1, 2.2]], 14), []);
+  const body = useMemo(() => lathe([[0.02, 0.1], [0.12, 0.35], [0.2, 0.75], [0.3, 1.2], [0.33, 1.6], [0.36, 1.95], [0.26, 2.14], [0.1, 2.2]], 28), []);
   const dome = useMemo(() => lathe([[1.28, 0], [1.26, 0.06], [1.18, 0.34], [0.92, 0.66], [0.5, 0.86], [0, 0.92]], 24), []);
   // Where he holds the lid while he waits: up by his shoulder.
   const HOLD: Vec3 = [-1.55, 2.15, -0.95];
@@ -845,8 +845,8 @@ export function Butler({ piece }: { piece: DishPiece }) {
 
 /** A gown and a tailcoat, turning together. */
 function Couple({ mat, pale }: { mat: THREE.Material; pale: THREE.Material }) {
-  const gown = useMemo(() => lathe([[0.62, 0.02], [0.6, 0.12], [0.44, 0.55], [0.24, 1], [0.15, 1.24], [0.2, 1.5], [0.17, 1.68], [0.06, 1.76]], 14), []);
-  const coat = useMemo(() => lathe([[0.05, 0.08], [0.16, 0.5], [0.21, 1], [0.2, 1.3], [0.27, 1.7], [0.2, 1.86], [0.07, 1.92]], 12), []);
+  const gown = useMemo(() => lathe([[0.62, 0.02], [0.6, 0.12], [0.44, 0.55], [0.24, 1], [0.15, 1.24], [0.2, 1.5], [0.17, 1.68], [0.06, 1.76]], 28), []);
+  const coat = useMemo(() => lathe([[0.05, 0.08], [0.16, 0.5], [0.21, 1], [0.2, 1.3], [0.27, 1.7], [0.2, 1.86], [0.07, 1.92]], 24), []);
   return (
     <Static>
       <mesh geometry={gown} position={[0, 0, 0.3]} material={mat} />
