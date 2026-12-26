@@ -284,6 +284,7 @@ function upTheMesa(): HoleDef {
     course,
     number: 3,
     name: "Up the Mesa",
+    catches: 0,
     wallStyle: "sandstone",
     par: 4,
     tee,
@@ -391,6 +392,7 @@ function rattlesnakePass(): HoleDef {
     course,
     number: 4,
     name: "Rattlesnake Pass",
+    catches: 0,
     wallStyle: "stone",
     par: 4,
     tee,
@@ -405,7 +407,7 @@ function rattlesnakePass(): HoleDef {
       // Rattlers slither across the pass.
       snake([-1.3, 0, 8], [1.3, 0, 8], 3.2),
       snake([1.9, 0, -1.7], [3.8, 0, -3.4], 3.6, 0.4),
-      snake([2.2, 0, -9.2], [4.6, 0, -8.0], 3.6, 0.7),
+      snake([2.2, 0, -9.2], [4.6, 0, -8.0], 2.6, 0.7),
       rock(4.4, 2.6, 0, 0.45),
       rock(0.9, -4.3, 0, 0.4),
       rock(-1.1, 4.4, 0, 0.35),
@@ -429,6 +431,7 @@ function minecartExpress(): HoleDef {
     course,
     number: 5,
     name: "Minecart Express",
+    catches: 0,
     wallStyle: "iron",
     par: 4,
     tee: [-4, 0, 5.6],
@@ -451,7 +454,7 @@ function minecartExpress(): HoleDef {
       ...wall([-1.5, 4.6], [-1.5, 0.69]),
       ...wall([-6, 0.69], [-3.75, 0.69]),
       ...wall([-2.25, 0.69], [-1.5, 0.69]),
-      rideCart([-3, 0, 0], [2, 0, 0], [0, -1], 2.2, 1.2),
+      rideCart([-3, 0, 0], [2, 0, 0], [0, -1], 1.7, 1.2),
       // (No banking it in round the back.)
       rock(-5.45, 6.0, 0, 0.36),
       // The miners' walkway round the pit: slow, and through a turnstile, but it doesn't leave without you.
@@ -515,6 +518,7 @@ function bankJob(): HoleDef {
     course,
     number: 6,
     name: "Bank Job",
+    catches: 0.3,
     wallStyle: "adobe",
     par: 4,
     tee: [0, 0, 11],
@@ -554,7 +558,7 @@ function bankJob(): HoleDef {
       barrel(-2.4, -10.2, 0, 0.26),
       // A powder keg between the vault doors: knock it and it blows you over
       // the strongroom wall into the cup.
-      keg(2.3, -6, 0, 0.22),
+      keg(2.3, -6, 0, 0.105),
       // Stop between the two doors and you're locked in: out of the front you go.
       { kind: "lockup", from: [-3.03, -6.83], to: [3.03, -5.17], y: 0, out: [0, 0, -3.6] },
       barrel(-4.8, -3, 0, 0.3),
@@ -596,6 +600,7 @@ function canyonLeap(): HoleDef {
     course,
     number: 7,
     name: "Canyon Leap",
+    catches: 0.3,
     wallStyle: "sandstone",
     par: 4,
     tee: [0, 0, 13],
@@ -709,6 +714,7 @@ function tumbleweedAlley(): HoleDef {
     course,
     number: 8,
     name: "Tumbleweed Alley",
+    catches: 0.4,
     wallStyle: "planks",
     par: 3,
     tee: [-1.8, 0, 11.4],
@@ -857,6 +863,7 @@ function highNoon(): HoleDef {
     course,
     number: 9,
     name: "High Noon",
+    catches: 0.3,
     wallStyle: "adobe",
     par: 4,
     tee,
@@ -897,7 +904,7 @@ function highNoon(): HoleDef {
       ].map((g) => ({ ...g, tough: [7, 11] as [number, number] })),
       // Its fuse burns down every four seconds. Dawdle in, or take a bullet on
       // the way, and it fires you onto the far side of the mesa instead.
-      { ...cannon(breech, [1, 0], muzzle), fuse: 4, clean: 4, wide: [3.0, 1.2, -7.2] },
+      { ...cannon(breech, [1, 0], muzzle), fuse: 4, clean: 6.3, wide: [3.0, 1.2, -7.2] },
       floor(-5.5, 1, 5.5, 6),
       climb,
       floor(-5.5, -14, 5.5, -4.5, 1.2),
@@ -956,7 +963,7 @@ function mineShaftHole(): HoleDef {
   const l = Math.hypot(dx, dz);
   // A long, narrow, lipless rock ledge (under two ball widths) across the
   // ravine into the shaft: line it up or fall off.
-  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.36, {
+  const chute = path([mouth, [mouth[0] + dx * 0.5, 0, mouth[2] + dz * 0.5], entrance], 0.3, {
     bank: 0.07,
     unbanked: [1.2, 0],
     style: "rock",
@@ -1014,6 +1021,7 @@ function mineShaftHole(): HoleDef {
     course,
     number: 10,
     name: "The Mine Shaft",
+    catches: 0,
     wallStyle: "sleepers",
     par: 3,
     tee,
@@ -1095,6 +1103,7 @@ function pricklyPear(): HoleDef {
     course,
     number: 11,
     name: "Prickly Pear",
+    catches: 0,
     wallStyle: "stone",
     par: 3,
     tee: [0, 0, 11.5],
@@ -1153,6 +1162,7 @@ function bootHill(): HoleDef {
     course,
     number: 12,
     name: "Boot Hill",
+    catches: 0.5,
     // A burial mound either side of the flag, and the summit falls away behind it.
     contours: {
       y: 1.4,
@@ -1264,6 +1274,7 @@ function theRapids(): HoleDef {
     course,
     number: 13,
     name: "The Rapids",
+    catches: 0,
     // Two big smooth boulders under the turf, and the flag in the dip between them.
     contours: {
       y: 0,
@@ -1318,7 +1329,7 @@ function theRapids(): HoleDef {
       sand(2.6, -0.6, 1.0, 0.7),
       // A second trap just past the cup: a firm putt at the flag finishes in sand, not the river.
       sand(-1.5, -2.42, 0.85, 0.36),
-      cactus(-4.6, 0.6),
+      cactus(-3.7, 1.1),
       cactus(-4.4, 11, 0, 0.3, 1.1),
       barrel(4.2, 14.6),
       // Both streams pour over the edge into the gorge.
@@ -1364,7 +1375,7 @@ function horseshoe(): HoleDef {
   const fenceX = Math.sqrt(r * r - fenceZ * fenceZ);
   const gap = 0.42;
   // Tickle him and he only flicks his tail. Startle him and he boots it clean over the cup, into the gap.
-  const horse = { ...kickHorse(0, -1.65, [0, -1], 0.55), temper: [3.4, 5] as [number, number], over: [0.9, 0, 5.4] as Vec3 };
+  const horse = { ...kickHorse(0, -1.65, [0, -1], 0.55), temper: [3.7, 4.6] as [number, number], over: [0.9, 0, 5.4] as Vec3 };
   const nails = [165, 200, 235, 270, 305, 340, 15].map((a) => rock(mid * Math.cos(a * deg), mid * Math.sin(a * deg), 0, 0.3));
   const spring = { style: "spring" as const, thickness: 0.22, height: 0.4, hidden: true };
   return {
@@ -1372,6 +1383,7 @@ function horseshoe(): HoleDef {
     course,
     number: 14,
     name: "Horseshoe",
+    catches: 0.5,
     wallStyle: "iron",
     par: 3,
     tee,
@@ -1555,6 +1567,7 @@ function ghostTown(): HoleDef {
     course,
     number: 16,
     name: "Ghost Town",
+    catches: 0,
     wallStyle: "sleepers",
     par: 4,
     tee,
@@ -1591,7 +1604,7 @@ function ghostTown(): HoleDef {
       // The mine's boarded ledge behind the wall, over the gulch.
       { ...floor(-3.6, -3.1, 0.4, -2), surface: "boards" },
       rampC,
-      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true, mouth: 0.11, drift: { by: 0.35, period: 14 } },
+      { ...mineShaft(shaft, [0, -1], [3.6, 0.6, -14.2], [5, 0.6, -12.5], 0.8), shaft: true, mouth: 0.08, drift: { by: 0.35, period: 14 } },
       ...walls(
         [
           [-3, 2],
@@ -1666,6 +1679,7 @@ function dustBowl(): HoleDef {
     course,
     number: 17,
     name: "Dust Bowl",
+    catches: 0,
     wallStyle: "adobe",
     par: 3,
     tee: [0, 1.0, 14.5],
@@ -1704,7 +1718,7 @@ function dustBowl(): HoleDef {
       // Three big whirlwinds, each on its own way across the bowl.
       dustDevil([-4.8, RIM, 2.2], [4.8, RIM, 0.6], 8, 1.5, 6, 0),
       dustDevil([4.8, RIM, -3.2], [-4.8, RIM, -4.8], 8, 1.5, 6, 0.1),
-      dustDevil([-5.2, RIM, -8.2], [4.6, RIM, -9.6], 9, 1.4, 5.5, 0.3),
+      dustDevil([-5.2, RIM, -8.2], [4.6, RIM, -9.6], 9, 1.4, 9, 0.3),
       // Patchy ground.
       patch(-3.6, 3.6, 1.6, 0.9, 0.4),
       patch(3.4, 3.4, 1.3, 0.8, -0.5),
@@ -1743,6 +1757,7 @@ function showdown(): HoleDef {
     course,
     number: 18,
     name: "Showdown",
+    catches: 0,
     // Two humps in the street, one each side of the way down to the flag.
     contours: {
       y: 0,
@@ -1821,8 +1836,8 @@ function showdown(): HoleDef {
         fans: [[6.3, 0, -6.3]],
       },
       // A pair of posts to go between, just over the top.
-      { kind: "post", at: [-0.42, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
-      { kind: "post", at: [0.48, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
+      { kind: "post", at: [-0.36, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
+      { kind: "post", at: [0.42, 0, -9.2], radius: 0.2, height: 0.6, style: "post" },
       ...walls([
         [-0.8, 10],
         [-5, 10],

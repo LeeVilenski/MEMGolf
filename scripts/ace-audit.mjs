@@ -20,6 +20,7 @@ import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { cpus } from "node:os";
 import { JUMP_MISS, MISS, survey } from "./ace-odds.mjs";
+import { TIPS } from "./ace-tips.mjs";
 import { holesToPlay } from "./hole-list.mjs";
 import { openHole } from "./open-hole.mjs";
 const require = createRequire(import.meta.url);
@@ -31,7 +32,7 @@ try {
 }
 const base = process.env.URL ?? "http://localhost:3100";
 const queue = holesToPlay(process.argv[2]);
-const tips = process.env.TIPS ? JSON.parse(readFileSync(process.env.TIPS, "utf8")) : {};
+const tips = process.env.TIPS ? JSON.parse(readFileSync(process.env.TIPS, "utf8")) : TIPS;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
 async function audit(id) {
@@ -51,7 +52,7 @@ async function audit(id) {
     const r = await page.evaluate(survey, { MISS, JUMP_MISS, tips: tips[id] ?? [], coarse: !process.env.TIPS_ONLY });
     if (process.env.OUT) appendFileSync(process.env.OUT, JSON.stringify({ hole: id, ...r }) + "\n");
     console.log(`${id} ${r.name} (par ${r.par})${r.ways.length ? "" : ": none found by luck"}`);
-    for (const w of r.ways) console.log(`    ${String(Math.round(w.p * 100)).padStart(3)}%  aim ${w.deg}, ${Math.round(w.power * 100)}%, at ${w.t} s  ${w.how || "(rolled in)"}  misses: ${Math.round(w.lost * 100)}% lost${w.left === null ? "" : `, the rest with ${Math.round(w.left * 100)}% of the way to go`}`);
+    for (const w of r.ways) console.log(`    ${String(Math.round(w.p * 100)).padStart(3)}% (practised ${Math.round(w.sharp * 100)}%)  aim ${w.deg}, ${Math.round(w.power * 100)}%, at ${w.t} s  ${w.how || "(rolled in)"}  misses: ${Math.round(w.lost * 100)}% lost${w.left === null ? "" : `, the rest with ${Math.round(w.left * 100)}% of the way to go`}`);
   } catch (e) {
     console.log(`${id} could not be tested: ${String(e.message).split("\n")[0]}`);
     process.exitCode = 1;

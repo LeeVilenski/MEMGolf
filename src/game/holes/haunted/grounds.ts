@@ -128,6 +128,8 @@ const graveMistake: HoleDef = {
     ...headstone(28.2, -8.2, "Lady Ermintrude"),
     { kind: "grave", at: [THROWER[0], 0, THROWER[1]], size: [1.5, 3], rotation: LIE, maxSpeed: 6, ...LONG_WAY, epitaph: "Old Mr Crisp" },
     ...headstone(THROWER[0], THROWER[1], "Old Mr Crisp"),
+    // One in the west corner, across the way round off the back wall.
+    ...headstone(17.88, -8.56, "Sir Loin Shanks"),
     { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 1.2, named: true, out: [THROWER[0], 0, THROWER[1]] },
     ...headstone(NAMED[0], NAMED[1], "@"),
     // A low iron rail round it, open at the foot.

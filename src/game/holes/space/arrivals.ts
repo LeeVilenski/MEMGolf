@@ -103,6 +103,7 @@ const artificialGravity: HoleDef = {
   course: "space",
   number: 3,
   name: "Artificial Gravity",
+  catches: 0,
   par: 3,
   tee: spot(3, 9.5, 17),
   cup: spot(3, 4.7, 4.7),

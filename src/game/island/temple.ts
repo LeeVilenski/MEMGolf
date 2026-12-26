@@ -43,7 +43,7 @@ export function stepTemple(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: b
   for (const p of hole.pieces) {
     if (p.kind === "tiles") {
       const [dx, dz, half] = p.door;
-      if (me.last !== undefined && pos.z < dz && pos.z > dz - 0.8 && Math.abs(pos.x - dx) < half + 0.15) return "blessed";
+      if (me.last !== undefined && pos.z < dz && pos.z > dz - 0.2 && Math.abs(pos.x - dx) < half) return "blessed";
       const i = tileAt(p, pos.x, pos.z);
       if (i < 0 || !onGround) continue;
       me.last = i;

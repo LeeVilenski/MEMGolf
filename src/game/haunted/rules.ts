@@ -236,7 +236,7 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       }
       if (struck(b, r, p.at, 0, p.facing, p.width / 2, dt) > TOUCH) {
         const since = ctx.time - (st.latch ?? -9);
-        return p.path && since >= 0 && since < LATCH && Math.abs(pos.x - p.at[0]) < p.width * 0.16 ? "unmasked" : "snatched";
+        return p.path && since >= 0 && since < LATCH && Math.abs(pos.x - p.at[0]) < p.width * 0.11 ? "unmasked" : "snatched";
       }
     } else if (p.kind === "jack") {
       if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;

@@ -182,7 +182,7 @@ const clockwork: HoleDef = {
     ...rimRails(FIRST, [ENTRY, ONE.off, SPOUT.gap]),
     ...rimRails(SECOND, [ONE.on, TWO.off]),
     ...rimRails(THIRD, [TWO.on, [GREEN.n, GREEN.s]]),
-    { kind: "pendulum", a: SCOOP, b: at3(8.8, 11, E + 0.35), period: 4, dwell: 0.95, reach: 0.3, maxSpeed: 7 },
+    { kind: "pendulum", a: SCOOP, b: at3(8.8, 11, E + 0.35), period: 4, dwell: 0.95, reach: 0.2, maxSpeed: 7 },
   ],
 };
 

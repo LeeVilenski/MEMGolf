@@ -28,7 +28,7 @@ const FLOAT = 0.62;
 /** ...and gets there about this fast. */
 const RISE = 2.4;
 /** What the gravity switch gives back of a ball's pace (straight on, and along it), and how much it turns one towards the cup. */
-const SWITCH = { off: 0.62, along: 0.96, dish: 0.1 };
+const SWITCH = { off: 0.62, along: 0.96, dish: 0 };
 /** How long it's still up for once it's across (long enough to clear the kerb). */
 const ACROSS = 0.05;
 /** How much of its pace a ball keeps when the gravity comes back on under it. */
@@ -39,14 +39,14 @@ const SENSOR = { from: 1.3, out: 5 };
 const SETTLED = 0.7;
 
 /** How near the middle of the empty case a ball has to be to go in it, and not off the end of it (of its length). */
-const SQUARE = 0.1;
+const SQUARE = 0.07;
 /** A bubble only holds on to a ball slower than this. */
-const SINKS = 1.4;
+const SINKS = 0.85;
 /** A ball of ice thaws if it's this slow, or after this long. */
 const RUNNERS = 0.7;
 const THAW = { speed: 0.3, secs: 16, sneezed: 6 };
 /** How close to the end of the jetty the astronaut can reach a ball: this far off it, and with this far to go round. */
-const REACH = { off: 0.3, round: 0.25 };
+const REACH = { off: 0.25, round: 0.17 };
 
 /** What slows a ball down here, if it isn't just the floor: a steady drag, and a share of its pace (above 0, that gives back what the air takes). */
 export function spaceDrag(st: RuleState, hole: HoleDef, pos: { x: number; y: number; z: number }): { resist: number; back: number } | null {
@@ -239,7 +239,7 @@ export const ON_MARK = 0.28;
  * The air going out of the far door: how fast it sends a ball that's on the mark, how much less for every foot
  * further back, and how much of the way a ball's off to one side it still is by the time it's level with the cup.
  */
-const GUST = { speed: 4.4, back: 1.6, wide: 1.1, most: 7, least: 1.6 };
+const GUST = { speed: 4.4, back: 1.6, wide: 2.2, most: 7, least: 1.6 };
 
 /** The bubble's ride. */
 export const BUBBLE = { sink: 0.5, ride: 2.8, drop: 0.4 };

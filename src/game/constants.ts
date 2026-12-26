@@ -52,6 +52,11 @@ export const CUP_SUCK: CupSuck = { radius: 0.25, drag: 6, accel: 2.5, lip: 10 };
  * harder. The shortcuts were built round it: a lot of aces come in quick, and wouldn't drop without it.
  */
 export const ACE_SUCK: CupSuck = { radius: CUP_RADIUS * 2.7, drag: 15, accel: 5, lip: 14 };
+/** What the cup does for the first putt on a hole that wants more care taken over it (HoleDef.catches): 1 all of ACE_SUCK, 0 no more than any other putt gets. */
+export const cupCatch = (k = 1): CupSuck => {
+  const part = (f: keyof CupSuck) => CUP_SUCK[f] + (ACE_SUCK[f] - CUP_SUCK[f]) * k;
+  return { radius: part("radius"), drag: part("drag"), accel: part("accel"), lip: part("lip") };
+};
 /** Cup-pull multiplier while a Magnet is on. */
 export const MAGNET_PULL = 4;
 /**

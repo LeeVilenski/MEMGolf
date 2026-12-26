@@ -19,8 +19,8 @@ export interface How {
 
 /** Half the depth of a row of seats. */
 const SEAT = 0.25;
-export const GLASSES = { reach: 1.15, mouth: 0.3, quick: 11 };
-export const BOAT = { long: 0.9, wide: 0.7 };
+export const GLASSES = { reach: 1.15, mouth: 0.12, quick: 11 };
+export const BOAT = { long: 0.88, wide: 0.68 };
 export const FEET = 0.95;
 /** Inside the box, and through the air. */
 export const SAWN = { inside: 0.8, fly: 0.55 };

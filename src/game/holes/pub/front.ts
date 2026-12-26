@@ -62,6 +62,7 @@ function wipeYourFeet(): HoleDef {
     course,
     number: 1,
     name: "Wipe Your Feet",
+    catches: 0,
     par: 2,
     tee,
     cup,
@@ -84,8 +85,8 @@ function wipeYourFeet(): HoleDef {
     ],
     pieces: [
       // A pair of posts between the flap and the cup: it's got to come through dead straight.
-      { kind: "post", at: [-1.36, 0, -3.06], radius: 0.16, height: 0.7, style: "post" },
-      { kind: "post", at: [-2.04, 0, -2.94], radius: 0.16, height: 0.7, style: "post" },
+      { kind: "post", at: [-1.4, 0, -3.05], radius: 0.16, height: 0.7, style: "post" },
+      { kind: "post", at: [-2, 0, -2.95], radius: 0.16, height: 0.7, style: "post" },
       // The front step: flagstones round the doormat you tee off from.
       surfaced(floor(-3, 5.1, 3, 5.55), "stone"),
       surfaced(floor(-3, 7.65, 3, 8.4), "stone"),
@@ -196,6 +197,7 @@ function theInglenook(): HoleDef {
     course,
     number: 2,
     name: "The Inglenook",
+    catches: 0.6,
     par: 3,
     tee,
     cup,

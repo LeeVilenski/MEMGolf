@@ -201,7 +201,7 @@ function cobwebs(): HoleDef {
       ...hidden(walls(right, { closed: true, thickness: 0.12, height: 1.0 })),
       pubDecor("barrelrack", [(x1 + x2) / 2, 0, mid], { size: [x2 - x1, Math.abs(zFront - zBack)], height: 1.05, variant: `gap:${gx - (x1 + x2) / 2}` }),
       pubDecor("sidebarrel", [gx, 0, mid], { rotation: yaw, size: [Math.abs(zFront - zBack) / Math.abs(uz) + 0.1, 0.5] }),
-      { kind: "cobweb", at: [xAtZ(webZ), 0, webZ], half: [0.45, 0.3], rotation: yaw, height: 0.85 },
+      { kind: "cobweb", at: [xAtZ(webZ), 0, webZ], half: [0.38, 0.3], rotation: yaw, height: 0.85 },
     ];
   };
   const crate: Vec3 = [xAtZ(5.46), 0, 5.46];
@@ -218,6 +218,7 @@ function cobwebs(): HoleDef {
     course,
     number: 14,
     name: "Cobwebs",
+    catches: 0,
     // The flagstones have heaved up in two humps, before the cup and beside it.
     contours: {
       y: 0,
@@ -258,8 +259,8 @@ function cobwebs(): HoleDef {
       { kind: "slick", at: [2.0, 0, -5.6], radii: [0.7, 0.45], rotation: 0.3, look: "water" },
       { kind: "slick", at: [-4.6, 0, 0.9], radii: [0.55, 0.38], rotation: -0.4, look: "water" },
       // Two pegs to go between on the way from the second web to the cup.
-      { kind: "post", at: [3.5, 0, -4.37], radius: 0.18, height: 0.8, style: "post" },
-      { kind: "post", at: [2.7, 0, -4.91], radius: 0.18, height: 0.8, style: "post" },
+      { kind: "post", at: [3.38, 0, -4.45], radius: 0.18, height: 0.8, style: "post" },
+      { kind: "post", at: [2.82, 0, -4.83], radius: 0.18, height: 0.8, style: "post" },
       // Gas cylinders in the corner by the cup.
       block(5.5, -7.6, 0, 0.7),
       // The barrel the cat sits on, in the other one.
@@ -307,6 +308,7 @@ function sundayRoast(): HoleDef {
     course,
     number: 15,
     name: "Sunday Roast",
+    catches: 0.6,
     par: 4,
     tee,
     cup,

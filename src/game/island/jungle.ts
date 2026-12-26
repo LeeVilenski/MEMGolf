@@ -15,7 +15,7 @@ export const GULP = { in: 0.45, down: 3.2, out: 0.6 };
 /** How thick the palm is, at the roots. */
 export const PALM = 0.8;
 /** How close to the end of the see-saw a ball has to be, and how good the timing. */
-const SAW = { reach: 1.1, wide: 0.75, slack: 0.28 };
+const SAW = { reach: 1.1, wide: 0.75, slack: 0.08 };
 
 const find = <K extends Piece["kind"]>(hole: HoleDef, kind: K) => hole.pieces.find((p) => p.kind === kind) as Extract<Piece, { kind: K }>;
 

@@ -651,6 +651,8 @@ export interface HoleDef {
    * `tilted`: a long gentle slope rather than a hump, so it's shaded by height, or you'd never see it. How strongly: 1, or more on a floor so bright the shadow's lost.
    */
   contours?: { y: number; shapes: Contour[]; tilted?: number };
+  /** How much help the cup gives a first putt (constants.ts): 1 (if left out) stops a quick ball dead in it, 0 is an ordinary cup, for an ace that would otherwise be too easy. */
+  catches?: number;
   /** Point the camera looks towards for the first shot (defaults to the cup). */
   teeAim?: Vec3;
   /**

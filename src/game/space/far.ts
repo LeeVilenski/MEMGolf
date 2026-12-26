@@ -39,7 +39,7 @@ export const FUSE = 1.5;
 /** An alien, half as wide and half as deep as this. */
 export const ALIEN = { x: 0.6, z: 0.4 };
 /** How near the red saucer has to be to a ball in the air. */
-const SCOOP = 0.28;
+const SCOOP = 0.2;
 /** A ball faster than this isn't standing still enough to be beamed up. */
 const GRAZING = 3;
 
@@ -213,7 +213,7 @@ export function stepFarRules(p: SpacePiece, b: RuleBody, st: RuleState, ctx: Rul
 }
 
 /** How wide of the way the shot went still counts, and how firmly it's drawn in. */
-const TRACK = { wide: 0.22, turn: 0.97, pull: 3, hold: 1.2, pace: 0.35 };
+const TRACK = { wide: 0.22, turn: 0.97, pull: 1.2, hold: 1.2, pace: 0.35 };
 /** Where a ball going like this is on the ghost's way, if it's near enough to it: how far to one side, which way it goes there, and how fast. */
 function onTrack(way: Vec2[], x: number, z: number, vx: number, vz: number) {
   const s = Math.hypot(vx, vz) || 1;

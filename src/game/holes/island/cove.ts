@@ -22,7 +22,7 @@ const LINE4: Vec2 = (() => {
   return [d[0] / l, d[1] / l];
 })();
 const out4 = (z: number): Vec2 => [TEE4[0] + ((z - TEE4[1]) * LINE4[0]) / LINE4[1], z];
-const CRATE = { at: out4(23.35), size: 1.8, floor: 0.35, side: 0.6 };
+const CRATE = { at: out4(23.35), size: 1.05, floor: 0.35, side: 0.6 };
 const rail = (a: Vec2, b: Vec2) => walls(place(4, [a, b]), { y: PIER });
 const crateSide = (dx: number, dz: number): WallPiece => {
   const h = CRATE.size / 2 + 0.06;
@@ -39,6 +39,7 @@ const pelicanPier: HoleDef = {
   course: "island",
   number: 4,
   name: "Pelican Pier",
+  catches: 0,
   par: 3,
   tee: spot(4, ...TEE4, PIER),
   cup: spot(4, 14.4, 2.8, PIER),
@@ -113,7 +114,7 @@ const xMarks: HoleDef = {
     pit(12, 10.3, 0.9),
     pit(5.1, 13.4, 0.85),
     pit(16.3, 18.4, 0.8),
-    { kind: "treasure", map: spot(5, 9.9, 6.9), rotation: -0.2, marks: MARKS.map(([mark, x, z]) => ({ mark, at: flat(5, x, z) })), lines: [[[0, 1], [2, 3]], [[4, 1], [2, 5]], [[6, 3], [0, 5]]], radius: 0.42, field: [...flat(5, FIELD[0], FIELD[1]), ...flat(5, FIELD[2], FIELD[3])] as [number, number, number, number], mouth: spot(5, 27, 14.9) },
+    { kind: "treasure", map: spot(5, 9.9, 6.9), rotation: -0.2, marks: MARKS.map(([mark, x, z]) => ({ mark, at: flat(5, x, z) })), lines: [[[0, 1], [2, 3]], [[4, 1], [2, 5]], [[6, 3], [0, 5]]], radius: 0.36, field: [...flat(5, FIELD[0], FIELD[1]), ...flat(5, FIELD[2], FIELD[3])] as [number, number, number, number], mouth: spot(5, 27, 14.9) },
     ...MARKS.map(([mark, x, z]) => ({ kind: "isleprop" as const, item: "landmark" as const, mark, at: spot(5, x, z, -0.07) })),
     { kind: "isleprop", item: "chest", at: spot(5, 27, 14.9), rotation: Math.PI },
   ],
@@ -144,6 +145,7 @@ const allHands: HoleDef = {
   course: "island",
   number: 6,
   name: "All Hands",
+  catches: 0.3,
   par: 4,
   tee: spot(6, 3, 9.4, DECK_Y),
   cup: spot(6, 34, 8.5, DECK_Y),

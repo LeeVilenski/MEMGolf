@@ -26,6 +26,7 @@ const monkeyBusiness: HoleDef = {
   course: "island",
   number: 7,
   name: "Monkey Business",
+  catches: 0,
   par: 4,
   tee: spot(7, 4, 23.4),
   cup: spot(7, 13.2, 7.2, HOUSE),

@@ -22,6 +22,7 @@ const washedUp: HoleDef = {
   course: "island",
   number: 1,
   name: "Washed Up",
+  catches: 0,
   // Dunes: one on the way round, two above the cup.
   contours: {
     y: 0,
@@ -51,7 +52,7 @@ const washedUp: HoleDef = {
     ...bank([21.3, 0.7], -1, 1, mitre(LANE1), "driftwood"),
     ...bank([16.7, 10.3], 1, -1, mitre(LANE1), "nest"),
     { kind: "isleprop", item: "boat", at: [14.5, 0, 8.1] },
-    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], lee: [7.9, 5.3, 21.1, 11.2], cove: [24.4, 9.42], soak: [0.7, 7, 25.8, 14.4], drag: [2.2, 9.2] },
+    { kind: "wave", wet: [0.7, 10.3, 25.8, 14.4], lee: [7.9, 5.3, 21.1, 11.2], cove: [24.4, 9.55], soak: [0.7, 7, 25.8, 14.4], drag: [2.2, 9.2] },
     { kind: "buoy", at: [24.6, 0, 13.1], radius: 0.42 },
     { kind: "post", at: [24.6, 0, 13.1], radius: 0.42, height: 1, style: "bumper", hidden: true },
   ],
@@ -119,6 +120,7 @@ const skippingStones: HoleDef = {
   course: "island",
   number: 3,
   name: "Skipping Stones",
+  catches: 0,
   // Dunes along the bar.
   contours: {
     y: 0,

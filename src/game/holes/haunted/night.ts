@@ -202,7 +202,7 @@ const nursery: HoleDef = {
       at: nur3(7.9, 15.75),
       size: 1.5,
       period: 3.6,
-      rise: 0.11,
+      rise: 0.05,
       up: 1.3,
       chest: nur3(11.1, 15.7),
       out: nur3(11.1, 18.1),

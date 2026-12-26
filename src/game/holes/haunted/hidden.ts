@@ -45,7 +45,7 @@ const laboratory: HoleDef = {
     ...bank([29.2, 21.2], -1, -1, 3.3, "lab"),
     ...bank([29.2, 5.8], -1, 1, 3.3, "lab"),
     as(floor(TABLE.x - TABLE.w / 2, TABLE.z - TABLE.d / 2, TABLE.x + TABLE.w / 2, TABLE.z + TABLE.d / 2, TABLE.y), "steel", { thickness: 0.2, roll: 2.6 }),
-    { kind: "machine", at: [TABLE.x, TABLE.y, TABLE.z], size: [TABLE.w * 0.4, TABLE.d * 0.4], maxSpeed: 0.9 },
+    { kind: "machine", at: [TABLE.x, TABLE.y, TABLE.z], size: [TABLE.w * 0.32, TABLE.d * 0.32], maxSpeed: 0.3 },
     { kind: "acid", rect: [VAT.x1, VAT.z1, VAT.x2, VAT.z2], y: Y - 0.55 },
     { kind: "arc", a: at3(7.75, 23.9), b: at3(12.25, 23.9), period: 4.2, on: 1.7 },
     { kind: "arc", a: at3(19.4, 16.75), b: at3(19.4, 21.25), period: 3.6, on: 1.5, phase: 0.4 },
@@ -105,8 +105,8 @@ const mirrors: HoleDef = {
     ...bank([27, 11], -1, 1, 4.8, "trunk"),
     ...bank([13.2, 17], 1, -1, 4.6, "trunk"),
     ...bank([13.2, 4], 1, 1, 4.6, "trunk"),
-    { kind: "mirror", at: at3(...M1), yaw: -Math.PI / 2, width: 0.45, turns: 1, strike },
-    { kind: "mirror", at: at3(...M2), yaw: Math.PI / 2, width: 0.45, turns: -1, strike, focus: CUP14 },
+    { kind: "mirror", at: at3(...M1), yaw: -Math.PI / 2, width: 0.18, turns: 1, strike },
+    { kind: "mirror", at: at3(...M2), yaw: Math.PI / 2, width: 0.18, turns: -1, strike, focus: CUP14 },
     // These ones have nobody in them.
     empty(9.6, 17, 0, 1, 2.2),
     empty(15, 17, 0, 1, 2.2),
@@ -157,7 +157,7 @@ const organ: HoleDef = {
     ...bank([31.4, 12.6], -1, -1, 3, "candles"),
     ...bank([KEYS.x1, KEYS.z2], 1, -1, 3.8, "candles"),
     { kind: "keys", rect: [KEYS.x1, KEYS.z1, KEYS.x2, KEYS.z2], y: Y, n: 14 },
-    { kind: "pipes", xs: PIPES, z: KEYS.z1 + 0.17, y: Y, half: 0.2, strike: chimes },
+    { kind: "pipes", xs: PIPES, z: KEYS.z1 + 0.17, y: Y, half: 0.11, strike: chimes },
   ],
 };
 

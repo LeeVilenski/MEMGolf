@@ -235,6 +235,7 @@ function skittleAlley(): HoleDef {
     course,
     number: 12,
     name: "Skittle Alley",
+    catches: 0.4,
     par: 3,
     tee: [0, 0, 10.6],
     cup,

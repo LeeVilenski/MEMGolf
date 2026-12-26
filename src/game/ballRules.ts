@@ -21,6 +21,7 @@ import {
   BALL_RADIUS,
   CUP_DEPTH,
   CUP_SUCK,
+  cupCatch,
   MAGNET_ACCEL,
   MAGNET_RADIUS,
   MAGNET_STEER,
@@ -600,7 +601,7 @@ function onLippedPath(hole: HoleDef, x: number, z: number) {
 /** A knight's shield: rings like a bell and gives nearly all of it back. */
 const SHIELD_RESTITUTION = 0.95;
 /** Ring three on the trot and the third knight tilts his shield, and bats it at the cup this fast: off the middle of his shield, dead at it, and further round (radians) for every foot it's off. */
-const SHIELD_BAT = { from: 9, to: 12, askew: 0.1 };
+const SHIELD_BAT = { from: 9, to: 12, askew: 0.12 };
 /** Spring wall speed: how hard a padded rubber rail kicks the ball back out (units/s on top of its bounce). */
 export const SPRING_KICK = 1.8;
 
@@ -1281,7 +1282,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // The giant gun: roll into its breech and it'll do the rest.
     if (p.kind === "cannon") {
-      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.36 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) {
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.26 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) {
         const vv = b.linvel();
         const says = cannonSays(p, Math.hypot(vv.x, vv.z), !!st.nicked);
         st.nicked = false;
@@ -1452,7 +1453,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // Spin to match, or the old spin grips the felt and drags it back off line.
       rollWith(b, nx, nz, r);
     }
-    const suck = ctx.cupPull > 1 || !ctx.gravesShut ? ACE_SUCK : CUP_SUCK;
+    const suck = ctx.cupPull > 1 ? ACE_SUCK : ctx.gravesShut ? CUP_SUCK : cupCatch(hole.catches);
     if (dist < suck.radius && onGreen && ctx.cupPull > 0) {
       const w = (1 - dist / suck.radius) * ctx.cupPull;
       const vv = b.linvel();

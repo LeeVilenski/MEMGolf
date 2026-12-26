@@ -141,7 +141,7 @@ export function shellsAt(p: ShellsPiece, t: number) {
 // ------------------------------------------------------------------ the pelican
 
 /** Seconds between dives, how long she's in the crate for, and how long a ball can sit there before it's tipped out. */
-export const PELICAN = { period: 5, snatch: 0.2, wait: 0.2, down: 0.95, up: 1.3 };
+export const PELICAN = { period: 5, snatch: 0.1, wait: 0.12, down: 0.95, up: 1.3 };
 /** How far through her dive she is: 1 when her beak's in the crate, 0 up at the top. */
 export function dive(t: number) {
   const s = ((t % PELICAN.period) + PELICAN.period) % PELICAN.period;

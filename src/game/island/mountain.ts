@@ -20,7 +20,7 @@ export const TUMBLE = { each: 0.34, down: 0.3, last: 2.7 };
 /** Any slower than this and the crust gives. */
 const CRUST = 2.6;
 /** How many times round the crater a ball has to go for the mountain to blow. It grumbles louder every half. */
-export const ORBIT = 1.4;
+export const ORBIT = 1.5;
 export const ERUPT = { up: 0.4, fly: 3 };
 
 /** How far along the row of stones (x, z) is: 0 to `count`. */
@@ -62,7 +62,7 @@ export function stepMountain(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround:
       } else if (time - me.lit > TIMBER.fall && time - me.lit < 6) {
         // It's down: in at the hollow branch, or up against the side of it.
         const [x, , z] = p.mouth;
-        if (pos.x > x - 0.1 && pos.x < x + 0.5 && v.x > 0 && Math.abs(pos.z - z) < 0.2) return "logged";
+        if (pos.x > x - 0.1 && pos.x < x + 0.5 && v.x > 0 && Math.abs(pos.z - z) < 0.12) return "logged";
         if (pos.x > x + 0.3 - r && pos.x < x + 1.9 + r && pos.z > p.way[1][2] && pos.z < z + 0.7 + r && onGround && Math.abs(pos.y - r - p.mouth[1]) < 0.3) {
           const mid = x + 1.1;
           if (v.x * (pos.x - mid) < 0) {

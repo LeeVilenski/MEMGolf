@@ -83,7 +83,7 @@ const followTheSun: HoleDef = {
     as(box(10, 10.3, 5.9, 12.7, 9), "temple", { rock: STONE }),
     ...walls(place(10, [[10.3, 5.9], [10.3, 8.9]])),
     ...walls(place(10, [[12.7, 5.9], [12.7, 8.9]])),
-    { kind: "tiles", at: flat(10, TILES.x, TILES.z), n: TILES.n, size: TILES.size, marks: MARKS, lean: [flat(10, ...LEAN[0]), flat(10, ...LEAN[1])], door: [...flat(10, ...DOOR10), 0.22], mural: spot(10, 1.4, 27.6), face: spot(10, 6, 29.7) },
+    { kind: "tiles", at: flat(10, TILES.x, TILES.z), n: TILES.n, size: TILES.size, marks: MARKS, lean: [flat(10, ...LEAN[0]), flat(10, ...LEAN[1])], door: [...flat(10, ...DOOR10), 0.17], mural: spot(10, 1.4, 27.6), face: spot(10, 6, 29.7) },
     { kind: "isleset", set: "court", at: spot(10, 0, 0) },
   ],
 };
@@ -158,7 +158,7 @@ const floodgate: HoleDef = {
     as(box(12, 6.9, 14.3, 13.7, 26.1), "riverbed", { rock: "#a99a86" }),
     { kind: "current", from: flat(12, 6.9, 14.3), to: flat(12, 13.7, 26.1), y: 0, dir: [0, 1], speed: 2, drag: 0.7 },
     { kind: "path", points: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, lip: 0.18, style: "rock" },
-    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 13.8, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
+    { kind: "sluice", paddle: { from: flat(12, ...PADDLE[0]), to: flat(12, ...PADDLE[1]) }, min: 14.1, channel: CHANNEL.map(([x, z], i) => spot(12, x, z, RISE[i])), width: 1.5, floods: [...flat(12, 13.7, 17.7), ...flat(12, 30.7, 22.3)] as [number, number, number, number], leaves: spot(12, 32.6, 21.4) },
     { ...face(flat(12, ...PADDLE[0]), flat(12, ...PADDLE[1])), thickness: 0.2 },
     { kind: "isleset", set: "falls", at: spot(12, 0, 0) },
   ],

@@ -153,7 +153,7 @@ export function stepLate(p: BackstagePiece, b: RuleBody, st: RuleState, ctx: Rul
       const her = flyerAt(p, "first", time);
       const [x, y, z] = her.at;
       if (her.k > 0.06 || pos.y < p.back[1] + 0.8 || Math.abs(v.y) > 3.4) return null;
-      return Math.hypot(pos.x - x, pos.z - z) < 0.2 && Math.abs(pos.y - y) < 0.26 ? "swung" : null;
+      return Math.hypot(pos.x - x, pos.z - z) < 0.15 && Math.abs(pos.y - y) < 0.22 ? "swung" : null;
     }
     case "tipplank":
       if (speed > 0.3 || !onGround || Math.abs(pos.x - p.at[0]) > p.size[0] / 2 || Math.abs(pos.z - p.at[2]) > p.size[1] / 2) return null;

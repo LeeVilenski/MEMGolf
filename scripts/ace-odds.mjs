@@ -77,6 +77,8 @@ export function survey({ MISS, JUMP_MISS = 0.4, tips, coarse }) {
       c = { deg: mean((q) => q.deg), power: mean((q) => q.power), t: mean((q) => q.t), opts: { ...s.opts } };
       for (const j of JUMPS) if (s.opts?.[j] !== undefined) c.opts[j] = mean((q) => q.opts[j]);
     }
+    // (A fluke: nowhere near it does it go in often enough to be worth going on with.)
+    if (best.p < 1 / 24 && !s.tip) continue;
     c = best.c ?? c;
     const n = 80;
     let holed = 0;
@@ -92,15 +94,18 @@ export function survey({ MISS, JUMP_MISS = 0.4, tips, coarse }) {
       } else if (r.outcome === "oob") oob++;
       else left.push(Math.min(2, dist(r.end[0], r.end[2]) / whole) || 0);
     }
+    // And for somebody who's had plenty of practice: half as far out, every time.
+    let sharp = 0;
+    for (let i = 0; i < n; i++) if (putt(near(c, 0.5)).outcome === "holed") sharp++;
     left.sort((a, b) => a - b);
     ways.push({
-      deg: +c.deg.toFixed(1), power: +c.power.toFixed(2), t: +c.t.toFixed(2), opts: c.opts, p: holed / n,
+      deg: +c.deg.toFixed(1), power: +c.power.toFixed(2), t: +c.t.toFixed(2), opts: c.opts, p: holed / n, sharp: sharp / n,
       // Of the misses: how many were lost, and how much of the way was left for the rest (the middle one).
       lost: holed < n ? +(oob / (n - holed)).toFixed(2) : 0,
       left: left.length ? +left[left.length >> 1].toFixed(2) : null,
       how: Object.entries(how).sort((a, b) => b[1] - a[1])[0]?.[0] ?? s.how ?? "",
     });
   }
-  ways.sort((a, b) => b.p - a.p);
+  ways.sort((a, b) => b.sharp - a.sharp || b.p - a.p);
   return { id: hole.id, name: hole.name, par: hole.par, hits: found.length, sims, ways };
 }
