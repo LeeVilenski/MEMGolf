@@ -101,13 +101,13 @@
   "t": [
    2.7
   ],
-  "careful": 0.146,
-  "sharp": 0.461,
-  "usual": 3.675,
-  "wild": 4.525,
-  "worst": 8,
-  "dare": -0.377,
-  "pays": 0.749,
+  "careful": 0.199,
+  "sharp": 0.5,
+  "usual": 3.275,
+  "wild": 4.125,
+  "worst": 7,
+  "dare": -0.269,
+  "pays": 0.688,
   "cheap": 0,
   "bad": []
  },

@@ -63,6 +63,6 @@ export const dingsAt = (p: AirPostPiece, t: number) => {
 /** Seconds since a slice went in. */
 export const sinceSlice = (p: ToasterPiece, t: number) => mod(t, p.every);
 /** Slices on the belt at once. */
-export const SLICES = 2;
+export const SLICES = 1;
 /** Seconds for the belt to go once round. */
 export const roundBelt = (p: ToasterPiece) => p.every * SLICES;

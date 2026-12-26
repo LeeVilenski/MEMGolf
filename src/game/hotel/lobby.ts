@@ -34,7 +34,7 @@ export function doorAt(since: number, speed: number) {
   return s < dur ? turn * (s / dur) : turn * Math.max(0, 2 - s / dur);
 }
 /** The toaster: how fast in; and how fast out, for one that went in at the belt's own pace. */
-export const TOAST = { from: 3.7, to: 6.3, belt: 5, out: 5.1, wide: 0.17 };
+export const TOAST = { from: 3.7, to: 6.3, belt: 5, out: 5.1, wide: 0.22 };
 
 type Pos = { x: number; y: number; z: number };
 
@@ -154,7 +154,7 @@ export function lobbyScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, {
       return {
         legs: [
           { dur: 0.3, view, to: along(belt, 0.12), sound: "wood" },
-          { dur: 0.75, view, to: p.side, arc: 1.7, toast: "Bumped a slice! Off the side", sound: "boing" },
+          { dur: 0.75, view, to: p.side, arc: 1.7, toast: speed < TOAST.from ? "Too slow for the belt! Off the side" : speed > TOAST.to ? "Too fast for the belt! Off the side" : "Bumped the toast! Wait for the egg timer", sound: "boing" },
         ],
         end: [-0.5, 0.2],
       };

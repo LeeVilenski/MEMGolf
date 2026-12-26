@@ -5,7 +5,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import type { AirPostPiece, ButterPiece, HotelPropPiece, PestPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, ButterPiece, HotelPropPiece, PestPiece, RevolvingPiece, SyrupPiece, ToasterPiece } from "../holes/hotelTypes";
 import type { Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient } from "../materials";
@@ -284,11 +284,17 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
   const hot = useMemo(() => lamp("#ff7a2f"), []);
   const ready = useMemo(() => lamp(), []);
   const haze = useMemo(() => new THREE.MeshBasicMaterial({ color: "#6d6a70", transparent: true, opacity: 0, depthWrite: false }), []);
-  const cue = useCue("hotel-6", (n) => n === 0 && play("tick", 0.45));
+  const egg = useMemo(() => lamp(), []);
+  const hand = useRef<THREE.Group>(null);
+  const cue = useCue("hotel-6", (n) => firstPutt() && play(n ? "bell" : "tick", n ? 0.5 : 0.35, n ? 1319 : undefined));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const s = sinceSlice(piece, t);
-    cue(s < piece.every / 2 ? 0 : 1);
+    // (Pings when it's time to start a putt: it'll get here while there's no toast in the way.)
+    const go = s >= piece.go[0] && s <= piece.go[1];
+    cue(go ? 1 : 0);
+    egg.color.set(!firstPutt() ? "#4a3a30" : go ? "#5fe08a" : "#ff6a4a");
+    if (hand.current) hand.current.rotation.z = (((s - piece.go[0]) / piece.every) * -Math.PI * 2);
     const lap = roundBelt(piece);
     slices.current?.children.forEach((c, i) => {
       const u = (((t / lap + i / SLICES) % 1) + 1) % 1;
@@ -355,6 +361,17 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
         {piece.rack.slice(1).map((b, i) => rail(piece.rack[i], b))}
         {[piece.rack[1], piece.rack[2]].map(([a, b, c]) => <Tube key={a} at={[a, b / 2 - 0.1, c]} r={0.07} h={b - 0.2} c={BRASS} />)}
       </Static>
+      {/* The egg timer, on a stand next to the lane. */}
+      <group position={piece.timer} rotation={[0, -0.48, 0]}>
+        <Static>
+          <Tube at={[0, 0.45, 0]} r={0.3} r2={0.42} h={0.9} c={CORAL} n={20} />
+          <Blob at={[0, 1.45, 0]} r={0.62} scale={[0.9, 1.12, 0.8]} c="#fff6e4" />
+          <Tube at={[0, 1.4, -0.45]} r={0.36} h={0.06} rot={[Math.PI / 2, 0, 0]} c={BRASS} n={24} />
+          <Tube at={[0, 1.4, -0.47]} r={0.3} h={0.06} rot={[Math.PI / 2, 0, 0]} c="#ffffff" n={24} />
+        </Static>
+        <group ref={hand} position={[0, 1.4, -0.52]}><Bit at={[0, 0.12, 0]} size={[0.06, 0.26, 0.03]} c="#b4342a" /></group>
+        <mesh position={[0, 2.3, 0]} material={egg}><sphereGeometry args={[0.24, 18, 14]} /></mesh>
+      </group>
       {/* What it's all about. */}
       {[0.9, 1.9, 2.9, 3.9].map((k) => (
         <mesh key={k} position={[x + k, 1.86, mid]} rotation={[Math.PI / 2, 0, 0]} material={hot}>
@@ -379,6 +396,35 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
       <group ref={smoke} visible={false}>
         {Array.from({ length: PUFFS }, (_, i) => <mesh key={i} material={haze}><sphereGeometry args={[1, 12, 8]} /></mesh>)}
       </group>
+    </group>
+  );
+}
+
+/** Maple syrup, from the jug that's gone over. */
+export function Syrup({ piece }: { piece: SyrupPiece }) {
+  const [x1, z1, x2, z2] = piece.over;
+  const [cx, cz] = [(x1 + x2) / 2, (z1 + z2) / 2];
+  const shape = useMemo(() => {
+    // A puddle right across the lane, with a wavy edge to it.
+    const s = new THREE.Shape();
+    const [w, l] = [(x2 - x1) / 2, (z2 - z1) / 2];
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40;
+      s[i ? "lineTo" : "moveTo"](-w + 0.1 - Math.sin(u * 17) * 0.1, -l + u * l * 2);
+    }
+    for (let i = 40; i >= 0; i--) s.lineTo(w - 0.1 + Math.sin((i / 40) * 14 + 1) * 0.1, -l + (i / 40) * l * 2);
+    return new THREE.ShapeGeometry(s);
+  }, [x1, x2, z1, z2]);
+  const goo = useMemo(() => new THREE.MeshToonMaterial({ color: "#a8560f", transparent: true, opacity: 0.86, gradientMap: toonGradient(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), []);
+  const shine = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd488", transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), []);
+  return (
+    <group>
+      <mesh geometry={shape} material={goo} position={[cx, 0.014, cz]} rotation={[-Math.PI / 2, 0, 0]} />
+      {[[-0.8, 1.7, 0.9], [0.5, 0.4, 1.3], [-0.4, -0.9, 0.7], [0.8, -2.1, 0.9]].map(([x, z, l]) => (
+        <mesh key={z} material={shine} position={[cx + x, 0.02, cz + z]} rotation={[-Math.PI / 2, 0, 0.5]} scale={[0.09, l / 2, 1]}>
+          <circleGeometry args={[1, 20]} />
+        </mesh>
+      ))}
     </group>
   );
 }

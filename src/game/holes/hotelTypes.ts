@@ -90,6 +90,15 @@ export interface ToasterPiece {
   gap: [number, number];
   /** Where a ball that's bumped a slice drops off. */
   side: Vec3;
+  /** The egg timer by the tee. It pings when it's time to start a putt, and it's green for as long as that's true (seconds after a slice goes in: from, to). */
+  timer: Vec3;
+  go: [number, number];
+}
+
+/** Maple syrup, all over a lane. It's always there, and it takes the pace out of anything that rolls through. */
+export interface SyrupPiece {
+  kind: "syrup";
+  over: Oblong;
 }
 
 /** A wall of butter along x. A hot ball (one going north: it can only have come from the toaster) melts through. */
@@ -128,4 +137,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | PestPiece | SudsPiece | HotelPropPiece;

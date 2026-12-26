@@ -27,8 +27,12 @@ export const DRYER = { most: 10.5, keep: 0.62, least: 3, wide: 0.32 };
 /** The dumb waiter: as good as stopped. How fast it's tipped out, and how far off line (radians) for each foot off the middle of the plate. */
 export const LIFT = { still: 0.13, wait: 0.55, up: 1.3, tipping: 0.5, tip: 3.4, wide: 0.16, rim: 2.4 };
 
+/** Syrup: how hard it pulls on a ball (ft/s²). */
+const SYRUP = 9;
+
 /** Suds: hardly anything to slow a ball down. */
 export function hotelDrag(hole: HoleDef, pos: { x: number; z: number }): { resist: number; back: number } | null {
+  for (const p of hole.pieces) if (p.kind === "syrup" && inside(p.over, pos.x, pos.z)) return { resist: SYRUP, back: 0 };
   if (!hotelLive.jinxed) return null;
   for (const p of hole.pieces) if (p.kind === "suds" && inside(p.over, pos.x, pos.z)) return { resist: 0.12, back: BALL_LINEAR_DAMPING * 0.9 };
   return null;

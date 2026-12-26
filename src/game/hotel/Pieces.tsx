@@ -19,7 +19,7 @@ import { useGame } from "../store";
 import { repeated } from "../textures";
 import { BEEPS, FISH, FLOORS, beepAt, plateAt, plateLong, shutterUp, tillPing, vanBack } from "./clock";
 import { BRASS, CREAM, TEAL } from "./bits";
-import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Toaster } from "./LobbyPieces";
+import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Syrup, Toaster } from "./LobbyPieces";
 import { useCue } from "./cue";
 import { lamp } from "./lamp";
 import { hotelFx, hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
@@ -627,6 +627,8 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Toaster piece={piece} />;
     case "butter":
       return <Butter piece={piece} />;
+    case "syrup":
+      return <Syrup piece={piece} />;
     case "pest":
       return <Pest piece={piece} />;
     case "hotelprop":
