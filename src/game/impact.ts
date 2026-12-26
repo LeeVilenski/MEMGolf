@@ -202,6 +202,7 @@ const FLOORS: Record<NonNullable<Extract<Piece, { kind: "floor" }>["surface"]>, 
   lounge: "stone", baggage: "metal", gravdeck: "metal", airlock: "metal", grip: "soft", matting: "soft", compost: "grit", canteen: "stone", farm: "soft", soil: "grit", cryo: "stone", hullplate: "metal", solar: "glass", regolith: "grit", dust: "grit", pasture: "soft", saucer: "metal", disco: "glass", arcade: "soft", goo: "wet", asteroid: "stone", walkway: "metal", warp: "glass", flightdeck: "metal",
   // The Grand Bogey
   setts: "stone", washroom: "stone", quarry: "stone", pass: "metal", dock: "wood", drum: "metal", foyer: "stone", forecourt: "stone", dining: "wood", runner: "soft", creaky: "wood", bedside: "soft", shagpile: "soft", frosted: "glass", sundeck: "wood", poolside: "stone", warmstone: "stone", couch: "soft", ballroom: "wood", dancefloor: "wood",
+  landing: "soft", forgotten: "soft", suite: "soft", cornice: "stone", evacuation: "soft", stairwell: "stone", redcarpet: "soft", seal: "soft", roofing: "stone", helipad: "stone", topfloor: "soft", treads: "soft", grandhall: "stone", frontdesk: "wood",
 };
 
 function madeOf(q: Piece): Ground {
