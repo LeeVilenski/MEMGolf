@@ -13,7 +13,9 @@ export const hotelFx: {
   knocks: Partial<Record<HotelKnock, number>>;
   /** The porter's got this player's ball on his trolley (since when). */
   trolley: { player: number; at: number };
-} = { event: null, at: -100, from: [0, 0, 0], v: [0, 0], knocks: {}, trolley: { player: -1, at: -100 } };
+  /** The turn somebody was last charged for something from the minibar (it's only once a turn). */
+  billed: number;
+} = { event: null, at: -100, from: [0, 0, 0], v: [0, 0], knocks: {}, trolley: { player: -1, at: -100 }, billed: -1 };
 
 /** How things stand on the hole, which the ball rules go by too. */
 export const hotelLive: {
