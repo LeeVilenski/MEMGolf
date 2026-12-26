@@ -14,6 +14,9 @@ export const place = (hole: number, pts: Vec2[]) => pts.map(([x, z]) => flat(hol
 export const oblong = (hole: number, [x1, z1, x2, z2]: Oblong): Oblong => [...flat(hole, x1, z1), ...flat(hole, x2, z2)];
 
 const rect = (x1: number, z1: number, x2: number, z2: number): Vec2[] => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+/** Seconds from one go at parking the bread van to the next. */
+export const VAN = 7;
+
 /** Round the back: the yard, the laundry and the kitchens, side by side. */
 export const YARD = rect(-7, -7, 28, 28);
 export const LAUNDRY = rect(28, -7, 58, 28);

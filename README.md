@@ -266,7 +266,7 @@ Each hole has a way to upset everybody else, once a player: the button behind th
 
 A seaside hotel that's seen better days, unlocked a hole at a time: the first key comes at 10 stars, the second at 20, the third at 30. Eighteen holes are planned, from the back yard to the roof, in `docs/grand-bogey/` (open `index.html`; `holes.mjs` is the plan and `odds.mjs` tests it). Built so far, below stairs:
 
-1. **Tradesman's Entrance** (par 3): round the yard, past the bins and the porter. Or off the padded kerb and up the loading bay: the van beeps three times, a second apart, and a second after the third beep the shutter's up for a third of a second.
+1. **Tradesman's Entrance** (par 3): round the yard, past the bins and the porter. Or off the padded kerb and up the loading bay: the van beeps three times, a second apart, and a second after the third beep the shutter's up for just over half a second.
 2. **Hot Wash** (par 3): round the laundry. Or off the padded skirting and in at the tumble dryer just before it pings. On the ping it's thrown out of the back, towards the cup, as fast and as straight as it went in. Too early and it goes round until it's dizzy.
 3. **The Dumb Waiter** (par 4): round the kitchen and up the ramp to the pass. Or gently off the padded tiles and in at the hatch, when the bell board says fish: one trip in three goes to the pass, and tips the ball out to roll to the cup.
 

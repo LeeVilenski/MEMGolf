@@ -6,7 +6,7 @@ import { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { KITCHEN, LAUNDRY, YARD } from "../holes/hotel/plan";
+import { KITCHEN, LAUNDRY, VAN, YARD } from "../holes/hotel/plan";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { Bit, Blob, Tube, canopy, leaves } from "../island/parts";
 import { toon, toonMap } from "../materials";
@@ -16,6 +16,7 @@ import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
 import { hotelFx, hotelLive } from "./fx";
+import { YardLife } from "./YardLife";
 import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
 const G = GROUND_Y;
@@ -291,6 +292,7 @@ export default function Hotel({ hole }: { hole: HoleDef }) {
         <LowWall a={[x2, 13]} b={[x2, S]} map={tile} />
       </Static>
       <Static><Yard /></Static>
+      <YardLife period={VAN} />
       <Static><LaundryRoom /></Static>
       <Static><KitchenRoom /></Static>
       <Static><Gardens /></Static>

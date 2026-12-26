@@ -55,7 +55,7 @@ const H = [];
     walls: [], banks: [[p[0] - 1.1, 19.75, p[0] + 1.1, 19.75]],
     route: [tee, [20.25, 17.25], [20.25, 3.5], cup],
     ace: [["roll", [tee, p, cup]]], marks: [p, at(13.6), at(5)],
-    tests: [{ at: at(13.6), half: 0.2, t: 0.17 }, { at: cup, half: 0.13, speed: [0, 3.98] }],
+    tests: [{ at: at(13.6), half: 0.2, t: 0.3 }, { at: cup, half: 0.13, speed: [0, 3.98] }],
     set: [["A", b(at(13.6)[0] - 1.3, 13.1, at(13.6)[0] + 1.3, 14.1), "The loading bay shutter. It goes up each time the van backs in, and down again when the driver gives up"], ["B", b(9.4, 8, 15.6, 12.4), "The bread van, backing and stopping every 7 seconds. Three beeps, then the shutter"], ["C", c(12.5, 15.5, 0.6), "Dustbins"], ["D", c(18.4, 10.5, 0.45), "The porter, with too many parcels"], ["E", b(11.35, 1, 11.85, 4.35), "Milk crates, across most of the way to the cup"]],
     solid: ["C", "D", "E"], block: ["E"], built: true,
     way: "Along the yard past the bins, off the bank and up the path round the porter, then off the next to the kitchen door. Then past the crates: there's room below them.",

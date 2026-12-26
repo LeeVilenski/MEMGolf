@@ -75,6 +75,17 @@ export const STYLES = {
   },
 
   // ---------------------------------------------------------------- The Grand Bogey
+  /** Out in the yard, first thing: everybody whistling the same tune, and the crates keeping time. */
+  tradesmen: {
+    tune: FOXTROT, beat: 0.31, swing: 0.15, rest: 1, echo: [0.16, 0.16, 2600],
+    leads: ["whistle", ["fiddle", 0], "vibes", ["piano", 0]],
+    parts: [
+      { by: "piano", plays: "0:b*.8 1:c*.8 2:5*.8 3:c*.8/0:b*.8 1:c*.8 2:5*.8 3:c*.8 3.5:c*.5", vol: 0.034, hold: 0.35, pan: 0.25, stays: true },
+      { by: "bass", plays: "0:b 2:5*.9", vol: 0.052, hold: 0.8, stays: true },
+      { by: "banjo", plays: "1:c 3:c", vol: 0.011, hold: 0.3, pan: -0.25 },
+      { by: "drums", plays: "0:clop*.7 1:clip 2:clop*.6 3:clip/0:clop*.7 1:clip 2:clop*.6 2.5:clip*.5 3:clip 3.5:triangle*.5", vol: 0.055, pan: -0.5, stays: true },
+    ],
+  },
   /** Below stairs, where you only hear the trio through the ceiling: the boiler and the pans keep time. */
   belowStairs: {
     tune: FOXTROT, beat: 0.42, swing: 0.12, rest: 1, echo: [0.21, 0.2, 2000],

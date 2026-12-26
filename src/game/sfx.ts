@@ -70,7 +70,12 @@ export type Sfx =
   | "beam"
   | "blip"
   | "moo"
-  | "rocket";
+  | "rocket"
+  // The Grand Bogey: the bread van and the loading bay
+  | "reverse"
+  | "rollUp"
+  | "rollDown"
+  | "honk";
 
 const MUTE_KEY = "memgolf.muted";
 const AMBIENCE_KEY = "memgolf.ambience";
@@ -666,6 +671,34 @@ export function play(s: Sfx, k = 1, note = 220) {
       break;
     case "moo":
       voice(t, [[0, 118], [0.25, 172], [0.7, 158], [1.05, 112]], 430, 880, 1 * k, 1.05);
+      break;
+    case "reverse":
+      // A van going backwards. (Rounded off, so it doesn't grate.)
+      tone("triangle", note, note, t, 0.34, 0.26 * k, 0.008);
+      tone("square", note, note, t, 0.3, 0.05 * k, 0.008);
+      tone("sine", note * 2, note * 2, t, 0.26, 0.08 * k, 0.008);
+      break;
+    case "rollUp":
+      // Slats rattling up over a drum, faster and higher.
+      for (let i = 0; i < 9; i++) {
+        noise(t + i * 0.03, 0.03, (0.18 + i * 0.012) * k, "bandpass", 1100 + i * 190, 900 + i * 150, 2, 0.001);
+        tone("triangle", 260 + i * 34, 240 + i * 30, t + i * 0.03, 0.04, 0.1 * k, 0.001);
+      }
+      tone("triangle", 1240, 1230, t + 0.28, 0.25, 0.09 * k, 0.001);
+      break;
+    case "rollDown":
+      for (let i = 0; i < 5; i++) noise(t + i * 0.022, 0.025, 0.2 * k, "bandpass", 2300 - i * 260, 1200, 2, 0.001);
+      // Bang.
+      tone("sine", 150, 62, t + 0.11, 0.2, 0.5 * k, 0.002);
+      noise(t + 0.11, 0.16, 0.34 * k, "lowpass", 1500, 350, 0.8, 0.001);
+      [523, 811, 1290].forEach((f, i) => tone("triangle", f, f * 0.99, t + 0.11, 0.42 - i * 0.1, (0.1 - i * 0.025) * k, 0.001));
+      break;
+    case "honk":
+      // "Parp-parp!" An old one, with a rubber bulb.
+      [0, 0.2].forEach((d, i) => {
+        tone("sawtooth", 330, 300, t + d, i ? 0.28 : 0.11, 0.13 * k, 0.012);
+        tone("square", 415, 380, t + d, i ? 0.28 : 0.11, 0.06 * k, 0.012);
+      });
       break;
     case "rocket":
       noise(t, 2.2, 0.85 * k, "lowpass", 380, 900, 0.8, 0.3);

@@ -10,7 +10,7 @@ const side = () => rnd(-0.9, 0.9);
 
 export type Passing =
   | "coyote" | "hooves" | "train" | "anvil" | "rattler" | "spurs" | "gate"
-  | "dog" | "pigeon"
+  | "dog" | "pigeon" | "bottles" | "bicycle"
   | "parrot" | "monkeys" | "frogs" | "conch" | "timbers" | "rumble"
   | "cough" | "laughter" | "clapping" | "carpenter" | "callBell" | "slam"
   | "tannoy" | "airlock" | "blips" | "moo" | "saucer" | "breathing" | "clank";
@@ -108,6 +108,26 @@ export function passing(kit: Kit, every: [number, number], list: Passing[], vol 
     pigeon: (t) => {
       const pan = side();
       for (let r = 0; r < 2; r++) for (const [d, l, f] of [[0, 0.2, 455], [0.3, 0.42, 520], [0.78, 0.3, 480], [1.2, 0.16, 450], [1.42, 0.2, 440]]) note(t + r * 1.9 + d, "sine", f, f * 0.95, l, 0.011 * vol, pan, 0.05);
+    },
+    // A crate of milk being put down by somebody in a hurry.
+    bottles: (t) => {
+      const pan = side();
+      for (let i = 0; i < 8; i++) {
+        const at = t + i * 0.055 + rnd(0, 0.03);
+        const f = rnd(1900, 3300);
+        note(at, "sine", f, f * 0.995, 0.22, 0.009 * (1 - i / 10) * vol, pan, 0.001);
+        note(at, "sine", f * 2.7, f * 2.68, 0.07, 0.003 * (1 - i / 10) * vol, pan, 0.001);
+      }
+      puff(t + 0.02, "lowpass", 420, 0.09, 0.05 * vol, pan, 0.003);
+    },
+    // Tring-tring, going by.
+    bicycle: (t) => {
+      const from = Math.random() < 0.5 ? 0.9 : -0.9;
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 7; i++) {
+        const at = t + r * 0.55 + i * 0.045;
+        note(at, "sine", 2350, 2340, 0.16, 0.007 * vol, from * (1 - r), 0.001);
+        note(at, "sine", 3720, 3700, 0.09, 0.003 * vol, from * (1 - r), 0.001);
+      }
     },
     parrot: (t) => {
       const b = voice("parrot", 0.42, (u) => {
