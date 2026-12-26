@@ -62,6 +62,12 @@ function solid(o: THREE.Object3D) {
   return true;
 }
 
+/** The group tagged as swinging about (`userData.flyThrough`) that this mesh is part of: the flyover sees through it rather than ducking under it (it may have moved by then). */
+function flyThrough(o: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.flyThrough) return p;
+  return null;
+}
+
 /**
  * Default view for a new shot: towards the cup (or the hole's intended line),
  * but turned a little off it so the camera never lines the shot up for you.
@@ -93,6 +99,7 @@ const FLY_START = 1.4;
 /** How long it stays on the pin first, close in. */
 const FLY_PIN = 0.9;
 const FLY_CLOSE = 0.45;
+const flyClose = (hole: HoleDef) => hole.flyClose ?? FLY_CLOSE;
 /** From this far out (m of route), it settles in behind the ball. */
 const FLY_SETTLE = 8;
 
@@ -175,6 +182,9 @@ const SHOTS = {
   /** Rides: this far behind and this high above the ball (m), held this long (s) after. */
   rideBack: 6,
   rideUp: 4.2,
+  /** The same in the yard of ale: closer in, to see the ball through the glass. */
+  glassBack: 3,
+  glassUp: 1.5,
   rideHold: 0.7,
   /** Into the cup: no slower than this (m/s), from as far as it rolls in this long (s), between these (m). */
   cupSpeed: 0.7,
@@ -265,9 +275,9 @@ export default function CameraRig() {
     }
     if (useGame.getState().flyover) {
       const r = flyoverRoute(hole);
-      flyPose(r, flyHeight(hole), r.length, camera.position, controls.target, FLY_CLOSE);
+      flyPose(r, flyHeight(hole), r.length, camera.position, controls.target, flyClose(hole));
       fly.current = { state: "flying", t: 0 };
-      flyScale.current.now = FLY_CLOSE;
+      flyScale.current.now = flyClose(hole);
     } else {
       camera.position.copy(overviewPose.position);
       controls.target.copy(overviewPose.target);
@@ -327,13 +337,13 @@ export default function CameraRig() {
 
   /** Is there anything solid on the line between the ball and a camera spot? */
   const solids = useMemo(() => new MeshList(solid, 2), []);
-  const blocked = (from: THREE.Vector3, to: THREE.Vector3) => {
+  const blocked = (from: THREE.Vector3, to: THREE.Vector3, flying = false) => {
     const dir = to.clone().sub(from);
     const len = dir.length();
     raycaster.set(from, dir.divideScalar(len));
     raycaster.near = 0.25;
     raycaster.far = len + 0.3;
-    return raycaster.intersectObjects(solids.get(scene, hole, performance.now() / 1000), false).some((h) => solid(h.object));
+    return raycaster.intersectObjects(solids.get(scene, hole, performance.now() / 1000), false).some((h) => solid(h.object) && !(flying && flyThrough(h.object)));
   };
 
   /**
@@ -430,8 +440,9 @@ export default function CameraRig() {
       let yaw = Math.atan2(off.x, off.z);
       if (speed > 0.3) yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * 1.4));
       goalTarget.set(ballPos.x + vx * 1.5, ballPos.y, ballPos.z + vz * 1.5);
-      goalCam.set(ballPos.x + Math.sin(yaw) * SHOTS.rideBack, ballPos.y + SHOTS.rideUp, ballPos.z + Math.cos(yaw) * SHOTS.rideBack);
-      rate = 2.5;
+      const [back, up] = hole.pieces.some((p) => p.kind === "tube") ? [SHOTS.glassBack, SHOTS.glassUp] : [SHOTS.rideBack, SHOTS.rideUp];
+      goalCam.set(ballPos.x + Math.sin(yaw) * back, ballPos.y + up, ballPos.z + Math.cos(yaw) * back);
+      rate = back < SHOTS.rideBack ? 4 : 2.5;
     } else if (sh.kind === "jump") {
       // Side-on to the line it took off along, far enough out to see the arc.
       const v3 = Math.hypot(fo.vel.x, fo.vel.y, fo.vel.z);
@@ -541,7 +552,7 @@ export default function CameraRig() {
     // behind the ball. Skipped (the flag cleared early): straight down to the ball.
     if (g.flyover && fly.current.state === "off") {
       fly.current = { state: "flying", t: 0 };
-      flyScale.current.now = FLY_CLOSE;
+      flyScale.current.now = flyClose(hole);
     }
     if (!g.flyover && fly.current.state !== "off") {
       fly.current.state = "off";
@@ -574,7 +585,7 @@ export default function CameraRig() {
           c = FLY_SCALES[FLY_SCALES.length - 1];
           for (const k of FLY_SCALES) {
             flyPose(r, flyHeight(hole), m, goalCam, goalTarget, k);
-            if (!blocked(eye, goalCam)) {
+            if (!blocked(eye, goalCam, true)) {
               c = k;
               break;
             }
@@ -968,11 +979,12 @@ export function SeeThrough() {
           // Only things standing up between us and the ball: never the floor,
           // ramps or planks the ball is rolling on.
           if (h.point.y < ball.y + 0.1) continue;
-          if (h.face) {
+          const swinging = g.flyover ? flyThrough(m) : null;
+          if (h.face && !swinging) {
             normal.copy(h.face.normal).transformDirection(m.matrixWorld);
             if (Math.abs(normal.y) > 0.6) continue;
           }
-          const whole = fadesWhole(m);
+          const whole = fadesWhole(m) ?? swinging;
           if (whole)
             whole.traverse((c) => {
               if (fadeable(c)) now.add(c as THREE.Mesh);

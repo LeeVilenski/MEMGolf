@@ -55,7 +55,8 @@ export const FRONT_PROPS = {
 function wipeYourFeet(): HoleDef {
   const tee: Vec3 = [0, 0, 6.9];
   const cup: Vec3 = [-2.1, 0, -5.4];
-  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.72, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
+  // (The rails either side run on 0.17 past their ends, so the gap between them is 0.56: the flap has to fit inside that.)
+  const flap: CatFlapPiece = { kind: "catflap", at: [-1.2, 0, 0], along: [1, 0], width: 0.54, height: 0.6, period: 5, swing: 1.3, openAngle: 0.75, slap: 7.5 };
   const { umbrella, coatStand, bucket } = FRONT_PROPS.hole1;
   return {
     id: "pub-01",

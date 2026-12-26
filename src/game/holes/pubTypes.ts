@@ -17,7 +17,7 @@ export interface CatFlapPiece {
   at: Vec3;
   /** Direction (x, z) the wall runs along. */
   along: Vec2;
-  /** Width of the opening (the gap in the wall), and its height. */
+  /** Width of the opening (no wider than the clear gap: walls are drawn half their thickness past each end), and its height. */
   width: number;
   height?: number;
   /** Seconds for one full swing in and out. */

@@ -38,8 +38,12 @@ export interface BallRuntime extends RuleState {
   };
   /** Carried off by something in the mansion: `leg` of the script, `t` seconds into it, having set off from `from`. */
   haunt?: { script: import("./haunted/rules").HauntScript; leg: number; t: number; from: { x: number; y: number; z: number } };
-  /** Riding the yard of ale: `s` units along it, going in at `speed`, on the way back out if `back`. */
-  tube?: { s: number; speed: number; back: boolean };
+  /**
+   * Riding the yard of ale: `s` units along it, having gone in at `speed`, on the way back out if `back`.
+   * `v`: its speed along the glass now; `into`: what that was going into the bulb. `ease`: what's left to smooth over of the step into the pipe or the bulb. `off`, `slip`: how far
+   * it is off the middle of the pipe, and how fast it's moving across it.
+   */
+  tube?: { s: number; speed: number; back: boolean; v?: number; into?: number; ease?: import("three").Vector3; off?: import("three").Vector3; slip?: import("three").Vector3 };
   /** Being tipped out of a minecart: a short visible hop from `from` to `to`, then away at `vel`. */
   /** Rolling down a table's ball return: how far along it, and which one. */
   chute?: { d: number; piece: Extract<Piece, { kind: "chute" }> };

@@ -394,8 +394,8 @@ export function Jukebox({ piece }: { piece: JukeboxPiece }) {
       <RigidBody type="fixed" colliders={false} position={piece.at} rotation={[0, rot, 0]} friction={0.1} restitution={0.7}>
         <CuboidCollider args={[w / 2, h / 2, d / 2]} position={[0, h / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
       </RigidBody>
-      {/* (See-through while it's between the tee and the cup or the bandit.) */}
-      <group position={piece.at} rotation={[0, rot, 0]} userData={{ fadeAhead: true }}>
+      {/* (Solid from the tee: it only fades, all of it together, when it's between the camera and the ball.) */}
+      <group position={piece.at} rotation={[0, rot, 0]} userData={{ fadeWhole: true }}>
         <mesh position={[0, h * 0.35, 0]} material={mats.wood} castShadow receiveShadow>
           <boxGeometry args={[w, h * 0.7, d]} />
         </mesh>

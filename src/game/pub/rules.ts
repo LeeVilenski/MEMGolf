@@ -35,7 +35,8 @@ function catFlap(p: CatFlapPiece, b: RuleBody, st: RuleState, ctx: RuleCtx): Pub
   const u = dx * ax + dz * az;
   // Normal to the wall (either side).
   const n = -dx * az + dz * ax;
-  if (Math.abs(u) > p.width / 2 || Math.abs(n) > r + 0.05) return null;
+  // (The frame round it, 0.1 wide, counts as well.)
+  if (Math.abs(u) > p.width / 2 + 0.1 || Math.abs(n) > r + 0.05) return null;
   if (pos.y - r > p.at[1] + (p.height ?? 0.6) || pos.y < p.at[1] - 0.2) return null;
   if (ctx.ghost || flapOpen(p, ctx.time)) return null;
   const v = b.linvel();

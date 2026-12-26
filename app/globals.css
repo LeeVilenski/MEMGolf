@@ -1196,6 +1196,10 @@ body {
   cursor: pointer;
 }
 
+.mfoot-btn.wide {
+  grid-column: 1 / -1;
+}
+
 .mfoot-btn svg {
   width: 26px;
   height: 26px;
@@ -1999,6 +2003,12 @@ body {
 
 .mhow b {
   color: #f5bd1f;
+}
+
+.mhow-icon svg {
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: -0.25em;
 }
 
 /* Hole flyby: name chip and the fade between holes */

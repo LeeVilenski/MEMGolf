@@ -26,6 +26,7 @@ const FONTS = [menuFont, hauntedFont, westFont, pubFont, islandFont, hauntedText
 export const metadata: Metadata = {
   title: "MEM Mini-Golf",
   description: "Arcade 3D minigolf with power-ups — solo, pass-and-play and online.",
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "MEM Mini-Golf", statusBarStyle: "black-translucent" },
 };
 
