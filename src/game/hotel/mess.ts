@@ -91,8 +91,13 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "wobbled") {
     toast("It wobbled... and stayed up. Hit it harder");
     play("glass", 0.35);
-  } else if (e === "soothed") {
-    toast("Under the left, under the right...");
+  } else if (e === "gonged") {
+    toast("GONNNNG!");
+    play("bell", 1, 98);
+    play("crash", 0.35);
+  } else if (e === "tinged") {
+    toast("Ting. He didn't hear that. Hit it harder");
+    play("metal", 0.3);
   } else if (e === "towelled") {
     toast("That one's taken");
     play("wood", 0.6);

@@ -14,10 +14,10 @@ import { leisureScript, stepLeisure } from "./leisure";
 import { lobbyScript, stepLobby } from "./lobby";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "toppled", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "dunked", "chopped", "kneaded", "partnered", "ejected"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "toppled", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "chopped", "pampered", "kneaded", "partnered", "ejected"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "soothed", "towelled"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
 export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "floured", "unstamped", "refused", "billed", "wobbled", "towelled"]);
@@ -111,7 +111,7 @@ const TOSS = 0.3;
 
 /** What each set piece does with the ball once it's got it. `v`: how it went in. */
 export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: number; z: number }, r: number, { t, v }: { t: number; v: Vec2 }): HauntScript {
-  const lobby = lobbyScript(hole, e, pos, r, { t, v }) ?? cheapScript(hole, e, pos, r, { t, v }) ?? leisureScript(hole, e, pos, r, { t, v });
+  const lobby = lobbyScript(hole, e, pos, r, { t, v }) ?? cheapScript(hole, e, pos, r, { t, v }) ?? leisureScript(hole, e, pos, r, { v });
   if (lobby) return lobby;
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const speed = Math.hypot(...v);

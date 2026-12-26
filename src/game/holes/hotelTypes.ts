@@ -170,17 +170,13 @@ export interface FlumePiece {
   /** The way down, and what it goes round. */
   chute: Vec3[];
   tower: Vec3;
-  /** The pool cover, when it's out. */
-  cover: Oblong;
-  /** Where a ball lands on it, where it comes down on the tiles, and where one that's stuck gets carried back to. */
-  land: Vec3;
+  /** The synchronised swimmers, in the order they pass a ball along (the first's where it goes in). */
+  swimmers: Vec3[];
+  /** Where it comes down on the tiles, and where one that's stuck gets carried back to. */
   out: Vec3;
   back: Vec3;
   /** How fast it has to be going: from, to. */
   pace: [number, number];
-  /** Seconds from one third whistle to the next, and how long after it is soon enough. */
-  period: number;
-  open: number;
 }
 
 /** A sunlounger across the last stretch (along x), once somebody's been at the towels. */
@@ -190,14 +186,16 @@ export interface TowelledPiece {
   to: Vec2;
 }
 
-/** The massage table: under one hand and then the other. */
+/** The massage table. Ring the gong on the way and the masseur gives a ball the full treatment; otherwise it's chopped. */
 export interface MassagePiece {
   kind: "massage";
   hands: [{ z: number; x1: number; x2: number }, { z: number; x1: number; x2: number }];
-  /** Seconds from one third chop to the next, how long he lifts each hand for, and how long after the first the second goes up. */
-  period: number;
-  open: number;
-  lag: number;
+  /** The gong, how far along the wall it goes either side of its middle, and how hard a ball has to hit it. */
+  gong: Vec2;
+  half: number;
+  ring: number;
+  /** The end of the table, where he lets go. */
+  off: Vec3;
   /** Where a ball that's been chopped ends up. */
   corner: Vec3;
   /** Once somebody's passed him the oil: a ball that stops this near the cup gets rolled away to there. */
@@ -205,7 +203,7 @@ export interface MassagePiece {
   rolled: Vec3;
 }
 
-/** The ballroom's turning floor: stop on the star as the drums roll, and it takes you half way round and on to the cup. */
+/** The ballroom's turning floor: stop on the star, and the band strikes up and it whirls you round and on to the cup. */
 export interface DancefloorPiece {
   kind: "dancefloor";
   at: Vec2;
@@ -219,10 +217,6 @@ export interface DancefloorPiece {
   /** Where you're shown to. */
   door: Vec3;
   bulbs: Vec3;
-  /** Seconds from one turn to the next, how long it takes over one, and how long the drums roll for before it. */
-  period: number;
-  swing: number;
-  roll: number;
   /** How fast it sends a ball on. */
   pace: number;
 }

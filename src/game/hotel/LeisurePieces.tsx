@@ -9,19 +9,17 @@ import type { DancefloorPiece, FlumePiece, HotelPropPiece, MassagePiece, PestPie
 import type { Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient, toonMap } from "../materials";
-import { Person, Sitting } from "../people/Person";
+import { Person, PersonArm, SHOULDER, Sitting } from "../people/Person";
 import { gameRefs } from "../refs";
 import { play } from "../sfx";
 import { ease } from "../space/bits";
-import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { repeated } from "../textures";
 import { BRASS, CORAL, CREAM, MAHOGANY, TEAL } from "./bits";
-import { BULBS, COUNTS, countAt, floorAt, handUp, tillOpen, tillTurn } from "./clock";
 import { useCue } from "./cue";
-import { hotelLive } from "./fx";
+import { hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
 import { lamp } from "./lamp";
-import { rideOf } from "./leisure";
+import { DANCE, RUB, SWIM, rideOf, swingAt } from "./leisure";
 import { danceTexture, noticeTexture, stripesTexture, unlit } from "./textures";
 import { track, type Track } from "./track";
 
@@ -57,10 +55,7 @@ function gutter({ pts }: Track, r: number) {
 }
 
 export function Flume({ piece }: { piece: FlumePiece }) {
-  const { mouth, lip, tower, cover } = piece;
-  const cloth = useRef<THREE.Group>(null);
-  const roller = useRef<THREE.Group>(null);
-  const lamps = useMemo(() => Array.from({ length: COUNTS }, () => lamp()), []);
+  const { mouth, lip, tower } = piece;
   const way = useMemo(() => track(piece.chute, 0.3), [piece]);
   const [slide, rims] = useMemo(() => {
     const side = (s: number) => new THREE.CatmullRomCurve3(way.pts.filter((_, i) => i % 3 === 0 || i === way.pts.length - 1).map((p, i, all) => {
@@ -71,26 +66,6 @@ export function Flume({ piece }: { piece: FlumePiece }) {
     return [gutter(way, 0.52), [1, -1].map((s) => new THREE.TubeGeometry(side(s), 110, 0.055, 6))];
   }, [way]);
   const skin = useMemo(() => new THREE.MeshToonMaterial({ color: SUN, gradientMap: toonGradient(), side: THREE.DoubleSide }), []);
-  const long = cover[3] - cover[1];
-  const ride = rideOf(piece);
-  const cue = useCue("hotel-10", (n) => n > 0 && play("blip", n === COUNTS ? 0.7 : 0.45, n === COUNTS ? 2349 : 1760));
-  useFrame(() => {
-    const t = gameRefs.physTime;
-    const left = tillOpen(piece, t);
-    const open = left === 0;
-    const n = countAt(left);
-    cue(n);
-    lamps.forEach((m, i) => m.color.set(open ? "#5fe08a" : n > i ? "#ffb43a" : "#4a4a5a"));
-    // It takes as long to wind out as the ride does; then it's straight back in again.
-    const s = t % piece.period;
-    const stay = ride + piece.open + 0.5;
-    const out = s < ride ? s / ride : s < stay ? 1 : Math.max(0, 1 - (s - stay) / 1.6);
-    if (cloth.current) {
-      cloth.current.scale.z = Math.max(0.02, out);
-      cloth.current.visible = out > 0.03;
-    }
-    if (roller.current) roller.current.rotation.x = out * 14;
-  });
   const [mx, mz] = [(mouth.x1 + mouth.x2) / 2, mouth.z];
   return (
     <group>
@@ -114,14 +89,90 @@ export function Flume({ piece }: { piece: FlumePiece }) {
             </group>
           );
         })}
-        {/* The cover's roller. */}
-        {[cover[0] - 0.3, cover[2] + 0.3].map((x) => <Bit key={x} at={[x, 0.4, cover[3] + 0.3]} size={[0.2, 0.9, 0.6]} c={TEAL} />)}
       </Static>
-      {lamps.map((m, i) => <mesh key={i} position={[mx + (i - 1) * 0.5, lip[1] + 2.2, mz - 0.18]} material={m}><sphereGeometry args={[0.15, 14, 10]} /></mesh>)}
-      {lamps.map((m, i) => <mesh key={`b${i}`} position={[mx + (i - 1) * 0.5, lip[1] + 2.2, mz + 0.18]} material={m}><sphereGeometry args={[0.15, 14, 10]} /></mesh>)}
-      <group ref={roller} position={[(cover[0] + cover[2]) / 2, 0.5, cover[3] + 0.3]}><Tube at={[0, 0, 0]} r={0.3} h={cover[2] - cover[0] + 0.5} rot={[0, 0, Math.PI / 2]} c={stripes(CREAM, AQUA, 6)} n={12} /></group>
-      <group ref={cloth} position={[(cover[0] + cover[2]) / 2, 0.08, cover[3]]}>
-        <mesh position={[0, 0, -long / 2]} material={toonMap(repeated(stripesTexture("#ffffff", AQUA), 5, 1))} receiveShadow castShadow><boxGeometry args={[cover[2] - cover[0], 0.1, long]} /></mesh>
+      <Swimmers piece={piece} />
+    </group>
+  );
+}
+
+const CAPS = [CORAL, SUN, "#c79ae8"];
+
+/** Practising, with only their legs out; till a ball comes down the slide, and up they come with it. */
+function Swimmers({ piece }: { piece: FlumePiece }) {
+  const girls = useRef<THREE.Group>(null);
+  const legs = useRef<THREE.Group>(null);
+  const spray = useRef<THREE.Group>(null);
+  const arms = useRef<(THREE.Group | null)[]>([]);
+  const ride = rideOf(piece);
+  const harp = useCue("hotel-10", (n) => n > 0 && play("reverse", 0.35, 523 * 2 ** ([0, 4, 7, 12, 16, 19, 24][n - 1] / 12)));
+  const [one] = piece.swimmers;
+  useFrame(() => {
+    const t = gameRefs.physTime;
+    const s = sinceHotel("flumed", t) - ride;
+    const k = s - SWIM.under;
+    const passed = SWIM.rise + SWIM.pass * piece.swimmers.length;
+    const over = passed + 2.6;
+    const up = Math.max(0, Math.min(1, k / SWIM.rise)) * (1 - Math.max(0, Math.min(1, (k - over) / 0.8)));
+    const rise = up * up * (3 - 2 * up);
+    harp(k > 0 && k < SWIM.rise ? 1 + Math.floor((k / SWIM.rise) * 7) : 0);
+    girls.current?.children.forEach((c, i) => {
+      // (A dip as each takes the weight.)
+      const d = k - SWIM.rise - i * SWIM.pass;
+      c.position.y = -1.1 - (1 - rise) * 2.2 - (d > 0 && d < 0.4 ? Math.sin((d / 0.4) * Math.PI) * 0.12 : 0);
+      c.visible = rise > 0.01;
+      c.rotation.y = k > passed ? Math.min(1, (k - passed) / 0.9) * Math.PI * 2 : 0;
+    });
+    // Up over their heads; and out wide for the applause.
+    const wide = Math.max(0, Math.min(1, (k - passed) / 0.3));
+    arms.current.forEach((c, i) => c && (c.rotation.z = (i % 2 ? 1 : -1) * (Math.PI - 0.32 - wide * 0.6)));
+    const down = Math.max(0, Math.min(1, s > -0.6 && k < over + 0.6 ? (s + 0.6) / 0.6 : 0));
+    legs.current?.children.forEach((c, i) => {
+      c.position.y = -down * 2 + Math.sin(t * 1.3 + i * 0.5) * 0.05;
+      c.rotation.y = t * 0.7;
+      c.children.forEach((l, j) => (l.rotation.x = (j ? 1 : -1) * (0.16 + 0.42 * (0.5 + 0.5 * Math.sin(t * 1.3)))));
+    });
+    if (spray.current) {
+      const u = s > 0 && s < 0.8 ? s : k > 0 && k < 0.8 ? k : -1;
+      spray.current.visible = u >= 0;
+      spray.current.children.forEach((c, i) => {
+        const a = i * 2.4;
+        const w = 0.8 + (i % 3) * 0.7;
+        c.position.set(Math.cos(a) * w * u, (2.6 + (i % 4) * 0.7) * u - 6 * u * u, Math.sin(a) * w * u);
+      });
+    }
+  });
+  return (
+    <group>
+      <group ref={legs}>
+        {piece.swimmers.map(([x, , z], i) => (
+          <group key={i} position={[x, 0, z]}>
+            {[-0.13, 0.13].map((k) => (
+              <group key={k} position={[k, -0.15, 0]}>
+                <Static>
+                  <Tube at={[0, 0.5, 0]} r={0.1} r2={0.14} h={1} rot={[Math.PI, 0, 0]} c="#f0b48c" n={12} />
+                  <Tube at={[0, 1.2, 0]} r={0.02} r2={0.09} h={0.42} c="#f0b48c" n={12} />
+                </Static>
+              </group>
+            ))}
+          </group>
+        ))}
+      </group>
+      <group ref={girls}>
+        {piece.swimmers.map(([x, , z], i) => (
+          <group key={i} position={[x, -3, z]} visible={false} scale={1.4}>
+            <Static>
+              <Person coat={TEAL} legs={TEAL} armless hair={CAPS[i]} face={{ style: "short", mood: "grin" }} far={false} />
+              <Blob at={[0, 1.6, -0.02]} r={0.19} scale={[1, 0.72, 1.05]} c={CAPS[i]} />
+              {[-0.5, 0, 0.5].map((a) => <Blob key={a} at={[Math.sin(a) * 0.17, 1.66, Math.cos(a) * 0.15]} r={0.05} c={CREAM} />)}
+            </Static>
+            {[-1, 1].map((k, j) => (
+              <group key={k} ref={(o) => { arms.current[i * 2 + j] = o; }} position={[k * SHOULDER.x, SHOULDER.y, 0]}><PersonArm coat="#f0b48c" skin="#f0b48c" side={k} /></group>
+            ))}
+          </group>
+        ))}
+      </group>
+      <group ref={spray} visible={false} position={[one[0], 0, one[2]]}>
+        {Array.from({ length: 14 }, (_, i) => <mesh key={i} material={toon("#dff6ff")}><sphereGeometry args={[0.07 + (i % 3) * 0.03, 8, 6]} /></mesh>)}
       </group>
     </group>
   );
@@ -159,38 +210,60 @@ export function Towelled({ piece }: { piece: TowelledPiece }) {
 
 export function Massage({ piece }: { piece: MassagePiece }) {
   const hands = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
-  const lamps = useMemo(() => Array.from({ length: COUNTS }, () => lamp()), []);
-  const cue = useCue("hotel-11", (n) => n > 0 && play(n === COUNTS ? "chime" : "thud", 0.45));
+  const gong = useRef<THREE.Group>(null);
+  const cue = useCue("hotel-11", () => play("thud", 0.18));
+  const [gx, gz] = piece.gong;
   const [one, two] = piece.hands;
   const mids = piece.hands.map((h) => (h.x1 + h.x2) / 2);
   const lean = Math.atan2(mids[1] - mids[0], two.z - one.z);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const left = tillOpen(piece, t);
-    const n = countAt(left);
-    cue(n);
-    lamps.forEach((m, i) => m.color.set(left === 0 ? "#5fe08a" : n > i ? "#ffb43a" : "#5a6a6a"));
+    const rung = sinceHotelKnock("gonged", t);
+    const ting = sinceHotelKnock("tinged", t);
+    const s = sinceHotel("pampered", t);
+    if (gong.current) {
+      const [w, k] = rung < ting ? [0.42, rung] : [0.1, ting];
+      gong.current.rotation.z = k < 6 ? Math.sin(k * 9) * w * Math.exp(-k * 0.8) : 0;
+      gong.current.position.x = gx + (k < 3 ? Math.sin(k * 90) * 0.05 * w * Math.exp(-k * 1.6) : 0);
+    }
+    const busy = s < RUB.take + RUB.knead + RUB.crack;
+    // Both up in welcome, once he's heard it; and again when he's done.
+    const up = !busy && (rung < 5 || s < 6);
+    if (!up && !busy) cue(Math.floor(t * 2) % 2);
+    const z = (one.z + two.z) / 2;
     hands.forEach(({ current }, i) => {
       if (!current) return;
-      const up = handUp(piece, i, t) && firstPutt();
-      // Chop, chop, chop, turn about (and a bigger one on each count).
-      const k = Math.abs(Math.sin((t - (i ? piece.lag : 0)) * Math.PI));
-      current.position.y = ease(current.position.y, up ? 1.9 : 0.3 + k * k * k * 0.32, dt, up ? 30 : 26);
+      const side = i ? 1 : -1;
+      const at = busy && s > 0.15 ? z + side * (s < RUB.take ? 1.1 : s < RUB.take + RUB.knead ? 0.62 + Math.sin(s * 11 + i * Math.PI) * 0.22 : 0.42) : piece.hands[i].z;
+      current.position.z = ease(current.position.z, at, dt, 16);
+      current.position.x = mids[0] + ((mids[1] - mids[0]) * (current.position.z - one.z)) / (two.z - one.z);
+      // Chop, chop, turn about.
+      const k = Math.abs(Math.sin((t + i * 0.5) * Math.PI));
+      const y = busy ? (s < RUB.take ? 0.8 : s < RUB.take + RUB.knead ? 0.42 + Math.abs(Math.sin(s * 11 + i * 1.6)) * 0.22 : 0.34) : up ? 1.9 : 0.3 + k * k * k * 0.42;
+      current.position.y = ease(current.position.y, y, dt, 22);
     });
   });
   return (
     <group>
       <Static>
-        {/* The posts at the head of the table, with the lamps on. */}
-        {[-1.3, 1.3].map((s) => <Tube key={s} at={[mids[0] + s - 0.7, 1.15, one.z - 1.2]} r={0.1} h={2.3} c="#b9803f" n={12} />)}
-        <Bit at={[mids[0] - 0.7, 2.36, one.z - 1.2]} size={[3, 0.42, 0.24]} c="#b9803f" />
+        {/* The gong's frame. */}
+        {[-1.12, 1.12].map((s) => <Tube key={s} at={[gx - 0.28, 1.2, gz + s]} r={0.09} h={2.4} c="#8a2f22" n={12} />)}
+        <Bit at={[gx - 0.28, 2.42, gz]} size={[0.22, 0.2, 2.8]} c="#8a2f22" />
+        {[-1.4, 1.4].map((s) => <Blob key={s} at={[gx - 0.28, 2.42, gz + s]} r={0.15} c={BRASS} />)}
         {/* Him: as wide as the table, and very pleased with his work. */}
         <group position={[mids[1] + 2.5, 0, (one.z + two.z) / 2 - 0.3]} rotation={[0, -Math.PI / 2 + lean, 0]} scale={2.1}>
           <Person coat="#ffffff" legs="#ffffff" belly={0.7} armless face={{ style: "parted", moustache: true }} hair="#3a2a24" far={false} />
           <Bit at={[0, 0.72, 0]} size={[0.5, 0.09, 0.42]} c={TEAL} />
         </group>
       </Static>
-      {lamps.map((m, i) => <mesh key={i} position={[mids[0] - 0.7 + (i - 1) * 0.55, 2.36, one.z - 1.36]} material={m}><sphereGeometry args={[0.14, 14, 10]} /></mesh>)}
+      <group ref={gong} position={[gx, 2.36, gz]}>
+        <Static>
+          {[-0.4, 0.4].map((s) => <Bit key={s} at={[-0.12, -0.36, s]} size={[0.03, 0.72, 0.03]} c={CREAM} />)}
+          <Tube at={[-0.06, -1.32, 0]} r={0.98} h={0.08} rot={[0, 0, Math.PI / 2]} c={BRASS} n={40} />
+          <Tube at={[-0.03, -1.32, 0]} r={0.8} h={0.08} rot={[0, 0, Math.PI / 2]} c="#f0c868" n={36} />
+          <Tube at={[0, -1.32, 0]} r={0.34} r2={0.42} h={0.1} rot={[0, 0, Math.PI / 2]} c={BRASS} n={28} />
+        </Static>
+      </group>
       {piece.hands.map((h, i) => (
         <group key={i} ref={hands[i]} position={[mids[i], 0.3, h.z]} rotation={[0, lean, 0]}>
           <Static>
@@ -225,6 +298,9 @@ function Steam({ at, to }: { at: [number, number]; to: [number, number] }) {
 
 // ------------------------------------------------------------------ the ballroom
 
+/** The Blue Danube, as much of it as there's time for. (0: a rest.) */
+const WALTZ = [294, 294, 370, 440, 440, 0, 880, 880, 0, 740, 740, 0];
+
 const bride = (
   <>
     <Person coat="#ffffff" dress hat="bun" hair="#6b4a3a" />
@@ -236,9 +312,13 @@ export function Dancefloor({ piece }: { piece: DancefloorPiece }) {
   const { at, radius: R, star, bulbs } = piece;
   const disc = useRef<THREE.Group>(null);
   const sticks = useRef<THREE.Group>(null);
-  const lamps = useMemo(() => Array.from({ length: BULBS }, () => lamp()), []);
+  const pairs = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
+  const beam = useRef<THREE.Group>(null);
+  const paper = useRef<THREE.Group>(null);
+  const light = useMemo(() => new THREE.MeshBasicMaterial({ color: "#fff3c0", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), []);
+  const lamps = useMemo(() => Array.from({ length: 5 }, () => lamp()), []);
   const gold = useMemo(() => lamp("#e2b355"), []);
-  const cue = useCue("hotel-12", (n) => n === 9 ? play("crash", 0.5) : n === 8 ? play("rattle", 0.8) : n > 0 && play("tick", 0.7));
+  const waltz = useCue("hotel-12", (n) => n > 0 && WALTZ[n - 1] > 0 && play("reverse", 0.8, WALTZ[n - 1]));
   const shape = useMemo(() => {
     const s = new THREE.Shape();
     for (let k = 0; k < 10; k++) s.lineTo(Math.sin((k * Math.PI) / 5) * (k % 2 ? 0.34 : 0.82), Math.cos((k * Math.PI) / 5) * (k % 2 ? 0.34 : 0.82));
@@ -246,15 +326,28 @@ export function Dancefloor({ piece }: { piece: DancefloorPiece }) {
   }, []);
   useFrame(() => {
     const t = gameRefs.physTime;
-    const left = tillTurn(piece, t);
-    const turning = t % piece.period < piece.swing;
-    const roll = left <= piece.roll;
-    const n = Math.max(0, Math.min(BULBS, Math.floor(BULBS + 1 - left + (piece.roll - 1))));
-    cue(turning ? 9 : roll ? 8 : n);
-    lamps.forEach((m, i) => m.color.set(roll ? "#5fe08a" : !turning && n > i ? "#ffb43a" : "#4a3a50"));
-    gold.color.set(roll ? (Math.sin(t * 30) > 0 ? "#ffffff" : "#ffe08a") : "#e2b355");
-    if (disc.current) disc.current.rotation.y = -floorAt(piece, t);
-    if (sticks.current) sticks.current.rotation.x = roll ? Math.sin(t * 60) * 0.22 : 0;
+    const s = sinceHotel("partnered", t);
+    const u = (s - DANCE.roll) / DANCE.swing;
+    const on = s < DANCE.roll + DANCE.swing + 2.5;
+    const dancing = u > 0 && on;
+    waltz(u > 0 && u < 1 ? 1 + Math.floor(u * WALTZ.length) : 0);
+    // (Round it goes; and, once everybody's sat down, quietly back.)
+    const back = Math.max(0, Math.min(1, (s - DANCE.roll - DANCE.swing - 5) / 5));
+    if (disc.current) disc.current.rotation.y = -swingAt(u) * Math.PI * DANCE.turns * (1 - back * back * (3 - 2 * back));
+    lamps.forEach((m, i) => m.color.set(on ? (Math.floor(t * 8) + i) % 2 ? "#ffd25a" : "#ff6a8a" : Math.floor(t * 1.5) % 5 === i ? "#ffb43a" : "#4a3a50"));
+    gold.color.set(on ? (Math.sin(t * 30) > 0 ? "#ffffff" : "#ffe08a") : "#e2b355");
+    if (sticks.current) sticks.current.rotation.x = s < DANCE.roll ? Math.sin(t * 60) * 0.22 : dancing ? Math.sin(t * 13) * 0.25 : 0;
+    pairs.forEach(({ current }, i) => current && (current.rotation.y = dancing ? (i ? -1 : 1) * (s - DANCE.roll) * 5 : 0));
+    if (beam.current) beam.current.visible = s < DANCE.roll + DANCE.swing;
+    if (paper.current) {
+      paper.current.visible = dancing;
+      paper.current.children.forEach((c, i) => {
+        const k = Math.max(0, s - DANCE.roll - (i % 8) * 0.18);
+        const [a, w] = [i * 2.4, Math.sqrt((i + 0.5) / 44) * R];
+        c.position.set(at[0] + Math.cos(a + k * 0.4) * w, Math.max(0.06, 7 - k * (1.7 + (i % 3) * 0.5)), at[1] + Math.sin(a + k * 0.4) * w);
+        c.rotation.set(k * 5 + i, k * 3, i);
+      });
+    }
   });
   const [sx, sz] = [star[0] - at[0], star[1] - at[1]];
   return (
@@ -270,12 +363,24 @@ export function Dancefloor({ piece }: { piece: DancefloorPiece }) {
             </group>
           ))}
           <Bit at={[0, 1.28, 0]} size={[R * 2 - 0.3, 0.1, 0.34]} c={BRASS} />
-          {/* (Too busy with each other to notice.) */}
-          <group position={[3.5, 0, 1.6]} rotation={[0, 1.2, 0]} scale={1.25}>{bride}</group>
-          <group position={[4.35, 0, 1.9]} rotation={[0, -1.9, 0]} scale={1.3}><Person coat="#2a2d48" legs="#2a2d48" tie hair="#2a1a14" /></group>
-          <group position={[-3.5, 0, -1.6]} rotation={[0, -1.94, 0]} scale={1.3}><Person coat="#8d99ad" legs="#5a6680" tie face={{ style: "parted", glasses: true }} /></group>
-          <group position={[-4.35, 0, -1.9]} rotation={[0, 1.24, 0]} scale={1.3}><Person coat="#5a4a8a" legs="#3a3460" tie hair="#b4562a" /></group>
         </Static>
+        {/* (Too busy with each other to notice.) */}
+        <group ref={pairs[0]} position={[3.92, 0, 1.75]}>
+          <Static>
+            <group position={[-0.42, 0, -0.15]} rotation={[0, 1.2, 0]} scale={1.25}>{bride}</group>
+            <group position={[0.43, 0, 0.15]} rotation={[0, -1.9, 0]} scale={1.3}><Person coat="#2a2d48" legs="#2a2d48" tie hair="#2a1a14" /></group>
+          </Static>
+        </group>
+        <group ref={pairs[1]} position={[-3.92, 0, -1.75]}>
+          <Static>
+            <group position={[0.42, 0, 0.15]} rotation={[0, -1.94, 0]} scale={1.3}><Person coat="#8d99ad" legs="#5a6680" tie face={{ style: "parted", glasses: true }} /></group>
+            <group position={[-0.43, 0, -0.15]} rotation={[0, 1.24, 0]} scale={1.3}><Person coat="#5a4a8a" legs="#3a3460" tie hair="#b4562a" /></group>
+          </Static>
+        </group>
+        <group ref={beam} visible={false} position={[sx, 3.5, sz]}><mesh material={light}><cylinderGeometry args={[0.15, 1.1, 7, 28, 1, true]} /></mesh></group>
+      </group>
+      <group ref={paper} visible={false}>
+        {Array.from({ length: 44 }, (_, i) => <mesh key={i} material={toon(["#ff6a8a", "#ffd25a", "#7fd0ff", "#ffffff"][i % 4])}><boxGeometry args={[0.2, 0.02, 0.12]} /></mesh>)}
       </group>
       {/* The band, on their stand: what the bulbs are on. */}
       <group position={bulbs}>

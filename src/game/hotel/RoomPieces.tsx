@@ -304,7 +304,7 @@ export function Minibar({ piece }: { piece: MinibarPiece }) {
   const fell = useRef(-1);
   const down = useRef(false);
   // (Each one a note higher than the last.)
-  const clink = useCue("hotel-9", (n) => n > 0 && play("bell", 0.16, 700 * 2 ** (n / 14)));
+  const clink = useCue("hotel-9", (n) => n > 0 && play("blip", 0.5, 330 * 2 ** (n / 16)));
   /** The way each one goes over: on to the next (and the champagne on to where the ball is). */
   const ways = useMemo(() => piece.bottles.map(([x, z], i, all) => {
     const [a, b] = all[i + 1] ?? all[0];

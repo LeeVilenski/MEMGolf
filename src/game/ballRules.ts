@@ -104,7 +104,7 @@ export interface RuleState {
   /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
   house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
   /** The hotel: before it can set the same thing off again. */
-  hotel?: { wait?: number; /** It's touched the side by the dumb waiter's plates. */ spilt?: boolean; /** It's left the front of the reception desk. */ strayed?: boolean; /** It's been in at number 7. */ tiptoe?: boolean; /** It's had a miniature over. */ broke?: boolean };
+  hotel?: { wait?: number; /** It's touched the side by the dumb waiter's plates. */ spilt?: boolean; /** It's left the front of the reception desk. */ strayed?: boolean; /** It's been in at number 7. */ tiptoe?: boolean; /** It's had a miniature over. */ broke?: boolean; /** It's rung the masseur's gong. */ gong?: boolean };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
   space?: { float?: number; over?: boolean; heavy?: boolean; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */

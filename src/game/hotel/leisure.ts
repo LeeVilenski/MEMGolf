@@ -5,23 +5,30 @@ import type { HauntScript } from "../haunted/rules";
 import type { DancefloorPiece, FlumePiece, HotelPiece, MassagePiece } from "../holes/hotelTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { bounceBack } from "../space/bounce";
-import { handUp, swingAt, tillOpen, tillTurn } from "./clock";
 import { hotelLive } from "./fx";
 import type { HotelEvent, HotelKnock } from "./rules";
 import { along, track } from "./track";
 
-/** The slide: how nearly along its line a ball has to come (1 is dead straight), how fast it goes down (ft/s), how long it skims the cover for, how fast it leaves (of what it came with), and how much further off line. */
-export const FLUME = { square: 0.985, rush: 13, toss: 0.35, skim: 0.4, keep: 0.38, wide: 0.55 };
+/** The slide: how nearly along its line a ball has to come (1 is dead straight), how fast it goes down (ft/s), how long it's in the air, how fast it leaves (of what it came with), and how much further off line. */
+export const FLUME = { square: 0.985, rush: 13, toss: 0.35, keep: 0.38, wide: 0.55 };
+/** The swimmers: how long the ball's under for, how long they take to come up with it, and to pass it on. How high up they hold it. */
+export const SWIM = { under: 0.95, rise: 0.75, pass: 0.5, hold: 1.55 };
+/** The masseur: how long he takes to get hold of the ball, to knead it, to finish it off, and to roll it off the table. How fast it leaves, and how much further off line for each foot it was off the middle of the table. */
+export const RUB = { take: 0.5, knead: 1.7, crack: 0.6, roll: 0.9, out: 4, wide: 1.2 };
+/** The first dance: how long the drums roll for, how long it takes, and how many half turns of the floor there are in it. */
+export const DANCE = { roll: 1.1, swing: 2.8, turns: 3 };
+/** How the floor gets going, slowly, and stops, all at once (0 to 1). */
+export const swingAt = (u: number) => Math.max(0, Math.min(1, u)) ** 1.7;
 /** The floor: slower than this counts as stopped. How much of the way back on to its line a ball that wasn't quite on the star is put. */
 export const FLOOR = { still: 0.3, true: 0.5 };
 
 type Pos = { x: number; y: number; z: number };
 
-/** How long the ride is, from the mouth of the slide to landing on the cover. */
+/** How long the ride is, from the mouth of the slide to going in the water. */
 export const rideOf = (p: FlumePiece) => 0.12 + track(p.chute, 0.3).length / FLUME.rush + FLUME.toss;
 
-export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number, me: { wait?: number }): HotelEvent | HotelKnock | null | undefined {
-  const { radius: r, time } = ctx;
+export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number, me: { gong?: boolean }): HotelEvent | HotelKnock | null | undefined {
+  const { radius: r } = ctx;
   const speed = Math.hypot(v.x, v.z);
   /** Is it up against something shut at z (coming from this side of it, or either)? */
   const against = ({ z, x1, x2 }: { z: number; x1: number; x2: number }, from?: 1 | -1, high = 1) => {
@@ -37,10 +44,9 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
       return speed > 0.8 ? "refused" : null;
     }
     if (pos.z < p.mouth.z - 0.05) return undefined;
-    if (speed < p.pace[0]) return "becalmed";
-    if (speed > p.pace[1]) return "capsized";
-    // (A computer player hasn't worked out the whistle.)
-    return !ctx.blind && tillOpen(p, time) === 0 ? "flumed" : "dunked";
+    // (A computer player hasn't met the swimmers.)
+    if (ctx.blind || speed < p.pace[0]) return "becalmed";
+    return speed > p.pace[1] ? "capsized" : "flumed";
   }
   if (p.kind === "towelled") {
     if (!hotelLive.jinxed) return undefined;
@@ -50,12 +56,18 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
     return speed > 0.8 ? "towelled" : null;
   }
   if (p.kind === "massage") {
-    const [one, two] = p.hands;
+    const two = p.hands[1];
+    // On its way into the gong, before it bounces: only the first go counts.
+    const [gx, gz] = p.gong;
+    if (me.gong === undefined && v.x < -0.5 && Math.abs(pos.z - gz) < p.half && pos.x > gx && pos.x - gx < r + 0.08 - v.x * dt) {
+      me.gong = speed >= p.ring;
+      return me.gong ? "gonged" : "tinged";
+    }
     if (hotelLive.jinxed && speed < 0.4) {
       const d = Math.hypot(pos.x - ctx.hole.cup[0], pos.z - ctx.hole.cup[2]);
       if (d < p.tense && d > 0.45 && pos.z > two.z + 1) return "kneaded";
     }
-    for (const [i, h] of p.hands.entries()) {
+    for (const h of p.hands) {
       // (Nobody gets on the table from the other end; and it's one session each.)
       if (against(h, 1)) {
         bounceBack(b, r, 0, 1);
@@ -66,11 +78,9 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
         bounceBack(b, r, 0, -1);
         return speed > 0.8 ? "refused" : null;
       }
-      if (ctx.blind || !handUp(p, i, time)) return "chopped";
+      return !ctx.blind && me.gong ? "pampered" : "chopped";
     }
-    if (ctx.gravesShut || me.wait || pos.z < two.z + 0.4 || pos.z > two.z + 1 || pos.x < two.x1 || pos.x > two.x2 + 1 || v.z <= 0 || one.z > pos.z) return undefined;
-    me.wait = 3;
-    return "soothed";
+    return undefined;
   }
   if (p.kind === "dancefloor") {
     if (ctx.gravesShut && against(p.way, 1)) {
@@ -83,17 +93,17 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
     }
     const [dx, dz] = [pos.x - p.at[0], pos.z - p.at[1]];
     if (speed > FLOOR.still || pos.y - r > 0.5 || Math.hypot(dx, dz) > p.radius) return undefined;
-    return !ctx.blind && !ctx.gravesShut && Math.hypot(pos.x - p.star[0], pos.z - p.star[1]) <= p.catch && tillTurn(p, time) <= p.roll ? "partnered" : "ejected";
+    return !ctx.blind && !ctx.gravesShut && Math.hypot(pos.x - p.star[0], pos.z - p.star[1]) <= p.catch ? "partnered" : "ejected";
   }
   return undefined;
 }
 
 /** What each does with the ball once it's got it. (Undefined: it isn't one of these.) `v`: how it went in. */
-export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { t, v }: { t: number; v: Vec2 }): HauntScript | undefined {
+export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { v }: { v: Vec2 }): HauntScript | undefined {
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const speed = Math.hypot(...v);
   const lift = ([x, y, z]: Vec3, up = 0.02): Vec3 => [x, y + r + up, z];
-  if (e === "flumed" || e === "becalmed" || e === "capsized" || e === "dunked") {
+  if (e === "flumed" || e === "becalmed" || e === "capsized") {
     const p = hole.pieces.find((q) => q.kind === "flume") as FlumePiece;
     const way = track(p.chute, 0.3);
     const down = (from: number, to: number) => (u: number) => lift(along(way, from + (to - from) * u));
@@ -116,25 +126,28 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
       const [x, , z] = down(0, 0.62)(1);
       return { legs: [onto, leg(0.62), { dur: 0.7, view, to: [x + 4, -0.3, z + 3.4], arc: 1.6, toast: "Too fast! Over the side", sound: "gasp" }, { dur: 0.35, view, to: [x + 4, -0.9, z + 3.4], sound: "splash" }], end: "lost", lost: "In the pool!" };
     }
-    if (e === "dunked") {
-      return { legs: [onto, leg(1), { dur: FLUME.toss, view, to: lift(p.land, -0.3), arc: 0.4 }, { dur: 0.4, view, to: [p.land[0] - 0.5, -0.9, p.land[2]], toast: "No cover! Wait for the third whistle", sound: "splash" }], end: "lost", lost: "In the pool!" };
-    }
     // (As far off line as it was going in.)
     const l = Math.hypot(...p.line);
     const off = (((here[0] - p.lip[0]) * p.line[1] - (here[2] - p.lip[2]) * p.line[0]) / l) * FLUME.wide;
     const a = Math.atan2(hole.cup[0] - p.out[0], hole.cup[2] - p.out[2]) + off;
     const pace = speed * FLUME.keep;
+    const [one, ...rest] = p.swimmers;
+    const up = ([x, y, z]: Vec3): Vec3 => [x, y + SWIM.hold + r, z];
+    const pool = { from: [one[0] - 3.4, 4.6, one[2] + 8] as Vec3, look: [one[0] - 2, 0.9, one[2]] as Vec3 };
     return {
       legs: [
         onto,
         leg(1),
-        { dur: FLUME.toss, view, to: lift(p.land, 0.12), arc: 0.4 },
-        { dur: FLUME.skim, view, to: lift(p.out), arc: 0.75, toast: "Straight over the cover!", sound: "boing" },
+        { dur: FLUME.toss, view: pool, to: [one[0], -0.35, one[2]], arc: 0.5 },
+        { dur: SWIM.under, view: pool, to: [one[0], -0.9, one[2]], toast: "Sploosh. Oh dear", sound: "splash" },
+        { dur: SWIM.rise, view: pool, to: up(one), toast: "Synchronised swimmers!", sound: "chime" },
+        ...rest.map((s) => ({ dur: SWIM.pass, view: pool, to: up(s), arc: 0.9, toast: "Hup!", sound: "whoosh" as const })),
+        { dur: SWIM.pass + 0.1, view: pool, to: lift(p.out), arc: 0.8, toast: "Ta-daaa!", sound: "chime" },
       ],
       end: [Math.sin(a) * pace, Math.cos(a) * pace],
     };
   }
-  if (e === "chopped" || e === "kneaded") {
+  if (e === "chopped" || e === "kneaded" || e === "pampered") {
     const p = hole.pieces.find((q) => q.kind === "massage") as MassagePiece;
     if (e === "chopped") {
       const z = p.hands[1].z;
@@ -145,6 +158,24 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
           { dur: 0.9, view, to: lift(p.corner), arc: 1.8, toast: "Ooh. That's better", sound: "whoosh" },
         ],
         end: [0, 0],
+      };
+    }
+    if (e === "pampered") {
+      const [a, b] = p.hands;
+      const z = (a.z + b.z) / 2;
+      const x = (a.x1 + a.x2 + b.x1 + b.x2) / 4;
+      const view = { from: [x - 0.9, 4.4, z + 7.4] as Vec3, look: [x + 0.7, 0.9, z] as Vec3 };
+      const mid: Vec3 = [x, here[1], z];
+      const wide = (here[0] - (a.x1 + a.x2) / 2) * RUB.wide;
+      const way = Math.atan2(hole.cup[0] - p.off[0], hole.cup[2] - p.off[2]) + wide;
+      return {
+        legs: [
+          { dur: RUB.take, view, to: mid, toast: "Ahh. You rang?", sound: "soft" },
+          { dur: RUB.knead, view, to: mid, path: (u) => [x + Math.sin(u * 25) * 0.16, here[1], z + Math.sin(u * 17) * 0.22], size: 1.7, toast: "Oh, you ARE tense...", sound: "soft" },
+          { dur: RUB.crack, view, to: mid, size: 1, toast: "CRACK! There it is", sound: "wood", shake: 0.05 },
+          { dur: RUB.roll, view, to: lift(p.off), toast: "Aaaand relax", sound: "chime" },
+        ],
+        end: [Math.sin(way) * RUB.out, Math.cos(way) * RUB.out],
       };
     }
     const to = lift(p.rolled);
@@ -164,10 +195,10 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
     const [cx, cz] = p.at;
     const view = { from: [cx - 1, 11.5, cz + 11.5] as Vec3, look: [cx - 0.6, 0, cz - 2.4] as Vec3 };
     if (e === "ejected") {
-      const near = Math.hypot(here[0] - p.star[0], here[2] - p.star[1]) <= p.catch;
+      const near = Math.hypot(here[0] - p.star[0], here[2] - p.star[1]) <= p.catch * 2;
       return {
         legs: [
-          { dur: 0.6, to: here, toast: near ? "Too soon! Stop there on the drum roll" : "Is that somebody's? It's not on the list", sound: "gasp" },
+          { dur: 0.6, to: here, toast: near ? "So close! Right on the star next time" : "Is that somebody's? It's not on the list", sound: "gasp" },
           { dur: 1.1, to: lift(p.door), arc: 1.4, toast: "Mind the step", sound: "whoosh" },
         ],
         end: [0, 0],
@@ -175,7 +206,7 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
     }
     const [dx, dz] = [here[0] - cx, here[2] - cz];
     const round = (u: number): Vec3 => {
-      const a = swingAt(u) * Math.PI;
+      const a = swingAt(u) * Math.PI * DANCE.turns;
       return [cx + dx * Math.cos(a) - dz * Math.sin(a), here[1], cz + dx * Math.sin(a) + dz * Math.cos(a)];
     };
     // Off it goes, very nearly the way it would have from the star: so the further off that it was, the wider it is now.
@@ -183,8 +214,8 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
     const a = from + (Math.atan2(hole.cup[0] - round(1)[0], hole.cup[2] - round(1)[2]) - from) * FLOOR.true;
     return {
       legs: [
-        { dur: Math.max(0.1, tillTurn(p, t)), view, to: here, toast: "On the star! Hold it..." },
-        { dur: p.swing, view, to: round(1), path: round, toast: "Change partners!", sound: "crash" },
+        { dur: DANCE.roll, view, to: here, toast: "Ladies and gentlemen...", sound: "rattle" },
+        { dur: DANCE.swing, view, to: round(1), path: round, toast: "...the first dance!", sound: "crash" },
         { dur: 0.08, to: round(1), shake: 0.05, sound: "wood" },
       ],
       end: [Math.sin(a) * p.pace, Math.cos(a) * p.pace],
