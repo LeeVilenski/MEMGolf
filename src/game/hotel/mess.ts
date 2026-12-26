@@ -14,6 +14,9 @@ const REFUSED: Record<number, string> = {
   7: "Do not disturb. Wait for the third knock",
   8: "The blanket's tucked in",
   9: "The fridge is shut. Listen for the porter",
+  10: "One go each on the slide",
+  11: "One session each",
+  12: "One dance each",
 };
 
 /** The porter takes away the ball that's nearest the cup. (Not one still on the tee, and not one with a Shield up.) */
@@ -76,12 +79,17 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     play("wood", 0.7);
   } else if (e === "refused") {
     toast(hole.number === 4 ? "Nobody's answering. Wait for the third ding" : hole.number === 5 ? "Way out only" : REFUSED[hole.number]);
-    play(hole.number === 5 ? "glass" : hole.number === 7 ? "wood" : hole.number === 8 ? "soft" : "metal", 0.6);
+    play(hole.number === 5 ? "glass" : hole.number === 7 ? "wood" : hole.number === 8 || hole.number > 10 ? "soft" : hole.number === 10 ? "wood" : "metal", 0.6);
   } else if (e === "buttered") {
     toast("Straight through the butter!");
     play("splash", 0.4);
   } else if (e === "tiptoed") {
     toast("Not a peep...");
+  } else if (e === "soothed") {
+    toast("Under the left, under the right...");
+  } else if (e === "towelled") {
+    toast("That one's taken");
+    play("wood", 0.6);
   } else if (e === "billed") {
     play("glass", 0.8);
     if (hotelFx.billed === g.turnId) return;
@@ -135,5 +143,18 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     if (!surprise()) return play("soft", 0.6);
     toast("They're watching the others now: touch it and you've bought it");
     play("chime", 0.7);
+  } else if (e === "reserved") {
+    if (!surprise()) return play("soft", 0.6);
+    toast("Towel down! There's a lounger across the way for the others");
+    play("soft", 0.9);
+  } else if (e === "basted") {
+    if (!surprise()) return play("glass", 0.5);
+    toast("He's oiled his hands. Nobody else is stopping near that cup");
+    play("glug", 0.9);
+  } else if (e === "congaed") {
+    play("crash", 0.8);
+    if (!surprise()) return;
+    toast("Everybody conga! Try aiming with THAT going on");
+    addShake(0.06);
   }
 }

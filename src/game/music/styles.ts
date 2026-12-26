@@ -118,6 +118,27 @@ export const STYLES = {
     ],
   },
 
+  /** The spa: the same tune, for whales. */
+  whaleSong: {
+    tune: FOXTROT, beat: 0.95, rest: 3, echo: [0.45, 0.45, 1500],
+    leads: [["flute", 0], null, "vibes", null],
+    parts: [
+      { by: "strings", plays: "0:c", vol: 0.013, hold: 4, stays: true },
+      { by: "vibes", plays: "0:b 2:5*.6/0:b", vol: 0.022, hold: 2.6, pan: 0.3, stays: true },
+    ],
+  },
+  /** The ballroom: a wedding, a sales conference, and one band between them. */
+  conga: {
+    tune: FOXTROT, beat: 0.29, swing: 0.1, rest: 1, echo: [0.15, 0.2, 2600],
+    leads: ["brass", ["fiddle", 0], "brass", "vibes"],
+    parts: [
+      { by: "piano", plays: "0:b 1:c*.7 2:5 3:c*.7 3.5:c*.6", vol: 0.034, hold: 0.35, pan: 0.3, stays: true },
+      { by: "bass", plays: "0:b 1:b*.7 2:5*.9 3:5*.7", vol: 0.05, hold: 0.7, pan: -0.2, stays: true },
+      { by: "drums", plays: "0:conga 1:conga*.6 2:conga 2.5:conga*.6 3:conga*.8", vol: 0.1, pan: -0.4, stays: true },
+      { by: "drums", plays: "0:hat*.4 1:hat*.7 2:hat*.4 3:hat*.7", vol: 0.05, pan: 0.4 },
+    ],
+  },
+
   // ---------------------------------------------------------------- The Pub
   /** By the fire, late on: a slow air on the piano in the corner. */
   air: {

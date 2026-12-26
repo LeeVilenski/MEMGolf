@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirPostPiece, BayDoorPiece, BedsPiece, DryerPiece, DumbWaiterPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, BedsPiece, DancefloorPiece, DryerPiece, DumbWaiterPiece, MassagePiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -98,3 +98,16 @@ export const countAt = (left: number) => (left >= COUNTS - 1 ? 0 : COUNTS - Math
 export const tillRoll = (p: BedsPiece, t: number) => tillOpen({ period: p.period, open: p.free }, t);
 /** Is there room in his bed? (Not once he's been woken up: he's sat in the middle of it.) */
 export const bedFree = (p: BedsPiece, t: number) => tillRoll(p, t) === 0 && !hotelLive.jinxed;
+
+// ------------------------------------------------------------------ leisure
+
+/** Is this hand up (0: his left, 1: his right)? */
+export const handUp = (p: MassagePiece, i: number, t: number) => tillOpen(p, t - i * p.lag) === 0;
+/** Seconds till the dance floor next turns. */
+export const tillTurn = (p: DancefloorPiece, t: number) => p.period - mod(t, p.period);
+/** How the floor gets going, slowly, and stops, all at once (0 to 1 of a half turn). */
+export const swingAt = (u: number) => Math.max(0, Math.min(1, u)) ** 1.7;
+/** How far round it is (radians, south to west to north). */
+export const floorAt = (p: DancefloorPiece, t: number) => (Math.floor(t / p.period) - 1 + swingAt(mod(t, p.period) / p.swing)) * Math.PI;
+/** Bulbs that come on one by one before it does, a second each. */
+export const BULBS = 5;

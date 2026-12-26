@@ -29,5 +29,7 @@ export const hotelLive: {
 
 export const sinceHotel = (e: HotelEvent, now: number) => (hotelFx.event === e ? now - hotelFx.at : 1e6);
 export const sinceHotelKnock = (k: HotelKnock, now: number) => now - (hotelFx.knocks[k] ?? -1e6);
+/** Has the conga got hold of whoever's up (so they can't hold their aim still)? How far off it's pulling them, in radians. */
+export const tipsy = (hole: { id: string }, t: number) => (hotelLive.jinxed && hole.id === "hotel-12" ? Math.sin(t * 2.6) * 0.085 : 0);
 /** Is the breakfast room full of smoke (so there's no seeing where you're aiming)? */
 export const smoky = (hole: { id: string }) => hotelLive.jinxed && hole.id === "hotel-6";

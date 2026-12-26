@@ -1,7 +1,7 @@
 "use client";
 
 import { theatreFx } from "./theatre/fx";
-import { smoky } from "./hotel/fx";
+import { smoky, tipsy } from "./hotel/fx";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -45,13 +45,16 @@ export function AimControls() {
   useFrame(() => {
     // (Somebody else's turn online: the aim is theirs.)
     if (watching(useGame.getState())) return;
+    // (Caught up in the conga: it won't keep still.)
+    const a = tipsy(useGame.getState().hole, gameRefs.physTime);
+    const sway = ({ x, z }: { x: number; z: number }) => (a ? { x: x * Math.cos(a) - z * Math.sin(a), z: x * Math.sin(a) + z * Math.cos(a) } : { x, z });
     if (gameRefs.aimLock) {
-      gameRefs.aimDir = gameRefs.aimLock;
+      gameRefs.aimDir = a ? sway(gameRefs.aimLock) : gameRefs.aimLock;
       return;
     }
     camera.getWorldDirection(fwd);
     const l = Math.hypot(fwd.x, fwd.z);
-    if (l > 1e-3) gameRefs.aimDir = { x: fwd.x / l, z: fwd.z / l };
+    if (l > 1e-3) gameRefs.aimDir = sway({ x: fwd.x / l, z: fwd.z / l });
   });
 
   useEffect(() => {

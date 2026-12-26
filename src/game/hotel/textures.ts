@@ -205,7 +205,52 @@ const frostedTexture = () =>
     ctx.fillStyle = "#9adcf0";
     for (let i = 0; i < 4; i++) ctx.fillRect(i * 64, 0, 4, 256);
   });
-export const HOTEL_TOPS = { runner: runnerTexture, creaky: creakyTexture, bedside: bedsideTexture, shagpile: shagpileTexture, frosted: frostedTexture, foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
+/** The sun deck: scrubbed boards, going along it. */
+const sundeckTexture = () =>
+  canvasTexture("hotel:sundeck", 256, 256, (ctx) => {
+    ["#ecd0a0", "#e4c592", "#f1d8ac", "#e8ca98"].forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, i * 64, 256, 62);
+      ctx.fillStyle = "#c9a468";
+      ctx.fillRect(0, i * 64 + 61, 256, 3);
+      ctx.fillRect((i * 97 + 30) % 256, i * 64, 3, 62);
+    });
+  });
+/** Round the pool: small tiles, cream and aqua. */
+const poolsideTexture = () => tiled("poolside", "#f2fbf8", "#a9e3e2", "#cdeae6", 4);
+/** The spa's floor: big warm slabs. */
+const warmstoneTexture = () => tiled("warmstone", "#d9b99a", "#e3c6a8", "#bf9d7f", 2, (ctx, x, y, s) => {
+  ctx.fillStyle = "rgba(255,245,225,0.25)";
+  ctx.fillRect(x + 8, y + 10, s - 30, 5);
+});
+/** The massage table: a white towel, with a stripe. */
+const couchTexture = () =>
+  canvasTexture("hotel:couch", 256, 256, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 256, 256);
+    dots(ctx, 700, 256, 256, ["#eaf4f2", "#f6fbfa"], 5);
+    ctx.fillStyle = "#8fd3c8";
+    ctx.fillRect(0, 30, 256, 26);
+    ctx.fillRect(0, 70, 256, 8);
+  });
+/** The ballroom's carpet: plum, with gold fans. */
+const ballroomTexture = () =>
+  canvasTexture("hotel:ballroom", 256, 256, (ctx) => {
+    ctx.fillStyle = "#8f4a78";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = -1; i < 3; i++)
+      for (let j = 0; j < 5; j++) {
+        const [x, y] = [i * 128 + (j % 2) * 64 + 64, j * 64];
+        for (const [r, c] of [[58, "#a55c8c"], [44, "#8f4a78"], [30, "#e2b355"], [22, "#a55c8c"]] as const) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(x, y, r, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+  });
+const dancefloorTexture = () => tiled("dancefloor", "#f0d3a2", "#dfb87c", "#c79a5c", 4);
+export const HOTEL_TOPS = { sundeck: sundeckTexture, poolside: poolsideTexture, warmstone: warmstoneTexture, couch: couchTexture, ballroom: ballroomTexture, dancefloor: dancefloorTexture, runner: runnerTexture, creaky: creakyTexture, bedside: bedsideTexture, shagpile: shagpileTexture, frosted: frostedTexture, foyer: foyerTexture, forecourt: forecourtTexture, dining: diningTexture, setts: settsTexture, washroom: washroomTexture, quarry: quarryTexture, pass: passTexture, dock: dockTexture, drum: drumTexture };
 
 // ------------------------------------------------------------------ the ground round them
 
@@ -414,3 +459,49 @@ export function noticeTexture(key: string, w: number, h: number, lines: { text: 
   });
 }
 export const unlit = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });
+
+// ------------------------------------------------------------------ leisure
+
+/** The dance floor from above: the wedding's half pink and the conference's blue, in checks. */
+export const danceTexture = () =>
+  canvasTexture("hotel:dance", 512, 512, (ctx) => {
+    const n = 12;
+    const s = 512 / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const odd = (i + j) % 2;
+        ctx.fillStyle = j >= n / 2 ? (odd ? "#ffd3df" : "#fff1f4") : odd ? "#9fc0ea" : "#d3e3f8";
+        ctx.fillRect(i * s, j * s, s, s);
+      }
+    ctx.strokeStyle = "#e2b355";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(256, 256, 250, 0, 7);
+    ctx.stroke();
+  });
+/** The bottom of the pool, through the water. */
+export const poolTexture = () =>
+  canvasTexture("hotel:pool", 256, 256, (ctx) => {
+    ctx.fillStyle = "#45bcd8";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.beginPath();
+        ctx.ellipse(i * 64 + 32 + ((j * 23) % 20) - 10, j * 64 + 32, 24 + ((i * 7 + j * 5) % 9), 16 + ((i * 5 + j * 3) % 9), (i + j) * 0.7, 0, 7);
+        ctx.stroke();
+      }
+  });
+/** The ground under it all: the pool terrace, the spa's slate and the ballroom's boards. */
+export const terraceTexture = () => tiled("terrace", "#e8dcc4", "#f0e6d0", "#d2c3a4", 2);
+export const spaTexture = () => tiled("spa", "#5d8f8a", "#679a94", "#4e7f7a", 2);
+export const boardsTexture = () =>
+  canvasTexture("hotel:boards", 256, 256, (ctx) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = ["#7a4a36", "#83523c", "#744631", "#7f4e39"][(i * 3) % 4];
+      ctx.fillRect(i * 32, 0, 31, 256);
+      ctx.fillStyle = "#5f3828";
+      ctx.fillRect(i * 32, (i * 97) % 256, 32, 3);
+    }
+  });

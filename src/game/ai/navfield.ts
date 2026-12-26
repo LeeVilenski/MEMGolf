@@ -136,6 +136,9 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
         if (p.kind === "guestroom" && x > p.door.x1 && x < p.door.x2 && Math.abs(z - p.door.z) < 0.4) ok = false;
         if (p.kind === "beds" && x > p.ramp.x - 0.1 && x < p.ramp.x + 1.3 && z > p.ramp.z1 && z < p.ramp.z2) ok = false;
         if (p.kind === "minibar" && x > p.door.x1 && x < p.door.x2 && Math.abs(z - p.door.z) < 0.4) ok = false;
+        if (p.kind === "flume" && x > p.mouth.x1 - 0.1 && x < p.mouth.x2 + 0.8 && z > p.mouth.z - 0.1 && z < p.mouth.z + 1) ok = false;
+        if (p.kind === "massage" && p.hands.some((q) => x > q.x1 && x < q.x2 && Math.abs(z - q.z) < 0.4)) ok = false;
+        if (p.kind === "dancefloor" && (Math.hypot(x - p.at[0], z - p.at[1]) < p.radius || [p.way, p.out].some((q) => x > q.x1 && x < q.x2 && Math.abs(z - q.z) < 0.4))) ok = false;
         if (p.kind === "butter" && x > p.from[0] && x < p.to[0] && Math.abs(z - p.from[1]) < 0.4) ok = false;
         if (p.kind === "airlock" && x > p.room[0] && x < p.room[2] && z > p.room[1] && z < p.room[3]) ok = false;
         if (p.kind === "carousel" && x > p.edge && x < p.hatch[0] + 1 && Math.abs(z - p.hatch[1]) < p.width / 2) ok = false;
