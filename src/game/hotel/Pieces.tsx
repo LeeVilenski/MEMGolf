@@ -17,14 +17,14 @@ import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { BEEPS, FLOORS, beepAt, shutterUp, tillPing, tripAt, vanBack } from "./clock";
+import { BEEPS, FISH, FLOORS, beepAt, plateAt, plateLong, shutterUp, tillPing, vanBack } from "./clock";
 import { BRASS, CREAM, TEAL } from "./bits";
-import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Toaster } from "./LobbyPieces";
+import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Syrup, Toaster } from "./LobbyPieces";
 import { Beds, GuestRoom, Minibar, RoomBankTop, RoomPest, RoomProp } from "./RoomPieces";
 import { Dancefloor, Flume, LeisureBankTop, LeisurePest, LeisureProp, Massage, Towelled } from "./LeisurePieces";
 import { useCue } from "./cue";
 import { lamp } from "./lamp";
-import { hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
+import { hotelFx, hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
 import { LIFT } from "./rules";
 import { play } from "../sfx";
 import { noticeTexture, slatsTexture, stripesTexture, sudsTexture, unlit } from "./textures";
@@ -186,7 +186,7 @@ function Dryer({ piece }: { piece: DryerPiece }) {
   const ticks = useMemo(() => Array.from({ length: 8 }, () => lamp()), []);
   const glass = useMemo(() => new THREE.MeshToonMaterial({ color: "#bfeaf5", transparent: true, opacity: 0.35, gradientMap: toonGradient(), depthWrite: false }), []);
   // (A tick for each of the last three seconds, then the ping.)
-  const cue = useCue("hotel-2", (n) => n === 9 ? play("bell", 0.45, 1047) : n > 0 && play("tick", 0.4));
+  const cue = useCue("hotel-2", (n) => n === 9 ? play("bell", 0.45, 1047) : n > 0 && play("blip", 0.45, [990, 784, 660][n - 1]));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const left = tillPing(piece, t);
@@ -194,8 +194,8 @@ function Dryer({ piece }: { piece: DryerPiece }) {
     const fresh = piece.period - left;
     if (drum.current) drum.current.rotation.z = -t * Math.PI * 1.35;
     if (hand.current) hand.current.rotation.z = (left / piece.period) * Math.PI * 2;
-    ping.color.set(fresh < 0.7 ? "#fff6b0" : left < 1 ? "#ffb43a" : "#5a4a3a");
-    ticks.forEach((m, i) => m.color.set(i < Math.ceil(left) ? (left < 2 ? "#ffb43a" : GREEN) : "#33505a"));
+    ping.color.set(fresh < 0.7 ? "#fff6b0" : left <= piece.last[1] ? GREEN : left < 3 ? "#ffb43a" : "#5a4a3a");
+    ticks.forEach((m, i) => m.color.set(i < Math.ceil(left) ? (left < 3 ? "#ffb43a" : GREEN) : "#33505a"));
     // (It's locked once the first putt's gone.)
     const shut = !firstPutt();
     if (door.current) door.current.rotation.y = ease(door.current.rotation.y, shut ? 0 : -1.9, dt, 9);
@@ -304,73 +304,69 @@ function Suds({ piece }: { piece: SudsPiece }) {
 
 const LAMPS: Record<(typeof FLOORS)[number], string> = { soup: "#ff9a3d", fish: "#5fd0ff", pudding: "#ff8ab8" };
 function DumbWaiter({ piece }: { piece: DumbWaiterPiece }) {
-  const [x1, z1, x2, z2] = piece.shaft;
-  const { x, z1: h1, z2: h2 } = piece.hatch;
-  const mid = (z1 + z2) / 2;
-  const top = piece.top[1];
-  const H = top + 1.75;
-  const door = useRef<THREE.Mesh>(null);
-  const car = useRef<THREE.Group>(null);
-  const lamps = useMemo(() => FLOORS.map(() => lamp()), []);
-  // (A higher note for the fish.)
-  const cue = useCue("hotel-3", (n) => play("bell", 0.25, [523, 784, 440][n]));
-  const boards = useMemo(() => FLOORS.map((f) => unlit(noticeTexture(`bell:${f}`, 256, 96, [{ text: f.toUpperCase(), size: f === "fish" ? 66 : 54 }]))), []);
-  useFrame((_, dt) => {
-    const t = gameRefs.physTime;
-    const trip = tripAt(piece, t);
-    cue(trip.lamp);
-    const open = trip.open && (firstPutt() || sinceHotel("hoisted", t) < piece.open || sinceHotel("returned", t) < piece.open);
-    if (door.current) door.current.position.y = ease(door.current.position.y, open ? 1.3 : 0.44, dt, 22);
-    lamps.forEach((m, i) => {
-      const on = trip.lamp === i;
-      // (It flutters just before it changes, and when the chef's been shouting.)
-      const wobble = piece.trip - trip.s < 0.8 || sinceHotelKnock("shouted", t) < 2;
-      m.color.set(on && !(wobble && Math.floor(t * 9) % 2) ? LAMPS[FLOORS[i]] : "#3a4250");
-    });
-    if (car.current) {
-      // With a ball in it it goes where the ball's going; otherwise it's up and down with the plates.
-      const gone = Math.min(sinceHotel("hoisted", t), sinceHotel("returned", t));
-      const s = trip.s - piece.open;
-      const idle = s < 0 ? 0 : Math.sin((s / (piece.trip - piece.open)) * Math.PI);
-      const wait = piece.open;
-      const lift = gone < wait + LIFT.up + 1 ? THREE.MathUtils.clamp((gone - wait * 0.5) / LIFT.up, 0, 1) : idle;
-      car.current.position.y = ease(car.current.position.y, lift * (top + 0.5), dt, 9);
-    }
-  });
+  const [x1, z1, x2, z2] = piece.over;
   const cx = (x1 + x2) / 2;
-  const cz = mid;
+  const w = x2 - x1 - 0.42;
+  const long = plateLong(piece);
+  const H = piece.top[1] + 1.9;
+  const plates = useRef<(THREE.Group | null)[]>([]);
+  const lamps = useMemo(() => FLOORS.map(() => lamp()), []);
+  const boards = useMemo(() => FLOORS.map((f) => unlit(noticeTexture(`bell:${f}`, 256, 96, [{ text: f.toUpperCase(), size: f === "fish" ? 66 : 54 }]))), []);
+  const names = useMemo(() => FLOORS.map((f) => unlit(noticeTexture(`plate:${f}`, 320, 96, [{ text: f.toUpperCase(), size: 68, colour: "#ffffff" }], "#2a3446", LAMPS[f]))), []);
+  useFrame(() => {
+    const t = gameRefs.physTime;
+    const [up, back] = [sinceHotel("hoisted", t), sinceHotel("returned", t)];
+    const gone = Math.min(up, back);
+    const on = gone < 6 ? plateAt(piece, hotelFx.from[2]) : -1;
+    FLOORS.forEach((f, i) => {
+      // The one with the ball on it goes where the ball goes, and comes down again after.
+      const s = gone - LIFT.wait;
+      const rise = up < back ? LIFT.up : LIFT.up * 0.7;
+      const u = i !== on || s < 0 ? 0 : s < rise ? s / rise : Math.max(0, 1 - (s - rise - (up < back ? LIFT.tipping : 0)) / rise);
+      const p = plates.current[i];
+      if (p) p.position.y = Math.min(1, u) * (piece.top[1] + 0.55);
+      // The fish is on order. (Nobody knows what's on order once the chef's been shouted at.)
+      const lit = on >= 0 ? i === on : hotelLive.jinxed || sinceHotelKnock("shouted", t) < 2 ? Math.floor(t * 7) % FLOORS.length === i : i === FISH && t % 1.4 < 1;
+      lamps[i].color.set(lit ? LAMPS[f] : "#3a4250");
+    });
+  });
   return (
     <group>
       <Static>
-        {/* Glazed, so you can see it going up and down. */}
-        {[[x1, z1], [x2, z1], [x1, z2], [x2, z2]].map(([a, b]) => <Bit key={`${a}${b}`} at={[a, H / 2, b]} size={[0.22, H, 0.22]} c={TEAL} />)}
-        <Bit at={[cx, H + 0.1, cz]} size={[x2 - x1 + 0.5, 0.2, z2 - z1 + 0.5]} c={BRASS} />
-        <Bit at={[cx, H + 0.45, cz]} size={[1.2, 0.5, 1.2]} c={TEAL} />
-        <Bit at={[x2, H / 2, cz]} size={[0.08, H, z2 - z1]} c={CREAM} />
-        <Bit at={[x + 0.18, 1.42, cz]} size={[0.34, 0.2, h2 - h1 + 0.5]} c={BRASS} />
-        {[h1 - 0.12, h2 + 0.12].map((b) => <Bit key={b} at={[x + 0.18, 0.72, b]} size={[0.34, 1.44, 0.2]} c={BRASS} />)}
-        {[z1, z2].map((b) => <Bit key={b} at={[cx, 1.45, b]} size={[x2 - x1, 0.12, 0.12]} c={BRASS} />)}
-        {/* The tray it's tipped out on to. */}
-        <Bit at={[x2 - 0.2, top + 0.02, z1 - 1.7]} size={[1.5, 0.1, 3.2]} c={CREAM} />
-        {[-0.72, 0.72].map((s) => <Bit key={s} at={[x2 - 0.2 + s, top + 0.14, z1 - 1.7]} size={[0.1, 0.24, 3.2]} c={BRASS} />)}
-        {/* The board's stand. */}
-        <Bit at={[piece.board[0], piece.board[1] / 2, piece.board[2]]} size={[0.16, piece.board[1], 0.16]} c={BRASS} />
-      </Static>
-      <mesh ref={door} position={[x + 0.06, 0.44, cz]} material={toon(CREAM)} castShadow>
-        <boxGeometry args={[0.1, 0.88, h2 - h1]} />
-      </mesh>
-      <group ref={car} position={[cx, 0, cz]}>
-        <Bit at={[0, 0.05, 0]} size={[x2 - x1 - 0.4, 0.1, z2 - z1 - 0.5]} c="#b98449" />
-        <Bit at={[0, 1.2, 0]} size={[x2 - x1 - 0.4, 0.08, z2 - z1 - 0.5]} c="#b98449" />
-        {[-0.95, 0.95].map((s) => (
-          <group key={s} position={[0.35, 0.1, s]}>
-            <Tube at={[0, 0.04, 0]} r={0.36} h={0.06} c="#ffffff" n={20} />
-            <Blob at={[0, 0.08, 0]} r={0.3} scale={[1, 0.8, 1]} c="#c9d3de" />
-            <Blob at={[0, 0.34, 0]} r={0.05} c={BRASS} />
+        {/* A frame over them for the ropes: open at the top and the sides, so you can see where you are. */}
+        {[x1, x2].flatMap((x) => [z1 - 0.1, z2 + 0.2].map((z) => <Bit key={`${x}${z}`} at={[x, H / 2, z]} size={[0.16, H, 0.16]} c={TEAL} />))}
+        {[x1, x2].map((x) => <Bit key={x} at={[x, H, (z1 + z2) / 2]} size={[0.2, 0.18, z2 - z1 + 0.6]} c={BRASS} />)}
+        {FLOORS.flatMap((_, i) => [x1, x2].map((x) => <Tube key={`${i}${x}`} at={[x, H - 0.2, z1 + (i + 0.5) * long]} r={0.2} h={0.12} rot={[0, 0, Math.PI / 2]} c={TEAL} n={16} />))}
+        {/* The flour. */}
+        {[-0.72, 0, 0.72].map((x, i) => (
+          <group key={x} position={[cx + x, 0, z2 + 0.22]}>
+            <Blob at={[0, 0.4, 0]} r={0.42} scale={[0.95, 1, 0.55]} c={i % 2 ? "#fffaf0" : "#efe6d4"} />
+            <Blob at={[0, 0.82, 0]} r={0.13} c="#d9c9a4" />
           </group>
         ))}
-        <Tube at={[0, 3.2, 0]} r={0.03} h={4} c="#5a4a3a" n={6} />
-      </group>
+        {/* The tray it's tipped out on to. */}
+        <Bit at={[piece.top[0] - 0.55, piece.top[1] + 0.5, piece.top[2] + 1.5]} size={[1.5, 0.08, 0.7]} rot={[0.35, 0.3, 0]} c="#c9d3de" />
+        <Bit at={[piece.board[0], piece.board[1] / 2, piece.board[2]]} size={[0.16, piece.board[1], 0.16]} c={BRASS} />
+      </Static>
+      {FLOORS.map((f, i) => (
+        <group key={f} ref={(g) => void (plates.current[i] = g)} position={[cx, 0, z1 + (i + 0.5) * long]}>
+          <Static>
+            {/* (Flush with the floor: a ball rolls over them as if they weren't there.) */}
+            <Bit at={[0, -0.03, 0]} size={[w, 0.08, long - 0.1]} c="#5a6472" />
+            <Tube at={[0, 0.008, 0]} r={0.72} h={0.012} c="#ffffff" n={40} />
+            <Tube at={[0, 0.011, 0]} r={0.6} h={0.012} c={LAMPS[f]} n={40} />
+            <Tube at={[0, 0.014, 0]} r={0.36} h={0.012} c="#ffffff" n={32} />
+            <Tube at={[0, 0.017, 0]} r={0.14} h={0.012} c={LAMPS[f]} n={24} />
+            {[-1, 1].map((s) => <Tube key={s} at={[s * (w / 2 + 0.1), H / 2, 0]} r={0.02} h={H} c="#8a7a60" n={6} />)}
+          </Static>
+          <mesh position={[-w / 2 - 0.02, 0.62, 0]} rotation={[0, Math.PI / 2, 0]} material={names[i]}>
+            <planeGeometry args={[1.1, 0.33]} />
+          </mesh>
+          <mesh position={[w / 2 + 0.02, 0.62, 0]} rotation={[0, -Math.PI / 2, 0]} material={names[i]}>
+            <planeGeometry args={[1.1, 0.33]} />
+          </mesh>
+        </group>
+      ))}
       <group position={piece.board} rotation={[0, piece.facing, 0]}>
         <Bit at={[0, 0, 0]} size={[2.3, 2.1, 0.16]} c={TEAL} />
         <Bit at={[0, 1.1, 0]} size={[2.45, 0.12, 0.24]} c={BRASS} />
@@ -639,6 +635,8 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Toaster piece={piece} />;
     case "butter":
       return <Butter piece={piece} />;
+    case "syrup":
+      return <Syrup piece={piece} />;
     case "guestroom":
       return <GuestRoom piece={piece} />;
     case "beds":

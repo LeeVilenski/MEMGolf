@@ -1,7 +1,7 @@
 // Holes 1 to 3: the yard, the laundry and the kitchens. (See plan.ts for how they fit together.)
 import { extend, ramp, rampWalls, walls } from "../build";
 import type { HoleDef, Vec2 } from "../types";
-import { OFF, VAN, across, atZ, bank, box, buffer, flat, lay, oblong, offX, offZ, place, spot, thing } from "./plan";
+import { OFF, VAN, across, atZ, bank, box, buffer, flat, lay, oblong, offZ, place, spot, thing } from "./plan";
 
 // ------------------------------------------------------------------ 1. Tradesman's Entrance
 
@@ -80,7 +80,7 @@ const hotWash: HoleDef = {
   powerups: [spot(2, 22.4, 8.6), spot(2, 9.6, 1.9)],
   pits: [],
   catches: 0.4,
-  shortcutHint: "Off the padded skirting and in at the tumble dryer's door, just before the ping. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
+  shortcutHint: "Off the padded skirting and in at the tumble dryer's door for its last second. It ticks three times, then pings: putt on the second tick. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
   pieces: [
     lay(2, [[1, 22], [24, 22], [24, 1], [1, 1], [1, 6], [18.5, 6], [18.5, 17], [1, 17]], "washroom"),
     { ...lay(2, box(DRYER.x1, 14.9, DRYER.x2, 17), "drum"), risky: true },
@@ -89,7 +89,7 @@ const hotWash: HoleDef = {
     ...bank(2, [24, 22], -1, -1, 2.75, 2.5, "baskets"),
     ...bank(2, [24, 1], -1, 1, 2.75, 2.5, "sheets"),
     ...buffer(2, [OFF2[0] - 1.1, SKIRT], [OFF2[0] + 1.1, SKIRT]),
-    { kind: "dryer", body: oblong(2, [9.2, 6.9, 16.8, 16.4]), door: { z: 17 + 1, x1: DRYER.x1 + 31, x2: DRYER.x2 + 31 }, out: flat(2, 12.6, 5.5), period: 8, last: [0.3, 0.65] },
+    { kind: "dryer", body: oblong(2, [9.2, 6.9, 16.8, 16.4]), door: { z: 17 + 1, x1: DRYER.x1 + 31, x2: DRYER.x2 + 31 }, out: flat(2, 12.6, 5.5), period: 8, last: [0, 1.2] },
     ...across(2, [15.6, 2.95], [15.6, 5.55], "ironing"),
     ...thing(2, "basket", 16.6, 18.1, 0.6, 1.2),
     ...thing(2, "pillows", 19.5, 11, 0.62, 1),
@@ -100,13 +100,13 @@ const hotWash: HoleDef = {
 
 // ------------------------------------------------------------------ 3. The Dumb Waiter
 
-const TEE3: Vec2 = [4, 4];
+const TEE3: Vec2 = [6.2, 2.7];
 const CUP3: Vec2 = [13, 6.5];
 /** How high up the pass is. */
 const PASS = 1.5;
-const HATCH = { x: 6, z1: 12.45, z2: 13.55 };
-const TILES = 1.25;
-const OFF3 = offX(TEE3, [6, 13], TILES + OFF);
+/** The nook the plates are in: straight ahead of the tee, beside the way round. */
+const NOOK = { x1: 6, x2: 8.4, z: 7.8 };
+const PLATES = { z1: 10.4, z2: 15.2 };
 const slope3 = ramp(spot(3, 20.25, 17.5), spot(3, 20.25, 9.5, PASS), 5.5);
 
 const dumbWaiter: HoleDef = {
@@ -121,27 +121,25 @@ const dumbWaiter: HoleDef = {
   teeAim: spot(3, 3.5, 14),
   noScenery: true,
   wallStyle: "tiles",
-  inSight: [spot(3, 6, 13)],
+  inSight: [spot(3, 7.2, 11.2), spot(3, 7.2, 14.4)],
   flyover: [spot(3, 3.5, 20.25), spot(3, 20.25, 20.25), spot(3, 20.25, 6.5, PASS)],
   parSign: { at: spot(3, -1.1, 4.6, -0.07), rotation: 2.75 },
   powerups: [spot(3, 14.6, 21.8), spot(3, 1.9, 15.4)],
   pits: [],
-  shortcutHint: "Gently off the padded tiles and in at the hatch while it's open and the fish lamp's lit. The dumb waiter takes it up to the pass and tips it out towards the cup, as square as it went in. Soup and pudding go somewhere else, and come back.",
+  shortcutHint: "No banks and no hurry: it's all in the weight. Roll it straight at the three plates and let it stop on the middle one, the fish, without touching the sides. The dumb waiter hoists whatever stops on it, and the fish goes up to the pass and is tipped out at the cup. The nearer the middle of the plate, the straighter it comes out. Soup and pudding get sent back.",
   pieces: [
-    lay(3, [[1, 1], [6, 1], [6, 17.5], [23, 17.5], [23, 23], [1, 23]], "quarry"),
-    { ...lay(3, box(6, 12.2, 7.4, 13.8), "drum"), risky: true },
+    lay(3, [[1, 1], [NOOK.x2, 1], [NOOK.x2, NOOK.z], [NOOK.x1, NOOK.z], [6, 17.5], [23, 17.5], [23, 23], [1, 23]], "quarry"),
+    { ...lay(3, box(NOOK.x1, NOOK.z, NOOK.x2, PLATES.z2 + 0.3), "drum"), risky: true },
     lay(3, box(9, 3.5, 23, 9.5), "pass", PASS),
     { ...extend(slope3), cover: "wood", sided: true },
-    ...walls(place(3, [[6, HATCH.z2], [6, 17.5], [17.5, 17.5]])),
-    ...walls(place(3, [[23, 17.5], [23, 23], [1, 23], [1, 1], [6, 1], [6, HATCH.z1]])),
-    ...walls(place(3, [[6, HATCH.z1], [7.4, HATCH.z1], [7.4, HATCH.z2], [6, HATCH.z2]]), { hidden: true, height: 0.9, thickness: 0.2 }),
+    ...walls(place(3, [[NOOK.x1, NOOK.z], [6, 17.5], [17.5, 17.5]])),
+    ...walls(place(3, [[23, 17.5], [23, 23], [1, 23], [1, 1], [NOOK.x2, 1], [NOOK.x2, PLATES.z2 + 0.3], [NOOK.x1, PLATES.z2 + 0.3]])),
     ...rampWalls(slope3),
     ...walls(place(3, [[23, 9.5], [23, 3.5], [9, 3.5], [9, 9.5], [17.5, 9.5]]), { y: PASS }),
     ...bank(3, [1, 23], 1, -1, 2.5, 2.75, "veg"),
     ...bank(3, [23, 23], -1, -1, 2.75, 2.75, "pans"),
     ...bank(3, [23, 3.5], -1, 1, 2.75, 3, "pans", PASS),
-    ...buffer(3, [TILES, OFF3[1] - 1.1], [TILES, OFF3[1] + 1.1]),
-    { kind: "dumbwaiter", shaft: oblong(3, [6.35, 11.4, 8.8, 14.6]), hatch: { x: 67, z1: HATCH.z1 + 1, z2: HATCH.z2 + 1 }, top: spot(3, 9.75, 7.9, PASS), trip: 4.5, open: 1.6, board: spot(3, 7.5, 9.3, 2), facing: -2.55 },
+    { kind: "dumbwaiter", over: oblong(3, [NOOK.x1, PLATES.z1, NOOK.x2, PLATES.z2]), top: spot(3, 9.75, 7.9, PASS), board: spot(3, 7.2, 16.4, 2.3), facing: Math.PI },
     ...across(3, [16.6, 5.4], [16.6, 9.05], "mills", PASS),
     ...thing(3, "stockpot", 11, 18.7, 0.75, 1.2),
     { kind: "pest", item: "bell", at: spot(3, 9.17, 5, PASS), facing: [1, 0], does: "shouted" },

@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirPostPiece, BayDoorPiece, BedsPiece, DancefloorPiece, DryerPiece, DumbWaiterPiece, MassagePiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, BedsPiece, DancefloorPiece, DryerPiece, DumbWaiterPiece, MassagePiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -39,47 +39,31 @@ export const tillPing = (p: DryerPiece, t: number) => p.period - mod(t, p.period
 // ------------------------------------------------------------------ the dumb waiter
 
 export const FLOORS = ["soup", "fish", "pudding"] as const;
-/** The one that goes to the pass. */
-const FISH = 1;
-/** Where the next trip (or this one, while the hatch is open) is going, and how far into it we are. */
-export function tripAt(p: DumbWaiterPiece, t: number) {
-  const n = mod(Math.floor(t / p.trip), FLOORS.length);
-  const s = mod(t, p.trip);
-  // (Once he's been shouted at, the chef sends it somewhere other than the board says.)
-  const goes = hotelLive.jinxed ? (n + 1) % FLOORS.length : n;
-  return { lamp: n, pass: goes === FISH, open: s < p.open, left: p.open - s, s };
-}
+/** The one they're waiting for up on the pass. */
+export const FISH = 1;
+/** How long each plate is. */
+export const plateLong = (p: DumbWaiterPiece) => (p.over[3] - p.over[1]) / FLOORS.length;
+/** Which plate that's on. */
+export const plateAt = (p: DumbWaiterPiece, z: number) => Math.max(0, Math.min(FLOORS.length - 1, Math.floor((z - p.over[1]) / plateLong(p))));
+/** Which plate goes to the pass. (Once he's been shouted at, the chef's got the orders muddled: it's the soup.) */
+export const wanted = () => (hotelLive.jinxed ? FISH - 1 : FISH);
 
 // ------------------------------------------------------------------ reception
 
-/** How many times the guest rings, a second apart. The flap opens on the last. */
+/** How many times the guest rings, a second apart, before having a sulk. */
 export const DINGS = 3;
-/** Seconds till the third ding (0 while the flap's open). */
-export const tillPost = (p: AirPostPiece, t: number) => {
-  const s = mod(t, p.period);
-  return s < p.open ? 0 : p.period - s;
-};
-/** How many dings there have been so far (3 while the flap's open, 0 while the guest's sulking). */
+/** How many dings there have been so far (0 while the guest's sulking), and how long since the last. */
 export const dingsAt = (p: AirPostPiece, t: number) => {
-  const left = tillPost(p, t);
-  return left >= DINGS - 1 ? 0 : DINGS - Math.ceil(left);
+  const s = mod(t, p.period);
+  return s < DINGS ? { n: Math.floor(s) + 1, since: s % 1 } : { n: 0, since: s - DINGS + 1 };
 };
-
-// ------------------------------------------------------------------ the revolving door
-
-/** How fast it turns (radians a second). Somebody's given it a good shove: twice that. */
-export const turning = (p: RevolvingPiece) => ((Math.PI * 2) / p.period) * (hotelLive.jinxed ? 2 : 1);
-/** The way one of its leaves points: 0 is south, and it goes round by way of east. */
-export const leafAt = (p: RevolvingPiece, t: number) => t * turning(p);
-/** How far round towards the next leaf the last one's got since it went past the way in (0 to 1). */
-export const gapAt = (p: RevolvingPiece, t: number) => mod(leafAt(p, t), Math.PI / 2) / (Math.PI / 2);
 
 // ------------------------------------------------------------------ the toaster
 
 /** Seconds since a slice went in. */
 export const sinceSlice = (p: ToasterPiece, t: number) => mod(t, p.every);
 /** Slices on the belt at once. */
-export const SLICES = 2;
+export const SLICES = 1;
 /** Seconds for the belt to go once round. */
 export const roundBelt = (p: ToasterPiece) => p.every * SLICES;
 

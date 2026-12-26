@@ -5,7 +5,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import type { AirPostPiece, ButterPiece, HotelPropPiece, PestPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, ButterPiece, HotelPropPiece, PestPiece, RevolvingPiece, SyrupPiece, ToasterPiece } from "../holes/hotelTypes";
 import type { Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient } from "../materials";
@@ -16,10 +16,11 @@ import { ease } from "../space/bits";
 import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { BRASS, CORAL, CREAM, MAHOGANY, TEAL } from "./bits";
-import { DINGS, SLICES, dingsAt, leafAt, roundBelt, sinceSlice, tillPost } from "./clock";
+import { DINGS, SLICES, dingsAt, roundBelt, sinceSlice } from "./clock";
 import { useCue } from "./cue";
 import { hotelFx, hotelLive, sinceHotel, sinceHotelKnock } from "./fx";
 import { lamp } from "./lamp";
+import { doorAt } from "./lobby";
 import { noticeTexture, unlit } from "./textures";
 import { along, track, type Track } from "./track";
 
@@ -59,10 +60,10 @@ export function Trolley({ cases = true }: { cases?: boolean }) {
 const NOTES = 6;
 export function AirPost({ piece }: { piece: AirPostPiece }) {
   const [x1, z1, x2, z2] = piece.desk;
-  const { z, x1: f1, x2: f2 } = piece.flap;
-  const mid = (f1 + f2) / 2;
+  const { foot, end, z, half } = piece.ramp;
+  const [mouth] = piece.tube;
+  const mid = x1 + 12;
   const H = 1.5;
-  const flap = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
   const bell = useRef<THREE.Group>(null);
   const notes = useRef<THREE.Group>(null);
@@ -71,20 +72,17 @@ export function AirPost({ piece }: { piece: AirPostPiece }) {
   const way = useMemo(() => track(piece.tube), [piece]);
   const glass = useMemo(() => pane(0.34), []);
   const shape = useMemo(() => pipe(way, 0.36), [way]);
-  const cue = useCue("hotel-4", (n) => n > 0 && play("bell", n === DINGS ? 0.6 : 0.42, 1175));
+  const cue = useCue("hotel-4", (n) => n > 0 && play("bell", 0.3, 1175));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    const left = tillPost(piece, t);
-    const n = dingsAt(piece, t);
+    const { n, since } = dingsAt(piece, t);
     cue(n);
-    const open = left === 0;
-    lamps.forEach((m, i) => m.color.set(open ? "#5fe08a" : n > i ? "#ffb43a" : "#4a3a30"));
-    // (It's one letter each: after the first putt it stays shut.)
-    if (flap.current) flap.current.rotation.x = ease(flap.current.rotation.x, open && (firstPutt() || sinceHotel("posted", t) < 1) ? 1.35 : 0, dt, open ? 30 : 16);
+    // The way up's lit, one lamp after another, for as long as there's a first putt to take.
+    const ready = firstPutt() || sinceHotel("posted", t) < 1;
+    lamps.forEach((m, i) => m.color.set(ready && (sinceHotel("posted", t) < 1 || Math.floor(t * 5) % (DINGS + 2) === i) ? "#5fe08a" : "#4a3a30"));
     // The guest: a hand up a second before the first ding, then bang, bang, bang, and a sulk.
-    const since = open ? t % piece.period : n ? 1 - (left % 1) : 9;
-    const wind = left > DINGS - 1 && left < DINGS + 0.2 ? 1 : 0;
-    if (arm.current) arm.current.rotation.x = ease(arm.current.rotation.x, since < 0.14 ? -0.95 : wind || (n && !open) ? -2.5 : -0.2, dt, since < 0.14 ? 40 : 9);
+    const wind = n ? n < DINGS : t % piece.period > piece.period - 0.8;
+    if (arm.current) arm.current.rotation.x = ease(arm.current.rotation.x, since < 0.14 ? -0.95 : wind ? -2.5 : -0.2, dt, since < 0.14 ? 40 : 9);
     if (bell.current) bell.current.scale.y = since < 0.12 ? 0.86 : 1;
     notes.current?.children.forEach((c, i) => {
       const u = (t / 5 + i / NOTES) % 1;
@@ -105,12 +103,14 @@ export function AirPost({ piece }: { piece: AirPostPiece }) {
     }
   });
   const depth = z2 - z1 - 0.34;
-  const back = z - 1.1;
+  const long = end - foot;
+  const high = mouth[1] - 0.75;
+  const tilt = Math.atan2(high, long - 0.5);
   return (
     <group>
       <Static>
         {/* The desk: mahogany, with a marble top. */}
-        {[[x1 + 0.17, f1 - 0.1], [f2 + 0.1, x2 - 0.17]].map(([a, b]) => (
+        {[[x1 + 0.17, x2 - 0.17]].map(([a, b]) => (
           <group key={a}>
             <Bit at={[(a + b) / 2, H / 2, (z1 + z2) / 2]} size={[b - a, H, depth]} c={MAHOGANY} />
             {Array.from({ length: Math.max(1, Math.floor((b - a) / 1.9)) }, (_, i, n = Math.max(1, Math.floor((b - a) / 1.9))) => {
@@ -119,18 +119,24 @@ export function AirPost({ piece }: { piece: AirPostPiece }) {
             })}
           </group>
         ))}
-        <Bit at={[mid, H / 2, (z1 + 0.17 + back) / 2]} size={[f2 - f1 + 0.2, H, back - z1 - 0.17]} c={MAHOGANY} />
         <Bit at={[(x1 + x2) / 2, H + 0.06, (z1 + z2) / 2]} size={[x2 - x1 - 0.1, 0.12, z2 - z1 - 0.1]} c="#fff7e8" />
         <Bit at={[(x1 + x2) / 2, H - 0.05, (z1 + z2) / 2]} size={[x2 - x1 - 0.2, 0.1, z2 - z1 - 0.2]} c={BRASS} />
-        {/* Round the flap. */}
-        {[f1 - 0.1, f2 + 0.1].map((x) => <Bit key={x} at={[x, 0.7, z - 0.02]} size={[0.2, 1.4, 0.4]} c={BRASS} />)}
-        <Bit at={[mid, 1.32, z - 0.02]} size={[f2 - f1 + 0.4, 0.3, 0.42]} c={BRASS} />
-        <Bit at={[mid, 2.0, z - 0.2]} size={[2.5, 0.86, 0.1]} c={BRASS} />
-        <mesh position={[mid, 2.0, z - 0.14]} material={unlit(noticeTexture("airmail", 512, 160, [{ text: "AIR MAIL", size: 92 }]))}>
-          <planeGeometry args={[2.36, 0.74]} />
+        {/* The ramp: suitcases, with a board up them and a rail either side. */}
+        <Bit at={[foot + (long - 0.5) / 2, high / 2, z]} size={[Math.hypot(long - 0.5, high), 0.08, half * 2]} rot={[0, 0, tilt]} c="#c98f55" />
+        {[0.2, 0.4, 0.6, 0.8].map((u) => <Bit key={u} at={[foot + (long - 0.5) * u, high * u + 0.05, z]} size={[0.12, 0.03, half * 1.5]} rot={[0, 0, tilt]} c={CREAM} />)}
+        {[-1, 1].map((s) => <Bit key={s} at={[foot + (long - 0.5) / 2, high / 2 + 0.12, z + s * (half + 0.06)]} size={[Math.hypot(long - 0.5, high), 0.24, 0.1]} rot={[0, 0, tilt]} c={BRASS} />)}
+        <Case at={[foot + 1.15, 0, z]} w={0.75} h={0.42} d={half * 2 + 0.16} c="#2f7f86" />
+        <Case at={[foot + 1.8, 0, z]} w={0.55} h={0.76} d={half * 2 + 0.16} c={CORAL} />
+        {/* The mouth it flies into, on two posts, with its name over it. */}
+        {[-1, 1].map((s) => <Tube key={s} at={[end, 1.45, z + s * (half + 0.12)]} r={0.07} h={2.9} c={BRASS} n={10} />)}
+        <Tube at={[mouth[0] - 0.1, mouth[1], z]} r={0.62} r2={0.4} h={0.4} rot={[0, 0, Math.PI / 2]} c={BRASS} n={24} />
+        <Tube at={[mouth[0] - 0.31, mouth[1], z]} r={0.5} h={0.02} rot={[0, 0, Math.PI / 2]} c="#3a2a24" n={24} />
+        <Bit at={[end, 2.75, z]} size={[0.1, 0.66, 1.9]} c={BRASS} />
+        <mesh position={[end - 0.06, 2.75, z]} rotation={[0, -Math.PI / 2, 0]} material={unlit(noticeTexture("airmail", 512, 160, [{ text: "AIR MAIL", size: 92 }]))}>
+          <planeGeometry args={[1.8, 0.56]} />
         </mesh>
         {/* What the tube's held up by, and its brass collars. */}
-        {piece.tube.slice(2, 8).map(([x, y, zz], i) => <Tube key={i} at={[x, y / 2, zz]} r={0.07} h={y} c={BRASS} n={10} />)}
+        {piece.tube.filter(([, y, zz]) => y > 3 && zz < z2 - 0.3).map(([x, y, zz], i) => <Tube key={i} at={[x, y / 2, zz]} r={0.07} h={y} c={BRASS} n={10} />)}
         {[0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84].map((u) => {
           const p = along(way, u);
           const q = along(way, u + 0.01);
@@ -148,22 +154,18 @@ export function AirPost({ piece }: { piece: AirPostPiece }) {
           <Tube at={[0, 0.375, 0]} r={0.42} h={0.02} c="#3a2a24" n={20} />
         </group>
         {/* The register, a lamp, and a vase. */}
-        <Bit at={[f1 - 3, H + 0.2, z2 - 1.6]} size={[1.3, 0.14, 0.9]} rot={[0, 0.2, 0]} c="#b4342a" />
-        <Bit at={[f1 - 3, H + 0.29, z2 - 1.6]} size={[1.18, 0.06, 0.8]} rot={[0, 0.2, 0]} c="#fffaf0" />
-        <Tube at={[f1 - 5.4, H + 0.55, z2 - 2]} r={0.08} h={0.9} c={BRASS} />
-        <Tube at={[f1 - 5.4, H + 1.15, z2 - 2]} r={0.3} r2={0.55} h={0.5} c="#8fd6b8" n={20} />
-        <Tube at={[f1 - 8.4, H + 0.42, z2 - 1.8]} r={0.3} r2={0.2} h={0.7} c="#2f7f86" n={18} />
-        {[[0, 0, CORAL], [0.26, 0.1, "#ffd25a"], [-0.24, 0.12, "#ffffff"], [0.05, 0.3, "#f29ac0"], [-0.1, -0.22, CORAL]].map(([a, b, c], i) => <Blob key={i} at={[f1 - 8.4 + (a as number), H + 1 + (b as number) * 0.5, z2 - 1.8 + (b as number)]} r={0.22} c={c as string} />)}
+        <Bit at={[mid - 3, H + 0.2, z2 - 1.6]} size={[1.3, 0.14, 0.9]} rot={[0, 0.2, 0]} c="#b4342a" />
+        <Bit at={[mid - 3, H + 0.29, z2 - 1.6]} size={[1.18, 0.06, 0.8]} rot={[0, 0.2, 0]} c="#fffaf0" />
+        <Tube at={[mid - 5.4, H + 0.55, z2 - 2]} r={0.08} h={0.9} c={BRASS} />
+        <Tube at={[mid - 5.4, H + 1.15, z2 - 2]} r={0.3} r2={0.55} h={0.5} c="#8fd6b8" n={20} />
+        <Tube at={[mid - 8.4, H + 0.42, z2 - 1.8]} r={0.3} r2={0.2} h={0.7} c="#2f7f86" n={18} />
+        {[[0, 0, CORAL], [0.26, 0.1, "#ffd25a"], [-0.24, 0.12, "#ffffff"], [0.05, 0.3, "#f29ac0"], [-0.1, -0.22, CORAL]].map(([a, b, c], i) => <Blob key={i} at={[mid - 8.4 + (a as number), H + 1 + (b as number) * 0.5, z2 - 1.8 + (b as number)]} r={0.22} c={c as string} />)}
       </Static>
       {lamps.map((m, i) => (
-        <mesh key={i} position={[mid + (i - 1) * 0.48, 1.32, z + 0.22]} material={m}>
-          <sphereGeometry args={[0.11, 14, 10]} />
+        <mesh key={i} position={[foot + 0.2 + i * 0.7, 0.32 + ((0.2 + i * 0.7) / (long - 0.5)) * high, z + half + 0.06]} material={m}>
+          <sphereGeometry args={[0.09, 14, 10]} />
         </mesh>
       ))}
-      <group ref={flap} position={[mid, 1.16, z - 0.12]}>
-        <Bit at={[0, -0.57, 0]} size={[f2 - f1, 1.12, 0.07]} c="#c9973f" />
-        <Bit at={[0, -0.45, 0.05]} size={[0.8, 0.12, 0.05]} c={CREAM} />
-      </group>
       <mesh geometry={shape} material={glass} renderOrder={2} />
       <group ref={notes}>
         {Array.from({ length: NOTES }, (_, i) => <mesh key={i} material={toon(i % 3 ? "#fffaf0" : "#ffd3df")}><boxGeometry args={[0.3, 0.02, 0.2]} /></mesh>)}
@@ -196,9 +198,12 @@ export function Revolving({ piece }: { piece: RevolvingPiece }) {
   const west = Math.PI * 1.5;
   const cue = useCue("hotel-5", () => play("soft", 0.3));
   useFrame(() => {
-    const a = leafAt(piece, gameRefs.physTime);
-    if (leaves.current) leaves.current.rotation.y = a;
-    cue(Math.floor(a / (Math.PI / 2)) % 4);
+    // It stands with its leaves clear of the ways in and out, and only goes round when a ball pushes it.
+    const t = gameRefs.physTime;
+    const since = Math.min(sinceHotel("whirled", t), sinceHotel("spun", t));
+    const a = since < 6 ? doorAt(since, Math.hypot(...hotelFx.v)) : 0;
+    if (leaves.current) leaves.current.rotation.y = a + Math.PI / 4;
+    cue(Math.floor(a / (Math.PI / 2) + 0.01) % 4);
   });
   const arcs = [[gap, west - gap], [west + gap, Math.PI * 2 - gap]];
   return (
@@ -279,11 +284,17 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
   const hot = useMemo(() => lamp("#ff7a2f"), []);
   const ready = useMemo(() => lamp(), []);
   const haze = useMemo(() => new THREE.MeshBasicMaterial({ color: "#6d6a70", transparent: true, opacity: 0, depthWrite: false }), []);
-  const cue = useCue("hotel-6", (n) => n === 0 && play("tick", 0.45));
+  const egg = useMemo(() => lamp(), []);
+  const hand = useRef<THREE.Group>(null);
+  const cue = useCue("hotel-6", (n) => firstPutt() && play(n ? "bell" : "tick", n ? 0.5 : 0.35, n ? 1319 : undefined));
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     const s = sinceSlice(piece, t);
-    cue(s < piece.every / 2 ? 0 : 1);
+    // (Pings when it's time to start a putt: it'll get here while there's no toast in the way.)
+    const go = s >= piece.go[0] && s <= piece.go[1];
+    cue(go ? 1 : 0);
+    egg.color.set(!firstPutt() ? "#4a3a30" : go ? "#5fe08a" : "#ff6a4a");
+    if (hand.current) hand.current.rotation.z = (((s - piece.go[0]) / piece.every) * -Math.PI * 2);
     const lap = roundBelt(piece);
     slices.current?.children.forEach((c, i) => {
       const u = (((t / lap + i / SLICES) % 1) + 1) % 1;
@@ -350,6 +361,17 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
         {piece.rack.slice(1).map((b, i) => rail(piece.rack[i], b))}
         {[piece.rack[1], piece.rack[2]].map(([a, b, c]) => <Tube key={a} at={[a, b / 2 - 0.1, c]} r={0.07} h={b - 0.2} c={BRASS} />)}
       </Static>
+      {/* The egg timer, on a stand next to the lane. */}
+      <group position={piece.timer} rotation={[0, -0.48, 0]}>
+        <Static>
+          <Tube at={[0, 0.45, 0]} r={0.3} r2={0.42} h={0.9} c={CORAL} n={20} />
+          <Blob at={[0, 1.45, 0]} r={0.62} scale={[0.9, 1.12, 0.8]} c="#fff6e4" />
+          <Tube at={[0, 1.4, -0.45]} r={0.36} h={0.06} rot={[Math.PI / 2, 0, 0]} c={BRASS} n={24} />
+          <Tube at={[0, 1.4, -0.47]} r={0.3} h={0.06} rot={[Math.PI / 2, 0, 0]} c="#ffffff" n={24} />
+        </Static>
+        <group ref={hand} position={[0, 1.4, -0.52]}><Bit at={[0, 0.12, 0]} size={[0.06, 0.26, 0.03]} c="#b4342a" /></group>
+        <mesh position={[0, 2.3, 0]} material={egg}><sphereGeometry args={[0.24, 18, 14]} /></mesh>
+      </group>
       {/* What it's all about. */}
       {[0.9, 1.9, 2.9, 3.9].map((k) => (
         <mesh key={k} position={[x + k, 1.86, mid]} rotation={[Math.PI / 2, 0, 0]} material={hot}>
@@ -374,6 +396,35 @@ export function Toaster({ piece }: { piece: ToasterPiece }) {
       <group ref={smoke} visible={false}>
         {Array.from({ length: PUFFS }, (_, i) => <mesh key={i} material={haze}><sphereGeometry args={[1, 12, 8]} /></mesh>)}
       </group>
+    </group>
+  );
+}
+
+/** Maple syrup, from the jug that's gone over. */
+export function Syrup({ piece }: { piece: SyrupPiece }) {
+  const [x1, z1, x2, z2] = piece.over;
+  const [cx, cz] = [(x1 + x2) / 2, (z1 + z2) / 2];
+  const shape = useMemo(() => {
+    // A puddle right across the lane, with a wavy edge to it.
+    const s = new THREE.Shape();
+    const [w, l] = [(x2 - x1) / 2, (z2 - z1) / 2];
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40;
+      s[i ? "lineTo" : "moveTo"](-w + 0.1 - Math.sin(u * 17) * 0.1, -l + u * l * 2);
+    }
+    for (let i = 40; i >= 0; i--) s.lineTo(w - 0.1 + Math.sin((i / 40) * 14 + 1) * 0.1, -l + (i / 40) * l * 2);
+    return new THREE.ShapeGeometry(s);
+  }, [x1, x2, z1, z2]);
+  const goo = useMemo(() => new THREE.MeshToonMaterial({ color: "#a8560f", transparent: true, opacity: 0.86, gradientMap: toonGradient(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), []);
+  const shine = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd488", transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), []);
+  return (
+    <group>
+      <mesh geometry={shape} material={goo} position={[cx, 0.014, cz]} rotation={[-Math.PI / 2, 0, 0]} />
+      {[[-0.8, 1.7, 0.9], [0.5, 0.4, 1.3], [-0.4, -0.9, 0.7], [0.8, -2.1, 0.9]].map(([x, z, l]) => (
+        <mesh key={z} material={shine} position={[cx + x, 0.02, cz + z]} rotation={[-Math.PI / 2, 0, 0.5]} scale={[0.09, l / 2, 1]}>
+          <circleGeometry args={[1, 20]} />
+        </mesh>
+      ))}
     </group>
   );
 }

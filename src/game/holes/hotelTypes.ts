@@ -33,38 +33,37 @@ export interface DryerPiece {
   last: [number, number];
 }
 
-/** The dumb waiter: a little lift with a hatch at the bottom (on its west side). One trip in three goes where the cup is. */
+/**
+ * The dumb waiter: three plates in a row on the floor, each on a lift of its own.
+ * Whichever a first putt stops on is hoisted. The fish goes where the cup is; the others come back.
+ */
 export interface DumbWaiterPiece {
   kind: "dumbwaiter";
-  shaft: Oblong;
-  hatch: { x: number; z1: number; z2: number };
+  /** All three plates, the nearest (the soup) to the north. Past the last there are flour sacks. */
+  over: Oblong;
   /** Where it tips a ball out at the top. */
   top: Vec3;
-  /** Seconds a trip, and how long the hatch is open for at the start of one. */
-  trip: number;
-  open: number;
   /** The bell board, and the way it faces (a yaw). */
   board: Vec3;
   facing: number;
 }
 
-/** The message tube at reception: in at a flap in the front of the desk on the guest's third ding, round the ceiling, and out behind it. */
+/** The message tube at reception: up a ramp of suitcases and in at its mouth, flat out, then round the ceiling and out behind the desk. */
 export interface AirPostPiece {
   kind: "airpost";
-  /** The desk it's in. */
+  /** The desk it goes round. */
   desk: Oblong;
-  /** The flap (on the desk's south side). */
-  flap: { z: number; x1: number; x2: number };
+  /** The ramp goes up from `foot` to `end` (eastwards), `half` a width either side of z. */
+  ramp: { foot: number; end: number; z: number; half: number };
   /** The desk bell. */
   bell: Vec3;
-  /** Round the ceiling, corner by corner, from the flap to where it comes out. */
+  /** Round the ceiling, corner by corner, from its mouth to where it comes out. */
   tube: Vec3[];
-  /** Seconds from one third ding to the next, and how long the flap's open for on it. */
+  /** Seconds from one lot of dings to the next. */
   period: number;
-  open: number;
 }
 
-/** The revolving door: in at the south, and swept round to come out at the west (three quarters of the way), if it's caught right. */
+/** The revolving door: in at the south, and out at the west if the ball pushes it three quarters of the way round. */
 export interface RevolvingPiece {
   kind: "revolving";
   at: Vec2;
@@ -73,10 +72,6 @@ export interface RevolvingPiece {
   mouth: { z: number; x1: number; x2: number };
   /** The way out you want (its east side's where a ball leaves the door). */
   exit: { x: number; z1: number; z2: number };
-  /** Seconds to go once round. It's got four leaves. */
-  period: number;
-  /** How far round to the next leaf the last one has to be (0 to 1): from, to. */
-  gap: [number, number];
   /** Where it's sent: what a ball bounces off on its way from there. */
   plate: Vec2;
 }
@@ -95,6 +90,15 @@ export interface ToasterPiece {
   gap: [number, number];
   /** Where a ball that's bumped a slice drops off. */
   side: Vec3;
+  /** The egg timer by the tee. It pings when it's time to start a putt, and it's green for as long as that's true (seconds after a slice goes in: from, to). */
+  timer: Vec3;
+  go: [number, number];
+}
+
+/** Maple syrup, all over a lane. It's always there, and it takes the pace out of anything that rolls through. */
+export interface SyrupPiece {
+  kind: "syrup";
+  over: Oblong;
 }
 
 /** A wall of butter along x. A hot ball (one going north: it can only have come from the toaster) melts through. */
@@ -249,4 +253,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | PestPiece | SudsPiece | HotelPropPiece;

@@ -129,8 +129,7 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
         }
         // (The station's airlock and baggage hatch, and the hotel's machinery: open for a first putt, and no way to count on.)
         if (p.kind === "dryer" && x > p.body[0] && x < p.body[2] && z > p.body[1] && z < p.door.z) ok = false;
-        if (p.kind === "dumbwaiter" && x > p.hatch.x && x < p.shaft[2] && z > p.shaft[1] && z < p.shaft[3]) ok = false;
-        if (p.kind === "airpost" && x > p.flap.x1 && x < p.flap.x2 && z < p.flap.z && z > p.desk[1]) ok = false;
+        if (p.kind === "airpost" && x > p.ramp.foot - 0.4 && x < p.ramp.end + 0.3 && Math.abs(z - p.ramp.z) < p.ramp.half + 0.3) ok = false;
         if (p.kind === "revolving" && Math.hypot(x - p.at[0], z - p.at[1]) < p.radius + 0.3) ok = false;
         if (p.kind === "toaster" && x > p.slot.x && x < p.body[2] && z > p.body[1] && z < p.body[3]) ok = false;
         if (p.kind === "guestroom" && x > p.door.x1 && x < p.door.x2 && Math.abs(z - p.door.z) < 0.4) ok = false;
