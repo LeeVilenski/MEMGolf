@@ -411,6 +411,18 @@ body {
   --rule: rgba(200, 220, 255, 0.28);
 }
 
+.lettering-hotel {
+  --text: var(--font-hotel-text);
+  --fs: 0.92;
+  --board: linear-gradient(rgba(31, 90, 99, 0.96), rgba(18, 58, 66, 0.96));
+  --frame: #e2b355;
+  --face: var(--font-hotel);
+  --ink: #fff0b8;
+  --edge: #0f3238;
+  --glow: rgba(255, 205, 110, 0.4);
+  --rule: rgba(255, 240, 184, 0.28);
+}
+
 .lettering-wild-west {
   --text: var(--font-west-text);
   --fs: 0.92;
@@ -1764,6 +1776,18 @@ body {
   opacity: 0.85;
 }
 
+/* Wants more stars before it'll open. */
+.mhole.locked {
+  background: #3a4358;
+  box-shadow: 0 4px 0 #262d3e;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: default;
+}
+
+.mhole.locked .mhole-name {
+  white-space: normal;
+}
+
 /* Choosing holes: picked ones light up, with their place in the round in the corner. */
 .mhole.pick {
   position: relative;
@@ -2717,6 +2741,11 @@ kbd {
 /* (Its letters are twice as wide.) */
 .callout.score.lettering-island.ace-board {
   font-size: clamp(24px, 7vw, 56px);
+}
+
+.callout.score.lettering-hotel {
+  background: linear-gradient(#23707b, #123f48);
+  border: 6px solid #e2b355;
 }
 
 .callout.score.lettering-space {

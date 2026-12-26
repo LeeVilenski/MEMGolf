@@ -72,7 +72,7 @@ export function earned(r: Reward, p: Progress) {
   return p.stars >= r.stars;
 }
 
-/** For stars from any course, in the order they're earned: something every few holes to begin with, and the last for all 324. */
+/** For stars from any course, in the order they're earned: something every few holes to begin with, and the last for all 333. */
 export const REWARDS: Reward[] = [
   { kind: "ball", id: "stripe", name: "Stripe", stars: 3 },
   { kind: "hat", id: "visor", name: "Visor", stars: 5 },
@@ -104,7 +104,7 @@ export const REWARDS: Reward[] = [
   { kind: "putter", id: "gold", name: "Solid gold", stars: 260 },
   { kind: "trail", id: "rainbow", name: "Rainbow", stars: 280 },
   { kind: "hat", id: "halo", name: "Halo", stars: 300 },
-  { kind: "ball", id: "galaxy", name: "Galaxy", stars: 324 },
+  { kind: "ball", id: "galaxy", name: "Galaxy", stars: 333 },
 ];
 
 /** Each course's own: for half its stars, and for a full set of aces, on your own two feet (no Magnet). A new course needs both. */
@@ -115,6 +115,7 @@ const COURSE_PRIZES: Record<Theme, { half: Item & { name: string }; aces: { id: 
   island: { half: { kind: "outfit", id: "pirate", name: "Pirate" }, aces: { id: "coconut", name: "Coconut" } },
   theatre: { half: { kind: "outfit", id: "magician", name: "Magician" }, aces: { id: "glitterball", name: "Glitterball" } },
   space: { half: { kind: "outfit", id: "astronaut", name: "Astronaut" }, aces: { id: "planet", name: "Planet" } },
+  hotel: { half: { kind: "outfit", id: "bellhop", name: "Bellhop" }, aces: { id: "deskbell", name: "Desk bell" } },
 };
 const THEMES = Object.keys(COURSE_PRIZES) as Theme[];
 export const HALF_REWARDS: Reward[] = THEMES.map((c) => ({ ...COURSE_PRIZES[c].half, stars: 0, half: c }));

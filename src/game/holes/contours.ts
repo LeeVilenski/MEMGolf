@@ -78,6 +78,7 @@ export function contoured(hole: HoleDef): HoleDef {
       case "isleprop":
       case "houseprop":
       case "spaceprop":
+      case "hotelprop":
       case "prompt":
         return { ...p, at: put(p.at) };
       case "baron":

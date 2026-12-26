@@ -4,7 +4,7 @@
 // records, only games with one person playing count, and not practice.
 import { create } from "zustand";
 import { BADGE_REWARDS, PRIZES, earned, fullName, holeStars, type Progress, type Reward } from "./challenges";
-import { ALL_HOLES, COURSES, COURSE_ORDER, type CourseId } from "./holes/courses";
+import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, type CourseId } from "./holes/courses";
 import { loadBest, maxStrokes, medalFor } from "./players";
 import { POWER_UPS, type PowerUpId } from "./powerups";
 import { holesAced, loadRecords, progress, type HoleRecords } from "./records";
@@ -65,7 +65,7 @@ const feat = (id: Feat) => (f: Facts) => ({ have: f.stats.feats.includes(id) ? 1
 const played = (f: Facts, id: CourseId) => COURSES[id].holes.filter((h) => f.records[h.id]).length;
 const threeStars = (f: Facts) => ALL_HOLES.filter((h) => holeStars(f.records[h.id], h).every(Boolean)).length;
 const isGold = (id: CourseId, diff: number | undefined) => diff !== undefined && medalFor(diff, COURSES[id].holes.length).name === "Gold";
-const rounds = (f: Facts, ok: (id: CourseId, diff: number | undefined) => boolean) => COURSE_ORDER.filter((id) => ok(id, f.stats.rounds[id])).length;
+const rounds = (f: Facts, ok: (id: CourseId, diff: number | undefined) => boolean) => OPEN_COURSES.filter((id) => ok(id, f.stats.rounds[id])).length;
 /** Finished holes: those from before anybody was counting are at least the ones in the records. */
 const holes = (f: Facts) => Math.max(f.stats.holes, ALL_HOLES.filter((h) => f.records[h.id]).length);
 
@@ -76,6 +76,7 @@ const COURSE_BADGES: Record<CourseId, { icon: string; name: string }> = {
   island: { icon: "🏝️", name: "Castaway" },
   theatre: { icon: "🎭", name: "Season ticket" },
   space: { icon: "🚀", name: "Crew member" },
+  hotel: { icon: "🛎️", name: "Resident" },
 };
 
 export const BADGE_GROUPS: { name: string; badges: Badge[] }[] = [
@@ -97,11 +98,11 @@ export const BADGE_GROUPS: { name: string; badges: Badge[] }[] = [
   {
     name: "Out and about",
     badges: [
-      { id: "tour", icon: "🗺️", name: "Grand tour", how: "Finish a hole on every course", count: (f) => ({ have: COURSE_ORDER.filter((id) => played(f, id)).length, of: COURSE_ORDER.length }) },
+      { id: "tour", icon: "🗺️", name: "Grand tour", how: "Finish a hole on every course", count: (f) => ({ have: OPEN_COURSES.filter((id) => played(f, id)).length, of: OPEN_COURSES.length }) },
       ...COURSE_ORDER.map(
         (id): Badge => ({ id: `all-${id}`, ...COURSE_BADGES[id], how: `Finish every hole: ${COURSES[id].name}`, count: (f) => ({ have: played(f, id), of: COURSES[id].holes.length }) }),
       ),
-      { id: "every-hole", icon: "🌍", name: "Seen it all", how: "Finish every hole there is", count: (f) => ({ have: COURSE_ORDER.reduce((n, id) => n + played(f, id), 0), of: ALL_HOLES.length }) },
+      { id: "every-hole", icon: "🌍", name: "Seen it all", how: "Finish every hole there is", count: (f) => ({ have: OPEN_COURSES.reduce((n, id) => n + played(f, id), 0), of: OPEN_COURSES.reduce((n, id) => n + COURSES[id].holes.length, 0) }) },
       { id: "holes-100", icon: "👟", name: "Worn-in shoes", how: "Finish 100 holes, repeats and all", count: (f) => ({ have: holes(f), of: 100 }) },
       { id: "holes-500", icon: "🥾", name: "Worn-out shoes", how: "Finish 500 holes, repeats and all", count: (f) => ({ have: holes(f), of: 500 }) },
     ],
@@ -110,9 +111,9 @@ export const BADGE_GROUPS: { name: string; badges: Badge[] }[] = [
     name: "Rounds",
     badges: [
       { id: "round", icon: "📝", name: "Signed card", how: "Finish a round of a whole course", count: (f) => ({ have: rounds(f, (_, d) => d !== undefined), of: 1 }) },
-      { id: "round-all", icon: "🗂️", name: "Full set", how: "Finish a round of every course", count: (f) => ({ have: rounds(f, (_, d) => d !== undefined), of: COURSE_ORDER.length }) },
+      { id: "round-all", icon: "🗂️", name: "Full set", how: "Finish a round of every course", count: (f) => ({ have: rounds(f, (_, d) => d !== undefined), of: OPEN_COURSES.length }) },
       { id: "gold", icon: "🥇", name: "Going for gold", how: "Win a gold medal on a whole course", count: (f) => ({ have: rounds(f, isGold), of: 1 }) },
-      { id: "gold-all", icon: "🏆", name: "Grand slam", how: "Win a gold medal on every course", count: (f) => ({ have: rounds(f, isGold), of: COURSE_ORDER.length }) },
+      { id: "gold-all", icon: "🏆", name: "Grand slam", how: "Win a gold medal on every course", count: (f) => ({ have: rounds(f, isGold), of: OPEN_COURSES.length }) },
       { id: "no-bogeys", icon: "🧼", name: "Clean card", how: `A round of ${PROPER_ROUND} holes or more, none over par`, count: feat("no-bogeys") },
       { id: "beat-hard", icon: "🤖", name: "Out of order", how: `Beat three Hard CPUs over ${PROPER_ROUND} holes or more`, count: feat("beat-hard") },
     ],
@@ -313,5 +314,6 @@ export function watchBadges() {
     // (On your own these are on the board at the end of the hole. With CPUs still to finish, they'd be gone by then.)
     const news = s.lastHoled !== was.lastHoled && s.lastHoled?.player === me ? s.lastHoled.news : undefined;
     if (s.players.length > 1) for (const r of news?.unlocked ?? []) announce({ icon: "🎁", title: "Unlocked", text: "Put it on from Golfer on the menu", prize: fullName(r) });
+    if (s.players.length > 1) for (const h of news?.keys ?? []) announce({ icon: "🗝️", title: `Key to hole ${h.number}`, text: `${h.name} is open at ${COURSES[h.course].name}` });
   });
 }

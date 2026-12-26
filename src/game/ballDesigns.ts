@@ -268,6 +268,22 @@ const PAINT: Record<BallDesign, (c: Ctx, colour: string) => void> = {
     spot(c, W * 0.74, H * 0.36, 12, "#fff2dc");
     spot(c, W * 0.74, H * 0.36, 8, colour);
   },
+  // Every ace at The Grand Bogey: a brass desk bell, on a base in the player's colour.
+  deskbell: (c, colour) => {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    for (const [at, col] of [[0, "#fff6cf"], [0.3, "#f3cf6a"], [0.48, "#c9912c"], [0.56, "#a8741c"], [0.6, "#f0c860"]] as const) g.addColorStop(at, col);
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = colour;
+    c.fillRect(0, H * 0.64, W, H * 0.36);
+    c.fillStyle = "#7a5010";
+    c.fillRect(0, H * 0.62, W, H * 0.025);
+    // The button on top.
+    c.fillStyle = "#2a2d38";
+    c.fillRect(0, 0, W, H * 0.1);
+    c.fillStyle = "#fffbe8";
+    for (const x of [W * 0.2, W * 0.7]) c.fillRect(x, H * 0.2, W * 0.05, H * 0.3);
+  },
   pinball: (c, colour) => {
     const g = c.createLinearGradient(0, 0, 0, H);
     for (const [at, col] of [[0, "#ffffff"], [0.4, "#c3ccd8"], [0.5, "#525c6b"], [0.56, "#8f9bab"], [1, "#e9eef4"]] as const) g.addColorStop(at, col);
@@ -308,7 +324,7 @@ function designTexture(design: BallDesign, colour: string) {
   });
 }
 
-const SHINY: BallDesign[] = ["gold", "glitterball", "pinball"];
+const SHINY: BallDesign[] = ["gold", "glitterball", "pinball", "deskbell"];
 
 /** The ball's material (the caller's to dispose of; its textures are shared). */
 export function ballMaterial(colour: string, design?: BallDesign) {

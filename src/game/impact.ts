@@ -28,6 +28,8 @@ const WALLS: Record<WallStyle, Sfx> = {
   driftwood: "wood",
   gilt: "wood",
   hull: "metal",
+  kerb: "stone",
+  tiles: "stone",
 };
 
 type Style<K extends Piece["kind"]> = NonNullable<Extract<Piece, { kind: K }> extends { style?: infer S } ? S : never>;

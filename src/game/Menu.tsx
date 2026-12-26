@@ -3,14 +3,15 @@
 import { CHARACTERS } from "./avatar/golfer";
 import GolferPreview from "./GolferPreview";
 import HolePicker from "./HolePicker";
-import { Choice, CourseTabs } from "./MenuParts";
+import { Choice, CourseTabs, LockedHole } from "./MenuParts";
+import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
 import { askToInstall, useInstall } from "./install";
 import OnlineMenu from "./online/OnlineMenu";
 import { leave, tidyCode, useOnline } from "./online/session";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRound, roundHoles, type SavedRound } from "./savedRound";
-import { ALL_HOLES, COURSES, COURSE_ORDER, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
+import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, progress as progressFrom, type HoleRecords } from "./records";
 import { ACE_REWARDS, CHALLENGES, HALF_REWARDS, PRIZES, REWARDS, earned, fullName, holeStars, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
@@ -481,7 +482,6 @@ export default function Menu() {
   const [pick, setPick] = useState<HolePick>(DEFAULT_PICK);
   const [mode, setMode] = useState<"single" | "pass">("single");
   const installWay = useInstall((s) => s.way);
-  const holes = useMemo(() => pickedHoles(pick, courseId), [pick, courseId]);
   const changePick = (p: HolePick) => {
     setPick(p);
     savePick(p);
@@ -492,6 +492,11 @@ export default function Menu() {
   useEffect(() => setStand(whereYouStand()), []);
   const records = stand?.facts.records ?? NO_RECORDS;
   const progress = stand?.progress ?? NO_PROGRESS;
+  const { stars } = progress;
+  const holes = useMemo(() => pickedHoles(pick, courseId, stars), [pick, courseId, stars]);
+  /** The ones on this course that are open, and the next that isn't. (Keys come in order, so the open ones are the first so many.) */
+  const ready = openHoles(course, stars);
+  const locked = nextKey(course, stars);
   const [tab, setTab] = useState<"stars" | "badges">("stars");
   /** A round left part way through. */
   const [left, setLeft] = useState<SavedRound | null>(null);
@@ -569,15 +574,14 @@ export default function Menu() {
   };
   const startPractice = (hole: number) => {
     remember(count);
-    startGame(named([me]), { holes: course, practice: true, hole });
+    startGame(named([me]), { holes: ready, practice: true, hole });
   };
 
   /** One hole on your own, counting towards your records (and carrying on from there). */
   const startChallenge = (hole: number) => {
     remember(count);
-    startGame(named([me]), { holes: course, hole });
+    startGame(named([me]), { holes: ready, hole });
   };
-  const { stars } = progress;
   const starsMax = ALL_HOLES.length * CHALLENGES.length;
   const nextUp = REWARDS.find((r) => r.stars > stars);
   const badgesWon = progress.badges.size;
@@ -653,7 +657,7 @@ export default function Menu() {
               )}
             </div>
             <div className="mnote">
-              {COURSE_ORDER.length} courses · {ALL_HOLES.length} holes, in any order you like
+              {COURSE_ORDER.length} courses · {ALL_HOLES.length} holes{COURSE_ORDER.length > OPEN_COURSES.length ? ", and a hotel to unlock" : ", in any order you like"}
             </div>
           </>
         )}
@@ -730,12 +734,12 @@ export default function Menu() {
 
         {screen === "holes" && (
           <Sheet title="Choose holes" colour={mode === "single" ? "blue" : "orange"} onBack={() => go(mode)}>
-            <HolePicker pick={pick} onPick={changePick} courseId={courseId} onCourse={pickCourse} note={bestOn} />
+            <HolePicker pick={pick} onPick={changePick} courseId={courseId} onCourse={pickCourse} note={bestOn} stars={stars} />
             <div className="mgo-bar">
               {leftAt && <ReplacesNote hole={leftAt.hole} />}
               <button className={`mgo ${mode === "single" ? "blue" : "orange"}`} disabled={!holes.length} onClick={mode === "single" ? startSingle : startPass}>
                 {ICONS.play} Tee off
-                <small>{holes.length ? `${holes.length} hole${holes.length === 1 ? "" : "s"} · Par ${holes.reduce((a, h) => a + h.par, 0)}` : "Pick a hole first"}</small>
+                <small>{holes.length ? `${holes.length} hole${holes.length === 1 ? "" : "s"} · Par ${holes.reduce((a, h) => a + h.par, 0)}` : locked && pick.how === "course" ? `${starsToGo(locked, stars)} to open it` : "Pick a hole first"}</small>
               </button>
             </div>
           </Sheet>
@@ -756,7 +760,7 @@ export default function Menu() {
               onRename={(name) => update(0, (pl) => ({ ...pl, name }))}
               onReady={() => remember(count)}
               holes={holes}
-              picker={<HolePicker pick={pick} onPick={changePick} courseId={courseId} onCourse={pickCourse} note={bestOn} />}
+              picker={<HolePicker pick={pick} onPick={changePick} courseId={courseId} onCourse={pickCourse} note={bestOn} stars={stars} />}
             />
           </Sheet>
         )}
@@ -766,7 +770,7 @@ export default function Menu() {
             <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your records.</div>
             <CourseTabs value={courseId} onPick={pickCourse} />
             <div className="mholes">
-              {course.map((h, i) => (
+              {course.map((h, i) => !isOpen(h, stars) ? <LockedHole key={h.id} hole={h} stars={stars} /> : (
                 <button key={h.id} className="mhole" onClick={() => startPractice(i)}>
                   <span className="mhole-n">{h.number}</span>
                   <span className="mhole-name">{h.name}</span>
@@ -816,8 +820,13 @@ export default function Menu() {
                       ? ` Half this course's stars won you: ${fullName(half)}.`
                       : ` Half this course's stars (${progress.courseStars(courseId).have}/${progress.courseStars(courseId).half}) wins: ${fullName(half)}.`)}
                 </div>
+                {locked && (
+                  <div className="mhint">
+                    🗝️ Every hole here wants its own key. {starsToGo(locked, stars)}, from any course, opens {locked.name}.
+                  </div>
+                )}
                 <div className="mholes">
-                  {course.map((h, i) => (
+                  {course.map((h, i) => !isOpen(h, stars) ? <LockedHole key={h.id} hole={h} stars={stars} /> : (
                     <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
                       <span className={`mhole-n ${records[h.id]?.aces ? "aced" : ""}`} title={records[h.id]?.aces ? "Aced" : undefined}>
                         {h.number}

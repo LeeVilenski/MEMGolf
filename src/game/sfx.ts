@@ -304,6 +304,12 @@ const PLAYERS: Record<CourseId, (f: number, t: number, dur: number, v: number) =
     tone("sawtooth", f * 0.997, f * 0.997, t, dur, 0.55 * v, 0.02);
     tone("triangle", f, f, t, dur, 0.5 * v, 0.02);
   },
+  // The palm court trio: a violin, with the piano under it.
+  hotel: (f, t, dur, v) => {
+    tone("sawtooth", f * 0.996, f, t, dur, 0.4 * v, 0.05);
+    tone("triangle", f * 2, f * 2, t, dur, 0.35 * v, 0.05);
+    [1, 2.004, 3.01].forEach((k, i) => tone("triangle", (f / 2) * k, (f / 2) * k, t, (dur + 0.4) / (1 + i * 0.6), (0.9 * v) / (1 + i * 1.6), 0.002));
+  },
   // Something with a lot of switches on it.
   space: (f, t, dur, v) => {
     tone("square", f, f, t, dur, 0.24 * v, 0.004);
@@ -320,6 +326,7 @@ const PLAYED: Record<CourseId, { beat: number; birdie: [number, number, number][
   haunted: { beat: 0.15, birdie: [[0, 0, 0.5], [0.5, 1, 0.5], [1, 0, 1], [2, 5, 1], [3, 9, 4]], ace: [[0, 5, 1], [1, 8, 1], [2, 7, 1], [3, 12, 1]], chord: [-7, 0, 5, 9, 12] },
   island: { beat: 0.13, birdie: [[0, 3, 1.5], [1.5, 8, 1.5], [3, 12, 1], [4, 15, 4]], ace: [[0, 3, 1], [1, 8, 0.5], [1.5, 12, 1], [2.5, 10, 0.5], [3, 12, 1]], chord: [-4, 3, 8, 12, 20] },
   theatre: { beat: 0.13, birdie: [[0, -2, 1], [1, 3, 1], [2, 7, 1], [3, 10, 4]], ace: [[0, -2, 0.7], [1, -2, 0.7], [2, -2, 0.7], [3, 7, 1]], chord: [-9, -2, 3, 7, 15] },
+  hotel: { beat: 0.12, birdie: [[0, 0, 1], [1, 4, 1], [2, 8, 1], [3, 10, 1], [4, 8, 1], [5, 12, 4]], ace: [[0, 8, 0.7], [1, 8, 0.7], [2, 10, 0.7], [3, 8, 0.7], [4, 12, 1], [5, 15, 1]], chord: [-4, 3, 8, 12, 20] },
   space: { beat: 0.1, birdie: [[0, 5, 1], [1, 9, 1], [2, 12, 1], [3, 16, 1], [4, 19, 4]], ace: [[0, 5, 1], [1, 9, 1], [2, 12, 1], [3, 16, 1], [4, 12, 1], [5, 16, 1]], chord: [-7, 0, 5, 9, 16] },
 };
 

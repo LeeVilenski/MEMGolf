@@ -6,6 +6,7 @@ import type { HoleDef } from "./holes/types";
 import { ALL_HOLES, COURSES } from "./holes/courses";
 import { CHALLENGES, PRIZES, countStars, earned, hasAce, holeStars, type Progress, type Reward } from "./challenges";
 import type { BadgeId } from "./badges";
+import { newlyOpen } from "./keys";
 
 export interface HoleRecord {
   best: number;
@@ -30,6 +31,8 @@ export interface RecordNews {
   fresh: boolean[];
   /** What the new stars (or a full set of aces) unlocked. */
   unlocked: Reward[];
+  /** The holes they opened (keys.ts). */
+  keys: HoleDef[];
 }
 
 const KEY = "memgolf.holes.v1";
@@ -71,6 +74,7 @@ export function recordHole(hole: HoleDef, strokes: number, clean: boolean, assis
     firstAce: first ? { have, of: mates.length } : undefined,
     fresh: stars.map((s, i) => s && !had[i]),
     unlocked: PRIZES.filter((r) => !yours.has(r) && earned(r, has)),
+    keys: newlyOpen(soFar.stars, has.stars),
   };
 }
 

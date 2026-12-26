@@ -22,12 +22,14 @@ type Haunted = "gates" | "graveyard" | "porch" | "manor" | "ballroom" | "nursery
 type Island = "beach" | "wreck" | "jungle" | "temple" | "cliffs" | "grotto" | "volcano";
 type Theatre = "street" | "foyer" | "house" | "panto" | "storm" | "magic" | "backstage" | "acttwo" | "bigtop" | "thunder" | "finale";
 type Space = "station" | "cornfield" | "freezer" | "hull" | "moon" | "visitors" | "invaders" | "blackHole" | "bridge";
-export type Scene = West | Pub | Haunted | Island | Theatre | Space;
+type Grand = "yard" | "laundry" | "galley";
+export type Scene = Grand | West | Pub | Haunted | Island | Theatre | Space;
 
 /** Which scene each hole gets, in order. */
 const ISLAND: Island[] = ["beach", "beach", "beach", "beach", "beach", "wreck", "jungle", "jungle", "jungle", "temple", "temple", "temple", "cliffs", "cliffs", "grotto", "volcano", "volcano", "volcano"];
 const THEATRE: Theatre[] = ["street", "foyer", "foyer", "house", "house", "house", "panto", "storm", "magic", "backstage", "backstage", "backstage", "backstage", "acttwo", "acttwo", "bigtop", "thunder", "finale"];
 const SPACE: Space[] = ["station", "station", "station", "station", "cornfield", "freezer", "hull", "hull", "hull", "moon", "moon", "moon", "visitors", "visitors", "invaders", "blackHole", "blackHole", "bridge"];
+const HOTEL: Grand[] = ["yard", "laundry", "galley"];
 /** (The rest go by the time of day.) */
 const WEST: Record<number, West> = { 9: "standoff", 12: "boothill", 13: "rapids", 15: "saloon", 16: "boothill", 18: "showdown" };
 
@@ -37,6 +39,7 @@ export function sceneFor(hole: HoleDef): Scene {
   if (hole.course === "island") return ISLAND[hole.number - 1] ?? "beach";
   if (hole.course === "theatre") return THEATRE[hole.number - 1] ?? "house";
   if (hole.course === "space") return SPACE[hole.number - 1] ?? "station";
+  if (hole.course === "hotel") return HOTEL[hole.number - 1] ?? "yard";
   if (hole.course !== "pub") return WEST[hole.number] ?? timeOfDay(hole.number);
   if (hole.outdoors) return "garden";
   switch (hole.pubArea ?? pubAreaOf(hole.number)) {
@@ -186,6 +189,9 @@ const TRIM: Record<Scene, number> = {
   invaders: 1.5,
   blackHole: 1,
   bridge: 1.4,
+  yard: 1.3,
+  laundry: 1.4,
+  galley: 1.4,
 };
 /** The passing sounds against the steady ones. */
 const EVENTS = 2.2;
@@ -586,6 +592,23 @@ export function startScene(ctx: BaseAudioContext, dest: AudioNode, scene: Scene)
       talk(0.05);
       band(kit, "finale");
       passBy(kit, [8, 16], ["clapping"]);
+      break;
+    // ---- The Grand Bogey.
+    case "yard":
+      band(kit, "belowStairs", 0.85);
+      passBy(kit, [6, 14], ["pigeon", "pigeon", "slam", "dog", "clank"]);
+      break;
+    case "laundry":
+      // The dryers, going round.
+      aircon(0.09);
+      drips([4, 9]);
+      band(kit, "belowStairs", 0.85);
+      passBy(kit, [8, 17], ["clank", "slam", "callBell"]);
+      break;
+    case "galley":
+      talk(0.06);
+      band(kit, "belowStairs");
+      passBy(kit, [5, 12], ["callBell", "clank", "callBell", "slam"]);
       break;
     // ---- One Small Putt.
     case "station":

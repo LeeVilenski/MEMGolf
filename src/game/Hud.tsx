@@ -520,6 +520,11 @@ function ChallengeLine() {
           <b>{fullName(r)}</b> unlocked! Put it on from Golfer on the menu.
         </div>
       ))}
+      {solo && news.keys.map((h) => (
+        <div key={h.id} className="unlock-line">
+          🗝️ You&apos;ve a key! <b>{h.name}</b> is open at {COURSES[h.course].name}.
+        </div>
+      ))}
     </>
   );
 }

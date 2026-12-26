@@ -1,5 +1,6 @@
 // The ready-made mixes on the Choose holes screen: each deals a random round from its own pool.
 import { ALL_HOLES, holesById } from "./courses";
+import { isOpen } from "../keys";
 import type { HoleDef } from "./types";
 
 export type MixId = "easy" | "novel" | "big" | "any";
@@ -29,6 +30,7 @@ const NOVEL = [
   "theatre-2", "theatre-3", "theatre-4", "theatre-5", "theatre-6", "theatre-7", "theatre-9", "theatre-10", "theatre-11", "theatre-12", "theatre-13", "theatre-14", "theatre-15", "theatre-16", "theatre-17", "theatre-18",
   "space-1", "space-2", "space-3", "space-4", "space-5", "space-6", "space-8", "space-9",
   "space-10", "space-11", "space-12", "space-13", "space-14", "space-15", "space-16", "space-17", "space-18",
+  "hotel-1", "hotel-2", "hotel-3",
 ];
 
 export const MIXES: Record<MixId, Mix> = {
@@ -51,14 +53,14 @@ export function shuffle<T>(list: readonly T[]): T[] {
   return out;
 }
 
-/** `n` more holes from a mix, none of them in `have`. */
-function draw(mix: Mix, n: number, have: HoleDef[] = []) {
-  const left = (from: HoleDef[] = []) => shuffle(from.filter((h) => !have.includes(h)));
+/** `n` more holes from a mix, none of them in `have`, and none that want more than `stars` to open. */
+function draw(mix: Mix, n: number, stars: number, have: HoleDef[] = []) {
+  const left = (from: HoleDef[] = []) => shuffle(from.filter((h) => !have.includes(h) && isOpen(h, stars)));
   return shuffle([...left(mix.pool), ...left(mix.spare)].slice(0, n));
 }
 
-export const deal = (id: MixId, n: number) => draw(MIXES[id], n);
+export const deal = (id: MixId, n: number, stars: number) => draw(MIXES[id], n, stars);
 
 /** Make a dealt round longer or shorter, leaving the rest of it as it is. */
-export const resize = (id: MixId, holes: HoleDef[], n: number) =>
-  n <= holes.length ? holes.slice(0, n) : [...holes, ...draw(MIXES[id], n - holes.length, holes)];
+export const resize = (id: MixId, holes: HoleDef[], n: number, stars: number) =>
+  n <= holes.length ? holes.slice(0, n) : [...holes, ...draw(MIXES[id], n - holes.length, stars, holes)];

@@ -48,6 +48,9 @@ import { islandLook } from "./island/look";
 import Theatre from "./theatre/Theatre";
 import { theatreFx } from "./theatre/fx";
 import { outside, theatreLook } from "./theatre/look";
+import Hotel from "./hotel/Hotel";
+import { hotelLive } from "./hotel/fx";
+import { hotelLook } from "./hotel/look";
 import Station from "./space/Station";
 import { spaceLive } from "./space/fx";
 import { spaceLook } from "./space/look";
@@ -209,7 +212,8 @@ export default function Game() {
   const island = hole.course === "island" ? islandLook(hole) : null;
   const theatre = hole.course === "theatre" ? theatreLook(hole) : null;
   const space = hole.course === "space" ? spaceLook(hole) : null;
-  const sky: SkyLook = theatre ?? space ?? island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
+  const hotel = hole.course === "hotel" ? hotelLook(hole) : null;
+  const sky: SkyLook = hotel ?? theatre ?? space ?? island ?? haunted ?? (pub ? pubLook(hole.number) : skyLook(hole.number));
 
   useEffect(watchRound, []);
   useEffect(watchBadges, []);
@@ -223,7 +227,7 @@ export default function Game() {
       useGame.getState().startGame(link.players);
       if (link.hole) useGame.getState().goToHole(link.hole - 1);
     }
-    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive, house: theatreFx, space: spaceLive };
+    (window as unknown as { __memgolf: unknown }).__memgolf = { refs: gameRefs, store: useGame, isle: islandLive, house: theatreFx, space: spaceLive, hotel: hotelLive };
   }, []);
 
   return (
@@ -260,11 +264,12 @@ export default function Game() {
         )}
         {theatre && <Theatre key={`theatre-${hole.id}`} hole={hole} />}
         {space && <Station hole={hole} />}
+        {hotel && <Hotel hole={hole} />}
         {pub && !hole.outdoors && <PubRoom key={hole.id} hole={hole} look={sky as PubLook} />}
         {pub && <PubExtras key={`x${hole.id}`} hole={hole} />}
         {pub && hole.outdoors && <BeerGarden key={hole.id} hole={hole} look={sky as PubLook} />}
         <hemisphereLight
-          key={mine ? "mine" : haunted || island || theatre || space ? `sun-${hole.id}` : sky.time}
+          key={mine ? "mine" : haunted || island || theatre || space || hotel ? `sun-${hole.id}` : sky.time}
           args={mine ? ["#ffd9a8", "#3a2516", 0.55] : [sky.hemiSky, sky.hemiGround, sky.hemiIntensity]}
         />
         <SunLight dim={mine} look={sky} />

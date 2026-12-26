@@ -6,8 +6,9 @@ import { HAUNTED } from "./haunted";
 import { ISLAND } from "./island";
 import { THEATRE } from "./theatre";
 import { SPACE } from "./space";
+import { HOTEL } from "./hotel";
 
-export type CourseId = "wild-west" | "pub" | "haunted" | "island" | "theatre" | "space";
+export type CourseId = "wild-west" | "pub" | "haunted" | "island" | "theatre" | "space" | "hotel";
 
 export const COURSES: Record<CourseId, { name: string; holes: HoleDef[] }> = {
   "wild-west": { name: "Wild West", holes: WILD_WEST },
@@ -16,9 +17,12 @@ export const COURSES: Record<CourseId, { name: string; holes: HoleDef[] }> = {
   island: { name: "Mulligan's Island", holes: ISLAND },
   theatre: { name: "The Royal Albatross", holes: THEATRE },
   space: { name: "One Small Putt", holes: SPACE },
+  hotel: { name: "The Grand Bogey", holes: HOTEL },
 };
 
-export const COURSE_ORDER: CourseId[] = ["wild-west", "pub", "haunted", "island", "theatre", "space"];
+export const COURSE_ORDER: CourseId[] = ["wild-west", "pub", "haunted", "island", "theatre", "space", "hotel"];
+/** The ones you can play from the start. (The hotel's holes each want a key: badges for "every course" leave it out.) */
+export const OPEN_COURSES = COURSE_ORDER.filter((id) => !COURSES[id].holes.some((h) => h.stars));
 
 export const isCourseId = (s: string | null | undefined): s is CourseId => !!s && Object.prototype.hasOwnProperty.call(COURSES, s);
 

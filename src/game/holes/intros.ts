@@ -103,6 +103,11 @@ const INTROS: Record<HoleDef["course"], string[]> = {
     "Round the black hole. Haven't we done this one?",
     "Round the bridge. Don't touch anything.",
   ],
+  hotel: [
+    "Round the back, please. Deliveries only.",
+    "Do not overload the machine. Do not climb in the machine.",
+    "Three floors, one lift, and it's for the soup.",
+  ],
   pub: [
     "In off the street, through the lobby to the bar.",
     "Past the armchairs and the roaring fire.",

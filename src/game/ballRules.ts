@@ -6,6 +6,7 @@ import { FLOOR_Y } from "./holes/haunted/plan";
 import { stairClock, stairsSurface } from "./haunted/stairs";
 import { stepTheatreRules, type TheatreEvent, type TheatreKnock } from "./theatre/rules";
 import { stepIslandRules, type IslandEvent, type IslandKnock } from "./island/rules";
+import { BUNDLED, hotelDrag, stepHotelRules, type HotelEvent, type HotelKnock } from "./hotel/rules";
 import { SHOVED, spaceDrag, stepSpaceRules, type SpaceEvent, type SpaceKnock } from "./space/rules";
 import { stepHauntedRules, type HauntEvent, type HauntKnock } from "./haunted/rules";
 import * as THREE from "three";
@@ -102,6 +103,8 @@ export interface RuleState {
   isle?: { held?: number; nut?: number; rattles?: number; tapped?: number; lit?: number; last?: number; turned?: number; stirs?: number; frayed?: boolean };
   /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
   house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
+  /** The hotel: before it can set the same thing off again. */
+  hotel?: { wait?: number };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
   space?: { float?: number; over?: boolean; heavy?: boolean; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */
@@ -726,7 +729,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | SpaceEvent | SpaceKnock | null;
+export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | SpaceEvent | SpaceKnock | HotelEvent | HotelKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -1116,7 +1119,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // Adrift with the gravity off: nothing slows it at all.
     // (Or frozen solid, in the corn, or on something somebody's spilt.)
-    const drag = hole.course === "space" ? spaceDrag(st, hole, pos) : null;
+    const drag = hole.course === "space" ? spaceDrag(st, hole, pos) : hole.course === "hotel" && onGround ? hotelDrag(hole, pos) : null;
     if (drag) {
       resist = drag.resist;
       damp = Math.exp(drag.back * dt);
@@ -1167,6 +1170,14 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     const e = stepSpaceRules(b, st, ctx, onGround, dt);
     if (e) {
       if (SHOVED.has(e)) clearImpact(st);
+      return e;
+    }
+  }
+
+  if (hole.course === "hotel" && !ctx.riding) {
+    const e = stepHotelRules(b, st, ctx, dt);
+    if (e) {
+      if (BUNDLED.has(e)) clearImpact(st);
       return e;
     }
   }

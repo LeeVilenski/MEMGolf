@@ -7,4 +7,4 @@ import { createContext } from "react";
 export const ShowcaseContext = createContext(false);
 
 /** Which course the hole being drawn belongs to (so shared pieces can dress for it: oak sides in the pub, sandstone in the desert). */
-export const ThemeContext = createContext<"wild-west" | "pub" | "haunted" | "island" | "theatre" | "space">("wild-west");
+export const ThemeContext = createContext<"wild-west" | "pub" | "haunted" | "island" | "theatre" | "space" | "hotel">("wild-west");
