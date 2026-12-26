@@ -311,6 +311,7 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.house = undefined;
   rt.space = undefined;
   rt.inWeb = undefined;
+  rt.hatch = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);

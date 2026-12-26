@@ -3,8 +3,8 @@
 // velocity must call clearImpact so the wall-knock check doesn't undo it.
 import type { CatFlapPiece, ChutePiece, CobwebPiece, CuePiece, FlapPiece, PocketPiece, PopperPiece, ShutterPiece, SlickPiece } from "../holes/pubTypes";
 import type { HoleDef } from "../holes/types";
-import { clearImpact, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
-import { GRAVITY_SCALE } from "../constants";
+import { clearImpact, courseBelow, surfaceOf, type RuleBody, type RuleCtx, type RuleState } from "../ballRules";
+import { GRAVITY, GRAVITY_SCALE } from "../constants";
 import { cornerRule, type CornerEvent } from "./corner/rules";
 import { shutterDown } from "./clock";
 import { tubeEntry } from "./yard";
@@ -411,6 +411,98 @@ export function onFlap(hole: HoleDef, pos: { x: number; y: number; z: number }, 
   return false;
 }
 
+/** How fast a ball dropping through the hatch is steered clear of its edges (units/s). */
+const HATCH_STEER = 1.5;
+/** A ball that stopped on the trapdoor still rolls off this fast towards the way down. */
+const HATCH_ROLL = 0.6;
+
+/**
+ * The trapdoor lifting with a ball on it: there's no room for the ball between
+ * the lid and the beam behind it, so the lid would fling it at the ceiling.
+ * Instead it drops through the hatch, on to the steps or the slide (whichever
+ * it was over), and the lid goes up without it. Is it dropping?
+ */
+function dropThrough(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: number) {
+  const r = ctx.radius;
+  for (const p of ctx.hole.pieces) {
+    if (p.kind !== "flap" || p.style !== "trapdoor") continue;
+    const a = hingeAngle(p, ctx.time);
+    const opening = a > 0.01 && hingeAngle(p, ctx.time + dt) > a;
+    const l = Math.hypot(p.out[0], p.out[1]) || 1;
+    const ox = p.out[0] / l;
+    const oz = p.out[1] / l;
+    const thick = p.thickness ?? 0.06;
+    /** Along the leaf from the hinge, and out from its top face. */
+    const onLeaf = (q: { x: number; y: number; z: number }) => {
+      const u = (q.x - p.hinge[0]) * ox + (q.z - p.hinge[2]) * oz;
+      const up = q.y - p.hinge[1];
+      return { along: u * Math.cos(a) + up * Math.sin(a), off: up * Math.cos(a) - u * Math.sin(a) };
+    };
+    if (!st.hatch) {
+      const pos = b.translation();
+      const at = onLeaf(pos);
+      const w = (pos.x - p.hinge[0]) * -oz + (pos.z - p.hinge[2]) * ox;
+      const v = b.linvel();
+      // (Or rolling on over the edge of it as it comes up, which would hoist it just the same.)
+      const boarding = at.along > p.length - r && v.x * ox + v.z * oz < -0.05;
+      if (!opening || a > 0.5 || at.along < 0 || at.along > p.length + (boarding ? r : 0) || at.off < (boarding ? -thick : 0) || at.off > r + 0.06 || Math.abs(w) > p.width / 2) continue;
+      st.hatch = { x: pos.x, y: pos.y, z: pos.z, vx: v.x, vy: 0, vz: v.z };
+    }
+    const h = st.hatch;
+    h.vy += GRAVITY * dt;
+    h.x += h.vx * dt;
+    h.z += h.vz * dt;
+    // Clear of the hinge, the edge of the floor, and (either side of the slide) the slide's own edge.
+    const steer = (now: number, to: number) => now + Math.max(-HATCH_STEER * dt, Math.min(HATCH_STEER * dt, to - now));
+    const u = (h.x - p.hinge[0]) * ox + (h.z - p.hinge[2]) * oz;
+    const du = steer(u, Math.max(thick + r + 0.05, Math.min(p.length - r - 0.05, u))) - u;
+    const w = (h.x - p.hinge[0]) * -oz + (h.z - p.hinge[2]) * ox;
+    const edge = p.width / 2 - r - 0.12;
+    let to = Math.max(-edge, Math.min(edge, w));
+    if (p.under) {
+      const mid = (p.under.at - p.hinge[0]) * -oz;
+      const s = w - mid;
+      const inside = Math.max(0.02, p.under.half - r - 0.08);
+      const outside = p.under.half + r + 0.13;
+      to = Math.abs(s) < (inside + outside) / 2 + 0.05 || Math.abs(mid + Math.sign(s) * outside) > edge ? mid + Math.max(-inside, Math.min(inside, s)) : mid + Math.sign(s) * Math.max(outside, Math.abs(s));
+      to = Math.max(-edge, Math.min(edge, to));
+    }
+    const dw = steer(w, to) - w;
+    // Up against an edge: it stops going that way (or it'd hop the side of the slide).
+    const vw = h.vx * -oz + h.vz * ox;
+    if (vw * (to - w) < 0) {
+      h.vx += oz * vw;
+      h.vz -= ox * vw;
+    }
+    h.x += ox * du - oz * dw;
+    h.z += oz * du + ox * dw;
+    h.y += h.vy * dt;
+    const ground = courseBelow(ctx.hole, h.x, h.z, p.hinge[1] + 0.01);
+    if (ground !== null && h.y < ground + r) {
+      h.y = ground + r;
+      h.vy = 0;
+    }
+    // The lid's gone past: it's an ordinary ball again.
+    const clear = onLeaf(h).off < -(thick + r) || !opening;
+    if (clear) {
+      const roll = -(h.vx * ox + h.vz * oz);
+      if (roll < HATCH_ROLL) {
+        h.vx -= ox * (HATCH_ROLL - roll);
+        h.vz -= oz * (HATCH_ROLL - roll);
+      }
+      st.hatch = undefined;
+    }
+    b.setTranslation({ x: h.x, y: h.y, z: h.z }, true);
+    b.setLinvel({ x: h.vx, y: h.vy, z: h.vz }, true);
+    b.setAngvel({ x: h.vz / r, y: 0, z: -h.vx / r }, true);
+    st.air = 0;
+    st.perched = !clear;
+    clearImpact(st);
+    return true;
+  }
+  return false;
+}
+
 /** Near a flap's sweep and rising fast? That's the flap flicking it, not a glitch: let it fly. */
 function flapFlick(b: RuleBody, st: RuleState, ctx: RuleCtx) {
   const pos = b.translation();
@@ -461,6 +553,7 @@ function flapFlick(b: RuleBody, st: RuleState, ctx: RuleCtx) {
 }
 
 export function stepPubRules(b: RuleBody, st: RuleState, ctx: RuleCtx, _dt: number): PubRuleEvent | null {
+  if (dropThrough(b, st, ctx, _dt)) return null;
   softLanding(b, st, ctx);
   flapFlick(b, st, ctx);
   const web = cobwebs(b, st, ctx, _dt);

@@ -76,6 +76,8 @@ export interface RuleState {
   inWeb?: boolean;
   /** Which web this putt was struck from inside of (its index in hole.pieces): it tears loose of that one. */
   torn?: number;
+  /** Dropping through the cellar hatch as the trapdoor lifts from under it: where it's got to, and how it's moving. */
+  hatch?: { x: number; y: number; z: number; vx: number; vy: number; vz: number };
   /** On something that's about to be pulled out from under it (a coffin lid over the crack), so it can't be left there: it hasn't stopped. */
   perched?: boolean;
   /** Came into an open grave too fast to be welcome. */
