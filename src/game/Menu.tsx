@@ -5,6 +5,7 @@ import GolferPreview from "./GolferPreview";
 import HolePicker from "./HolePicker";
 import { Choice, CourseTabs } from "./MenuParts";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
+import { askToInstall, useInstall } from "./install";
 import OnlineMenu from "./online/OnlineMenu";
 import { leave, tidyCode, useOnline } from "./online/session";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -41,7 +42,7 @@ const NO_RECORDS: HoleRecords = {};
 const NO_PROGRESS = progressFrom(NO_RECORDS);
 
 /** "holes": choosing what to play, after "single" or "pass". */
-type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "online";
+type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "install" | "online";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -98,6 +99,18 @@ const ICONS = {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 4" />
       <circle cx="12" cy="17.6" r="0.6" fill="currentColor" />
+    </>,
+  ),
+  install: icon(
+    <>
+      <path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5" />
+      <path d="M4 16.5v4h16v-4" />
+    </>,
+  ),
+  share: icon(
+    <>
+      <path d="M12 14.5v-11M8.5 6.5L12 3l3.5 3.5" />
+      <path d="M8 10H5.5v11h13V10H16" />
     </>,
   ),
   back: icon(<path d="M15 5l-7 7 7 7" />),
@@ -467,6 +480,7 @@ export default function Menu() {
   /** What's going to be played, and who by: the screen "holes" goes back to. */
   const [pick, setPick] = useState<HolePick>(DEFAULT_PICK);
   const [mode, setMode] = useState<"single" | "pass">("single");
+  const installWay = useInstall((s) => s.way);
   const holes = useMemo(() => pickedHoles(pick, courseId), [pick, courseId]);
   const changePick = (p: HolePick) => {
     setPick(p);
@@ -632,6 +646,11 @@ export default function Menu() {
               <button className="mfoot-btn" onClick={() => go("howto")}>
                 {ICONS.help} How to play
               </button>
+              {installWay && (
+                <button className="mfoot-btn wide" onClick={() => (installWay === "ask" ? askToInstall() : go("install"))}>
+                  {ICONS.install} Install the app
+                </button>
+              )}
             </div>
             <div className="mnote">
               {COURSE_ORDER.length} courses · {ALL_HOLES.length} holes, in any order you like
@@ -838,6 +857,24 @@ export default function Menu() {
             <button className="mgo navy" onClick={saveGolfer}>
               Save
             </button>
+          </Sheet>
+        )}
+
+        {screen === "install" && (
+          <Sheet title="Install the app" colour="navy" onBack={() => go("home")}>
+            <div className="mhint">Put the game on your home screen: it fills the whole screen, and plays without a connection.</div>
+            <ol className="mhow">
+              <li>
+                In Safari, tap <b>Share</b> <span className="mhow-icon">{ICONS.share}</span> (it may be behind the <b>•••</b> button).
+              </li>
+              <li>
+                Choose <b>Add to Home Screen</b> (scroll down, or tap <b>More</b>, if you can&apos;t see it).
+              </li>
+              <li>
+                Tap <b>Add</b>, then open the game from its new icon.
+              </li>
+            </ol>
+            <div className="mhint">The app keeps its own stars, badges and golfers, so it starts afresh. What you&apos;ve earned here stays here.</div>
           </Sheet>
         )}
 
