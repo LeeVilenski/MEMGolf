@@ -23,7 +23,7 @@ const EASY = [
 /** One-offs: the holes built round something you won't find on any other. (Go through new holes for more: see AGENTS.md.) */
 const NOVEL = [
   "ww-05", "ww-06", "ww-09", "ww-14", "ww-15", "ww-17",
-  "pub-07", "pub-08", "pub-10", "pub-11", "pub-12", "pub-16", "pub-18",
+  "pub-07", "pub-08", "pub-10", "pub-11", "pub-12", "pub-13", "pub-16", "pub-18",
   "haunted-5", "haunted-6", "haunted-9", "haunted-10", "haunted-12", "haunted-13", "haunted-14", "haunted-15", "haunted-16", "haunted-17",
   "island-2", "island-4", "island-6", "island-7", "island-9", "island-10", "island-11", "island-13", "island-15", "island-17",
   "theatre-2", "theatre-3", "theatre-4", "theatre-5", "theatre-6", "theatre-7", "theatre-9", "theatre-10", "theatre-11", "theatre-12", "theatre-13", "theatre-14", "theatre-15", "theatre-16", "theatre-17", "theatre-18",

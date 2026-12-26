@@ -77,6 +77,10 @@ export interface RuleState {
   /** Which web this putt was struck from inside of (its index in hole.pieces): it tears loose of that one. */
   torn?: number;
   /** Dropping through the cellar hatch as the trapdoor lifts from under it: where it's got to, and how it's moving. */
+  /** Sat on the trapdoor, and it's started to rattle. */
+  rattled?: boolean;
+  /** Thrown by the trapdoor: where it's coming down, how long it has left in the air (seconds), and whether it's over the beam yet. */
+  tossed?: { x: number; z: number; left: number; vy: number; over: boolean };
   hatch?: { x: number; y: number; z: number; vx: number; vy: number; vz: number };
   /** On something that's about to be pulled out from under it (a coffin lid over the crack), so it can't be left there: it hasn't stopped. */
   perched?: boolean;
@@ -716,9 +720,9 @@ export interface RuleCtx {
   blind?: boolean;
   /** A Ghost ball: slips through the cat flap as it does through walls. */
   ghost?: boolean;
-  /** Cobwebs (indices into hole.pieces) already burnt away this turn. */
+  /** Cobwebs burnt away this turn, and barrels bowled over this hole (indices into hole.pieces). */
   burnt?: ReadonlySet<number>;
-  /** Called when a charged ball burns a web. */
+  /** Called when a charged ball burns a web, or any ball bowls a barrel over. */
   burn?: (index: number) => void;
 }
 

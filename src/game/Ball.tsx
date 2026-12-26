@@ -312,6 +312,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
   rt.space = undefined;
   rt.inWeb = undefined;
   rt.hatch = undefined;
+  rt.tossed = undefined;
+  rt.rattled = undefined;
   if (g.hole.course === "island") islandPutt(g.hole, [t.x, t.y - BALL_RADIUS, t.z]);
   clearImpact(rt);
   play("putt", p);
@@ -536,6 +538,9 @@ export default function Ball({ player }: { player: number }) {
       rt.tube = undefined;
     rt.haunt = undefined;
       rt.space = undefined;
+      rt.hatch = undefined;
+      rt.tossed = undefined;
+      rt.rattled = undefined;
       clearImpact(rt);
     };
 
@@ -881,6 +886,19 @@ export default function Ball({ player }: { player: number }) {
       g.showToast("Whoa there...", "event");
       rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: over ? 4 : 3.2, kick: true, land: over && { x: over[0], y: over[1], z: over[2] } };
       return;
+    }
+    if (event === "rattle") play("rattle", 0.7);
+    if (event === "tossed") {
+      g.showToast("Heave-ho!", "event");
+      play("bang", 0.6);
+      play("whoosh", 0.7);
+      addShake(0.1);
+      buzz([30, 20, 40]);
+    }
+    if (event === "strike") {
+      play("wood", 1);
+      play("rumble", 0.4);
+      buzz(20);
     }
     if (event === "web" && isShooter) {
       g.showToast("Stuck in a cobweb!", "event");

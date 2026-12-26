@@ -168,6 +168,27 @@ export interface FlapPiece {
    * hinge, keeping `keep` of its pace.
    */
   under?: { at: number; half: number; drop: number; keep: number };
+  /** Fraction of each period it takes to swing open (default: as long as it takes to shut). */
+  snap?: number;
+  /**
+   * A trapdoor that throws whatever's lying on it when it bangs open: over the
+   * beam behind it and down on to the floor at `y`, landing at `near` (z) from
+   * right by the hinge, and `far` from its front edge. In the air for `secs`.
+   */
+  toss?: { near: number; far: number; y: number; secs: number };
+}
+
+/**
+ * An empty barrel stood on end, light enough for a ball to bowl over: hit it
+ * hard enough and it rolls away to `to`, and stays gone for the rest of the hole.
+ */
+export interface KegPinPiece {
+  kind: "kegpin";
+  at: Vec3;
+  radius: number;
+  height: number;
+  /** Where it ends up, lying on its side. */
+  to: Vec3;
 }
 
 /**
@@ -320,5 +341,5 @@ export interface DogPiece {
   scale?: number;
 }
 
-export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | PocketPiece | PoolBallPiece | CuePiece | RealTablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
+export type PubPiece = CatFlapPiece | PopperPiece | FlapPiece | CobwebPiece | SlickPiece | KegPinPiece | PocketPiece | PoolBallPiece | CuePiece | RealTablePiece | DogPiece | ChutePiece | CornerPiece | ChaserPiece | ShutterPiece | TubePiece | DimPiece;
 // Holes 10 to 12 (darts, fruit machine, jukebox, skittles): see ./pubCornerTypes.

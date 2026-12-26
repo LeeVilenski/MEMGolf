@@ -551,8 +551,8 @@ export const useGame = create<GameState>((set, get) => {
       const cupPull = s.cupPull.slice();
       cupPull[s.current] = 1;
       const turnId = s.turnId + 1;
-      // The spiders spin their webs back between turns.
-      gameRefs.websBurnt.clear();
+      // The spiders spin their webs back between turns. (Nobody stands the barrels back up.)
+      for (const i of [...gameRefs.websBurnt]) if (s.hole.pieces[i]?.kind !== "kegpin") gameRefs.websBurnt.delete(i);
       // Crates come back after every shot.
       const crates = s.crates.map((c) => (!c.available && c.respawnTurn <= turnId ? { ...c, available: true } : c));
       set({
