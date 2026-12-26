@@ -78,7 +78,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 | 5b | Online: play-at-your-own-pace games | |
 | 6a | The Pub: 18 holes, inside and out, with working pool tables, darts and skittles | ✅ |
 | 6b | One Small Putt (space, 18 holes) | ✅ |
-| 6c | The Grand Bogey (a hotel, unlocked a hole at a time with stars) | 1 to 3 ✅ |
+| 6c | The Grand Bogey (a hotel, unlocked a hole at a time with stars) | 1 to 6 ✅ |
 | 7 | Sound (synth effects ✅), music ✅, menus, polish | |
 
 ### Design notes
@@ -98,7 +98,7 @@ In solo games, attack crates hold something useful instead (a bomb crate gives a
 - **Records:** your best score on every hole and how often you've aced it are kept on the device (`src/game/records.ts`) and shown after each hole, on the scorecard and on the menu. Rounds with one person playing count (with or without CPUs); practice and pass-and-play don't.
 - **Challenges:** three stars on every hole: par or better, under par, and no walls or penalties (`src/game/challenges.ts`; three holes that need a bounce allow one; an ace always counts as clean). A course's aces are collected too (aces with a Magnet are marked as assisted and don't count). They're worked out from the hole records, so the same rounds count.
 - **Badges:** things to do besides the stars, listed beside them under *Challenges* with how far along each one is (`src/game/badges.ts`): aces, streaks, seeing every course, medals, beating the Hard CPUs, a few daft ones and a couple of secrets. Most are worked out from the hole records and best rounds, so earlier play counts; the rest from tallies kept on the device (`memgolf.stats.v1`). A badge once earned is kept. As with the records, only games with one person playing count, and not practice.
-- **Prizes:** outfits, hats, glasses (`src/game/avatar/outfits.ts`), putters (`src/game/Golfer.tsx`), ball designs (`src/game/ballDesigns.ts`) and ball trails (`src/game/BallTrail.tsx`, only for show). The list of what earns what is in `src/game/challenges.ts`: for stars from anywhere (up to all 333), for half of one course's stars, for acing all of a course, or with a badge. They're put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; ball designs keep some of the player's colour.
+- **Prizes:** outfits, hats, glasses (`src/game/avatar/outfits.ts`), putters (`src/game/Golfer.tsx`), ball designs (`src/game/ballDesigns.ts`) and ball trails (`src/game/BallTrail.tsx`, only for show). The list of what earns what is in `src/game/challenges.ts`: for stars from anywhere (up to all 342), for half of one course's stars, for acing all of a course, or with a badge. They're put on from *Golfer* on the menu, with a live preview (`src/game/GolferPreview.tsx`) where locked ones can be tried on; ball designs keep some of the player's colour.
 - **Keys:** a hole with `stars` in its definition is locked until you have that many, from any course (`src/game/keys.ts`). Locked holes are listed with how many more they want, but a full course, a random round, practice and challenges only play what's open. Online it goes by the host's stars, and what they've opened is open to everybody in the game. The badges for playing every course leave the hotel out. Test links and the audits play locked holes too.
 - **Medals:** only a finished round counts for a medal, and only a full course, in order, as your best.
 - **Hole-in-one:** confetti out of the cup, a fanfare, big gold letters and a longer celebration.
@@ -264,15 +264,18 @@ Each hole has a way to upset everybody else, once a player: the button behind th
 
 ## The Grand Bogey
 
-A seaside hotel that's seen better days, unlocked a hole at a time: the first key comes at 10 stars, the second at 20, the third at 30. Eighteen holes are planned, from the back yard to the roof, in `docs/grand-bogey/` (open `index.html`; `holes.mjs` is the plan and `odds.mjs` tests it). Built so far, below stairs:
+A seaside hotel that's seen better days, unlocked a hole at a time: the first key comes at 10 stars, the second at 20, the third at 30, then 42, 54 and 66 for the lobby. Eighteen holes are planned, from the back yard to the roof, in `docs/grand-bogey/` (open `index.html`; `holes.mjs` is the plan and `odds.mjs` tests it). Built so far, below stairs (1 to 3) and in the lobby (4 to 6):
 
 1. **Tradesman's Entrance** (par 3): round the yard, past the bins and the porter. Or off the padded kerb and up the loading bay: the van beeps three times, a second apart, and a second after the third beep the shutter's up for a third of a second.
 2. **Hot Wash** (par 3): round the laundry. Or off the padded skirting and in at the tumble dryer just before it pings. On the ping it's thrown out of the back, towards the cup, as fast and as straight as it went in. Too early and it goes round until it's dizzy.
 3. **The Dumb Waiter** (par 4): round the kitchen and up the ramp to the pass. Or gently off the padded tiles and in at the hatch, when the bell board says fish: one trip in three goes to the pass, and tips the ball out to roll to the cup.
+4. **Please Ring for Service** (par 5): along the front of the desk and back round behind it. Or off the padded skirting, to die at the brass flap in the desk on the guest's third ding: the message tube takes the ball round the ceiling and drops it behind the desk.
+5. **Going Round Again** (par 4): past the doorman, in at the side and along the lobby. Or in at the revolving door just after a leaf's gone by, at a walk: it's swept three quarters of the way round and flung out down the side to the cup. Anything else goes once round and back on the pavement.
+6. **All You Can Eat** (par 4): round the breakfast buffet. Or into the conveyor toaster between two slices: twice round, and it comes out hot enough to melt through a wall of butter to the cup.
 
-- **No going round the banks in one:** each last stretch has something across it (milk crates, an ironing board, pepper mills), with room to play past. In the game's own physics none of 5,586 firm putts round the banks went in.
-- **Each other:** a saucer of milk brings the cat to lie in the loading bay (1), the soap powder fills the last stretch with suds (2), and the chef's bell muddles the orders, so the board's wrong (3). Each lasts for everybody else's next turn, once a player, and a Shield keeps it off.
-- **Where things are:** `holes/hotel/plan.ts` (one map for all the holes), `hotel/clock.ts` (when the machinery does what), `hotel/rules.ts` (what it does to a ball), `hotel/Pieces.tsx` (what it looks like) and `hotel/Hotel.tsx` (the hotel round it).
+- **No going round the banks in one:** each last stretch has something across it (milk crates, an ironing board, pepper mills), with room to play past. In the game's own physics none of 5,586 firm putts round the banks went in on 1 to 3. On 4 to 6 the only ones in, out of 5,010, went through the toaster (6).
+- **Each other:** a saucer of milk brings the cat to lie in the loading bay (1), the soap powder fills the last stretch with suds (2), the chef's bell muddles the orders, so the board's wrong (3), a shove sends the revolving door round twice as fast (5) and the toaster's dial fills the room with smoke, so there's no aim line (6). The porter's bell (4) works at once: he wheels the ball nearest the cup back 11 feet. The others last for everybody else's next turn, once a player, and a Shield keeps it off.
+- **Where things are:** `holes/hotel/plan.ts` (one map for all the holes), `hotel/clock.ts` (when the machinery does what), `hotel/rules.ts` (what it does to a ball), `hotel/Pieces.tsx` (what it looks like) and `hotel/Hotel.tsx` (the hotel round it). The lobby's are in `hotel/lobby.ts`, `LobbyPieces.tsx` and `GroundFloor.tsx`; `hotel/track.ts` is a way through the air that the ball and the drawing share.
 
 ## Online
 

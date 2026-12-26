@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { DryerPiece, DumbWaiterPiece, BayDoorPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, DryerPiece, DumbWaiterPiece, RevolvingPiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -39,3 +39,36 @@ export function tripAt(p: DumbWaiterPiece, t: number) {
   const goes = hotelLive.jinxed ? (n + 1) % FLOORS.length : n;
   return { lamp: n, pass: goes === FISH, open: s < p.open, left: p.open - s, s };
 }
+
+// ------------------------------------------------------------------ reception
+
+/** How many times the guest rings, a second apart. The flap opens on the last. */
+export const DINGS = 3;
+/** Seconds till the third ding (0 while the flap's open). */
+export const tillPost = (p: AirPostPiece, t: number) => {
+  const s = mod(t, p.period);
+  return s < p.open ? 0 : p.period - s;
+};
+/** How many dings there have been so far (3 while the flap's open, 0 while the guest's sulking). */
+export const dingsAt = (p: AirPostPiece, t: number) => {
+  const left = tillPost(p, t);
+  return left >= DINGS - 1 ? 0 : DINGS - Math.ceil(left);
+};
+
+// ------------------------------------------------------------------ the revolving door
+
+/** How fast it turns (radians a second). Somebody's given it a good shove: twice that. */
+export const turning = (p: RevolvingPiece) => ((Math.PI * 2) / p.period) * (hotelLive.jinxed ? 2 : 1);
+/** The way one of its leaves points: 0 is south, and it goes round by way of east. */
+export const leafAt = (p: RevolvingPiece, t: number) => t * turning(p);
+/** How far round towards the next leaf the last one's got since it went past the way in (0 to 1). */
+export const gapAt = (p: RevolvingPiece, t: number) => mod(leafAt(p, t), Math.PI / 2) / (Math.PI / 2);
+
+// ------------------------------------------------------------------ the toaster
+
+/** Seconds since a slice went in. */
+export const sinceSlice = (p: ToasterPiece, t: number) => mod(t, p.every);
+/** Slices on the belt at once. */
+export const SLICES = 2;
+/** Seconds for the belt to go once round. */
+export const roundBelt = (p: ToasterPiece) => p.every * SLICES;

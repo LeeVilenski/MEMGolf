@@ -4,20 +4,21 @@
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { BALL_LINEAR_DAMPING } from "../constants";
 import type { HauntScript } from "../haunted/rules";
-import type { DryerPiece, DumbWaiterPiece } from "../holes/hotelTypes";
+import type { DryerPiece, DumbWaiterPiece, HotelPiece } from "../holes/hotelTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { bounceBack, inside } from "../space/bounce";
 import { shutterUp, tillPing, tripAt } from "./clock";
 import { hotelLive } from "./fx";
+import { lobbyScript, stepLobby } from "./lobby";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "latched", "hatched", "purred", "soaped", "shouted"] as const;
+const KNOCKS = ["shuttered", "clonked", "latched", "hatched", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "hatched"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "latched", "hatched", "refused"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
@@ -94,6 +95,9 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
       if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || Math.abs(pos.y - r - p.at[1]) > 0.6) continue;
       me.wait = 1;
       return p.does;
+    } else {
+      const e = stepLobby(p as HotelPiece, b, ctx, pos, v, dt, me);
+      if (e !== undefined) return e;
     }
   }
   return null;
@@ -105,6 +109,8 @@ const TOSS = 0.3;
 
 /** What each set piece does with the ball once it's got it. `v`: how it went in. */
 export function hotelScript(hole: HoleDef, e: HotelEvent, pos: { x: number; y: number; z: number }, r: number, { t, v }: { t: number; v: Vec2 }): HauntScript {
+  const lobby = lobbyScript(hole, e, pos, r, { t, v });
+  if (lobby) return lobby;
   const here: Vec3 = [pos.x, pos.y, pos.z];
   const speed = Math.hypot(...v);
   if (e === "tumbled" || e === "dizzied") {

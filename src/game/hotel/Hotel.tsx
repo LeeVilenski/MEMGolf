@@ -1,56 +1,31 @@
 "use client";
 
-// The hotel round the holes. For now that's the back of it: the yard, the
-// laundry and the kitchens in a row, with the hotel itself going up behind.
+// The hotel round the holes. Here it's the back of it: the yard, the laundry
+// and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx.)
 import { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
 import { KITCHEN, LAUNDRY, YARD } from "../holes/hotel/plan";
-import type { HoleDef, Vec2, Vec3 } from "../holes/types";
-import { Bit, Blob, Tube, canopy, leaves } from "../island/parts";
+import type { HoleDef, Vec3 } from "../holes/types";
+import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonMap } from "../materials";
 import { watching } from "../online/role";
 import { Person } from "../people/Person";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
+import { BRASS, Bush, CREAM, LowWall, Notice, TEAL } from "./bits";
 import { hotelFx, hotelLive } from "./fx";
+import GroundFloor from "./GroundFloor";
 import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
 const G = GROUND_Y;
-const BRASS = "#e2b355";
-const CREAM = "#fff3d6";
-const TEAL = "#1f7a72";
 const [W, N] = YARD[0];
 const E = KITCHEN[2][0];
 const S = YARD[2][1];
 /** The back wall of the hotel. */
 const BACK = -7;
-
-/** A low wall, with a coping, from a to b. */
-function LowWall({ a, b, map }: { a: Vec2; b: Vec2; map: THREE.Material }) {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  return (
-    <group position={[(a[0] + b[0]) / 2, G, (a[1] + b[1]) / 2]} rotation={[0, Math.atan2(b[0] - a[0], b[1] - a[1]), 0]}>
-      <Bit at={[0, 0.5, 0]} size={[0.34, 1, l]} c={map} />
-      <Bit at={[0, 1.04, 0]} size={[0.5, 0.1, l + 0.1]} c={CREAM} />
-    </group>
-  );
-}
-
-function Notice({ at, w, h, k, lines, back, turn = 0 }: { at: Vec3; w: number; h: number; k: string; lines: Parameters<typeof noticeTexture>[3]; back?: string; turn?: number }) {
-  return (
-    <group position={at} rotation={[0, turn, 0]}>
-      <mesh position={[0, 0, 0.06]} material={unlit(noticeTexture(k, Math.round(w * 160), Math.round(h * 160), lines, back))}>
-        <planeGeometry args={[w, h]} />
-      </mesh>
-      <Bit at={[0, 0, 0]} size={[w + 0.12, h + 0.12, 0.08]} c={BRASS} />
-    </group>
-  );
-}
-
-const Bush = ({ at, r }: { at: Vec3; r: number }) => <mesh geometry={canopy} position={at} scale={r} material={leaves("#5fae5a")} castShadow receiveShadow />;
 
 /** The hotel, going up. */
 function Front() {
@@ -267,18 +242,27 @@ function useFreshHole(hole: HoleDef) {
     hotelLive.jinxed = false;
     hotelFx.event = null;
     hotelFx.knocks = {};
+    hotelFx.trolley = { player: -1, at: -100 };
   }, [hole, reset]);
 }
 
 export default function Hotel({ hole }: { hole: HoleDef }) {
   useFreshHole(hole);
+  return (
+    <group>
+      <Jinx />
+      {hole.number < 4 ? <BelowStairs /> : <GroundFloor />}
+    </group>
+  );
+}
+
+function BelowStairs() {
   const brick = toonMap(repeated(brickworkTexture(), 8, 0.4));
   const tile = toonMap(repeated(tilesTexture(), 8, 1));
   const [x1] = LAUNDRY[0];
   const [x2] = KITCHEN[0];
   return (
     <group>
-      <Jinx />
       <Static>
         <Front />
         <LowWall a={[W, BACK]} b={[W, S]} map={brick} />

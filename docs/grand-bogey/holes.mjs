@@ -114,19 +114,19 @@ const H = [];
   });
 }
 {
-  const tee = [4, 25], inlet = [13, 22], cup = [15.5, 3.75], p = offZ(tee, inlet, 28);
+  const tee = [4, 25], inlet = [13, 22], cup = [15.5, 3.75], p = offZ(tee, inlet, 27.75);
   H.push({
     n: 4, name: "Please Ring for Service", par: 5, stars: 42, tee, cup, cost: 0.9, arrive: 2.6,
     intro: "Somebody will be with you shortly. They won't.",
     place: "Reception: marble, brass, potted palms, and miles of glass message tube looping over the desk with notes flying round it.",
     floors: [R(1, 22, 28, 28), R(22, 12, 28, 28), R(1, 12, 28, 17.5), R(1, 1, 6.5, 17.5), R(1, 1, 21, 6.5)],
-    walls: [], banks: [[p[0] - 1.1, 28, p[0] + 1.1, 28]],
+    walls: [], banks: [[p[0] - 1.1, 27.75, p[0] + 1.1, 27.75]],
     route: [tee, [25, 25], [25, 14.75], [3.75, 14.75], [3.75, 3.75], cup],
     ace: [["roll", [tee, p, inlet]], ["ride", [inlet, [13, 19.7], [20.6, 19.7], [20.6, 9.4], [24.4, 9.4], [24.4, 3.75], [20.4, 3.75]]], ["roll", [[20.4, 3.75], cup]]],
     marks: [p, inlet, [20.4, 3.75]],
     tests: [{ at: inlet, half: 0.19, speed: [1.91, 3.2], t: 0.17 }],
-    set: [["A", b(12.2, 20.6, 13.8, 22), "The tube's brass flap. It opens for a moment on the third ding, to take a message"], ["B", c(17.6, 20.4, 0.7), "The desk bell, and a guest who won't stop ringing it"], ["C", b(17.4, 23.4, 19.6, 24.8), "Luggage trolley, wheeled across"], ["D", c(13.9, 13.6, 0.8), "Potted palms"], ["D", c(9.3, 16.5, 0.8), ""], ["E", b(9.4, 1.3, 10.8, 2.7), "Suitcase nobody's claimed"]],
-    solid: ["C", "D", "E"],
+    set: [["A", b(12.2, 20.6, 13.8, 22), "The tube's brass flap. It opens for a moment on the third ding, to take a message"], ["B", c(17.6, 20.4, 0.7), "The desk bell, and a guest who won't stop ringing it"], ["C", c(18.5, 23.7, 0.7), "Luggage trolley"], ["D", c(13.9, 13.6, 0.62), "Potted palms"], ["D", c(9.3, 16.4, 0.62), ""], ["E", c(10.1, 2, 0.7), "Suitcases nobody's claimed"]],
+    solid: ["C", "D", "E"], built: true,
     way: "Along the front of the desk, back between the palms, and up behind to the key rack. Four easy bends, all with banks.",
     aceName: "By return of post",
     steps: ["Off the front skirting, and let it die as it gets back to the desk. The tube only sucks in what's nearly stopped.", "The guest dings three times, a second apart, and has a sulk. The flap opens on the third.", "Round the ceiling through the glass, for everyone to see, and out behind the desk. It comes out at a walk and has to roll in."],
@@ -137,25 +137,25 @@ const H = [];
   });
 }
 {
-  const tee = [4, 24], mouth = [10, 19.4], cup = [3, 4], p = offZ(tee, mouth, 27.5);
+  const tee = [4, 24], mouth = [10, 19.4], cup = [3, 4], p = offZ(tee, mouth, 27.25);
   H.push({
     n: 5, name: "Going Round Again", par: 4, stars: 54, tee, cup, cost: 0.9, arrive: 4,
     intro: "In, round, out. In theory.",
     place: "The front steps and the revolving door: four mahogany leaves on a brass post, and a family who've been in it since Tuesday.",
     floors: [R(1, 20, 28, 27.5), { ring: [10, 16, 3.4], y: 0, risky: true }, R(8.6, 18, 11.4, 20, 0, risky), R(22, 1, 28, 27.5), R(1, 1, 28, 7), R(1, 14.6, 7.4, 17.4, 0, risky), R(1, 7, 5, 17.4, 0, risky)],
-    walls: [], banks: [[p[0] - 1.1, 27.5, p[0] + 1.1, 27.5], face([6.6, 16], [3, 16], [3, 4])],
+    walls: [], banks: [[p[0] - 1.1, 27.25, p[0] + 1.1, 27.25], face([6.6, 16], [3, 16], [3, 4])],
     route: [tee, [25, 23.75], [25, 4], cup],
     ace: [["roll", [tee, p, mouth]], ["ride", [mouth, [12.1, 18.1], [12.9, 16], [12.1, 13.9], [10, 13.1], [7.9, 13.9], [6.8, 16]]], ["roll", [[6.8, 16], [3, 16], [3, 4]]]],
     marks: [p, mouth, [3, 16]],
     tests: [{ at: mouth, half: 0.15, speed: [3.54, 4.39], t: 0.17 }],
-    set: [["A", c(10, 16, 0.4), "The revolving door: four leaves, once round every 6 seconds"], ["B", b(14.6, 21.2, 16.4, 22.8), "Doorman, stepping out to whistle for a cab"], ["C", c(24.2, 13, 0.8), "Brass umbrella stand"], ["D", c(15.1, 2.2, 0.7), "Newspaper rack"], ["D", c(10.4, 5.2, 0.7), ""]],
-    solid: ["B", "C", "D"],
+    set: [["A", c(10, 16, 0.4), "The revolving door: four leaves, once round every 5 seconds"], ["B", c(15.5, 21.6, 0.5), "The doorman"], ["C", c(23.5, 12.4, 0.6), "Umbrella stand"], ["D", c(15.1, 2.1, 0.65), "Newspaper racks"], ["D", c(10.4, 5.5, 0.65), ""], ["E", b(8.4, 20, 8.8, 21.1), "A rope across, so nobody goes straight in off the tee"]],
+    solid: ["B", "C", "D"], built: true,
     way: "Past the doorman, in at the side entrance, and back along the lobby to the welcome mat.",
     aceName: "Three quarters of the way",
-    steps: ["Off the kerb and into the door just after a leaf has gone by.", "At a walk, the next leaf catches you up and sweeps you round. Quicker than that and you hit the leaf in front and come out where you went in.", "The way out you want is the third, not the second. It lets you go at the speed the door's turning, off the brass kick plate and down the side to the mat."],
+    steps: ["Off the kerb and into the door just after a leaf has gone by.", "At a walk, the next leaf catches you up and sweeps you round. Quicker than that and you hit the leaf in front and come out where you went in.", "The way out you want is the third, not the second. It flings you out, faster the quicker you went in, off the brass kick plate and down the side to the mat."],
     needs: ["Timing", "Pace", "Bank"],
     miss: "Out you come on the pavement again, facing the wrong way.",
-    mess: "Hit the brass push plate and the door goes round at double speed until your next turn.",
+    mess: "Hit the brass push plate and the door goes round at double speed for everybody else's next turn.",
     view: "Across the lobby to the desk (4). Up the front of the hotel: the ledge (14) and somebody's laundry chute (18).",
   });
 }
@@ -167,18 +167,18 @@ const H = [];
     place: "The breakfast buffet: a hill of croissants, a lake of beans, and the toaster on a conveyor belt that never does it in one go.",
     floors: [R(1, 1, 6, 26.5), R(1, 20, 28, 26.5), R(22, 9, 28, 26.5), R(11, 9, 28, 14.5), R(12.3, 14.5, 14.7, 18, 0, risky)],
     walls: [], banks: [[1, 20.5, 7, 26.5]],
-    route: [tee, turn, [25, 23.25], [25, 11.75], cup],
+    route: [tee, [4.25, 24.1], [25, 24.1], [25, 11.75], cup],
     ace: [["roll", [tee, turn, slot]], ["ride", [slot, [16.6, 22.5], [18.6, 20.4], [18.6, 19], [12, 19], [12, 21.9], [16.6, 21.9], [16.2, 18.6], [13.5, 18.4], [13.5, 17.4]]], ["roll", [[13.5, 17.4], cup]]],
     marks: [turn, slot, [13.5, 15]],
     tests: [{ at: slot, half: 0.27, speed: [3.73, 6.27], t: 0.17 }],
-    set: [["A", b(13.5, 21.3, 16.5, 23.4), "The conveyor toaster. There's a slice every second and a half, and a ball fits in between"], ["B", l([12.3, 14.7], [14.7, 14.7]), "A wall of butter. Cold balls stop. Hot ones melt through"], ["C", b(17.2, 24.5, 18.8, 26.6), "Cereal dispenser, spilling (plays as sand)"], ["D", c(24.6, 17.4, 0.8), "A man with four plates"], ["E", c(18.6, 10.1, 0.7), "Marmalade pots"]],
-    solid: ["C", "D", "E"],
+    set: [["A", b(13.5, 20, 18.4, 23.6), "The conveyor toaster. There's a slice every second and a half, and a ball fits in between"], ["B", l([12.3, 14.7], [14.7, 14.7]), "A wall of butter. Cold balls stop. Hot ones melt through"], ["C", c(20.4, 21, 0.62), "Cereal dispenser, leaking"], ["D", c(23.4, 17.6, 0.45), "A man with four plates"], ["E", c(18.6, 10.1, 0.66), "Marmalade pots"]],
+    solid: ["C", "D", "E"], built: true,
     way: "Down past the juice, along below the toaster, round the man with the plates and back along the hot counter.",
     aceName: "Round twice, for luck",
     steps: ["Off the bank at the first bend, the same one everybody uses, but nearer the inside.", "Into the toaster between two slices, at the belt's pace or a little more. It comes out warm, down the rack, and in again on its own. Now it's red hot.", "It rolls off the end at the butter, melts straight through and carries on to the cup. Only a ball that went in cleanly comes out facing the right way."],
     needs: ["Bank", "Timing", "Pace"],
     miss: "It bumps a slice and drops off the side of the belt, back in the lane. You can carry on from there.",
-    mess: "Turn the toaster's dial with a ball and the next one through comes out burnt: it smokes, and that player can't see their aim line.",
+    mess: "Turn the toaster's dial with a ball and it fills the room with smoke: nobody else can see their aim line on their next turn.",
     view: "Through the arch to the lobby (4), with the revolving door (5) beyond.",
   });
 }
