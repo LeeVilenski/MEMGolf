@@ -20,6 +20,7 @@ import { beerSpillTexture, repeated, towelTexture } from "../textures";
 import { courseBelow, currentFlowing, currentUntilNext } from "../ballRules";
 import { useGame } from "../store";
 import { Stool } from "./Props";
+import { Hand, Head, Shoe, Torso, type Clothes, type Face } from "./Folk";
 import { gameRefs } from "../refs";
 
 /** The pub floor (the ground), far below the bar top. */
@@ -47,7 +48,7 @@ export function Limb({ a, b, r, r2, mat }: { a: THREE.Vector3; b: THREE.Vector3;
   const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return (
     <mesh position={a.clone().add(b).multiplyScalar(0.5)} quaternion={quat} material={mat} castShadow>
-      <cylinderGeometry args={[r2 ?? r, r, len, 10]} />
+      <cylinderGeometry args={[r2 ?? r, r, len, 16]} />
     </mesh>
   );
 }
@@ -449,95 +450,71 @@ function GlassHolder({ piece, pivot, r, h }: { piece: CurrentPiece; pivot: React
 
 // ---------------------------------------------------------------- the staff
 
-export const SKIN = ["#f1c7a5", "#d9a27e", "#8d5a3b"];
+export const SKIN = ["#f1c7a5", "#d9a27e", "#7d543a"];
 
-export interface Look {
-  shirt: string;
+export interface Look extends Face, Clothes {
   legs: string;
-  skin: string;
-  hair: string;
-  apron?: string;
   skirt?: boolean;
 }
 
-const aprons = new Map<string, THREE.Material>();
-/** Seen from both sides: it's a thin curved sheet. */
-function apronMaterial(c: string) {
-  if (!aprons.has(c)) {
-    const m = toon(c).clone();
-    m.side = THREE.DoubleSide;
-    aprons.set(c, m);
-  }
-  return aprons.get(c)!;
-}
-
 /**
- * A giant (to the ball) person: about ten units tall, built from simple
- * rounded shapes in the course's chunky toon style. Arms are drawn by the
+ * A giant (to the ball) person: about ten units tall, built from the parts
+ * everybody here shares (Folk.tsx). Arms are drawn by the
  * caller, so they can reach for things. Origin at the feet.
  */
 export function Body({ look, legSwing = 0 }: { look: Look; legSwing?: number }) {
-  const shirt = toon(look.shirt);
   const legs = toon(look.legs);
-  const skin = toon(look.skin);
-  const hair = toon(look.hair);
+  const { legs: _, skirt, ...rest } = look;
   return (
     <group scale={PERSON}>
-      {[-0.55, 0.55].map((x, k) => (
+      {[-0.6, 0.6].map((x, k) => (
         <group key={x} position={[x, 5.2, 0]} rotation={[(k ? -1 : 1) * legSwing, 0, 0]}>
-          <mesh position={[0, -2.55, 0]} material={legs} castShadow>
-            <cylinderGeometry args={[0.5, 0.42, 5.1, 18]} />
+          <mesh position={[0, -2.45, 0]} material={skirt ? toon(look.skin) : legs} castShadow>
+            <cylinderGeometry args={skirt ? [0.42, 0.28, 4.9, 18] : [0.6, 0.46, 4.9, 18]} />
           </mesh>
-          <mesh position={[0, -5.05, 0.3]} material={toon("#2a1a12")} castShadow>
-            <boxGeometry args={[0.85, 0.35, 1.5]} />
-          </mesh>
+          <group position={[0, -5.2, 0.05]}>
+            <Shoe l={1.6} />
+          </group>
         </group>
       ))}
-      {look.skirt && (
-        <mesh position={[0, 4.6, 0]} material={legs} castShadow>
-          <cylinderGeometry args={[1.25, 1.75, 2.6, 24]} />
+      {skirt ? (
+        <mesh position={[0, 4.35, 0]} scale={[1, 1, 0.85]} material={legs} castShadow>
+          <cylinderGeometry args={[1.15, 1.7, 2.5, 28]} />
+        </mesh>
+      ) : (
+        <mesh position={[0, 5.15, 0]} scale={[1.2, 0.75, 0.92]} material={legs} castShadow>
+          <sphereGeometry args={[1, 24, 14]} />
         </mesh>
       )}
-      <mesh position={[0, 6.8, 0]} material={shirt} castShadow>
-        <cylinderGeometry args={[1.35, 1.25, 3.4, 24]} />
-      </mesh>
-      {look.apron && (
-        // (Wrapped round the front of the shirt: a flat one had the shirt poking through it.)
-        <mesh position={[0, 5.5, 0]} material={apronMaterial(look.apron)} castShadow>
-          <cylinderGeometry args={[1.42, look.skirt ? 1.72 : 1.4, 3.2, 14, 1, true, -0.85, 1.7]} />
+      {skirt && look.apron && (
+        // The rest of her apron, down over the skirt.
+        <mesh position={[0, 4.6, 0]} scale={[1, 1, 0.85]} material={toon(look.apron)} castShadow>
+          <cylinderGeometry args={[1.25, 1.68, 2, 14, 1, true, -0.8, 1.6]} />
         </mesh>
       )}
-      {/* Shoulders: a dome sunk a little into the top of the shirt, so there's no gap at the chest. */}
-      <mesh position={[0, 8.35, 0]} material={shirt} castShadow>
-        <sphereGeometry args={[1.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      <group position={[0, 5.15, 0]}>
+        <Torso w={1.42} h={4.1} {...clothes(rest)} waist={skirt} />
+      </group>
+      <mesh position={[0, 9.25, 0]} material={toon(look.skin)}>
+        <cylinderGeometry args={[0.42, 0.46, 0.8, 16]} />
       </mesh>
-      <mesh position={[0, 9.2, 0]} material={skin}>
-        <cylinderGeometry args={[0.4, 0.45, 0.6, 10]} />
-      </mesh>
-      <mesh position={[0, 10.2, 0]} material={skin} castShadow>
-        <sphereGeometry args={[0.95, 26, 18]} />
-      </mesh>
-      <mesh position={[0, 10.55, -0.12]} material={hair} castShadow>
-        <sphereGeometry args={[1.0, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2.1]} />
-      </mesh>
-      {/* Eyes and a ruddy nose. */}
-      {[-0.32, 0.32].map((x) => (
-        <mesh key={x} position={[x, 10.35, 0.86]} material={toon("#1b120a")}>
-          <sphereGeometry args={[0.1, 6, 6]} />
-        </mesh>
-      ))}
-      <mesh position={[0, 10.1, 0.95]} material={toon("#e0907a")}>
-        <sphereGeometry args={[0.18, 8, 6]} />
-      </mesh>
+      <group position={[0, 10.45, 0.12]} scale={1.12}>
+        <Head {...face(rest)} />
+      </group>
     </group>
   );
 }
+
+/** The half of a look that's worn... */
+const clothes = ({ shirt, over, tie, apron, belly, waist }: Clothes): Clothes => ({ shirt, over, tie, apron, belly, waist });
+/** ...and the half that's him. */
+const face = ({ skin, hair, style, beard, moustache, glasses, cap, mood }: Face): Face => ({ skin, hair, style, beard, moustache, glasses, cap, mood });
 
 /** An arm from a shoulder to a hand, both in world space (updated every frame). */
 export function useArm() {
   const upper = useRef<THREE.Mesh>(null);
   const lower = useRef<THREE.Mesh>(null);
-  const hand = useRef<THREE.Mesh>(null);
+  const hand = useRef<THREE.Group>(null);
   const joints = useRef<THREE.Group>(null);
   const elbow = useMemo(() => new THREE.Vector3(), []);
   const set = (shoulder: THREE.Vector3, to: THREE.Vector3, bendDown = true) => {
@@ -549,7 +526,11 @@ export function useArm() {
     elbow.y += bendDown ? -sag : sag;
     if (upper.current) aim(upper.current, shoulder, elbow);
     if (lower.current) aim(lower.current, elbow, to);
-    if (hand.current) hand.current.position.copy(to);
+    if (hand.current) {
+      // The hand carries on the way the forearm's going.
+      hand.current.position.copy(to);
+      if (lower.current) hand.current.quaternion.copy(lower.current.quaternion);
+    }
     if (joints.current) {
       joints.current.children[0].position.copy(shoulder);
       joints.current.children[1].position.copy(elbow);
@@ -564,27 +545,29 @@ export function Arm({ arm, sleeve, skin }: { arm: ReturnType<typeof useArm>; sle
       {/* Round at the shoulder and the elbow, so there's no edge or gap where he bends. */}
       <group ref={arm.joints}>
         <mesh material={toon(sleeve)} castShadow>
-          <sphereGeometry args={[0.5, 16, 12]} />
+          <sphereGeometry args={[0.68, 18, 14]} />
         </mesh>
         <mesh material={toon(sleeve)}>
-          <sphereGeometry args={[0.39, 16, 12]} />
+          <sphereGeometry args={[0.54, 16, 12]} />
         </mesh>
       </group>
       <mesh ref={arm.upper} material={toon(sleeve)} castShadow>
-        <cylinderGeometry args={[0.42, 0.38, 1, 16]} />
+        <cylinderGeometry args={[0.52, 0.66, 1, 18]} />
       </mesh>
       <mesh ref={arm.lower} material={toon(skin)} castShadow>
-        <cylinderGeometry args={[0.34, 0.28, 1, 16]} />
+        <cylinderGeometry args={[0.32, 0.44, 1, 16]} />
       </mesh>
-      <mesh ref={arm.hand} material={toon(skin)} castShadow>
-        <sphereGeometry args={[0.4, 16, 12]} />
-      </mesh>
+      <group ref={arm.hand}>
+        <group scale={0.5}>
+          <Hand skin={skin} />
+        </group>
+      </group>
     </>
   );
 }
 
-const BARMAID: Look = { shirt: "#f4ead2", legs: "#2f3f6a", skin: SKIN[0], hair: "#7a3b1a", apron: "#1e1e22", skirt: true };
-const BARMAN: Look = { shirt: "#e8e4d8", legs: "#222226", skin: SKIN[1], hair: "#3a2a1e", apron: "#7a1e1e" };
+const BARMAID: Look = { shirt: "#f4ead2", legs: "#2f3f6a", skin: SKIN[0], hair: "#7a3b1a", apron: "#1e1e22", skirt: true, style: "bun" };
+const BARMAN: Look = { shirt: "#e8e4d8", legs: "#222226", skin: SKIN[1], hair: "#3a2a1e", apron: "#7a1e1e", style: "quiff", moustache: true, belly: 0.3 };
 
 /**
  * The barmaid, walking her tray between the bar and the table. She stands on
@@ -759,7 +742,6 @@ export function Barman({ body, piece }: { body: React.RefObject<RapierRigidBody 
  */
 export function SeatedRegular({ seat, yaw, look }: { seat: V3; yaw: number; look: Look }) {
   const legs = toon(look.legs);
-  const shirt = toon(look.shirt);
   return (
     <>
       <Stool at={[seat[0], 0, seat[2]]} height={seat[1]} />
@@ -773,31 +755,23 @@ export function SeatedRegular({ seat, yaw, look }: { seat: V3; yaw: number; look
             <mesh position={[x, -1.0, 2.35]} material={legs} castShadow>
               <cylinderGeometry args={[0.55, 0.48, 3.3, 16]} />
             </mesh>
-            <mesh position={[x, -2.6, 2.75]} material={toon("#2a1a12")} castShadow>
-              <boxGeometry args={[0.9, 0.5, 1.6]} />
-            </mesh>
+            <group position={[x, -2.85, 2.45]}>
+              <Shoe l={1.8} />
+            </group>
           </group>
         ))}
-        <mesh position={[0, 2.9, -0.2]} material={shirt} castShadow>
-          <capsuleGeometry args={[1.65, 2.6, 8, 24]} />
+        <mesh position={[0, 0.55, -0.1]} scale={[1.65, 0.85, 1.4]} material={legs} castShadow>
+          <sphereGeometry args={[1, 24, 14]} />
         </mesh>
+        <group position={[0, 0.3, -0.15]}>
+          <Torso w={1.95} h={4.75} {...clothes(look)} />
+        </group>
         <mesh position={[0, 5.0, -0.1]} material={toon(look.skin)}>
-          <cylinderGeometry args={[0.5, 0.55, 0.7, 10]} />
+          <cylinderGeometry args={[0.56, 0.62, 0.9, 16]} />
         </mesh>
-        <mesh position={[0, 6.0, 0]} material={toon(look.skin)} castShadow>
-          <sphereGeometry args={[1.3, 26, 18]} />
-        </mesh>
-        <mesh position={[0, 6.45, -0.15]} material={toon(look.hair)} castShadow>
-          <sphereGeometry args={[1.34, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
-        </mesh>
-        {[-0.42, 0.42].map((x) => (
-          <mesh key={x} position={[x, 6.2, 1.18]} material={toon("#1b120a")}>
-            <sphereGeometry args={[0.13, 6, 6]} />
-          </mesh>
-        ))}
-        <mesh position={[0, 5.9, 1.3]} material={toon("#e0907a")}>
-          <sphereGeometry args={[0.24, 8, 6]} />
-        </mesh>
+        <group position={[0, 6.4, 0.05]} scale={1.5}>
+          <Head {...face(look)} />
+        </group>
       </group>
     </>
   );
@@ -813,7 +787,7 @@ export function seatedShoulder(seat: V3, yaw: number, side: number, out = new TH
   return out.set(seat[0] + lx * c + lz * sn, seat[1] + 4.2, seat[2] - lx * sn + lz * c);
 }
 
-const RAISER: Look = { shirt: "#5a6b3a", legs: "#3a3026", skin: SKIN[1], hair: "#9a9a9a" };
+const RAISER: Look = { shirt: "#5a6b3a", legs: "#3a3026", skin: SKIN[1], hair: "#c4beb4", style: "bald", beard: true, belly: 0.8 };
 
 /**
  * A regular on a stool beyond the foot rail with a great big pint: he sets
@@ -862,7 +836,7 @@ export function PintRaiser({ body, piece }: { body: React.RefObject<RapierRigidB
   );
 }
 
-const SPILLER: Look = { shirt: "#7a3b2a", legs: "#2d2a38", skin: SKIN[0], hair: "#3a2a1e" };
+const SPILLER: Look = { shirt: "#7a3b2a", legs: "#2d2a38", skin: SKIN[0], hair: "#3a2a1e", style: "curly", belly: 0.3 };
 
 /**
  * A regular leaning on the end of the bar: standing on the pub floor, forearms
@@ -873,7 +847,8 @@ export function Leaner({ at, yaw, look, reach = 3.2, barY }: { at: V3; yaw: numb
   const sn = Math.sin(yaw);
   const fwd = new THREE.Vector3(sn, 0, c);
   const side = new THREE.Vector3(c, 0, -sn);
-  const sh = (s: number) => new THREE.Vector3(at[0], PUB_FLOOR_Y + 8.6 * PERSON, at[2]).addScaledVector(side, s * 1.4 * PERSON).addScaledVector(fwd, 0.3);
+  // (He leans from his feet, so his shoulders are well out in front of them.)
+  const sh = (s: number) => new THREE.Vector3(at[0], PUB_FLOOR_Y + 8.45 * PERSON, at[2]).addScaledVector(side, s * 1.24 * PERSON).addScaledVector(fwd, 2.15);
   const hand = (s: number) => new THREE.Vector3(at[0], barY + 0.35, at[2]).addScaledVector(fwd, reach).addScaledVector(side, s * 0.9);
   const sk = toon(look.skin);
   const sl = toon(look.shirt);
@@ -886,8 +861,19 @@ export function Leaner({ at, yaw, look, reach = 3.2, barY }: { at: V3; yaw: numb
       </group>
       {[-1, 1].map((s) => (
         <group key={s}>
-          <Limb a={sh(s)} b={hand(s).clone().addScaledVector(fwd, -1.6)} r={0.5} mat={sl} />
-          <Limb a={hand(s).clone().addScaledVector(fwd, -1.6)} b={hand(s)} r={0.42} r2={0.36} mat={sk} />
+          <Limb a={sh(s)} b={hand(s).clone().addScaledVector(fwd, -1.6)} r={0.66} r2={0.54} mat={sl} />
+          <mesh position={sh(s)} material={sl} castShadow>
+            <sphereGeometry args={[0.66, 18, 14]} />
+          </mesh>
+          <mesh position={hand(s).addScaledVector(fwd, -1.6)} material={sl} castShadow>
+            <sphereGeometry args={[0.54, 16, 12]} />
+          </mesh>
+          <Limb a={hand(s).clone().addScaledVector(fwd, -1.6)} b={hand(s)} r={0.44} r2={0.34} mat={sk} />
+          <group position={hand(s)} rotation={[0, yaw, 0]}>
+            <group rotation={[Math.PI / 2, 0, 0]} scale={0.5}>
+              <Hand skin={look.skin} side={-s} />
+            </group>
+          </group>
         </group>
       ))}
     </>
@@ -896,7 +882,7 @@ export function Leaner({ at, yaw, look, reach = 3.2, barY }: { at: V3; yaw: numb
 
 // ---------------------------------------------------------------- the paper fan
 
-const FANNER: Look = { shirt: "#8a3b5a", legs: "#2d2a38", skin: SKIN[0], hair: "#c9c0b0", skirt: true };
+const FANNER: Look = { shirt: "#8a3b5a", legs: "#2d2a38", skin: SKIN[0], hair: "#d8d0c4", skirt: true, style: "bob", glasses: true };
 
 /**
  * A regular fanning herself with a big pleated paper fan, held out over the

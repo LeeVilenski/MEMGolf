@@ -10,6 +10,7 @@ import { toon } from "../../materials";
 import { signTexture } from "../../textures";
 import { DartMesh } from "./Darts";
 import { CoatStand, Pint, PubTable, Stool } from "../Props";
+import { Hand, Head, Shoe, Torso, type Face } from "../Folk";
 import type { PubPropPiece } from "../../holes/pubCornerTypes";
 
 type V3 = [number, number, number];
@@ -57,6 +58,8 @@ export function Regular({
   pose = "stand",
   pint = false,
   cap = false,
+  face,
+  belly = 0.5,
   name,
 }: {
   at: V3;
@@ -68,10 +71,15 @@ export function Regular({
   pose?: "stand" | "throw" | "sit" | "cheer";
   pint?: boolean;
   cap?: boolean;
+  /** Hair, whiskers and glasses. */
+  face?: Pick<Face, "style" | "beard" | "moustache" | "glasses">;
+  belly?: number;
   name?: string;
 }) {
   const H = PERSON;
   const arm = useRef<THREE.Group>(null);
+  const fore = useRef<THREE.Group>(null);
+  const glass = useRef<THREE.Group>(null);
   const other = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
   const seed = useMemo(() => (at[0] * 7.1 + at[2] * 3.3) % 6.28, [at]);
@@ -80,15 +88,11 @@ export function Regular({
       shirt: toon(shirt),
       trousers: toon(trousers),
       skin: toon(skin),
-      hair: toon(hair),
-      shoe: toon("#1b1411"),
-      sole: toon("#5a4636"),
-      glass: new THREE.MeshStandardMaterial({ color: "#fff7e0", transparent: true, opacity: 0.35, roughness: 0.05 }),
       beer: toon("#c47a1c"),
       head: toon("#fbf3dc"),
       name: name ? new THREE.MeshBasicMaterial({ map: signTexture(name, "pub"), transparent: true }) : null,
     }),
-    [shirt, trousers, skin, hair, name],
+    [shirt, trousers, skin, name],
   );
   const sit = pose === "sit";
   const legH = H * 0.47;
@@ -96,15 +100,33 @@ export function Regular({
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + seed;
     if (torso.current) torso.current.rotation.z = Math.sin(t * 0.6) * 0.02;
-    if (arm.current) {
+    if (arm.current && fore.current) {
+      // Shoulder and elbow: 0 hangs straight down, minus swings forwards and up.
+      let shoulder = -0.08 + Math.sin(t * 0.8) * 0.05;
+      let elbow = -0.3;
+      let across = 0;
       if (pose === "throw") {
-        // Wind up and let fly every few seconds.
+        // The hand drawn back by his ear, then let fly every few seconds.
         const u = (t % 4.5) / 4.5;
-        arm.current.rotation.x = u < 0.7 ? -2.2 - Math.sin(u * 9) * 0.15 : -2.2 + Math.sin(((u - 0.7) / 0.3) * Math.PI) * 1.4;
-      } else if (pose === "cheer") arm.current.rotation.x = -2.8 + Math.sin(t * 5) * 0.25;
-      else arm.current.rotation.x = pint ? -0.9 + Math.max(0, Math.sin(t * 0.4)) ** 8 * -0.9 : Math.sin(t * 0.8) * 0.05;
+        const out = u < 0.7 ? 0 : Math.sin(((u - 0.7) / 0.3) * Math.PI);
+        shoulder = -1.35 - out * 0.15;
+        elbow = -1.75 - (u < 0.7 ? Math.sin(u * 9) * 0.15 : 0) + out * 1.6;
+      } else if (pose === "cheer") {
+        shoulder = -2.75 + Math.sin(t * 5) * 0.2;
+        elbow = -0.35;
+      } else if (pint) {
+        // Now and then, a sup.
+        const sup = Math.max(0, Math.sin(t * 0.4)) ** 8;
+        shoulder = -0.15 - sup * 0.75;
+        elbow = -1.35 - sup * 0.6;
+        across = -sup * 0.35;
+        // The glass stays upright, till he tips it.
+        if (glass.current) glass.current.rotation.x = -(shoulder + elbow) - sup * 0.8;
+      }
+      arm.current.rotation.set(shoulder, 0, across);
+      fore.current.rotation.x = elbow;
     }
-    if (other.current && pose === "cheer") other.current.rotation.x = -2.8 + Math.sin(t * 5 + 1) * 0.25;
+    if (other.current && pose === "cheer") other.current.rotation.x = -2.75 + Math.sin(t * 5 + 1) * 0.2;
   });
   const leg = (x: number) =>
     sit ? (
@@ -115,9 +137,9 @@ export function Regular({
         <mesh position={[0, -H * 0.13, H * 0.24]} material={m.trousers} castShadow>
           <cylinderGeometry args={[H * 0.045, H * 0.04, H * 0.26, 10]} />
         </mesh>
-        <mesh position={[0, -H * 0.26 + H * 0.02, H * 0.27]} material={m.shoe} castShadow>
-          <boxGeometry args={[H * 0.08, H * 0.05, H * 0.15]} />
-        </mesh>
+        <group position={[0, -hipY, H * 0.25]}>
+          <Shoe l={H * 0.15} c="#1b1411" />
+        </group>
       </group>
     ) : (
       <group key={x} position={[x, 0, 0]}>
@@ -125,12 +147,7 @@ export function Regular({
           <cylinderGeometry args={[H * 0.058, H * 0.045, legH - H * 0.03, 16]} />
         </mesh>
         {/* shoes: what the ball mostly sees */}
-        <mesh position={[0, H * 0.025, H * 0.03]} material={m.shoe} castShadow receiveShadow>
-          <boxGeometry args={[H * 0.085, H * 0.05, H * 0.17]} />
-        </mesh>
-        <mesh position={[0, H * 0.004, H * 0.03]} material={m.sole}>
-          <boxGeometry args={[H * 0.09, H * 0.008, H * 0.175]} />
-        </mesh>
+        <Shoe l={H * 0.16} c="#1b1411" />
       </group>
     );
   return (
@@ -142,77 +159,90 @@ export function Regular({
         <mesh position={[0, H * 0.03, 0]} scale={[1, 0.62, 0.66]} material={m.trousers} castShadow>
           <sphereGeometry args={[H * 0.122, 18, 12]} />
         </mesh>
-        <mesh position={[0, H * 0.2, 0]} scale={[1, 1, 0.66]} material={m.shirt} castShadow>
-          <capsuleGeometry args={[H * 0.13, H * 0.1, 8, 20]} />
-        </mesh>
-        <mesh position={[0, H * 0.33, 0]} material={m.skin}>
-          <cylinderGeometry args={[H * 0.038, H * 0.044, H * 0.06, 12]} />
-        </mesh>
-        {/* a bit of a belly */}
-        <mesh position={[0, H * 0.13, H * 0.06]} material={m.shirt} castShadow>
-          <sphereGeometry args={[H * 0.11, 12, 10]} />
+        <group position={[0, H * 0.01, 0]}>
+          <Torso w={H * 0.142} h={H * 0.36} shirt={shirt} belly={belly} />
+        </group>
+        <mesh position={[0, H * 0.37, 0]} material={m.skin}>
+          <cylinderGeometry args={[H * 0.042, H * 0.046, H * 0.06, 16]} />
         </mesh>
         {m.name && (
-          <mesh position={[0, H * 0.25, -H * 0.089]} rotation={[0, Math.PI, 0]} material={m.name}>
+          <mesh position={[0, H * 0.25, -H * 0.107]} rotation={[0, Math.PI, 0]} material={m.name}>
             <planeGeometry args={[H * 0.2, H * 0.06]} />
           </mesh>
         )}
         {/* head */}
-        <mesh position={[0, H * 0.42, 0]} material={m.skin} castShadow>
-          <sphereGeometry args={[H * 0.085, 22, 16]} />
-        </mesh>
-        <mesh position={[0, H * 0.465, -H * 0.01]} material={cap ? toon("#4a4a3a") : m.hair}>
-          <sphereGeometry args={[H * 0.088, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        </mesh>
-        {cap && (
-          <mesh position={[0, H * 0.47, H * 0.07]} rotation={[0.2, 0, 0]} material={toon("#4a4a3a")}>
-            <boxGeometry args={[H * 0.15, H * 0.012, H * 0.08]} />
-          </mesh>
-        )}
-        <mesh position={[0, H * 0.4, H * 0.085]} material={toon("#c98a6e")}>
-          <sphereGeometry args={[H * 0.018, 8, 6]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * H * 0.03, H * 0.425, H * 0.079]} material={toon("#1b120a")}>
-            <sphereGeometry args={[H * 0.008, 8, 6]} />
-          </mesh>
-        ))}
-        {/* arms: the right one throws / holds the pint */}
-        <group ref={arm} position={[H * 0.145, H * 0.31, 0]}>
-          <mesh position={[0, -H * 0.13, 0]} material={m.shirt} castShadow>
-            <capsuleGeometry args={[H * 0.038, H * 0.2, 6, 14]} />
-          </mesh>
-          <mesh position={[0, -H * 0.28, 0]} material={m.skin}>
-            <sphereGeometry args={[H * 0.035, 10, 8]} />
-          </mesh>
-          {pint && (
-            <group position={[0, -H * 0.3, H * 0.04]}>
-              <mesh position={[0, 0, 0]} material={m.beer}>
-                <cylinderGeometry args={[H * 0.03, H * 0.026, H * 0.1, 12]} />
-              </mesh>
-              <mesh position={[0, H * 0.055, 0]} material={m.head}>
-                <cylinderGeometry args={[H * 0.031, H * 0.031, H * 0.014, 12]} />
-              </mesh>
-            </group>
-          )}
-          {pose === "throw" && (
-            <group position={[0, -H * 0.31, H * 0.02]} rotation={[Math.PI / 2, 0, 0]} scale={0.6}>
-              <DartMesh flight="#c0392b" trim="#f2d14a" />
-            </group>
-          )}
+        <group position={[0, H * 0.475, H * 0.01]} scale={H * 0.105}>
+          <Head skin={skin} hair={hair} cap={cap ? "#5a5644" : undefined} mood={pose === "cheer" ? "grin" : "smile"} {...face} />
         </group>
-        <group ref={other} position={[-H * 0.145, H * 0.31, 0]} rotation={[pose === "throw" ? -0.4 : 0, 0, 0.08]}>
-          <mesh position={[0, -H * 0.13, 0]} material={m.shirt} castShadow>
-            <capsuleGeometry args={[H * 0.038, H * 0.2, 6, 14]} />
-          </mesh>
-          <mesh position={[0, -H * 0.28, 0]} material={m.skin}>
-            <sphereGeometry args={[H * 0.035, 10, 8]} />
-          </mesh>
+        {/* arms: the right one throws / holds the pint */}
+        <group ref={arm} position={[H * 0.138, H * 0.305, 0]}>
+          <Upper m={m.shirt} />
+          <group ref={fore} position={[0, -H * 0.15, 0]}>
+            <Fore skin={skin} m={m.skin} side={-1} />
+            {pint && (
+              <group ref={glass} position={[0, -H * 0.155, H * 0.02]}>
+                <group position={[0, 0, H * 0.035]}>
+                  <mesh material={m.beer} castShadow>
+                    <cylinderGeometry args={[H * 0.03, H * 0.026, H * 0.1, 16]} />
+                  </mesh>
+                  <mesh position={[0, H * 0.055, 0]} material={m.head}>
+                    <cylinderGeometry args={[H * 0.031, H * 0.031, H * 0.014, 16]} />
+                  </mesh>
+                </group>
+              </group>
+            )}
+            {pose === "throw" && (
+              <group position={[0, -H * 0.17, H * 0.045]} rotation={[0, 0, 0]} scale={0.6}>
+                <DartMesh flight="#c0392b" trim="#f2d14a" />
+              </group>
+            )}
+          </group>
+        </group>
+        <group ref={other} position={[-H * 0.138, H * 0.305, 0]} rotation={[pose === "throw" ? -0.25 : sit ? -0.35 : 0, 0, -0.08]}>
+          <Upper m={m.shirt} />
+          <group position={[0, -H * 0.15, 0]} rotation={[sit ? -0.9 : -0.35, 0, 0]}>
+            <Fore skin={skin} m={m.skin} side={1} />
+          </group>
         </group>
       </group>
     </group>
   );
 }
+
+/** Shoulder to elbow, in his sleeve. */
+function Upper({ m }: { m: THREE.Material }) {
+  const H = PERSON;
+  return (
+    <mesh position={[0, -H * 0.075, 0]} material={m} castShadow>
+      <capsuleGeometry args={[H * 0.043, H * 0.15, 6, 16]} />
+    </mesh>
+  );
+}
+
+/** Elbow to hand, sleeves rolled up. */
+function Fore({ skin, m, side }: { skin: string; m: THREE.Material; side: number }) {
+  const H = PERSON;
+  return (
+    <>
+      <mesh position={[0, -H * 0.06, 0]} material={m} castShadow>
+        <cylinderGeometry args={[H * 0.034, H * 0.026, H * 0.14, 14]} />
+      </mesh>
+      <group position={[0, -H * 0.15, 0]} rotation={[Math.PI, 0, 0]} scale={H * 0.036}>
+        <group rotation={[0, Math.PI, 0]}>
+          <Hand skin={skin} side={side} />
+        </group>
+      </group>
+    </>
+  );
+}
+
+/** One team's faces, told apart by where they're standing. */
+const DARTS_FACES: { hair: string; skin: string; belly: number; face: Pick<Face, "style" | "beard" | "moustache" | "glasses"> }[] = [
+  { hair: "#3b2a1e", skin: "#e2b192", belly: 0.9, face: { style: "short", beard: true } },
+  { hair: "#b9b2a8", skin: "#e8bda0", belly: 1, face: { style: "bald", moustache: true } },
+  { hair: "#1b120a", skin: "#7d543a", belly: 0.3, face: { style: "curly" } },
+  { hair: "#a8642c", skin: "#f0c8ad", belly: 0.5, face: { style: "quiff", glasses: true } },
+];
 
 export function PubProp({ piece }: { piece: PubPropPiece }) {
   const { item, at, rotation = 0, scale = 1, text, colour } = piece;
@@ -220,7 +250,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
   const woodDark = toon("#432313");
   switch (item) {
     case "dartsplayer":
-      return <Regular at={at} rotation={rotation} shirt={colour ?? "#c0392b"} pose={text === "throw" ? "throw" : text === "cheer" ? "cheer" : "stand"} pint={text === "pint"} name="DOG & DUCK" />;
+      return <Regular {...DARTS_FACES[Math.abs(Math.round(at[0] + at[2])) % DARTS_FACES.length]} at={at} rotation={rotation} shirt={colour ?? "#c0392b"} pose={text === "throw" ? "throw" : text === "cheer" ? "cheer" : "stand"} pint={text === "pint"} name="DOG & DUCK" />;
     case "skittlebench": {
       // The skittle team on their bench, cheering (or groaning).
       const L = 16 * scale;
@@ -242,7 +272,10 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
               pose={i % 2 ? "cheer" : "sit"}
               shirt={["#2e6b3a", "#2e6b3a", "#2e6b3a", "#2e6b3a"][i]}
               trousers={i === 2 ? "#5b4a3a" : "#2d3440"}
-              hair={["#3b2a1e", "#9a9a9a", "#c9a24a", "#1a1a1a"][i]}
+              hair={["#3b2a1e", "#c4beb4", "#c9a24a", "#1a1a1a"][i]}
+              skin={["#e2b192", "#f0c8ad", "#e8bda0", "#7d543a"][i]}
+              belly={[0.9, 0.6, 0.2, 0.4][i]}
+              face={([{ style: "short", moustache: true }, { style: "bald", glasses: true }, { style: "bob" }, { style: "curly", beard: true }] as const)[i]}
               pint={i === 0}
             />
           ))}
@@ -250,7 +283,7 @@ export function PubProp({ piece }: { piece: PubPropPiece }) {
       );
     }
     case "stickerup":
-      return <Regular at={at} rotation={rotation} shirt="#e8dcc0" trousers="#4a3b2c" cap pose={text === "cheer" ? "cheer" : "stand"} />;
+      return <Regular at={at} rotation={rotation} shirt="#e8dcc0" trousers="#4a3b2c" hair="#8a8278" face={{ moustache: true }} cap pose={text === "cheer" ? "cheer" : "stand"} />;
     case "chalkboard": {
       const tex = chalkTexture(text ?? "DARTS");
       return (

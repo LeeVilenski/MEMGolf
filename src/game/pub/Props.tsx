@@ -14,6 +14,7 @@ import { brassTexture, oakTexture } from "./textures";
 import { useGame } from "../store";
 import { SoftShadow } from "./Shade";
 import { Static, asStatic } from "../Static";
+import { FarOff, Hand, Head, Shoe, Torso, type Clothes, type Face } from "./Folk";
 
 type V3 = [number, number, number];
 
@@ -182,38 +183,8 @@ export function SnoozingRegular({ at, rotation = 0, scale = 1 }: { at: V3; rotat
         <sphereGeometry args={[0.42, 10, 8]} />
       </mesh>
       {/* Head drooped forward onto his chest. */}
-      <group position={[0, 7.6, -0.3]} rotation={[0.45, 0, 0.12]}>
-        <mesh material={skin} castShadow>
-          <sphereGeometry args={[1.05, 16, 12]} />
-        </mesh>
-        <mesh position={[0, -0.05, 1.0]} material={toon("#d98a78")}>
-          <sphereGeometry args={[0.26, 10, 8]} />
-        </mesh>
-        {/* Shut eyes. */}
-        {[-0.38, 0.38].map((x) => (
-          <mesh key={x} position={[x, 0.2, 0.93]} rotation={[0, 0, 0]} material={toon("#3a2418")}>
-            <boxGeometry args={[0.32, 0.06, 0.06]} />
-          </mesh>
-        ))}
-        {/* Bushy white moustache, mouth open in a snore. */}
-        <mesh position={[0, -0.35, 0.95]} scale={[1, 0.45, 0.5]} material={toon("#f0ece0")}>
-          <sphereGeometry args={[0.45, 10, 6]} />
-        </mesh>
-        <mesh position={[0, -0.62, 0.9]} scale={[1, 0.75, 0.4]} material={toon("#4a1a1a")}>
-          <sphereGeometry args={[0.2, 8, 6]} />
-        </mesh>
-        {[-1, 1].map((k) => (
-          <mesh key={k} position={[k * 1.02, 0, 0]} scale={[0.4, 0.7, 0.5]} material={skin}>
-            <sphereGeometry args={[0.35, 8, 6]} />
-          </mesh>
-        ))}
-        {/* Flat cap, peak tipped down over his eyes. */}
-        <mesh position={[0, 0.72, -0.05]} rotation={[0.12, 0, 0]} material={toon("#4b4a3a")} castShadow>
-          <cylinderGeometry args={[1.0, 1.12, 0.42, 16]} />
-        </mesh>
-        <mesh position={[0, 0.55, 1.1]} rotation={[0.35, 0, 0]} material={toon("#3f3e30")}>
-          <boxGeometry args={[1.5, 0.1, 0.7]} />
-        </mesh>
+      <group position={[0, 7.8, -0.25]} rotation={[0.45, 0, 0.12]} scale={1.18}>
+        <Head skin="#e2b59a" hair="#f0ece0" moustache cap="#4b4a3a" mood="asleep" />
       </group>
       {/* Thighs along the seat, shins down to the floor, big brown shoes. */}
       {[-0.8, 0.8].map((x) => (
@@ -536,62 +507,67 @@ function LogBasketView({ at, rotation = 0, scale = 1 }: { at: V3; rotation?: num
   );
 }
 
+/** The faces and builds the background crowd is dealt from. */
+const CROWD: (Omit<Face, "skin"> & Pick<Clothes, "belly" | "over" | "tie">)[] = [
+  { hair: "#4a2f1c", style: "parted", belly: 0.3, over: "#e8e0cc", tie: "#7a2a2a" },
+  { hair: "#b9b2a8", style: "bald", moustache: true, belly: 0.9, over: "#d8c8a0" },
+  { hair: "#1f1814", style: "curly", over: "#b8503a" },
+  { hair: "#a8642c", style: "short", beard: true, belly: 0.5, over: "#e8e0cc" },
+  { hair: "#8a8278", cap: "#5a5644", moustache: true, belly: 0.6, over: "#c8d0d0", tie: "#3a5a3a" },
+  { hair: "#7a3b1a", style: "bob", over: "#f0dcc8" },
+  { hair: "#c9a24a", style: "quiff", over: "#6a8aa8" },
+];
+
 /** A standing regular with a pint: background crowd (simple, cheap shapes). */
 export function Regular({ at, rotation = 0, scale = 1, coat = "#3c4a5c", seed = 0 }: { at: V3; rotation?: number; scale?: number; coat?: string; seed?: number }) {
   const g = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (g.current) g.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + seed) * 0.025;
   });
-  const skin = toon(["#e2b59a", "#c98e6c", "#8d5a3c", "#f0c8ad"][seed % 4]);
-  const hair = toon(["#4a2f1c", "#b9b2a8", "#1f1814", "#a8642c"][(seed * 3 + 1) % 4]);
+  const skin = ["#e2b59a", "#c98e6c", "#7d543a", "#f0c8ad"][seed % 4];
+  const { belly, over, tie, ...face } = CROWD[seed % CROWD.length];
   const cloth = toon(coat);
   return (
     <group position={at} rotation={[0, rotation, 0]} scale={scale} userData={{ fadeWhole: true }}>
       <SoftShadow size={[6.5, 5]} />
       <group ref={g}>
+        <FarOff value={scale > 0.5}>
         <Static>
-          {[-0.8, 0.8].map((x) => (
+          {[-0.82, 0.82].map((x) => (
             <group key={x}>
               <mesh position={[x, 3.8, 0]} material={toon("#2c2a30")} castShadow>
-                <cylinderGeometry args={[0.72, 0.58, 7, 12]} />
+                <cylinderGeometry args={[0.82, 0.6, 6.8, 14]} />
               </mesh>
-              <mesh position={[x, 0.32, 0.35]} scale={[0.68, 0.42, 1.15]} material={toon("#1d130d")} castShadow>
-                <sphereGeometry args={[1, 12, 8]} />
-              </mesh>
+              <group position={[x, 0, 0.1]}>
+                <Shoe l={2.1} c="#1d130d" />
+              </group>
             </group>
           ))}
-          <mesh position={[0, 9.4, 0]} scale={[1, 1, 0.8]} material={cloth} castShadow>
-            <capsuleGeometry args={[1.85, 3.2, 6, 16]} />
+          <mesh position={[0, 7, 0]} scale={[1.5, 0.95, 1.08]} material={toon("#2c2a30")} castShadow>
+            <sphereGeometry args={[1, 18, 12]} />
           </mesh>
-          <mesh position={[0, 12.9, 0]} material={skin}>
-            <cylinderGeometry args={[0.6, 0.68, 1, 12]} />
+          <group position={[0, 6.8, 0]}>
+            <Torso w={1.95} h={5.6} shirt={coat} over={over} tie={tie} belly={belly} />
+          </group>
+          <mesh position={[0, 12.5, 0]} material={toon(skin)}>
+            <cylinderGeometry args={[0.58, 0.64, 1, 14]} />
           </mesh>
-          <mesh position={[0, 14.2, 0]} scale={[0.95, 1.08, 1]} material={skin} castShadow>
-            <sphereGeometry args={[1.35, 18, 14]} />
-          </mesh>
-          <mesh position={[0, 14.6, -0.16]} rotation={[-0.35, 0, 0]} scale={[0.98, 1, 1]} material={hair} castShadow>
-            <sphereGeometry args={[1.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          </mesh>
-          {[-0.42, 0.42].map((x) => (
-            <mesh key={x} position={[x, 14.3, 1.26]} material={toon("#1b120a")}>
-              <sphereGeometry args={[0.13, 8, 6]} />
-            </mesh>
-          ))}
-          <mesh position={[0, 13.95, 1.38]} material={skin}>
-            <sphereGeometry args={[0.24, 8, 6]} />
-          </mesh>
+          <group position={[0, 14.05, 0.12]} scale={1.5}>
+            <Head skin={skin} {...face} />
+          </group>
           {/* One arm down, one up with the pint. */}
-          <Bone a={[-1.75, 11.2, 0]} b={[-2.3, 8.8, 0.1]} r={0.56} m={cloth} />
-          <Bone a={[-2.3, 8.8, 0.1]} b={[-2.15, 6.7, 0.7]} r={0.46} m={cloth} />
-          <mesh position={[-2.12, 6.3, 0.82]} material={skin} castShadow>
-            <sphereGeometry args={[0.52, 10, 8]} />
-          </mesh>
-          <Bone a={[1.75, 11.2, 0]} b={[2.4, 8.9, 0.2]} r={0.56} m={cloth} />
-          <Bone a={[2.4, 8.9, 0.2]} b={[2.25, 9.9, 1.9]} r={0.46} m={cloth} />
-          <mesh position={[2.2, 10.1, 2.15]} material={skin} castShadow>
-            <sphereGeometry args={[0.52, 10, 8]} />
-          </mesh>
+          <Bone a={[-1.75, 11.3, 0]} b={[-2.4, 8.9, -0.1]} r={0.64} m={cloth} />
+          <Bone a={[-2.4, 8.9, -0.1]} b={[-2.2, 6.9, 0.6]} r={0.5} m={cloth} />
+          <group position={[-2.17, 6.2, 0.8]} rotation={[Math.PI - 0.3, 0, 0]} scale={0.52}>
+            <Hand skin={skin} side={1} />
+          </group>
+          <Bone a={[1.75, 11.3, 0]} b={[2.45, 8.9, 0.2]} r={0.64} m={cloth} />
+          <Bone a={[2.45, 8.9, 0.2]} b={[2.25, 9.8, 1.8]} r={0.5} m={cloth} />
+          <group position={[2.2, 10.05, 2.3]} rotation={[1.1, 0, 0]} scale={0.52}>
+            <Hand skin={skin} side={-1} />
+          </group>
         </Static>
+        </FarOff>
         <Pint at={[2.2, 9.4, 2.9]} scale={0.8} />
       </group>
     </group>

@@ -248,7 +248,7 @@ function HoleFour() {
       {[-5.5, -1.5, 6.5].map((z) => (
         <Stool key={z} at={[5.2, 0, z]} height={7.4} />
       ))}
-      <Leaner at={[0.6, 0, -11.9]} yaw={0} reach={3.9} barY={BAR_Y} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a" }} />
+      <Leaner at={[0.6, 0, -11.9]} yaw={0} reach={3.9} barY={BAR_Y} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a", style: "parted", moustache: true, belly: 0.4 }} />
       <Crisps at={[-1.25, BAR_Y + 0.02, 5.6]} rotation={0.4} />
       <Crisps at={[1.5, BAR_Y - 0.02, -1.0]} rotation={-0.8} colour="#c0392b" />
     </group>
@@ -265,7 +265,7 @@ function HoleFive() {
       ))}
       <Stool at={[-3.0, 0, -0.9]} height={7.4} />
       <Crisps at={[3.6, BAR_Y + 0.02, 4.4]} rotation={1.2} />
-      <Leaner at={[-8.3, 0, -5.1]} yaw={Math.PI / 2} reach={3.8} barY={BAR_Y - 0.22} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a" }} />
+      <Leaner at={[-8.3, 0, -5.1]} yaw={Math.PI / 2} reach={3.8} barY={BAR_Y - 0.22} look={{ shirt: "#4a6fa5", legs: "#2f2f36", skin: SKIN[0], hair: "#b9a37a", style: "parted", moustache: true, belly: 0.4 }} />
     </group>
   );
 }
@@ -275,8 +275,8 @@ function HoleSix() {
     <group>
       <ScaledBackBar x1={-9} x2={9} z={0} faceZ={-1} at={[0, 0, 13.5]} />
       <HideInOverview>
-        <CardPlayer at={[8.6, 0, -4.6]} rotation={-Math.PI / 2} look={{ shirt: "#4a6fa5", legs: "#3a3a40", skin: SKIN[0], hair: "#d8d0c0" }} />
-        <CardPlayer at={[2.4, 0, -11.2]} rotation={0} look={{ shirt: "#6a4a2a", legs: "#2a2f4f", skin: SKIN[2], hair: "#1b120a" }} />
+        <CardPlayer at={[8.6, 0, -4.6]} rotation={-Math.PI / 2} look={{ shirt: "#4a6fa5", legs: "#3a3a40", skin: SKIN[0], hair: "#d8d0c0", style: "bald", glasses: true, belly: 0.5 }} />
+        <CardPlayer at={[2.4, 0, -11.2]} rotation={0} look={{ shirt: "#6a4a2a", legs: "#2a2f4f", skin: SKIN[2], hair: "#1b120a", style: "curly", beard: true }} />
       </HideInOverview>
       <SleepingDog at={[2.2, 0, -4.6]} rotation={0.3} scale={1.1} />
       <Chalkboard at={[-11, 0, -2]} rotation={Math.PI / 2} text={"Today\nPie & mash £9\nPloughman's £8\nQuiz Thurs!"} scale={1.2} />
