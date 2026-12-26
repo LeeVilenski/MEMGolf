@@ -190,7 +190,7 @@ function HoleOne() {
       <HideInOverview>
       {/* The inner door's partition, with the cat flap low on the left (the flap is drawn by its piece). */}
       <group position={[-4.8, 0, 0]}>
-        <Partition len={6.9} height={8} holes={[{ x: 3.6, w: 0.92, h: 0.62 }]} />
+        <Partition len={6.9} height={8} holes={[{ x: 3.6, w: 0.64, h: 0.62 }]} />
       </group>
       {/* A brass lamp on it over the cat flap, which is out of the daylight. */}
       <group position={[-1.2, 2.5, 0.15]}>
