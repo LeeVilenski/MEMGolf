@@ -86,7 +86,7 @@ export function stepCheapRooms(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Po
         if (d > TOPPLE.round + r + speed * dt || v.x * dx + v.z * dz >= 0) continue;
         // How far off the middle of it the ball was heading.
         const off = Math.abs(dx * v.z - dz * v.x) / speed;
-        if (!i && !ctx.blind && !me.broke && speed >= TOPPLE.least && off < TOPPLE.square) return "toppled";
+        if (!i && !ctx.blind && !me.broke && speed >= TOPPLE.least && off < TOPPLE.square) return "dominoed";
         bounceBack(b, r, dx / d, dz / d, 0.3);
         if (speed < TOPPLE.least) return "wobbled";
         me.broke = true;
@@ -142,7 +142,7 @@ export function cheapScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, {
       end: [Math.sin(a) * WALK.tip, Math.cos(a) * WALK.tip],
     };
   }
-  if (e === "toppled") {
+  if (e === "dominoed") {
     const p = hole.pieces.find((q) => q.kind === "minibar") as MinibarPiece;
     const [x, z] = p.bottles[0];
     const [lx, lz] = p.lip;

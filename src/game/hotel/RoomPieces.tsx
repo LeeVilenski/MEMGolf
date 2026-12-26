@@ -312,8 +312,8 @@ export function Minibar({ piece }: { piece: MinibarPiece }) {
   }), [piece]);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
-    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, firstPutt() || sinceHotel("toppled", t) < 5 ? -1.6 : 0, dt, 12);
-    const run = sinceHotel("toppled", t);
+    if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, firstPutt() || sinceHotel("dominoed", t) < 5 ? -1.6 : 0, dt, 12);
+    const run = sinceHotel("dominoed", t);
     // Whichever's been knocked goes over. (They're all stood up again for the next one to tee off.)
     if (firstPutt()) fell.current = -1;
     else if (fell.current < 0 && hotelFx.billed >= 0 && gameRefs.ball) {
