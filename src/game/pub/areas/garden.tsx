@@ -825,6 +825,30 @@ function LastOrdersBell({ at, dim }: { at: V3; dim?: { period: number; length: n
   );
 }
 
+/** A post with an arm out over the bar, and the iron eye on the end of it that a bell hangs from (`at`: the bell's pivot). */
+function BellBracket({ at: [x, y, z], back }: { at: V3; back: number }) {
+  const wood = toon("#5a3218");
+  const iron = toon("#1a1a1a");
+  const arm = y + 0.2;
+  const reach = z - back;
+  return (
+    <group position={[x, 0, 0]}>
+      <mesh position={[0, (arm + 0.25) / 2, back]} material={wood} castShadow>
+        <boxGeometry args={[0.16, arm + 0.25, 0.16]} />
+      </mesh>
+      <mesh position={[0, arm, back + (reach + 0.2) / 2]} material={wood} castShadow>
+        <boxGeometry args={[0.12, 0.14, reach + 0.2]} />
+      </mesh>
+      <mesh position={[0, arm - 0.3, back + 0.3]} rotation={[Math.PI / 4, 0, 0]} material={wood}>
+        <boxGeometry args={[0.09, 0.8, 0.09]} />
+      </mesh>
+      <mesh position={[0, y + 0.06, z]} material={iron}>
+        <cylinderGeometry args={[0.035, 0.035, 0.18, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Hole 17's kicker: a beer crate tipped back on a wedge, bottles still in it, a bar towel up the slope. */
 function TippedCrateView() {
   const P = GARDEN_PROPS.hole17;
@@ -1047,8 +1071,8 @@ function TimeGentlemen({ look }: { look: PubLook }) {
         <BeerPump key={x} at={[x, P.barY, -10.62]} clip={["#c0392b", "#2a6a3a", "#e0b030"][i]} />
       ))}
       <BackBar z={-12.6} x1={-8.4} x2={6.2} />
-      {/* The bell over the bar: its clapper (the moving piece) swings from here. */}
-      <LastOrdersBell at={[P.bell[0], P.barY + 1.45, -9.7]} />
+      {/* The bracket the last-orders bell hangs from, on a post behind the bar (the bell swings with its clapper, the moving piece). */}
+      <BellBracket at={[P.bell[0], P.barY + 1.7, P.bell[2]]} back={-11.05} />
       {/* Bar stools pushed in along the front of the bar, off the course. */}
       {[-7, -4.4, -1.8, 0.8, 3.4].map((x) => (
         <group key={x} position={[x, 0, -7.2]} scale={0.16}>

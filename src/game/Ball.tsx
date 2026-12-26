@@ -552,7 +552,7 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
     if (rt.tube) {
-      const ride = rideTube(b, rt, hole, radius, delta);
+      const ride = rideTube(b, rt, hole, radius, delta, (hard) => play("glass", Math.min(0.35, hard * 0.2)));
       rt.rollTime = Math.min(rt.rollTime, 0.1);
       rt.restTimer = 0;
       if (ride === "back") {

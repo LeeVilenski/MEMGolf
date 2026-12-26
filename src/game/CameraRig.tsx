@@ -182,6 +182,9 @@ const SHOTS = {
   /** Rides: this far behind and this high above the ball (m), held this long (s) after. */
   rideBack: 6,
   rideUp: 4.2,
+  /** The same in the yard of ale: closer in, to see the ball through the glass. */
+  glassBack: 3,
+  glassUp: 1.5,
   rideHold: 0.7,
   /** Into the cup: no slower than this (m/s), from as far as it rolls in this long (s), between these (m). */
   cupSpeed: 0.7,
@@ -437,8 +440,9 @@ export default function CameraRig() {
       let yaw = Math.atan2(off.x, off.z);
       if (speed > 0.3) yaw += angleTo(yaw, Math.atan2(-vx, -vz)) * (1 - Math.exp(-dt * 1.4));
       goalTarget.set(ballPos.x + vx * 1.5, ballPos.y, ballPos.z + vz * 1.5);
-      goalCam.set(ballPos.x + Math.sin(yaw) * SHOTS.rideBack, ballPos.y + SHOTS.rideUp, ballPos.z + Math.cos(yaw) * SHOTS.rideBack);
-      rate = 2.5;
+      const [back, up] = hole.pieces.some((p) => p.kind === "tube") ? [SHOTS.glassBack, SHOTS.glassUp] : [SHOTS.rideBack, SHOTS.rideUp];
+      goalCam.set(ballPos.x + Math.sin(yaw) * back, ballPos.y + up, ballPos.z + Math.cos(yaw) * back);
+      rate = back < SHOTS.rideBack ? 4 : 2.5;
     } else if (sh.kind === "jump") {
       // Side-on to the line it took off along, far enough out to see the arc.
       const v3 = Math.hypot(fo.vel.x, fo.vel.y, fo.vel.z);
