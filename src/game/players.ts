@@ -8,7 +8,7 @@ export type OutfitId = "hawaiian" | "cowboy" | "landlord" | "sheriff" | "champio
 export type HatId = "bare" | "visor" | "party" | "bobble" | "topper" | "propeller" | "halo" | "stetson" | "boater" | "viking" | "cone" | "laurel";
 export type SpecsId = "shades" | "aviators" | "rose";
 export type PutterId = "hickory" | "candy" | "neon" | "gold" | "cue" | "copper" | "rosegold";
-export type TrailId = "sparkle" | "bubbles" | "petals" | "confetti" | "rainbow" | "mist" | "comet";
+export type TrailId = "sparkle" | "bubbles" | "petals" | "confetti" | "rainbow" | "mist" | "comet" | "coins" | "feathers";
 export type BallDesign =
   | "stripe" | "beach" | "eight" | "marble" | "gold" | "melon" | "football" | "galaxy"
   | "poncho" | "pint" | "spook" | "coconut" | "glitterball" | "planet" | "deskbell"

@@ -10,6 +10,9 @@ import { neighbourLayout, type Neighbour } from "./neighbours";
 import Ball, { TurnReferee } from "./Ball";
 import { Crates, PowerFx } from "./PowerFx";
 import CpuController from "./ai/CpuController";
+import Extras from "./Extras";
+import AceShow from "./AceShow";
+import Bursts from "./Bursts";
 import Confetti from "./Confetti";
 import { loadSavedPlayers } from "./players";
 import { readTestLink } from "./testLink";
@@ -28,6 +31,9 @@ import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { watching } from "./online/role";
 import { gameRefs } from "./refs";
+import GhostBall from "./GhostBall";
+import { watchGhosts } from "./ghosts";
+import { gravityOf } from "./twists";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
@@ -122,12 +128,14 @@ function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: stri
     if (!fog) return;
     const g = useGame.getState();
     const clear = g.hole.setting === "mine" ? mine : open;
-    const want = g.effects[g.current]?.fogged && !watching(g) && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
+    const want = (g.effects[g.current]?.fogged || g.twist?.id === "souper") && !watching(g) && !g.overview && !g.flyover && g.phase !== "holeDone" && g.phase !== "menu" ? 1 : 0;
     k.current += (want - k.current) * (1 - Math.exp(-dt * 3));
     const e = k.current;
     // Interpolate in log space so the wall of fog closes in smoothly.
-    fog.near = Math.exp(Math.log(clear.near) * (1 - e) + Math.log(thick.near) * e);
-    fog.far = Math.exp(Math.log(clear.far) * (1 - e) + Math.log(thick.far) * e);
+    // (All the way round, it has to be thin enough to play in.)
+    const { near: tn, far: tf } = g.effects[g.current]?.fogged ? thick : { near: 4, far: 15 };
+    fog.near = Math.exp(Math.log(clear.near) * (1 - e) + Math.log(tn) * e);
+    fog.far = Math.exp(Math.log(clear.far) * (1 - e) + Math.log(tf) * e);
     fog.color.copy(clear.colour);
     // (On the last hole it goes gold with the sky.)
     if (gold) fog.color.lerp(gold, dawn.k);
@@ -197,6 +205,7 @@ function NeighbourHoles({ around }: { around: Neighbour[] }) {
 export default function Game() {
   const hole = useGame((s) => s.hole);
   const slowMo = useGame((s) => s.slowMo);
+  const twist = useGame((s) => s.twist);
   // (What's next door is what's there on its own course, whatever order the holes are being played in.)
   const around = useMemo(() => {
     const home = COURSES[hole.course].holes;
@@ -218,6 +227,7 @@ export default function Game() {
 
   useEffect(watchRound, []);
   useEffect(watchBadges, []);
+  useEffect(watchGhosts, []);
   useEffect(() => setPlace(sceneFor(hole), hole.course), [hole]);
 
   // Handy hooks for testing: ?hole=N jumps straight into a hole, ?players=N with N players (see testLink.ts).
@@ -278,7 +288,7 @@ export default function Game() {
         <RollSound />
 
         <Suspense fallback={null}>
-          <Physics gravity={[0, GRAVITY, 0]} timeStep={PHYSICS_STEP} interpolate paused={slowMo}>
+          <Physics gravity={[0, GRAVITY * gravityOf(twist, hole), 0]} timeStep={PHYSICS_STEP} interpolate paused={slowMo}>
             <SlowMoStepper />
             <Course key={hole.id} hole={hole} around={around} />
             {Array.from({ length: playerCount }, (_, i) => (
@@ -286,6 +296,7 @@ export default function Game() {
             ))}
             <TurnReferee />
             <Crates />
+            <Extras />
             <CpuController />
             <PowerFx />
           </Physics>
@@ -296,6 +307,9 @@ export default function Game() {
 
         <Golfer look={look} />
         <Confetti />
+        <Bursts />
+        <AceShow />
+        <GhostBall />
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />

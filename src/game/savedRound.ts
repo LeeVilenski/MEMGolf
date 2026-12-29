@@ -5,6 +5,7 @@
 // hole. Shut it with a ball still rolling and that shot is taken again.
 import { useGame, type BallState, type Effects } from "./store";
 import type { Crate } from "./powerups";
+import { isTwist, type Twist } from "./twists";
 import type { HoleDef, Vec3 } from "./holes/types";
 import type { Player } from "./players";
 import { COURSES, holesById, isCourseId, type CourseId } from "./holes/courses";
@@ -30,6 +31,8 @@ export interface SavedRound {
   crates: Crate[];
   usedThisTurn: number;
   prevShot: ({ pos: Vec3; strokes: number } | null)[];
+  twist?: Twist | null;
+  daily?: string | null;
 }
 
 const KEY = "memgolf.round.v1";
@@ -60,6 +63,7 @@ export function loadRound(): SavedRound | null {
     if (!holes[r.holeIndex] || !r.players[r.current] || !Array.isArray(r.crates)) return null;
     if (!r.scores.every((row) => Array.isArray(row) && row.length === holes.length)) return null;
     if (!r.order.every((p) => r.players[p])) return null;
+    if (r.twist && !isTwist(r.twist.id)) return null;
     return r;
   } catch {
     return null;
@@ -105,6 +109,8 @@ export function watchRound() {
       crates: s.crates,
       usedThisTurn: s.usedThisTurn,
       prevShot: s.prevShot,
+      twist: s.twist,
+      daily: s.daily,
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(r));

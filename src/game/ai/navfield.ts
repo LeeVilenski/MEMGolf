@@ -18,6 +18,9 @@ export interface NavField {
   lookAhead: (x: number, z: number, maxDist: number) => Vec3 | null;
   /** The whole best route from (x, z) to the cup, cell by cell (x, z; y is 0), or [] if there is none. */
   route: (x: number, z: number) => [number, number][];
+  /** Can a ball stand right here? And can it get here from the tee without a ride? */
+  walkable: (x: number, z: number) => boolean;
+  onFoot: (x: number, z: number) => boolean;
 }
 
 export interface NavOptions {
@@ -370,5 +373,13 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
     return true;
   };
 
-  return { distAt, lookAhead, route };
+  const walkable = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    return c >= 0 && !!walk[c];
+  };
+  const onFootAt = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    return c >= 0 && !!onFoot[c];
+  };
+  return { distAt, lookAhead, route, walkable, onFoot: onFootAt };
 }

@@ -7,6 +7,7 @@
 // the ball's own shadow doesn't use them, and nobody can tell on a swaying dog.
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { setGfx } from "./gfx";
 
 /** Resolution (device pixels per CSS pixel) and how many frames each shadow lasts, best first. */
 const LEVELS = [
@@ -32,6 +33,7 @@ export default function Quality({ hole }: { hole: string }) {
 
   const apply = (level: number) => {
     s.current.level = level;
+    setGfx(level);
     s.current.wait = 0.5;
     s.current.time = s.current.frames = s.current.calm = 0;
     setDpr(Math.min(window.devicePixelRatio || 1, LEVELS[level].dpr));

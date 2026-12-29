@@ -7,6 +7,9 @@ import { BADGE_REWARDS, PRIZES, earned, fullName, holeStars, type Progress, type
 import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, type CourseId } from "./holes/courses";
 import { loadBest, maxStrokes, medalFor } from "./players";
 import { POWER_UPS, type PowerUpId } from "./powerups";
+import { foundOf, loadFinds, type Finds } from "./finds";
+import { KNACKS, type KnackId } from "./knacks";
+import { FINDS_A_HOLE } from "./spots";
 import { holesAced, loadRecords, progress, type HoleRecords } from "./records";
 import { useGame } from "./store";
 
@@ -26,11 +29,13 @@ interface Stats {
   longestUnder: number;
   longestPar: number;
   used: PowerUpId[];
+  /** Which kinds of knick-knack have been knocked into. */
+  knacks: KnackId[];
   feats: Feat[];
   /** The best finished round on each whole course, against par. */
   rounds: Partial<Record<CourseId, number>>;
 }
-const NONE: Stats = { holes: 0, penalties: 0, aces: 0, under: 0, par: 0, longestUnder: 0, longestPar: 0, used: [], feats: [], rounds: {} };
+const NONE: Stats = { holes: 0, penalties: 0, aces: 0, under: 0, par: 0, longestUnder: 0, longestPar: 0, used: [], knacks: [], feats: [], rounds: {} };
 
 /** Bounces it takes on the way to the cup for the Pinball badge. */
 const PINBALL = 12;
@@ -40,6 +45,7 @@ const PROPER_ROUND = 9;
 /** All a badge can go by. */
 interface Facts {
   records: HoleRecords;
+  finds: Finds;
   stats: Stats;
 }
 
@@ -59,6 +65,7 @@ export type BadgeId =
   | "full-marks" | "full-marks-27" | "hot-streak" | "steady" | "scramble"
   | "tour" | "every-hole" | "holes-100" | "holes-500" | `all-${CourseId}`
   | "round" | "round-all" | "gold" | "gold-all" | "no-bogeys" | "beat-hard"
+  | "finds-25" | "finds-course" | "finds-all" | "knacks"
   | "full-kit" | "big-finish" | "phantom" | "splash" | "pinball" | "never";
 
 const feat = (id: Feat) => (f: Facts) => ({ have: f.stats.feats.includes(id) ? 1 : 0, of: 1 });
@@ -119,6 +126,15 @@ export const BADGE_GROUPS: { name: string; badges: Badge[] }[] = [
     ],
   },
   {
+    name: "Finds",
+    badges: [
+      { id: "finds-25", icon: "🔎", name: "Sharp eyes", how: "Find 25 of the things hidden on the holes, three to each", count: (f) => ({ have: foundOf(f.finds, ALL_HOLES), of: 25 }) },
+      { id: "finds-course", icon: "🧲", name: "Magpie", how: "Find everything hidden on one course", count: (f) => ({ have: Math.max(...COURSE_ORDER.map((id) => foundOf(f.finds, COURSES[id].holes))), of: Math.min(...COURSE_ORDER.map((id) => COURSES[id].holes.length)) * FINDS_A_HOLE }) },
+      { id: "finds-all", icon: "🏛️", name: "Curator", how: "Find everything hidden on every course", count: (f) => ({ have: OPEN_COURSES.reduce((n, id) => n + foundOf(f.finds, COURSES[id].holes), 0), of: OPEN_COURSES.reduce((n, id) => n + COURSES[id].holes.length * FINDS_A_HOLE, 0) }) },
+      { id: "knacks", icon: "🐂", name: "Bull in a china shop", how: "Roll into every kind of knick-knack, two to a course", count: (f) => ({ have: f.stats.knacks.length, of: Object.keys(KNACKS).length }) },
+    ],
+  },
+  {
     name: "Odds and ends",
     badges: [
       { id: "full-kit", icon: "🎒", name: "Full kit", how: "Use every power-up (the nasty ones need a CPU to play)", count: (f) => ({ have: f.stats.used.length, of: Object.keys(POWER_UPS).length }) },
@@ -164,7 +180,7 @@ function loadStats(): Stats {
   return { ...s, rounds: best };
 }
 
-export const loadFacts = (): Facts => ({ records: loadRecords(), stats: loadStats() });
+export const loadFacts = (): Facts => ({ records: loadRecords(), finds: loadFinds(), stats: loadStats() });
 
 /**
  * Bring the badges up to date. They're kept once earned, so a course that grows
@@ -235,9 +251,26 @@ export const useNotices = create<{ queue: Notice[]; next: () => void }>((set) =>
 let noticeCounter = 0;
 const announce = (n: Omit<Notice, "id">) => useNotices.setState((s) => ({ queue: [...s.queue, { ...n, id: ++noticeCounter }] }));
 
+function say(b: Badge) {
+  const prize = badgePrize(b.id);
+  announce({ icon: b.icon, title: `Badge: ${b.name}`, text: b.how, prize: prize && fullName(prize) });
+}
+
+/** Something hidden has been found (finds.ts keeps which). */
+export const noteFind = () => checkBadges().fresh.forEach(say);
+
+/** Rolled into one of these. */
+export function noteKnack(id: KnackId) {
+  const stats = loadStats();
+  if (stats.knacks.includes(id)) return;
+  stats.knacks.push(id);
+  keep(STATS_KEY, stats);
+  noteFind();
+}
+
 /** The one person playing, if this game counts; otherwise -1. */
-function counted(s: State) {
-  if (s.practice || s.phase === "menu") return -1;
+export function counted(s: State) {
+  if (s.practice || s.twist || s.phase === "menu") return -1;
   const people = s.players.flatMap((p, i) => (p.cpu ? [] : [i]));
   return people.length === 1 ? people[0] : -1;
 }
@@ -307,10 +340,7 @@ export function watchBadges() {
     const stats = tally(s, was, me);
     if (!stats) return;
     keep(STATS_KEY, stats);
-    for (const b of checkBadges({ records: loadRecords(), stats }).fresh) {
-      const prize = badgePrize(b.id);
-      announce({ icon: b.icon, title: `Badge: ${b.name}`, text: b.how, prize: prize && fullName(prize) });
-    }
+    for (const b of checkBadges({ records: loadRecords(), finds: loadFinds(), stats }).fresh) say(b);
     // (On your own these are on the board at the end of the hole. With CPUs still to finish, they'd be gone by then.)
     const news = s.lastHoled !== was.lastHoled && s.lastHoled?.player === me ? s.lastHoled.news : undefined;
     if (s.players.length > 1) for (const r of news?.unlocked ?? []) announce({ icon: "🎁", title: "Unlocked", text: "Put it on from Golfer on the menu", prize: fullName(r) });

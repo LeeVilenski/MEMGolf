@@ -140,6 +140,8 @@ import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { role } from "./online/role";
+import { play } from "./sfx";
+import { useWobble } from "./strikes";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { faceOf } from "./faces";
@@ -1409,11 +1411,16 @@ function Tunnel({ piece }: { piece: TunnelPiece }) {
   );
 }
 
-function Post({ piece }: { piece: PostPiece }) {
+/** How far a post rocks when it's hit hard (radians): the bendy ones, and the ones that aren't stuck down. */
+const GIVE: Partial<Record<NonNullable<PostPiece["style"]>, number>> = { cactus: 0.2, pricklypear: 0.2, barrelcactus: 0.12, hay: 0.08, table: 0.07, barrel: 0.09, tombstone: 0.11, pint: 0.12, peanuts: 0.1, pump: 0.05 };
+
+function Post({ piece, index }: { piece: PostPiece; index?: number }) {
   const [x, y, z] = piece.at;
   const { radius, height } = piece;
   const flash = useRef(0);
   const cap = useRef<THREE.Mesh>(null);
+  const rock = useRef<THREE.Group>(null);
+  useWobble(rock, index, GIVE[piece.style ?? "cactus"] ?? 0, piece.style === "tombstone" ? (force) => play("groan", 0.4 + force * 0.6) : undefined);
   const isBumper = piece.style === "bumper" || piece.style === "tyre";
   const west = piece.style === "tyre" || piece.style === "table" || piece.style === "hay" || piece.style === "pricklypear" || piece.style === "barrelcactus";
   const pub = piece.style === "beermat" || piece.style === "pint" || piece.style === "peanuts" || piece.style === "pump" || piece.style === "till";
@@ -1454,6 +1461,7 @@ function Post({ piece }: { piece: PostPiece }) {
       }
     >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
+      <group ref={rock}>
       {piece.hidden ? null : pub ? (
         <PubPostMesh piece={piece} />
       ) : west ? (
@@ -1484,6 +1492,7 @@ function Post({ piece }: { piece: PostPiece }) {
       ) : (
         <BarrelMesh radius={radius} height={height} seed={x * 7.1 + z * 3.3} />
       )}
+      </group>
     </RigidBody>
   );
 }
@@ -2504,7 +2513,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "wall":
             return <Wall key={i} piece={p} style={hole.wallStyle} shim={shims.get(p)} />;
           case "post":
-            return <Post key={i} piece={p} />;
+            return <Post key={i} piece={p} index={showcase ? undefined : i} />;
           case "spinner":
             return <Spinner key={i} piece={p} />;
           case "mover":

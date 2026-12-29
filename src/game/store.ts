@@ -7,6 +7,7 @@ import { COURSES, courseOf, type CourseId } from "./holes/courses";
 import { DEFAULT_PLAYERS, maxStrokes, type Player } from "./players";
 import { MAX_CARRIED, MAX_PER_TURN, POWER_UPS, crateKind, cratesFor, type Crate, type PowerUpId } from "./powerups";
 import { layoutOf, roundHoles, type SavedRound } from "./savedRound";
+import { lotOf, type Twist } from "./twists";
 import { gameRefs, replayState } from "./refs";
 import { watching } from "./online/role";
 import { MAGNET_PULL } from "./constants";
@@ -150,6 +151,10 @@ interface GameState {
   replayId: number;
   /** Practice: play any hole on your own; nothing counts towards your best. */
   practice: boolean;
+  /** The rules are bent somehow this round (twists.ts); nothing counts towards your best then either. */
+  twist: Twist | null;
+  /** This round is that day's challenge (daily.ts). */
+  daily: string | null;
   /** A whole round, kept so it can be carried on later (savedRound.ts): when it began. Null for practice, a one-off challenge and test links. */
   round: number | null;
   /** Just picked up a saved round: where each ball goes back down (null = not on the course). */
@@ -157,7 +162,7 @@ interface GameState {
 
   // ----- actions -----
   /** `holes`: what to play, in order (otherwise the course that's picked). `hole`: which of them to start on. */
-  startGame: (players: Player[], opts?: { holes?: HoleDef[]; practice?: boolean; hole?: number; round?: boolean }) => void;
+  startGame: (players: Player[], opts?: { holes?: HoleDef[]; practice?: boolean; hole?: number; round?: boolean; twist?: Twist | null; daily?: string }) => void;
   /** Carry on with a saved round. */
   resumeRound: (r: SavedRound) => void;
   backToMenu: () => void;
@@ -263,6 +268,12 @@ function flyoversOn() {
   return typeof window === "undefined" || new URLSearchParams(window.location.search).get("flyover") !== "0";
 }
 
+/** Every crate the same, if that's the twist. (Not one that the hole turns on.) */
+function lotted(crates: Crate[], twist: Twist | null): Crate[] {
+  const kind = lotOf(twist);
+  return kind ? crates.map((c) => (c.keep ? c : { ...c, kind })) : crates;
+}
+
 export const useGame = create<GameState>((set, get) => {
   /** State for starting hole `index` with the given tee order. */
   const holeStart = (index: number, order: number[], resetId: number, flyover = true) => {
@@ -293,7 +304,7 @@ export const useGame = create<GameState>((set, get) => {
       lastHoled: null,
       resetId: resetId + 1,
       turnId: s.turnId + 1,
-      crates: cratesFor(hole),
+      crates: lotted(cratesFor(hole), s.twist),
       effects: s.players.map(() => ({ ...NO_EFFECTS })),
       cupPull: s.players.map(() => 1),
       usedThisTurn: 0,
@@ -335,6 +346,8 @@ export const useGame = create<GameState>((set, get) => {
     replaying: false,
     replayId: 0,
     practice: false,
+    twist: null,
+    daily: null,
     round: null,
     putBack: null,
 
@@ -348,6 +361,8 @@ export const useGame = create<GameState>((set, get) => {
         cupPull: players.map(() => 1),
         inventory: players.map(() => []),
         practice: !!opts?.practice,
+        twist: opts?.twist ?? null,
+        daily: opts?.daily ?? null,
         round: opts?.round ? Date.now() : null,
       });
       const first = Math.max(0, Math.min(course.length - 1, opts?.hole ?? 0));
@@ -364,6 +379,8 @@ export const useGame = create<GameState>((set, get) => {
         inventory: r.inventory,
         cupPull: r.cupPull,
         practice: false,
+        twist: r.twist ?? null,
+        daily: r.daily ?? null,
         round: r.id,
       });
       const hole = course[r.holeIndex];
@@ -397,7 +414,7 @@ export const useGame = create<GameState>((set, get) => {
       });
     },
 
-    backToMenu: () => set({ phase: "menu", showScorecard: false, overview: false, flyover: false, slowMo: false, replaying: false }),
+    backToMenu: () => set({ phase: "menu", twist: null, daily: null, showScorecard: false, overview: false, flyover: false, slowMo: false, replaying: false }),
 
     setCourse: (id) => {
       const s = get();
@@ -480,7 +497,7 @@ export const useGame = create<GameState>((set, get) => {
       if (was.balls[player].holed) return;
       // The one person playing: does it go down in the records?
       const mine = !was.players[player].cpu && was.players.filter((p) => !p.cpu).length === 1;
-      const news = mine && !was.practice && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, { ...was.balls[player], holed: true }), was.effects[player]?.magnet) : undefined;
+      const news = mine && !was.practice && !was.twist && was.balls[player].strokes > 0 ? recordHole(was.hole, was.balls[player].strokes, isClean(was.hole, { ...was.balls[player], holed: true }), was.effects[player]?.magnet) : undefined;
       set((s) => {
         const balls = s.balls.slice();
         const strokes = balls[player].strokes;

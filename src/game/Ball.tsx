@@ -30,7 +30,10 @@ import { addShake, buzz } from "./sfx";
 import { play, watching } from "./online/role";
 import { drive, follow, mirrorBall } from "./online/sync";
 import { benchable } from "./benched";
-import { impactSound, landingSound } from "./impact";
+import { SLICK, TWIST_FROM, ballOf, breezeOf } from "./twists";
+import { KICKED_UP, burst, splash, stuffOf } from "./bursts";
+import { landedOn, whatHit } from "./impact";
+import { strike } from "./strikes";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
@@ -330,7 +333,8 @@ function shootCurrent(dx: number, dz: number, power: number) {
  * other about. Rules (rolling friction, water, mine shafts, cup, out of
  * bounds, resting) run on the fixed physics step for every moving ball.
  */
-/** What's said of a ball that's left the course. */
+/** Courses with bare ground round them, for a lost ball to raise the dust. */
+const OPEN_AIR = new Set<HoleDef["course"]>(["wild-west", "island"]);
 
 export default function Ball({ player }: { player: number }) {
   const body = useRef<RapierRigidBody>(null);
@@ -346,7 +350,8 @@ export default function Ball({ player }: { player: number }) {
   const colour = useGame((s) => s.players[player]?.colour ?? "#d33");
   const fx = useGame((s) => s.effects[player]);
   const big = !!fx?.big;
-  const radius = big ? BALL_RADIUS * 3 : BALL_RADIUS;
+  const twist = useGame((s) => s.twist);
+  const radius = BALL_RADIUS * (big ? 3 : ballOf(twist));
   const holedAt = useRef<number | null>(null);
   const { world } = useRapier();
   /** How fast it was falling a step ago (to hear it land). */
@@ -368,7 +373,18 @@ export default function Ball({ player }: { player: number }) {
     const at = body.current?.translation();
     // (Nor does a cushion: they're what a pool table's for.)
     if (useGame.getState().current === player && !(at && onSpringWall(hole, at.x, at.z, radius, "cushion"))) useGame.getState().touchedWall(player);
-    if (at) play(impactSound(hole, at, radius), speed / 12);
+    if (at) {
+      const { sound, piece } = whatHit(hole, at, radius);
+      play(sound, speed / 12);
+      strike(piece, speed);
+      const stuff = speed > 1.6 ? stuffOf(sound, hole) : null;
+      if (stuff) {
+        // Off the face of it, back the way the ball's come.
+        const n = nearObstacle(at, radius);
+        const [nx, nz] = n ? [n.x, n.z] : [0, 0];
+        burst(stuff, { x: at.x - nx * radius, y: at.y, z: at.z - nz * radius }, 3 + speed, Math.min(1.3, speed / 14), { x: nx * 0.8, y: 0.8, z: nz * 0.8 });
+      }
+    }
     if (speed > 9) buzz(12);
   };
 
@@ -462,8 +478,13 @@ export default function Ball({ player }: { player: number }) {
     const drop = falling.current;
     falling.current = Math.max(0, -v.y);
     if (drop > 1.8 && falling.current < drop * 0.4 && !state.holed && !inCup(hole, pos)) {
-      const s = landingSound(hole, pos, radius);
-      if (s) play(s, drop / 12);
+      const s = landedOn(hole, pos, radius);
+      if (s) {
+        play(s.sound, drop / 12);
+        const up = KICKED_UP[s.ground];
+        if (up === "water") splash({ x: pos.x, y: pos.y - radius, z: pos.z }, Math.min(1, drop / 7));
+        else if (up) burst(up, { x: pos.x, y: pos.y - radius * 0.7, z: pos.z }, 4 + drop, drop / 9);
+      }
     }
 
     // Any ball dropping into the cup is holed — even one knocked in by somebody else,
@@ -612,6 +633,12 @@ export default function Ball({ player }: { player: number }) {
     }
 
     const riding = ballInCart(player);
+    // A twist that leans on a rolling ball (twists.ts): not one that's nearly stopped, nor in the sand or at the cup.
+    if (g.twist && !riding && !rt.inSand && speed > TWIST_FROM && off > 0.5) {
+      const wind = breezeOf(g.twist, g.holeIndex);
+      const slick = g.twist.id === "slick" ? SLICK / speed : 0;
+      if (wind || slick) b.setLinvel({ x: v.x * (1 + slick * delta) + (wind?.x ?? 0) * delta, y: v.y, z: v.z * (1 + slick * delta) + (wind?.z ?? 0) * delta }, true);
+    }
     // Another ball close by? Then a sudden change of direction may be a ball-on-ball knock.
     let nearBall = false;
     for (const [other, ort] of gameRefs.balls) {
@@ -767,12 +794,14 @@ export default function Ball({ player }: { player: number }) {
     }
     if (event === "washed") {
       play("splash");
+      splash(b.translation());
       buzz(30);
       sendBack("Washed away!");
       return;
     }
     if (event === "desert") {
       play("thud");
+      if (OPEN_AIR.has(hole.course)) burst("sand", b.translation(), 16, 0.6);
       buzz(30);
       sendBack(lostText(hole.id));
       return;
@@ -1049,7 +1078,7 @@ export default function Ball({ player }: { player: number }) {
         canSleep={false}
       >
         <BallCollider
-          key={big ? "big" : "small"}
+          key={radius}
           args={[radius]}
           friction={0.7}
           restitution={0.3}
@@ -1273,7 +1302,7 @@ export function TurnReferee() {
       }
       return;
     }
-    if (quiet.current > (celebrating ? (g.lastHoled?.strokes === 1 ? 3 : 1.8) : 0.35)) {
+    if (quiet.current > (celebrating ? (g.lastHoled?.strokes === 1 ? 4 : 1.8) : 0.35)) {
       quiet.current = 0;
       g.endTurn();
     }

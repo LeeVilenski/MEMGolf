@@ -735,6 +735,46 @@ body {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
+.twist-chip {
+  display: inline-block;
+  margin: 4px 6px 0 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: calc(14px * var(--fs, 1));
+  color: #fff;
+  background: rgba(20, 24, 44, 0.72);
+  text-shadow: none;
+}
+
+.twist-chip i {
+  display: inline-block;
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 1.25em;
+  line-height: 1;
+  color: #ffe27a;
+}
+
+.mtwist {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: #fff;
+  background: #ab2f50;
+}
+
+.mtwist > span {
+  font-size: 32px;
+}
+
+.mtwist b,
+.mtwist small {
+  display: block;
+}
+
 .player-strip {
   position: absolute;
   left: max(10px, env(safe-area-inset-left));
@@ -1126,6 +1166,11 @@ body {
 .mmenu .yellow {
   --c: #f5bd1f;
   --d: #c4930c;
+}
+.mtile.red,
+.mmenu .red {
+  --c: #d9466b;
+  --d: #ab2f50;
 }
 .mtile.purple,
 .mmenu .purple {

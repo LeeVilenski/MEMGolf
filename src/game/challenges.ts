@@ -133,6 +133,8 @@ export const BADGE_REWARDS: Reward[] = [
   { kind: "hat", id: "cone", name: "Traffic cone", stars: 0, badge: "never" },
   { kind: "putter", id: "rosegold", name: "Rose gold", stars: 0, badge: "no-bogeys" },
   { kind: "hat", id: "viking", name: "Viking helmet", stars: 0, badge: "beat-hard" },
+  { kind: "trail", id: "coins", name: "Loose change", stars: 0, badge: "finds-course" },
+  { kind: "trail", id: "feathers", name: "Feathers", stars: 0, badge: "knacks" },
   { kind: "hat", id: "laurel", name: "Laurels", stars: 0, badge: "gold-all" },
 ];
 
