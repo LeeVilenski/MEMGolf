@@ -25,12 +25,15 @@ import Quality from "./Quality";
 import { StillLife } from "./Static";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
-import { Clouds, SkyDome } from "./Scenery";
+import { Clouds, SkyDome, isNight, type SkyExtras } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
 import { watching } from "./online/role";
 import { gameRefs } from "./refs";
+import type { HoleDef } from "./holes/types";
+import Edges from "./Edges";
+import Weather from "./Weather";
 import GhostBall from "./GhostBall";
 import { watchGhosts } from "./ghosts";
 import { gravityOf } from "./twists";
@@ -202,6 +205,20 @@ function NeighbourHoles({ around }: { around: Neighbour[] }) {
   );
 }
 
+/** What's up in the sky over this hole. */
+function heavens(hole: HoleDef, sky: SkyLook): SkyExtras {
+  if (hole.course === "space") return { deep: true };
+  const night = isNight(sky.top);
+  return {
+    // (The island has a sun of its own, and there isn't one at night.)
+    sun: night || hole.course === "island" ? undefined : sky.sunOffset,
+    glare: sky.sun,
+    wisps: sky.cloud,
+    stars: night ? 1 : 0,
+    hills: hole.course === "wild-west" ? (sky.time === "sunset" ? "#6a3c5e" : "#a8644a") : undefined,
+  };
+}
+
 export default function Game() {
   const hole = useGame((s) => s.hole);
   const slowMo = useGame((s) => s.slowMo);
@@ -259,7 +276,7 @@ export default function Game() {
         <SceneFog colour={sky.fog} indoor={pub} near={(haunted ?? theatre)?.fogNear} far={(haunted ?? theatre)?.fogFar} sunrise={haunted?.dawn?.fog} />
         {!mine && !pub && !haunted && (!theatre || outside(hole)) && (
           <Heel on={afloat}>
-            <SkyDome top={sky.top} horizon={sky.horizon} />
+            <SkyDome top={sky.top} horizon={sky.horizon} {...heavens(hole, sky)} />
           </Heel>
         )}
         {!mine && !pub && !haunted && (!theatre || outside(hole)) && !space && <Clouds colour={sky.cloud} glow={sky.cloudGlow} />}
@@ -310,6 +327,8 @@ export default function Game() {
         <Bursts />
         <AceShow />
         <GhostBall />
+        <Edges hole={hole} />
+        <Weather look={sky} />
         <AimArrow />
         <ReplayRecorder />
         <ReplayBalls />

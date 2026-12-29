@@ -3,7 +3,7 @@
 // aren't in it (not everyone has them). Your best at each is kept on this device.
 import { COURSES, OPEN_COURSES } from "./holes/courses";
 import type { HoleDef } from "./holes/types";
-import { TWIST_ORDER, type Twist } from "./twists";
+import { TWIST_ORDER, gravityOf, type Twist } from "./twists";
 
 export const DAILY_HOLES = 5;
 
@@ -41,9 +41,9 @@ export function dailyFor(date = dayOf()): Daily {
   while (holes.length < DAILY_HOLES && courses.length) {
     const [id] = courses.splice(Math.floor(next() * courses.length), 1);
     // (Nothing endless: it's meant to be over in five minutes.)
-    const pool = COURSES[id].holes.filter((h) => h.par <= 4);
-    // (Space has its own ideas about gravity.)
-    if (id === "space" && twistOn(date) === "moon") continue;
+    // (Nor any where the moon makes no difference, on a day it's meant to.)
+    const pool = COURSES[id].holes.filter((h) => h.par <= 4 && (twistOn(date) !== "moon" || gravityOf({ id: "moon", seed: 0 }, h) < 1));
+    if (!pool.length) continue;
     holes.push(pool[Math.floor(next() * pool.length)]);
   }
   return { date, holes, twist: { id: twistOn(date), seed: Math.floor(next() * 1000) } };

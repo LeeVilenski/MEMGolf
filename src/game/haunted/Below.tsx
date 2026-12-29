@@ -14,6 +14,7 @@ import { gameRefs } from "../refs";
 import { play } from "../sfx";
 import { Static, StillLife } from "../Static";
 import { useGame } from "../store";
+import { Sheen } from "../Sheen";
 import { waterTexture } from "../textures";
 import { sinceStrike } from "./clock";
 import { Chandelier, Beam, skin, wallGeometry } from "./House";
@@ -536,6 +537,7 @@ function Water({ live }: { live: boolean }) {
       <mesh position={[(V.x1 + V.x2) / 2, WATER, (RIVER.n - 0.4 + V.z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat} receiveShadow>
         <planeGeometry args={[V.x2 - V.x1, V.z2 - RIVER.n + 0.4]} />
       </mesh>
+      {live && <Sheen w={V.x2 - V.x1} d={V.z2 - RIVER.n + 0.4} at={[(V.x1 + V.x2) / 2, WATER + 0.01, (RIVER.n - 0.4 + V.z2) / 2]} shine={0.16} scale={0.7} flow={[-0.5, 0]} />}
       {/* It comes in over a fall at the east end. */}
       <group position={[V.x2 - 0.6, WATER, z + 1.4]} userData={still}>
         <Static>

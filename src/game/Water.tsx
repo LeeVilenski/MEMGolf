@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { DecorPiece } from "./holes/types";
 import { toon } from "./materials";
+import { waterMaterial } from "./water";
 import { repeated, waterTexture } from "./textures";
 
 /**
@@ -174,14 +175,13 @@ export function Waterfall({ piece }: { piece: DecorPiece }) {
 export function Pool({ piece }: { piece: DecorPiece }) {
   const [w, d] = piece.size ?? [4, 6];
   const mats = useMemo(() => {
-    const map = repeated(waterTexture(), w / 2.2, d / 2.2);
-    const surface = new THREE.MeshBasicMaterial({ map, color: "#8fc6e8", transparent: true, opacity: 0.94, depthWrite: false });
+    const surface = waterMaterial({ base: "#2f7fb4", body: 0.9, shine: 0.45, scale: 1 });
     const deep = toon("#1d5e8c");
     const foam = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7, depthWrite: false });
     const rock = toon("#5d4a3a");
     const wet = toon("#3e3026");
     return { surface, deep, foam, rock, wet };
-  }, [w, d]);
+  }, []);
   const rnd = useMemo(() => seeded(piece.at[0] * 1.7 + piece.at[2] * 5.3 + 11), [piece.at]);
   const rings = useMemo(() => Array.from({ length: 6 }, () => ({ x: (rnd() - 0.5) * w * 0.8, ph: rnd(), sp: 0.35 + rnd() * 0.2 })), [w, rnd]);
   const flecks = useMemo(
@@ -202,8 +202,6 @@ export function Pool({ piece }: { piece: DecorPiece }) {
   const ringRef = useRef<THREE.Group>(null);
   const fleckRef = useRef<THREE.Group>(null);
   useFrame(({ clock }, dt) => {
-    // The surface drifts away from the fall.
-    if (mats.surface.map) mats.surface.map.offset.y += dt * 0.25;
     const t = clock.elapsedTime;
     ringRef.current?.children.forEach((c, i) => {
       const r = rings[i];

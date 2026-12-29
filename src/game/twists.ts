@@ -26,7 +26,10 @@ export const TWIST_ORDER = Object.keys(TWISTS) as TwistId[];
 export const isTwist = (s: unknown): s is TwistId => typeof s === "string" && Object.hasOwn(TWISTS, s);
 
 /** Gravity on this hole, against the usual. (Out in space it's the hole's own business, and some of them float already.) */
-export const gravityOf = (t: Twist | null, hole: HoleDef) => (t?.id === "moon" && hole.course !== "space" ? 0.5 : 1);
+export const gravityOf = (t: Twist | null, hole: HoleDef) => (t?.id === "moon" && hole.course !== "space" && !throws(hole) ? 0.5 : 1);
+
+/** Is there something here that throws the ball, and is aimed for the ordinary gravity? With half as much it'd go clean over where it's meant to land. */
+const throws = (hole: HoleDef) => hole.pieces.some((p) => p.kind === "cannon" || p.kind === "jumppad" || "toss" in p || "loft" in p || "lift" in p);
 
 /** The ball's size on this round, against the usual. */
 export const ballOf = (t: Twist | null) => (t?.id === "beachball" ? 1.45 : 1);

@@ -2,7 +2,7 @@
 
 // What's round about on the last nine: the Moon, the inside of a flying
 // saucer, an asteroid, the edge of a black hole, and the bridge.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { DESERT_Y, GROUND_Y } from "../constants";
@@ -65,9 +65,18 @@ function Earth({ at, r }: { at: Vec3; r: number }) {
 
 // ------------------------------------------------------------------ 10 to 12
 
+/** Lay the dust on something standing at (x, z) the way it lies on the ground, instead of stretching one picture of it round the whole thing. */
+function dusted(o: THREE.BufferGeometry, x: number, z: number) {
+  const p = o.attributes.position;
+  const uv = o.attributes.uv;
+  // (Up a slope counts as further off, or it would smear down the steep sides.)
+  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x) / 14, -(p.getZ(i) + z + p.getY(i) * 0.9) / 14);
+  return o;
+}
+
 function Moon() {
   const wave = useRef<THREE.Group>(null);
-  const ground = useMemo(() => toonMap(repeated(moondustTexture(), 5, 2)), []);
+  const ground = useMemo(() => toonMap(repeated(moondustTexture(), 1, 1)), []);
   const { rocks, craters, hills } = useMemo(() => {
     const r = rng(17);
     const clearOf = (x: number, z: number, by: number) => x < -4 - by || x > 119 + by || z < 595 - by || z > 634 + by;
@@ -90,6 +99,14 @@ function Moon() {
     });
     return { rocks, craters, hills };
   }, []);
+  const { rims, mounds } = useMemo(
+    () => ({
+      rims: craters.map(([x, z, r]) => dusted(new THREE.TorusGeometry(r, 0.14 * r + 0.12, 9, 34).scale(1, 1, 0.7).rotateX(Math.PI / 2), x, z)),
+      mounds: hills.map(([x, z, r, h]) => dusted(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(r, h, r), x, z)),
+    }),
+    [craters, hills],
+  );
+  useEffect(() => () => [...rims, ...mounds].forEach((x) => x.dispose()), [rims, mounds]);
   const dark = useMemo(() => new THREE.MeshToonMaterial({ color: "#6f6886", gradientMap: toonGradient() }), []);
   useFrame(({ clock }) => {
     if (wave.current) wave.current.rotation.z = Math.sin(clock.elapsedTime * 4) * 0.4;
@@ -106,15 +123,11 @@ function Moon() {
             <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={dark}>
               <circleGeometry args={[r, 28]} />
             </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.7]} material={ground} receiveShadow>
-              <torusGeometry args={[r, 0.14 * r + 0.12, 7, 30]} />
-            </mesh>
+            <mesh geometry={rims[i]} material={ground} receiveShadow />
           </group>
         ))}
         {hills.map(([x, z, r, h], i) => (
-          <mesh key={i} position={[x, g - 1, z]} scale={[r, h, r]} material={ground}>
-            <sphereGeometry args={[1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          </mesh>
+          <mesh key={i} position={[x, g - 1, z]} geometry={mounds[i]} material={ground} />
         ))}
         {/* The rim of the one on the tenth. */}
         {Array.from({ length: 9 }, (_, i) => {

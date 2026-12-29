@@ -141,6 +141,7 @@ import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP
 import { gameRefs } from "./refs";
 import { role } from "./online/role";
 import { play } from "./sfx";
+import { Sheen, waterMaterial } from "./Sheen";
 import { useWobble } from "./strikes";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
@@ -1536,24 +1537,10 @@ function Current({ piece }: { piece: CurrentPiece }) {
   const [x2, z2] = piece.to;
   const w = Math.abs(x2 - x1);
   const d = Math.abs(z2 - z1);
-  const mat = useMemo(() => {
-    const map = repeated(waterTexture(), w / 2, d / 2);
-    return new THREE.MeshBasicMaterial({
-      map,
-      transparent: true,
-      // ("puddle": thin, dull water over a stone floor, rather than a clear stream.)
-      ...(piece.look === "puddle" ? { color: "#7f8f86", opacity: 0.42 } : { opacity: 0.85 }),
-      depthWrite: false,
-    });
-  }, [w, d, piece.dir, piece.look]);
-  useFrame((_, dt) => {
-    const m = mat.map;
-    if (m) {
-      // Plane U runs along +x, V along -z.
-      m.offset.x -= dt * piece.dir[0] * piece.speed * 0.25;
-      m.offset.y += dt * piece.dir[1] * piece.speed * 0.25;
-    }
-  });
+  const [fx, fz] = [piece.dir[0] * piece.speed * 0.5, piece.dir[1] * piece.speed * 0.5];
+  // ("puddle": thin, dull water over a stone floor, rather than a clear stream.)
+  const mat = useMemo(() => waterMaterial(piece.look === "puddle" ? { base: "#4a5a58", body: 0.34, shine: 0.16, flow: [fx, fz] } : { base: "#3a9bd8", body: 0.85, shine: 0.3, scale: 1.3, flow: [fx, fz] }), [piece.look, fx, fz]);
+  useEffect(() => () => mat.dispose(), [mat]);
   return (
     <mesh position={[(x1 + x2) / 2, piece.y + 0.006, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat}>
       <planeGeometry args={[w, d]} />
@@ -1679,6 +1666,7 @@ function River({ piece }: { piece: DecorPiece }) {
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
       <Along w={w + 2.6} d={d} y={0.012} map={bankTexture()} long={(w + 2.6) * 2} />
       <Along w={w} d={d} y={0.03} map={riverTexture()} long={w * 2} flow={0.9} solid />
+      <Sheen w={w} d={d} y={0.036} shine={0.3} flow={[Math.sin(piece.rotation ?? 0) * 0.9, Math.cos(piece.rotation ?? 0) * 0.9]} />
       <Static>
         {Array.from({ length: n }, (_, i) => {
           const side = i % 2 ? 1 : -1;

@@ -1,17 +1,45 @@
 import * as THREE from "three";
 
-// Chunky cartoon look: three-band toon shading shared by every material.
+// Chunky cartoon look: toon shading shared by every material. Five tones, and
+// each runs softly into the next over a small part of the way round, so a barrel
+// looks round without losing its bold light and dark sides.
 let gradient: THREE.DataTexture | null = null;
+const TONES = [84, 112, 172, 226, 255];
+/** Where on the way round (0 = facing right away from the light, 1 = square on to it) each tone after the first starts. */
+const STEPS = [0.34, 0.5, 0.68, 0.86];
+const SOFT = 0.035;
 
 export function toonGradient() {
   if (gradient) return gradient;
-  const data = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  gradient.minFilter = THREE.NearestFilter;
-  gradient.magFilter = THREE.NearestFilter;
+  const n = 128;
+  const data = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / n;
+    let v = TONES[0];
+    STEPS.forEach((at, k) => (v += (TONES[k + 1] - TONES[k]) * THREE.MathUtils.smoothstep(x, at - SOFT, at + SOFT)));
+    data.fill(Math.round(v), i * 4, i * 4 + 3);
+    data[i * 4 + 3] = 255;
+  }
+  gradient = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat);
+  gradient.minFilter = THREE.LinearFilter;
+  gradient.magFilter = THREE.LinearFilter;
   gradient.needsUpdate = true;
   return gradient;
 }
+
+// And a thin edge of sky light round everything that stands up, which lifts it
+// off whatever's behind. It goes into the toon shader itself, so everything gets
+// it. (Not level ground: seen from low down that's nearly all edge.)
+const lit = THREE.ShaderLib.toon;
+const END = "#include <opaque_fragment>";
+if (!lit.fragmentShader.includes("rimLight"))
+  lit.fragmentShader = lit.fragmentShader.replace(
+    END,
+    `float rimLight = 1.0 - clamp( abs( dot( normalize( normal ), normalize( vViewPosition ) ) ), 0.0, 1.0 );
+	float rimUp = dot( normalize( normal ), ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+	outgoingLight += ( diffuseColor.rgb * 0.75 + 0.05 ) * reflectedLight.indirectDiffuse.g * smoothstep( 0.55, 0.95, rimLight ) * smoothstep( -0.5, 0.4, rimUp ) * ( 1.0 - smoothstep( 0.75, 0.95, abs( rimUp ) ) ) * 0.8;
+	${END}`,
+  );
 
 const cache = new Map<string, THREE.MeshToonMaterial>();
 

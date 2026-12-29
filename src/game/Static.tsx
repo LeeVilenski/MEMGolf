@@ -24,14 +24,16 @@ interface Part {
   paint: THREE.Color | null;
   /** Already painted, corner by corner. */
   colours?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+  /** Only these of its triangles (a log's bark, or its ends): where they start, and how many corners. */
+  only?: { start: number; count: number };
 }
 
 function merge(parts: Part[], painted: boolean) {
   let verts = 0;
   let tris = 0;
-  for (const { g } of parts) {
+  for (const { g, only } of parts) {
     verts += g.attributes.position.count;
-    tris += g.index ? g.index.count : g.attributes.position.count;
+    tris += only?.count ?? (g.index ? g.index.count : g.attributes.position.count);
   }
   const pos = new Float32Array(verts * 3);
   const nor = new Float32Array(verts * 3);
@@ -42,7 +44,7 @@ function merge(parts: Part[], painted: boolean) {
   const nm = new THREE.Matrix3();
   let vo = 0;
   let io = 0;
-  for (const { g, m, paint, colours } of parts) {
+  for (const { g, m, paint, colours, only } of parts) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position;
     const n = g.attributes.normal;
@@ -63,9 +65,10 @@ function merge(parts: Part[], painted: boolean) {
     }
     // A mirrored piece (negative scale) needs its triangles turned back the right way round.
     const flip = m.determinant() < 0;
-    const count = g.index ? g.index.count : p.count;
+    const from = only?.start ?? 0;
+    const count = only?.count ?? (g.index ? g.index.count : p.count);
     for (let i = 0; i < count; i++) {
-      const k = flip ? i - (i % 3) + (2 - (i % 3)) : i;
+      const k = from + (flip ? i - (i % 3) + (2 - (i % 3)) : i);
       idx[io + i] = vo + (g.index ? g.index.getX(k) : k);
     }
     vo += p.count;
@@ -84,11 +87,18 @@ function merge(parts: Part[], painted: boolean) {
 /** Can this mesh be melted in with others? (See-through ones must stay separate, to be drawn back to front; flat pictures on the floor needn't.) */
 function meltable(o: THREE.Mesh) {
   if ((o as THREE.SkinnedMesh).isSkinnedMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh) return false;
-  if (Array.isArray(o.material) || o.renderOrder) return false;
-  const m = o.material;
-  if ((m.transparent && !m.userData.decal) || (m.vertexColors && (m !== paintedToon() || !o.geometry.attributes.color)) || (m as THREE.ShaderMaterial).isShaderMaterial) return false;
+  if (o.renderOrder) return false;
+  const { groups } = o.geometry;
+  if (Array.isArray(o.material)) {
+    const each = o.material;
+    if (!groups.length || !groups.every((x) => each[x.materialIndex ?? 0] && x.count % 3 === 0 && x.count < Infinity)) return false;
+  }
+  if (![o.material].flat().every((m) => plainEnough(m, o))) return false;
   const { index, drawRange, morphAttributes, attributes } = o.geometry;
   return !Object.keys(morphAttributes).length && drawRange.start === 0 && drawRange.count === Infinity && !!attributes.position && (index ?? attributes.position).count % 3 === 0;
+}
+function plainEnough(m: THREE.Material, o: THREE.Mesh) {
+  return !((m.transparent && !m.userData.decal) || (m.vertexColors && (m !== paintedToon() || !o.geometry.attributes.color)) || (m as THREE.ShaderMaterial).isShaderMaterial);
 }
 
 /** Everything drawn under `root`, melted down. Lights are kept only if asked for. */
@@ -113,7 +123,9 @@ function bake(root: THREE.Object3D, lights: boolean) {
       // in one lump would have to be drawn whenever any of it was in sight.)
       if (!meltable(mesh) || (mesh.userData.baked && !one)) keep(mesh);
       else {
-        const mat = mesh.material as THREE.Material;
+        const whole = !Array.isArray(mesh.material);
+        for (const only of whole ? [undefined] : mesh.geometry.groups) {
+        const mat = whole ? (mesh.material as THREE.Material) : (mesh.material as THREE.Material[])[only!.materialIndex ?? 0];
         const ready = mat === paintedToon();
         const painted = ready || isPlainToon(mat);
         const cast = mesh.castShadow || (one && painted);
@@ -121,7 +133,8 @@ function bake(root: THREE.Object3D, lights: boolean) {
         const key = `${painted ? "painted" : mat.uuid}|${cast}|${receive}`;
         let b = batches.get(key);
         if (!b) batches.set(key, (b = { parts: [], mat: painted ? paintedToon() : mat, cast, receive, painted }));
-        b.parts.push({ g: mesh.geometry, m: new THREE.Matrix4().multiplyMatrices(_inv, mesh.matrixWorld), paint: painted && !ready ? (mat as THREE.MeshToonMaterial).color : null, colours: ready ? mesh.geometry.attributes.color : undefined });
+        b.parts.push({ g: mesh.geometry, m: new THREE.Matrix4().multiplyMatrices(_inv, mesh.matrixWorld), paint: painted && !ready ? (mat as THREE.MeshToonMaterial).color : null, colours: ready ? mesh.geometry.attributes.color : undefined, only: only && { start: only.start, count: only.count } });
+        }
       }
     } else if ((o as THREE.Light).isLight ? lights : (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) keep(o);
     for (const c of o.children) walk(c, one);
