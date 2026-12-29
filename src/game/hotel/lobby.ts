@@ -58,6 +58,11 @@ export function stepLobby(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v:
       bounceBack(b, r, -1, 0);
       return speed > 0.8 ? "refused" : null;
     }
+    // It's locked after a first putt. (Going round again would only bring it back here.)
+    if (ctx.gravesShut && v.z < 0 && pos.z > mouth.z && pos.z - r + v.z * dt < mouth.z && pos.x > mouth.x1 - r && pos.x < mouth.x2 + r && pos.y - r < 1) {
+      bounceBack(b, r, 0, 1);
+      return speed > 0.8 ? "doorstopped" : null;
+    }
     if (pos.x < mouth.x1 || pos.x > mouth.x2 || pos.y - r > 1 || pos.z > mouth.z || pos.z < p.at[1] || me.wait) return undefined;
     const { turn } = push(speed);
     return !ctx.gravesShut && !ctx.blind && turn > 4 && turn < 6 ? "whirled" : "spun";

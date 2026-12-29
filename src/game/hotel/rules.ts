@@ -19,10 +19,10 @@ import { stepUpper, upperScript } from "./upper";
 const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "dominoed", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "chopped", "pampered", "kneaded", "partnered", "ejected", "turnedaway", "welcomed", "plunged", "polished", "retrieved", "mustered", "tackled", "frisked", "safetied", "airlifted", "blownback", "expressed", "bundledout", "herded"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["shuttered", "clonked", "washershut", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled", "chilled", "papered", "kindled", "triggered", "cleared", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;
+const KNOCKS = ["doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled", "chilled", "papered", "kindled", "triggered", "cleared", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["shuttered", "clonked", "washershut", "floured", "unstamped", "refused", "billed", "wobbled", "towelled", "papered"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "refused", "billed", "wobbled", "towelled", "papered"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 

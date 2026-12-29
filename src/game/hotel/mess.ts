@@ -96,6 +96,13 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "wobbled") {
     toast("It wobbled... and stayed up. Hit it harder");
     play("glass", 0.35);
+  } else if (e === "doorstopped") {
+    toast("The door's locked. One go round each");
+    play("glass", 0.6);
+  } else if ((e === "gonged" || e === "tinged") && (g.balls[player]?.strokes ?? 0) > 1) {
+    // (Ringing it's no use once they've had their session.)
+    toast("Clunk. He's finished for the day");
+    play("metal", 0.4);
   } else if (e === "gonged") {
     toast("GONNNNG!");
     play("bell", 1, 98);
