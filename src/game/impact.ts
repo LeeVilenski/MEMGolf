@@ -1,6 +1,7 @@
 // What did the ball just hit? Works out what the nearest thing to it on the
 // hole is made of, so a pint glass rings, a brass rail pings, a cushion thumps
-// and a sleeping dog goes "whumph". Sounds only: nothing here affects play.
+// and a sleeping dog goes "whumph" (and bursts.ts knows what flies off it).
+// Nothing here affects play.
 import type { HoleDef, Piece, WallStyle } from "./holes/types";
 import { bunkerDip, surfaceOf } from "./ballRules";
 import type { Sfx } from "./sfx";
@@ -169,20 +170,23 @@ function hitOn(q: Piece, hole: HoleDef, p: P3): [number, Sfx] | null {
 /** Things that only might be there (they move, or their reach is a rough circle). */
 const ROUGH = new Set<Piece["kind"]>(["mover", "ridecart", "dog", "door", "spinner", "hauntmover", "axe", "bookdoor", "train", "fruitmachine", "jukebox"]);
 
-/** The sound of a ball of radius r at p bouncing off whatever it's against. */
-export function impactSound(hole: HoleDef, p: P3, r: number): Sfx {
+/** What a ball of radius r at p is bouncing off (its place in the hole's pieces, or -1), and the sound of it. */
+export function whatHit(hole: HoleDef, p: P3, r: number): { sound: Sfx; piece: number } {
   let best: Sfx = "wood";
+  let piece = -1;
   let near = Infinity;
-  for (const q of hole.pieces) {
+  for (let i = 0; i < hole.pieces.length; i++) {
+    const q = hole.pieces[i];
     const h = hitOn(q, hole, p);
     if (!h || h[0] > r + REACH) continue;
     const d = ROUGH.has(q.kind) ? Math.max(h[0], r + 0.06) : Math.abs(h[0]);
     if (d < near) {
       near = d;
       best = h[1];
+      piece = i;
     }
   }
-  return best;
+  return { sound: best, piece };
 }
 
 /** What a ball can be rolling on, as far as anyone can hear. */
@@ -242,8 +246,8 @@ export const rollingOn = (hole: HoleDef, p: P3, r: number) => groundUnder(hole, 
 
 const LANDING: Record<Ground, Sfx> = { soft: "soft", wood: "wood", stone: "stone", metal: "metal", glass: "glass", grit: "soft", wet: "soft" };
 
-/** The sound of a ball coming down on the course at p (null: nothing worth hearing). */
-export function landingSound(hole: HoleDef, p: P3, r: number): Sfx | null {
-  const g = groundUnder(hole, p, r, 0.3);
-  return g && LANDING[g];
+/** What a ball at p has just come down on (null: nothing worth hearing), and the sound of it. */
+export function landedOn(hole: HoleDef, p: P3, r: number): { ground: Ground; sound: Sfx } | null {
+  const ground = groundUnder(hole, p, r, 0.3);
+  return ground && { ground, sound: LANDING[ground] };
 }

@@ -17,6 +17,7 @@ import { repeated } from "../textures";
 import { BRASS, Bush, CORAL, CREAM, LowWall, MAHOGANY, Notice } from "./bits";
 import { lamp } from "./lamp";
 import { Lounger } from "./LeisurePieces";
+import { Sheen } from "../Sheen";
 import { dadoTexture, facadeTexture, kerbTexture, poolTexture, skirtingTexture, stripesTexture, tilesTexture } from "./textures";
 
 const G = GROUND_Y;
@@ -68,6 +69,7 @@ function Terrace() {
     <>
       {/* The pool. */}
       <mesh position={[(x1 + x2) / 2, G + 0.03, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(poolTexture(), 4, 3.6))} receiveShadow><planeGeometry args={[x2 - x1, z2 - z1]} /></mesh>
+      <Sheen w={x2 - x1} d={z2 - z1} at={[(x1 + x2) / 2, G + 0.036, (z1 + z2) / 2]} shine={0.45} scale={0.9} />
       {[z1, z2].map((z) => <Bit key={z} at={[(x1 + x2) / 2, 0.06, z]} size={[x2 - x1 + 0.5, 0.26, 0.5]} c={kerb} />)}
       {[x1, x2].map((x) => <Bit key={x} at={[x, 0.06, (z1 + z2) / 2]} size={[0.5, 0.26, z2 - z1 + 0.5]} c={kerb} />)}
       {/* A flamingo, and the steps nobody's coming up. */}
@@ -112,6 +114,7 @@ function Spa() {
         <Tube at={[0, 0.3, 0]} r={4.3} h={0.6} c={toonMap(repeated(tilesTexture(), 14, 1))} n={40} />
         <Tube at={[0, 0.62, 0]} r={4.4} h={0.1} c={CREAM} n={40} />
         <mesh position={[0, 0.69, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(poolTexture(), 2, 2))}><circleGeometry args={[3.9, 40]} /></mesh>
+        <Sheen r={3.9} y={0.7} shine={0.5} scale={1.1} />
         {[[-1.6, 0.6, "#ffd25a"], [1.4, -1, "#ff9ab8"], [1.6, 1.6, "#6fc3f0"]].map(([x, z, c]) => (
           <group key={c} position={[x as number, 0.72, z as number]}>
             <Blob at={[0, 0.02, 0]} r={0.55} scale={[1, 0.55, 0.8]} c="#f0b48c" />

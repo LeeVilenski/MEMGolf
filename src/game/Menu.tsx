@@ -6,6 +6,10 @@ import HolePicker from "./HolePicker";
 import { Choice, CourseTabs, LockedHole } from "./MenuParts";
 import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
+import { dailyFor, loadDaily, streakNow } from "./daily";
+import { FIND_NAME, foundOf, foundOn, loadFinds } from "./finds";
+import { FINDS_A_HOLE } from "./spots";
+import { TWISTS, TWIST_ORDER, twistText, type TwistId } from "./twists";
 import { askToInstall, useInstall } from "./install";
 import OnlineMenu from "./online/OnlineMenu";
 import { leave, tidyCode, useOnline } from "./online/session";
@@ -43,7 +47,7 @@ const NO_RECORDS: HoleRecords = {};
 const NO_PROGRESS = progressFrom(NO_RECORDS);
 
 /** "holes": choosing what to play, after "single" or "pass". */
-type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "install" | "online";
+type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "install" | "online" | "daily";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -53,6 +57,12 @@ const icon = (d: ReactNode) => (
   </svg>
 );
 const ICONS = {
+  sun: icon(
+    <>
+      <circle cx="12" cy="12" r="4.2" fill="currentColor" />
+      <path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8" />
+    </>,
+  ),
   play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />),
   flag: icon(
     <>
@@ -481,6 +491,10 @@ export default function Menu() {
   /** What's going to be played, and who by: the screen "holes" goes back to. */
   const [pick, setPick] = useState<HolePick>(DEFAULT_PICK);
   const [mode, setMode] = useState<"single" | "pass">("single");
+  const [twist, setTwist] = useState<TwistId | null>(null);
+  /** (The CPUs only know the ordinary rules.) */
+  const canTwist = mode === "pass" || cpus === 0;
+  const bent = () => (canTwist && twist ? { id: twist, seed: Math.floor(Math.random() * 1000) } : null);
   const installWay = useInstall((s) => s.way);
   const changePick = (p: HolePick) => {
     setPick(p);
@@ -565,17 +579,32 @@ export default function Menu() {
     } catch {
       /* ignore */
     }
-    startGame(players, { holes, round: true });
+    startGame(players, { holes, round: true, twist: bent() });
   };
   const startPass = () => {
     const players = named(roster.slice(0, count));
     savePlayers(players);
-    startGame(players, { holes, round: true });
+    startGame(players, { holes, round: true, twist: bent() });
   };
   const startPractice = (hole: number) => {
     remember(count);
     startGame(named([me]), { holes: ready, practice: true, hole });
   };
+
+  /** Today's (daily.ts), and how you've got on with it. (Not known until the page is up, like the records.) */
+  const [daily, setDaily] = useState<{ d: ReturnType<typeof dailyFor>; best?: number; streak: number } | null>(null);
+  useEffect(() => {
+    const d = dailyFor();
+    const card = loadDaily();
+    setDaily({ d, best: card.best[d.date], streak: streakNow(card) });
+  }, []);
+  const startDaily = () => {
+    if (!daily) return;
+    remember(count);
+    startGame(named([me]), { holes: daily.d.holes, twist: daily.d.twist, daily: daily.d.date, round: true });
+  };
+  const [finds, setFinds] = useState<ReturnType<typeof loadFinds>>({});
+  useEffect(() => setFinds(loadFinds()), []);
 
   /** One hole on your own, counting towards your records (and carrying on from there). */
   const startChallenge = (hole: number) => {
@@ -637,6 +666,16 @@ export default function Menu() {
             <div className="mgrid">
               {left && leftAt && <Tile colour="yellow" wide hero ic={ICONS.play} title="Carry on" sub={leftAt.text} onClick={carryOn} />}
               <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub="Just you, or against the CPUs" onClick={() => go("single")} />
+              {daily && (
+                <Tile
+                  colour="red"
+                  wide
+                  ic={ICONS.sun}
+                  title="Today's challenge"
+                  sub={`${twistText(daily.d.twist).icon} ${twistText(daily.d.twist).name} · ${daily.d.holes.length} holes${daily.best === undefined ? "" : ` · Best ${daily.best === 0 ? "E" : daily.best > 0 ? `+${daily.best}` : daily.best}`}${daily.streak > 1 ? ` · 🔥 ${daily.streak} days` : ""}`}
+                  onClick={() => go("daily")}
+                />
+              )}
               <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
               <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
               <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars · ${badgesWon}/${BADGES.length} badges`} onClick={() => go("challenges")} />
@@ -735,11 +774,61 @@ export default function Menu() {
         {screen === "holes" && (
           <Sheet title="Choose holes" colour={mode === "single" ? "blue" : "orange"} onBack={() => go(mode)}>
             <HolePicker pick={pick} onPick={changePick} courseId={courseId} onCourse={pickCourse} note={bestOn} stars={stars} />
+            {canTwist && (
+              <div className="mfield">
+                <span className="mlabel">Twist</span>
+                <div className="mmixes">
+                  {[null, ...TWIST_ORDER].map((id) => (
+                    <button key={id ?? "none"} className={`mmix ${id === twist ? "on" : ""}`} aria-pressed={id === twist} onClick={() => setTwist(id)}>
+                      <b>{id ? `${TWISTS[id].icon} ${TWISTS[id].name}` : "None"}</b>
+                      <small>{id ? TWISTS[id].blurb : "The game as it's meant to be"}</small>
+                    </button>
+                  ))}
+                </div>
+                {twist && <span className="mhint">Just for fun: a round with a twist doesn&apos;t count towards records, stars or badges.</span>}
+              </div>
+            )}
             <div className="mgo-bar">
               {leftAt && <ReplacesNote hole={leftAt.hole} />}
               <button className={`mgo ${mode === "single" ? "blue" : "orange"}`} disabled={!holes.length} onClick={mode === "single" ? startSingle : startPass}>
                 {ICONS.play} Tee off
                 <small>{holes.length ? `${holes.length} hole${holes.length === 1 ? "" : "s"} · Par ${holes.reduce((a, h) => a + h.par, 0)}` : locked && pick.how === "course" ? `${starsToGo(locked, stars)} to open it` : "Pick a hole first"}</small>
+              </button>
+            </div>
+          </Sheet>
+        )}
+
+        {screen === "daily" && daily && (
+          <Sheet title="Today's challenge" colour="red" onBack={() => go("home")}>
+            <div className="mhint">The same {daily.d.holes.length} holes and the same twist for everybody, and new ones tomorrow. Have as many goes as you like.</div>
+            <div className="mtwist">
+              <span>{twistText(daily.d.twist).icon}</span>
+              <div>
+                <b>{twistText(daily.d.twist).name}</b>
+                <small>{twistText(daily.d.twist).blurb}</small>
+              </div>
+            </div>
+            <ol className="morder">
+              {daily.d.holes.map((h, i) => (
+                <li key={h.id} className="morder-row">
+                  <span className="morder-n">{i + 1}</span>
+                  <span className="morder-text">
+                    <b>{h.name}</b>
+                    <small>
+                      Par {h.par} · {COURSES[h.course].name} {h.number}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="mgo-bar">
+              {leftAt && <ReplacesNote hole={leftAt.hole} />}
+              <button className="mgo red" onClick={startDaily}>
+                {ICONS.play} Tee off
+                <small>
+                  Par {daily.d.holes.reduce((a, h) => a + h.par, 0)}
+                  {daily.best !== undefined && ` · Best today ${daily.best === 0 ? "E" : daily.best > 0 ? `+${daily.best}` : daily.best}`}
+                </small>
               </button>
             </div>
           </Sheet>
@@ -820,6 +909,9 @@ export default function Menu() {
                       ? ` Half this course's stars won you: ${fullName(half)}.`
                       : ` Half this course's stars (${progress.courseStars(courseId).have}/${progress.courseStars(courseId).half}) wins: ${fullName(half)}.`)}
                 </div>
+                <div className="mhint">
+                  {FIND_NAME[courseId].icon} {foundOf(finds, course)} of the {course.length * FINDS_A_HOLE} {FIND_NAME[courseId].many} hidden on this course found, {FINDS_A_HOLE} to a hole.
+                </div>
                 {locked && (
                   <div className="mhint">
                     🗝️ Every hole here wants its own key. {starsToGo(locked, stars)}, from any course, opens {locked.name}.
@@ -838,7 +930,9 @@ export default function Menu() {
                             ★
                           </i>
                         ))}
-                        <small>Par {h.par}</small>
+                        <small>
+                          Par {h.par} · {FIND_NAME[h.course].icon} {foundOn(finds, h)}/{FINDS_A_HOLE}
+                        </small>
                       </span>
                     </button>
                   ))}
@@ -914,6 +1008,15 @@ export default function Menu() {
               </li>
               <li>
                 <b>Challenges</b> — three stars on every hole. And <b>badges</b> for all sorts. They unlock outfits, hats, putters, balls and trails: put them on under <b>Golfer</b>.
+              </li>
+              <li>
+                <b>Hidden things</b> — three on every hole, in places you&apos;d never putt on purpose. Roll over them to keep them. (The little things by the walls are just for knocking into.)
+              </li>
+              <li>
+                <b>Your ghost</b> — the pale ball is your best go at the hole, playing along with you. Turn it off in the ☰ menu.
+              </li>
+              <li>
+                <b>Today&apos;s challenge</b> — five holes and a twist, the same for everybody, new every day. Any round without CPUs can have a twist too.
               </li>
               <li>
                 <b>Holes</b> — play a whole course, have a mix dealt out for you, or pick your own holes from any course and put them in any order.

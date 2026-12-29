@@ -82,7 +82,13 @@ export type Sfx =
   | "reverse"
   | "rollUp"
   | "rollDown"
-  | "honk";
+  | "honk"
+  // Knick-knacks, and what gets hit
+  | "smash"
+  | "groan"
+  | "quack"
+  | "squeak"
+  | "coin";
 
 const MUTE_KEY = "memgolf.muted";
 const AMBIENCE_KEY = "memgolf.ambience";
@@ -475,6 +481,25 @@ export function play(s: Sfx, k = 1, note = 220) {
     case "zap":
       for (let i = 0; i < 4; i++) noise(t + i * 0.045, 0.04, 0.35, "highpass", 2000 + i * 700, 2000 + i * 700, 1, 0.001);
       tone("sawtooth", 900, 120, t, 0.25, 0.12);
+      break;
+    case "smash":
+      noise(t, 0.16, 0.5 * k, "highpass", 3200, 5200, 0.8);
+      for (let i = 0; i < 6; i++) tone("sine", 2200 + Math.random() * 3600, 1900 + Math.random() * 3000, t + 0.02 + Math.random() * 0.16, 0.12 + Math.random() * 0.12, 0.09 * k);
+      break;
+    case "groan":
+      voice(t, [[0, 88], [0.25, 112], [0.8, 62]], 380, 820, 0.5 * k, 0.85);
+      break;
+    case "quack":
+      voice(t, [[0, 330], [0.12, 230]], 950, 1900, 0.4 * k, 0.14);
+      voice(t + 0.2, [[0, 300], [0.1, 215]], 950, 1900, 0.28 * k, 0.12);
+      break;
+    case "squeak":
+      tone("triangle", 1100, 2100, t, 0.07, 0.16 * k);
+      tone("triangle", 1900, 1250, t + 0.1, 0.09, 0.13 * k);
+      break;
+    case "coin":
+      tone("triangle", 988, 988, t, 0.07, 0.2 * k);
+      tone("triangle", 1319, 1319, t + 0.08, 0.34, 0.22 * k);
       break;
     case "pickup":
       tone("triangle", 660, 660, t, 0.08, 0.2);

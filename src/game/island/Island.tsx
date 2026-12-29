@@ -15,13 +15,14 @@ import { holeBox } from "../Course";
 import { COAST, LAGOON, RIVER, RIVER_WIDTH, VOLCANO } from "../holes/island/plan";
 import { ISLAND } from "../holes/island";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
-import { plankTexture, repeated, waterTexture } from "../textures";
+import { plankTexture, repeated } from "../textures";
 import { drawnBack } from "./clock";
 import { watching } from "../online/role";
 import { islandFx, islandLive } from "./fx";
 import type { IslandLook } from "./look";
 import { Bit, Blob, Log, Palm, Rock, Tube, canopyFar, leafyMaterial, sprig } from "./parts";
 import { SKIM, atSea, inPoly } from "./rules";
+import { foamMaterial, waterMaterial } from "../water";
 import { driftwoodTexture, lavaRockTexture, riverbedTexture } from "./textures";
 
 const still = { noCam: true, noFade: true };
@@ -107,7 +108,6 @@ function Sea({ look }: { look: IslandLook }) {
   const { wide, close, bed, pool, deep, ripples, sand, soft, foam, foamMat } = useMemo(() => {
     const shore = new THREE.Color("#d9ab6c");
     const under = new THREE.Color("#a98a62");
-    const map = repeated(waterTexture(), 1 / 7, 1 / 7);
     const white = new THREE.Color("#ffffff");
     return {
       wide: seaSheet(-410, -430, 900),
@@ -117,19 +117,20 @@ function Sea({ look }: { look: IslandLook }) {
         skirt(LAGOON, [{ out: -0.02, y: GROUND_Y, c: shore, a: 1 }, { out: 0.3, y: GROUND_Y - 0.12, c: shore, a: 1 }, { out: 4.4, y: -1, c: new THREE.Color("#5b87a0"), a: 1 }], true),
       ],
       pool: new THREE.ShapeGeometry(new THREE.Shape(LAGOON.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2),
-      foam: [skirt(COAST, [{ out: -0.1, y: 0, c: white, a: 0.85 }, { out: 0.35, y: 0, c: white, a: 0.5 }, { out: 0.8, y: 0, c: white, a: 0 }]), skirt(LAGOON, [{ out: -0.1, y: 0, c: white, a: 0.75 }, { out: 0.4, y: 0, c: white, a: 0 }], true)],
-      foamMat: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      foam: [skirt(COAST, [{ out: -0.1, y: 0, c: white, a: 1 }, { out: 2.6, y: 0, c: white, a: 0 }]), skirt(LAGOON, [{ out: -0.1, y: 0, c: white, a: 1 }, { out: 1.6, y: 0, c: white, a: 0 }], true)],
+      foamMat: foamMaterial(),
       deep: new THREE.MeshBasicMaterial({ color: look.deep, transparent: true, opacity: 0.8, depthWrite: false }),
-      ripples: new THREE.MeshBasicMaterial({ map, color: "#ffffff", transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
+      ripples: waterMaterial({ light: "#f2fffb", shine: 0.3, scale: 0.55, flow: [0.08, -0.05] }),
       sand: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       soft: new THREE.MeshBasicMaterial({ map: shallowsMap(), color: look.shallows, transparent: true, depthWrite: false }),
     };
   }, [look]);
   const lagoon = useMemo(() => new THREE.MeshBasicMaterial({ color: look.shallows, transparent: true, opacity: 0.8, depthWrite: false }), [look]);
+  const glitter = useMemo(() => waterMaterial({ light: "#f2fffb", shine: 0.34, scale: 0.8 }), []);
+  useEffect(() => () => glitter.dispose(), [glitter]);
   useEffect(() => () => [...bed, ...foam, wide, close, pool, deep, ripples, sand, soft, foamMat, lagoon].forEach((x) => x.dispose()), [wide, close, bed, foam, pool, deep, ripples, sand, soft, foamMat, lagoon]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    ripples.map!.offset.set(t * 0.012, Math.sin(t * 0.25) * 0.05);
     // Out it goes, before the big one.
     if (level.current) level.current.position.y = SEA - drawnBack(gameRefs.physTime) * 0.16 + Math.sin(t * 0.9) * 0.008;
   });
@@ -146,6 +147,7 @@ function Sea({ look }: { look: IslandLook }) {
         <mesh geometry={foam[0]} material={foamMat} position={[0, 0.02, 0]} renderOrder={1} />
       </group>
       <mesh geometry={pool} material={lagoon} position={[0, SEA + 0.03, 0]} />
+      <mesh geometry={pool} material={glitter} position={[0, SEA + 0.036, 0]} renderOrder={1} />
       <mesh geometry={foam[1]} material={foamMat} position={[0, SEA + 0.04, 0]} renderOrder={1} />
     </group>
   );
@@ -345,12 +347,11 @@ function Brook() {
       stones: strip(-h, h, -0.04),
       stoneMat: new THREE.MeshBasicMaterial({ map: repeated(riverbedTexture(), 1.7, 1), color: "#d8d8d8", side: THREE.DoubleSide }),
       bedMat: new THREE.MeshBasicMaterial({ color: "#b98957", side: THREE.DoubleSide }),
-      waterMat: new THREE.MeshBasicMaterial({ map: repeated(waterTexture(), 1, 1), color: "#4fc3c4", transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }),
+      waterMat: waterMaterial({ base: "#3fb4b8", body: 0.6, shine: 0.42, scale: 0.9, flow: [0.9, 0] }),
       foamMat: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }),
     };
   }, []);
   useEffect(() => () => [bed, stones, water, ...foam, bedMat, stoneMat, waterMat, foamMat].forEach((x) => x.dispose()), [bed, stones, water, foam, bedMat, stoneMat, waterMat, foamMat]);
-  useFrame(({ clock }) => void waterMat.map!.offset.set(-clock.elapsedTime * 0.35, 0));
   return (
     <group userData={still}>
       <mesh geometry={bed} material={bedMat} />

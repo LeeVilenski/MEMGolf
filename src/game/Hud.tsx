@@ -10,6 +10,11 @@ import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
+import { saveDaily } from "./daily";
+import { FIND_NAME, foundOn, loadFinds } from "./finds";
+import { useGhosts } from "./ghosts";
+import { FINDS_A_HOLE } from "./spots";
+import { breezeOf, twistText } from "./twists";
 import { useNotices } from "./badges";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
@@ -222,7 +227,8 @@ function Scorecard() {
 function RoundMedal() {
   const players = useGame((s) => s.players);
   const totals = useTotals();
-  const practice = useGame((s) => s.practice);
+  const practice = useGame((s) => s.practice || !!s.twist);
+  const daily = useGame((s) => s.daily);
   const humans = players.map((p, i) => ({ p, i })).filter((x) => !x.p.cpu);
   const [isBest] = useState(() => {
     if (humans.length !== 1 || practice) return false;
@@ -232,7 +238,19 @@ function RoundMedal() {
     const { courseId } = useGame.getState();
     return !!courseId && saveBest(courseId, t.total, t.diff);
   });
+  const [today] = useState(() => {
+    const t = humans.length === 1 ? totals[humans[0].i] : null;
+    return daily && t && t.played >= useGame.getState().course.length ? saveDaily(daily, t.diff) : null;
+  });
   if (humans.length !== 1) return null;
+  if (today)
+    return (
+      <div className="sc-medal">
+        Today&apos;s challenge · {vsPar(totals[humans[0].i].diff)}
+        {today.beat ? <span className="new-best"> · Best today!</span> : ` · Best ${vsPar(today.best)}`}
+        <div>{today.streak > 1 ? `🔥 ${today.streak} days running` : "Back tomorrow for another"}</div>
+      </div>
+    );
   const me = totals[humans[0].i];
   if (me.played < useGame.getState().course.length) return null;
   const m = medalFor(me.diff, me.played);
@@ -579,6 +597,54 @@ function RecordLine() {
   );
 }
 
+/** How many of the things hidden on this hole have been found. */
+function FindsLine() {
+  const hole = useGame((s) => s.hole);
+  const counts = useGame((s) => !s.practice && !s.twist && s.players.filter((p) => !p.cpu).length === 1);
+  const [n] = useState(() => foundOn(loadFinds(), hole));
+  if (!counts) return null;
+  const { icon, many } = FIND_NAME[hole.course];
+  return (
+    <div className="record-line">
+      {icon} {n === FINDS_A_HOLE ? `All ${n} ${many} found` : `${n} of ${FINDS_A_HOLE} ${many} found`}
+    </div>
+  );
+}
+
+/** What's different about this round; and, if it's the wind, which way it's blowing as you look. */
+function TwistChip() {
+  const twist = useGame((s) => s.twist);
+  const holeIndex = useGame((s) => s.holeIndex);
+  const arrow = useRef<HTMLElement>(null);
+  const wind = breezeOf(twist, holeIndex);
+  const blowing = !!wind;
+  useEffect(() => {
+    if (!blowing) return;
+    let id = 0;
+    const turn = () => {
+      const w = breezeOf(twist, holeIndex);
+      const d = gameRefs.aimDir;
+      // Up the screen is the way you're facing.
+      if (w && arrow.current) arrow.current.style.transform = `rotate(${Math.atan2(d.x * w.z - d.z * w.x, d.x * w.x + d.z * w.z)}rad)`;
+      id = requestAnimationFrame(turn);
+    };
+    turn();
+    return () => cancelAnimationFrame(id);
+  }, [blowing, twist, holeIndex]);
+  if (!twist) return null;
+  const { icon, name, blurb } = twistText(twist);
+  return (
+    <div className="twist-chip" title={blurb}>
+      {icon} {name}
+      {wind && (
+        <i ref={arrow} aria-hidden>
+          ↑
+        </i>
+      )}
+    </div>
+  );
+}
+
 /** Enter does whatever the main button does. */
 function useEnter(go: () => void) {
   const now = useRef(go);
@@ -644,6 +710,7 @@ function HoleSummary() {
       )}
       <RecordLine />
       <ChallengeLine />
+      <FindsLine />
       <div className="banner-buttons">
         {!guest && (
           <button className="btn" onClick={restartHole}>
@@ -867,6 +934,7 @@ function OptionsMenu() {
   const overview = useGame((s) => s.overview);
   const replaying = useGame((s) => s.replaying);
   const hasReplay = useGame((s) => s.replayId > 0);
+  const ghosts = useGhosts();
   const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
   const toggleOverview = useGame((s) => s.toggleOverview);
   const playFlyover = useGame((s) => s.playFlyover);
@@ -973,6 +1041,11 @@ function OptionsMenu() {
                 Background {ambience ? "on" : "off"}
               </button>
             )}
+            {!role.on && (
+              <button role="menuitem" onClick={() => ghosts.set(!ghosts.on)}>
+                Ghost of your best {ghosts.on ? "on" : "off"}
+              </button>
+            )}
             <button role="menuitem" onClick={pick(backToMenu)}>
               {role.on ? (role.me === 0 ? "End game" : "Leave game") : "Main menu"}
             </button>
@@ -1028,7 +1101,8 @@ export default function Hud() {
   const replaying = useGame((s) => s.replaying);
   const practice = useGame((s) => s.practice);
   // Still on for the "no walls" star (once there's been a putt to spoil it).
-  const clean = useGame((s) => s.players.length === 1 && !s.practice && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
+  const clean = useGame((s) => s.players.length === 1 && !s.practice && !s.twist && s.phase !== "holeDone" && s.balls[0].strokes > 0 && isClean(s.hole, s.balls[0]));
+  const daily = useGame((s) => s.daily);
   const flyover = useGame((s) => s.flyover);
   const theirs = useGame(watching);
   // (Which hole it is in the round, not on its own course: the two differ in a mixed round.)
@@ -1044,12 +1118,13 @@ export default function Hud() {
           Hole {holeIndex + 1}: {hole.name}
         </div>
         <div className="hole-course">
-          {practice ? "Practice · " : ""}
+          {practice ? "Practice · " : daily ? "Today's challenge · " : ""}
           {COURSES[hole.course].name}
           {mixed && ` ${hole.number}`} · Par {hole.par}
           {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}
           {clean && <span className="still-clean"> · ★ No walls yet</span>}
         </div>
+        <TwistChip />
         {!solo && phase !== "holeDone" && (
           <div className="turn-chip" style={{ background: player.colour }}>
             {player.cpu && phase === "ready" ? `${player.name} is thinking…` : role.on && !theirs ? "Your turn" : `${player.name}'s turn`}

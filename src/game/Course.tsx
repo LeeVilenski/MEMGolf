@@ -140,6 +140,9 @@ import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
 import { BALL_RADIUS, CUP_DEPTH, CUP_RADIUS, DESERT_SIZE, DESERT_Y, PHYSICS_STEP } from "./constants";
 import { gameRefs } from "./refs";
 import { role } from "./online/role";
+import { play } from "./sfx";
+import { Sheen, waterMaterial } from "./Sheen";
+import { useWobble } from "./strikes";
 import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { faceOf } from "./faces";
@@ -1409,11 +1412,16 @@ function Tunnel({ piece }: { piece: TunnelPiece }) {
   );
 }
 
-function Post({ piece }: { piece: PostPiece }) {
+/** How far a post rocks when it's hit hard (radians): the bendy ones, and the ones that aren't stuck down. */
+const GIVE: Partial<Record<NonNullable<PostPiece["style"]>, number>> = { cactus: 0.2, pricklypear: 0.2, barrelcactus: 0.12, hay: 0.08, table: 0.07, barrel: 0.09, tombstone: 0.11, pint: 0.12, peanuts: 0.1, pump: 0.05 };
+
+function Post({ piece, index }: { piece: PostPiece; index?: number }) {
   const [x, y, z] = piece.at;
   const { radius, height } = piece;
   const flash = useRef(0);
   const cap = useRef<THREE.Mesh>(null);
+  const rock = useRef<THREE.Group>(null);
+  useWobble(rock, index, GIVE[piece.style ?? "cactus"] ?? 0, piece.style === "tombstone" ? (force) => play("groan", 0.4 + force * 0.6) : undefined);
   const isBumper = piece.style === "bumper" || piece.style === "tyre";
   const west = piece.style === "tyre" || piece.style === "table" || piece.style === "hay" || piece.style === "pricklypear" || piece.style === "barrelcactus";
   const pub = piece.style === "beermat" || piece.style === "pint" || piece.style === "peanuts" || piece.style === "pump" || piece.style === "till";
@@ -1454,6 +1462,7 @@ function Post({ piece }: { piece: PostPiece }) {
       }
     >
       <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} collisionGroups={OBSTACLE_GROUPS} />
+      <group ref={rock}>
       {piece.hidden ? null : pub ? (
         <PubPostMesh piece={piece} />
       ) : west ? (
@@ -1484,6 +1493,7 @@ function Post({ piece }: { piece: PostPiece }) {
       ) : (
         <BarrelMesh radius={radius} height={height} seed={x * 7.1 + z * 3.3} />
       )}
+      </group>
     </RigidBody>
   );
 }
@@ -1527,24 +1537,10 @@ function Current({ piece }: { piece: CurrentPiece }) {
   const [x2, z2] = piece.to;
   const w = Math.abs(x2 - x1);
   const d = Math.abs(z2 - z1);
-  const mat = useMemo(() => {
-    const map = repeated(waterTexture(), w / 2, d / 2);
-    return new THREE.MeshBasicMaterial({
-      map,
-      transparent: true,
-      // ("puddle": thin, dull water over a stone floor, rather than a clear stream.)
-      ...(piece.look === "puddle" ? { color: "#7f8f86", opacity: 0.42 } : { opacity: 0.85 }),
-      depthWrite: false,
-    });
-  }, [w, d, piece.dir, piece.look]);
-  useFrame((_, dt) => {
-    const m = mat.map;
-    if (m) {
-      // Plane U runs along +x, V along -z.
-      m.offset.x -= dt * piece.dir[0] * piece.speed * 0.25;
-      m.offset.y += dt * piece.dir[1] * piece.speed * 0.25;
-    }
-  });
+  const [fx, fz] = [piece.dir[0] * piece.speed * 0.5, piece.dir[1] * piece.speed * 0.5];
+  // ("puddle": thin, dull water over a stone floor, rather than a clear stream.)
+  const mat = useMemo(() => waterMaterial(piece.look === "puddle" ? { base: "#4a5a58", body: 0.34, shine: 0.16, flow: [fx, fz] } : { base: "#3a9bd8", body: 0.85, shine: 0.3, scale: 1.3, flow: [fx, fz] }), [piece.look, fx, fz]);
+  useEffect(() => () => mat.dispose(), [mat]);
   return (
     <mesh position={[(x1 + x2) / 2, piece.y + 0.006, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat}>
       <planeGeometry args={[w, d]} />
@@ -1670,6 +1666,7 @@ function River({ piece }: { piece: DecorPiece }) {
     <group position={piece.at} rotation={[0, piece.rotation ?? 0, 0]}>
       <Along w={w + 2.6} d={d} y={0.012} map={bankTexture()} long={(w + 2.6) * 2} />
       <Along w={w} d={d} y={0.03} map={riverTexture()} long={w * 2} flow={0.9} solid />
+      <Sheen w={w} d={d} y={0.036} shine={0.3} flow={[Math.sin(piece.rotation ?? 0) * 0.9, Math.cos(piece.rotation ?? 0) * 0.9]} />
       <Static>
         {Array.from({ length: n }, (_, i) => {
           const side = i % 2 ? 1 : -1;
@@ -2504,7 +2501,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
           case "wall":
             return <Wall key={i} piece={p} style={hole.wallStyle} shim={shims.get(p)} />;
           case "post":
-            return <Post key={i} piece={p} />;
+            return <Post key={i} piece={p} index={showcase ? undefined : i} />;
           case "spinner":
             return <Spinner key={i} piece={p} />;
           case "mover":

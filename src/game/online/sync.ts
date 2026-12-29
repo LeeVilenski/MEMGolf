@@ -16,7 +16,7 @@ import { useGame } from "../store";
 import { ballInCart, gameRefs, type BallRuntime } from "../refs";
 import { BALL_RADIUS, PHYSICS_STEP } from "../constants";
 import { courseOf, holesById } from "../holes/courses";
-import { play as playHere } from "../sfx";
+import { play as playHere, type Sfx } from "../sfx";
 import { clearImpact } from "../ballRules";
 import { clearTrails, packTrails, unpackTrails } from "../powerFx";
 import { hauntScript } from "../haunted/rules";
@@ -28,6 +28,7 @@ import { hotelFx, hotelLive } from "../hotel/fx";
 import { hotelScript } from "../hotel/rules";
 import { spaceFx, spaceLive } from "../space/fx";
 import { spaceScript } from "../space/rules";
+import { burst, splash, stuffOf } from "../bursts";
 import { islandFx, islandLive } from "../island/fx";
 import { cornerFx } from "../pub/corner/state";
 import type { Vec3 } from "../holes/types";
@@ -253,6 +254,15 @@ export function receive(from: number, m: Patch | Frame) {
   if (queue.length > MAX_QUEUE) queue = queue.filter((q, i) => q.m.k === "s" || i > MAX_QUEUE / 2);
 }
 
+/** A sound that came with something to see: show it here too, at the ball. */
+function seen(s: Sfx, k: number) {
+  const at = gameRefs.ball?.translation();
+  if (!at || at.y < -10) return;
+  if (s === "splash") return splash(at);
+  const stuff = k > 0.13 && stuffOf(s, useGame.getState().hole);
+  if (stuff) burst(stuff, at, 3 + k * 12, Math.min(1.3, k));
+}
+
 /** Every physics step on a device that's watching: move the clock on and catch up with what's been sent. */
 export function follow() {
   if (offset === null) {
@@ -268,7 +278,7 @@ export function follow() {
   while (queue.length && queue[0].m.t <= t) {
     const { from, m } = queue.shift()!;
     if (from !== driver(useGame.getState())) continue;
-    if (t - m.t < 0.5) m.n?.forEach(([s, k, note]) => playHere(s, k, note));
+    if (t - m.t < 0.5) m.n?.forEach(([s, k, note]) => (playHere(s, k, note), seen(s, k ?? 1)));
     if (m.k === "f") {
       last = m;
       setMirrors(m.m);
@@ -463,7 +473,7 @@ export function snapshot(opts: { fresh?: boolean; moved?: boolean } = {}): Snap 
 export function applySnapshot(m: Snap) {
   const g = useGame.getState();
   const course = holesById(m.holes);
-  const next: Partial<State> = { ...named(m.s), courseId: courseOf(course), course, practice: false, round: null };
+  const next: Partial<State> = { ...named(m.s), courseId: courseOf(course), course, practice: false, twist: null, daily: null, round: null };
   next.hole = course[next.holeIndex ?? 0];
   Object.assign(next, afresh(g), { flyover: !!m.fresh && new URLSearchParams(window.location.search).get("flyover") !== "0" });
   // (Nothing old is announced again.)

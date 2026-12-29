@@ -348,7 +348,8 @@ function Shells({ piece }: { piece: ShellsPiece }) {
 /** A sheet of water over the wet sand, foam along its front. */
 function Wave({ piece }: { piece: WavePiece }) {
   const [x1, , x2, z2] = piece.wet;
-  const W = 28.4;
+  // (Just as wide as the bit of beach between the walls: any wider and its corners lie on the sand outside.)
+  const W = piece.wet[2] - piece.wet[0];
   const N = 64;
   const mid = (x1 + x2) / 2;
   const { sheet, foam, sheetMat, foamMat, lip, lipMat } = useMemo(() => {

@@ -18,11 +18,16 @@ export interface NavField {
   lookAhead: (x: number, z: number, maxDist: number) => Vec3 | null;
   /** The whole best route from (x, z) to the cup, cell by cell (x, z; y is 0), or [] if there is none. */
   route: (x: number, z: number) => [number, number][];
+  /** Can a ball stand right here? And can it get here from the tee without a ride? */
+  walkable: (x: number, z: number) => boolean;
+  onFoot: (x: number, z: number) => boolean;
 }
 
 export interface NavOptions {
   /** Leave out the shortcuts that carry the ball (mine shafts, ride-on carts): the route on foot. */
   noLinks?: boolean;
+  /** For a ball of some other size. */
+  radius?: number;
 }
 
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
@@ -34,6 +39,7 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
 }
 
 export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
+  const R = opts.radius ?? BALL_RADIUS;
   // Bounds
   let x1 = Infinity;
   let z1 = Infinity;
@@ -101,18 +107,18 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
       if (!ok) continue;
       for (const p of hole.pieces) {
         if (p.kind === "wall") {
-          const t = (p.thickness ?? 0.34) / 2 + BALL_RADIUS;
+          const t = (p.thickness ?? 0.34) / 2 + R;
           if (segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) < t) {
             // (One with a lip up to it can be hopped, at a price.)
             if (p.hop) plankCell = true;
             else ok = false;
           }
         } else if (p.kind === "post") {
-          if (Math.hypot(x - p.at[0], z - p.at[2]) < p.radius + BALL_RADIUS) ok = false;
+          if (Math.hypot(x - p.at[0], z - p.at[2]) < p.radius + R) ok = false;
         } else if (p.kind === "bookdoor") {
           // Shut, bar a few seconds now and then. Count on it, and a CPU sits in front of it for ever.
           const way = p.flip ? -1 : 1;
-          if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + BALL_RADIUS) ok = false;
+          if (segDist(x, z, p.hinge[0], p.hinge[2], p.hinge[0] + way * p.length, p.hinge[2]) < 0.2 + R) ok = false;
         }
         if (p.kind === "rows" && p.rows.some((q) => Math.abs(z - q.z) < 0.35 && x > q.x1 - 0.1 && x < q.x2 + 0.1)) ok = false; // (Sat down, nearly all the time.)
         if (p.kind === "limelight" && Math.abs(z - p.line.z) < 0.4 && x > p.line.x1 && x < p.line.x2) ok = false; // (They only part for a star.)
@@ -370,5 +376,13 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
     return true;
   };
 
-  return { distAt, lookAhead, route };
+  const walkable = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    return c >= 0 && !!walk[c];
+  };
+  const onFootAt = (x: number, z: number) => {
+    const c = cellOf(x, z);
+    return c >= 0 && !!onFoot[c];
+  };
+  return { distAt, lookAhead, route, walkable, onFoot: onFootAt };
 }

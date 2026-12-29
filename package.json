@@ -17,6 +17,7 @@
     "icons": "node scripts/make-icons.mjs",
     "typecheck": "tsc --noEmit",
     "audit:powerups": "npx --yes tsx scripts/powerup-audit.ts",
+    "audit:spots": "npx --yes tsx scripts/spots-audit.ts",
     "audit:oob": "npx --yes tsx scripts/oob-audit.ts"
   },
   "dependencies": {

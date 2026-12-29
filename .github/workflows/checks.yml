@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run audit:terrain
+      - run: npm run audit:spots
 
   bounds:
     name: Out of bounds
