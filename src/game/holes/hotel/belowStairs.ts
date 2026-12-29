@@ -57,8 +57,10 @@ const tradesmansEntrance: HoleDef = {
 // ------------------------------------------------------------------ 2. Hot Wash
 
 const TEE2: Vec2 = [4, 19.5];
-const CUP2: Vec2 = [6, 3.5];
+const CUP2: Vec2 = [19.2, 3.5];
 const DRYER = { x1: 12.1, x2: 13.9, z: 17, in: [13, 17] as Vec2 };
+/** The machines stand in the middle of the room: go round them either way. */
+const ISLAND = { x1: 8.5, x2: 17.5, z1: 6 };
 const SKIRT = 21.75;
 const OFF2 = offZ(TEE2, DRYER.in, SKIRT - OFF);
 
@@ -75,25 +77,28 @@ const hotWash: HoleDef = {
   noScenery: true,
   wallStyle: "tiles",
   inSight: [spot(2, 13, 17)],
-  flyover: [spot(2, 21.25, 19.5), spot(2, 21.25, 3.5)],
+  flyover: [spot(2, 4.75, 14), spot(2, 4.75, 3.6), spot(2, 12, 3.4)],
   parSign: { at: spot(2, -0.4, 16.2, -0.07), rotation: 0.5 },
-  powerups: [spot(2, 22.4, 8.6), spot(2, 9.6, 1.9)],
+  powerups: [spot(2, 22.6, 14), spot(2, 7.4, 2.2)],
   pits: [],
   catches: 0.4,
   shortcutHint: "Off the padded skirting and in at the tumble dryer's door for its last second. It ticks three times, then pings: putt on the second tick. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
   pieces: [
-    lay(2, [[1, 22], [24, 22], [24, 1], [1, 1], [1, 6], [18.5, 6], [18.5, 17], [1, 17]], "washroom"),
+    lay(2, [[13, 1], [1, 1], [1, 22], [13, 22], [13, 17], [ISLAND.x1, 17], [ISLAND.x1, ISLAND.z1], [13, ISLAND.z1]], "washroom"),
+    lay(2, [[13, 1], [24, 1], [24, 22], [13, 22], [13, 17], [ISLAND.x2, 17], [ISLAND.x2, ISLAND.z1], [13, ISLAND.z1]], "washroom"),
     { ...lay(2, box(DRYER.x1, 14.9, DRYER.x2, 17), "drum"), risky: true },
-    ...walls(place(2, [[DRYER.x1, 17], [1, 17], [1, 22], [24, 22], [24, 1], [1, 1], [1, 6], [18.5, 6], [18.5, 17], [DRYER.x2, 17]])),
+    ...walls(place(2, box(1, 1, 24, 22)), { closed: true }),
+    ...walls(place(2, [[DRYER.x1, 17], [ISLAND.x1, 17], [ISLAND.x1, ISLAND.z1], [ISLAND.x2, ISLAND.z1], [ISLAND.x2, 17], [DRYER.x2, 17]])),
     ...walls(place(2, [[DRYER.x1, 17], [DRYER.x1, 14.9], [DRYER.x2, 14.9], [DRYER.x2, 17]]), { hidden: true, height: 0.9, thickness: 0.2 }),
-    ...bank(2, [24, 22], -1, -1, 2.75, 2.5, "baskets"),
-    ...bank(2, [24, 1], -1, 1, 2.75, 2.5, "sheets"),
     ...buffer(2, [OFF2[0] - 1.1, SKIRT], [OFF2[0] + 1.1, SKIRT]),
     { kind: "dryer", body: oblong(2, [9.2, 6.9, 16.8, 16.4]), door: { z: 17 + 1, x1: DRYER.x1 + 31, x2: DRYER.x2 + 31 }, out: flat(2, 12.6, 5.5), period: 8, last: [0, 1.2] },
-    ...across(2, [15.6, 2.95], [15.6, 5.55], "ironing"),
-    ...thing(2, "basket", 16.6, 18.1, 0.6, 1.2),
-    ...thing(2, "pillows", 19.5, 11, 0.62, 1),
-    { kind: "suds", over: oblong(2, [1.2, 1.2, 15, 5.8]) },
+    ...thing(2, "basket", 20.4, 18.4, 0.6, 1.2),
+    ...thing(2, "pillows", 22.4, 6.6, 0.62, 1),
+    ...thing(2, "washtub", 2.6, 6.8, 0.8, 1),
+    // Washing going across on a line, on either side.
+    { kind: "parade", who: "sheets", path: [flat(2, 1.1, 11), flat(2, 8.4, 11)], speed: 1.3, at: [0, 3.65], r: 0.05, half: 1.05 },
+    { kind: "parade", who: "sheets", path: [flat(2, 23.9, 11.6), flat(2, 17.6, 11.6)], speed: 1.1, at: [0, 3.15], r: 0.05, half: 0.95 },
+    { kind: "suds", over: oblong(2, [9, 1.2, 23, 5.8]) },
     { kind: "pest", item: "powder", at: spot(2, 1.17, 4.7), facing: [1, 0], does: "soaped" },
   ],
 };

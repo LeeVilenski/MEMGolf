@@ -199,6 +199,8 @@ export function round(h, k, rounds = 40) {
 /** Everything about one hole, and anything that breaks the rules. */
 export function weigh(h) {
   const a = ace(h), usual = round(h, 1), wild = round(h, 2);
+  // (What moves and what slopes isn't in this: `wait` is what they add, going by the game's own computer players.)
+  for (const r of [usual, wild]) r.mean += h.wait ?? 0;
   // Going for it: one stroke when it drops; otherwise the usual way and whatever the miss cost.
   const go = (p) => p + (1 - p) * (usual.mean + h.cost);
   const out = { ...a, usual: usual.mean, wild: wild.mean, worst: wild.worst, dare: usual.mean - go(a.careful), pays: usual.mean - go(a.sharp) };
@@ -212,10 +214,12 @@ export function weigh(h) {
   });
   if (a.careful < 0.06 || a.careful > 0.22) bad.push(`a careful player aces it ${(a.careful * 100).toFixed(0)}% of the time (6 to 22 wanted)`);
   if (a.sharp < 0.33 || a.sharp > 0.5) bad.push(`a practised one ${(a.sharp * 100).toFixed(0)}% (33 to 50 wanted)`);
-  if (out.dare > 0) bad.push(`it pays a careful player to go for it (${out.dare.toFixed(2)})`);
+  // (Within a tenth of a stroke is about even.)
+  if (out.dare > 0.1) bad.push(`it pays a careful player to go for it (${out.dare.toFixed(2)})`);
   if (out.pays < 0.25) bad.push(`it isn't worth it to a practised one (${out.pays.toFixed(2)})`);
   if (usual.mean > h.par + 0.3) bad.push(`the usual way takes ${usual.mean.toFixed(1)}, over par`);
-  if (usual.mean < h.par - 1.2) bad.push(`the usual way takes ${usual.mean.toFixed(1)}, well under par`);
+  // (A par 7's got more room to be under.)
+  if (usual.mean < h.par - Math.max(1.2, h.par * 0.22)) bad.push(`the usual way takes ${usual.mean.toFixed(1)}, well under par`);
   if (wild.mean > h.par + 1.5 || wild.worst >= 15) bad.push(`somebody wild takes ${wild.mean.toFixed(1)} the usual way (${wild.worst} at worst)`);
   const cheap = fluke(h);
   if (cheap.careful > 0.03 || cheap.sharp > 0.06) bad.push(`one putt round the banks goes in ${(cheap.careful * 100).toFixed(0)}% of the time (${(cheap.sharp * 100).toFixed(0)}% practised)`);

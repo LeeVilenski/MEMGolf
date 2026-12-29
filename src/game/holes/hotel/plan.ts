@@ -63,6 +63,12 @@ export const across = (hole: number, a: Vec2, b: Vec2, item: HotelPropPiece["ite
   { kind: "hotelprop", item, at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, y), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
 ];
 
+/** A rope to queue behind, between two posts. */
+export const rope = (hole: number, a: Vec2, b: Vec2): Piece[] => [
+  { kind: "wall", from: flat(hole, ...a), to: flat(hole, ...b), y: 0, height: 0.6, thickness: 0.24, hidden: true },
+  { kind: "hotelprop", item: "queuerope", at: spot(hole, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rotation: Math.atan2(b[0] - a[0], b[1] - a[1]), size: Math.hypot(b[0] - a[0], b[1] - a[1]) },
+];
+
 /** Half a bank's thickness and the ball's radius, square to a 45° face. */
 const FAT = 0.243;
 /**

@@ -329,12 +329,68 @@ export interface SudsPiece {
   over: Oblong;
 }
 
+/**
+ * People, or things, going along one after another: round and round if it's a `loop`,
+ * or else in at one end and out at the other. A ball that meets one is sent off it.
+ */
+export interface ParadePiece {
+  kind: "parade";
+  who: "conga" | "taxi" | "evacuees" | "train" | "sheets";
+  /** Point by point. (The way's rounded off between them, except for a washing line: that's straight, from one end to the other.) */
+  path: Vec2[];
+  loop?: boolean;
+  /** Feet a second. */
+  speed: number;
+  /** How far along each of them starts. */
+  at: number[];
+  /** How big round each one is... */
+  r: number;
+  /** ...and how far it goes on, in front of its middle and behind it, for something long. */
+  half?: number;
+  /** The floor they're on. */
+  y?: number;
+}
+
+/** Bedroom doors that open across the corridor, now and then, as whoever's inside has a look out. */
+export interface PeepersPiece {
+  kind: "peepers";
+  /** Hinges, the way each lies when it's shut, which way it swings (radians, and it goes that far), and when (0 to 1). */
+  doors: { hinge: Vec2; way: Vec2; swing: number; phase: number }[];
+  length: number;
+  period: number;
+  /** How long it takes to open or shut, and how long it's left open (seconds). */
+  move: number;
+  open: number;
+}
+
+/** A pair of lift doors across a way. They're open for `open` seconds of every `period`, and shut in anybody's face the rest. */
+export interface LiftDoorsPiece {
+  kind: "liftdoors";
+  gate: GateZ | GateX;
+  y: number;
+  period: number;
+  open: number;
+}
+
+/** A lazy Susan let into the floor: it carries a ball round near its edge, and lets go of it at `out`. (Compare GearPiece.) */
+export interface SusanPiece {
+  kind: "susan";
+  at: Vec3;
+  r: number;
+  /** 1: clockwise from above. */
+  dir: 1 | -1;
+  /** Radians a second. */
+  speed: number;
+  /** Where it lets go (radians, 0 = east, on through south). */
+  out: number;
+}
+
 export type HotelBankLook = "sacks" | "parcels" | "sheets" | "baskets" | "pans" | "veg" | "luggage" | "ferns" | "papers" | "pastries" | "fruit" | "toys" | "snacks" | "rings" | "towels" | "pebbles" | "presents" | "chairs" | "hats" | "gifts" | "ducts" | "pigeons";
 
 /** Something to look at (anything solid about it is a hidden wall or post next to it). */
 export interface HotelPropPiece {
   kind: "hotelprop";
-  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike" | "cocktails" | "lounger" | "lifeguard" | "sunbather" | "stack" | "hotstones" | "cucumber" | "towelpile" | "toptable" | "conga" | "flipchart" | "cake" | "aspidistra" | "bucket" | "clock" | "trunks" | "press" | "tea" | "hatbox" | "extinguisher" | "evacuees" | "linen" | "detector" | "piano" | "fruitbasket" | "cordon" | "aircon" | "marshal" | "chimneys" | "aerial" | "sandwiches" | "bootboy" | "dad" | "cakeleft" | "bodyguard";
+  item: "bank" | "buffer" | "crates" | "ironing" | "mills" | "bins" | "porter" | "basket" | "pillows" | "stockpot" | "palm" | "trolley" | "suitcases" | "doorman" | "umbrellas" | "newspapers" | "cereal" | "plates" | "marmalade" | "rope" | "shoes" | "tray" | "iceman" | "teddy" | "openCase" | "slippers" | "champagne" | "spike" | "cocktails" | "lounger" | "lifeguard" | "sunbather" | "stack" | "hotstones" | "cucumber" | "towelpile" | "toptable" | "conga" | "flipchart" | "cake" | "aspidistra" | "bucket" | "clock" | "trunks" | "press" | "tea" | "hatbox" | "extinguisher" | "evacuees" | "linen" | "detector" | "piano" | "fruitbasket" | "cordon" | "aircon" | "marshal" | "chimneys" | "aerial" | "sandwiches" | "bootboy" | "dad" | "cakeleft" | "bodyguard" | "queuerope" | "queuer" | "weddingtable" | "salestable" | "fountain" | "toybox" | "blocks" | "bigball" | "boulder" | "plunge" | "gnome" | "washtub" | "deckchair";
   at: Vec3;
   rotation?: number;
   /** The length of anything across a lane or along a wall; how far back along each wall a bank cuts, and what's on it. */
@@ -342,4 +398,4 @@ export interface HotelPropPiece {
   look?: HotelBankLook;
 }
 
-export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | MissingPiece | OutsidePiece | DrillPiece | SecurityPiece | HelipadPiece | LaundryPiece | PestPiece | SudsPiece | HotelPropPiece;
+export type HotelPiece = BayDoorPiece | DryerPiece | DumbWaiterPiece | AirPostPiece | RevolvingPiece | ToasterPiece | ButterPiece | SyrupPiece | GuestRoomPiece | BedsPiece | MinibarPiece | FlumePiece | TowelledPiece | MassagePiece | DancefloorPiece | MissingPiece | OutsidePiece | DrillPiece | SecurityPiece | HelipadPiece | LaundryPiece | PestPiece | SudsPiece | ParadePiece | PeepersPiece | LiftDoorsPiece | SusanPiece | HotelPropPiece;

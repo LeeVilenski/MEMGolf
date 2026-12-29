@@ -72,7 +72,7 @@ export function UpperFloors() {
         <RoomDoor x={px + 28} z={n} n="1504" />
         {[8, 16, 24].map((x) => <Sconce key={x} at={[px + x, 4.6, n + 0.2]} />)}
         {/* This way, everybody. */}
-        {[[20, 9.4, 0], [15.6, 20.4, 2]].map(([x, z, k]) => (
+        {[[20, 9.4, 0], [26.4, 19.4, 2]].map(([x, z, k]) => (
           <group key={x} position={[px + x, G, z + pz]}>
             <Tube at={[0, 0.8, 0]} r={0.07} h={1.6} c={BRASS} n={8} />
             <Notice at={[0, 1.8, 0]} w={2.3} h={0.8} k={`way${k}`} back="#1f7a4c" lines={[{ text: k ? "ASSEMBLY →" : "THIS WAY →", size: 52 }]} />

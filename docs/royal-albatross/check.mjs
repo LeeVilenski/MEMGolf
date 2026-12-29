@@ -54,7 +54,7 @@ export function way(h) {
   const solid = h.floors.filter((f) => !f.risky);
   const axis = (a, b) => (Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? [Math.sign(b[0] - a[0]), 0] : [0, Math.sign(b[1] - a[1])]);
   return h.route.map((p, i) => {
-    if (!i || i === h.route.length - 1 || h.ace.some(([, pts]) => pts.some((o) => dist(o, p) < 0.05))) return p;
+    if (!i || i === h.route.length - 1 || h.open?.includes(i) || h.ace.some(([, pts]) => pts.some((o) => dist(o, p) < 0.05))) return p;
     const on = axis(h.route[i - 1], p), next = axis(p, h.route[i + 1]);
     const wall = ([dx, dz]) => { let d = 0; while (d < 12) { const q = [p[0] + dx * (d + 0.02), p[1] + dz * (d + 0.02)]; if (!solid.some((f) => inFloor(f, q, 0)) || h.walls.some((o) => o.slice(1).some((e, j) => cross(p, q, o[j], e)))) break; d += 0.02; } return d; };
     const [a, b] = [wall(on), wall([-next[0], -next[1]])];
@@ -67,6 +67,7 @@ export function way(h) {
  * A bank for every bend of the usual way: tucked into the outside corner, square to the line
  * that halves the turn, from wall to wall. A ball aimed at the middle of it comes off along `way`.
  * In the game that's bank() and mitre(), which allow for the size of the ball.
+ * (None at a bend that's in `open`: the Grand Bogey's got rooms, as well as lanes.)
  */
 export function corners(h) {
   const solid = h.floors.filter((f) => !f.risky);
@@ -88,7 +89,7 @@ export function corners(h) {
     };
     const [on, back] = [run(1), run(-1)];
     return { at: p, turn: Math.acos(u[0] * w[0] + u[1] * w[1]) * 57.3, on, back, face: [p[0] + t[0] * on, p[1] + t[1] * on, p[0] - t[0] * back, p[1] - t[1] * back] };
-  });
+  }).filter((_, i) => !h.open?.includes(i + 1));
 }
 
 /** How near a line comes to a point. */

@@ -114,7 +114,7 @@ export function decor(item: DecorPiece["item"], x: number, z: number, y = -1.2, 
   return { kind: "decor", item, at: [x, y, z], rotation, scale };
 }
 
-type WallOpts = { hidden?: boolean; y?: number; height?: number; thickness?: number; style?: WallPiece["style"]; cut?: (StripPiece | PathPiece)[] };
+type WallOpts = { hidden?: boolean; step?: boolean; y?: number; height?: number; thickness?: number; style?: WallPiece["style"]; cut?: (StripPiece | PathPiece)[] };
 
 /** Where a strip's centre line crosses the segment a→b: distance along a→b and gap half-width. */
 function crossing(a: Vec2, b: Vec2, piece: StripPiece | PathPiece): { t: number; half: number } | null {
@@ -156,7 +156,7 @@ export function wall(a: Vec2, b: Vec2, opts: WallOpts = {}): WallPiece[] {
   const out: WallPiece[] = [];
   let cur = 0;
   const at = (d: number): Vec2 => [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
-  const base = { y: opts.y, height: opts.height, thickness: opts.thickness, ...(opts.hidden ? { hidden: true } : {}), ...(opts.style ? { style: opts.style } : {}) };
+  const base = { y: opts.y, height: opts.height, thickness: opts.thickness, ...(opts.hidden ? { hidden: true } : {}), ...(opts.step ? { step: true } : {}), ...(opts.style ? { style: opts.style } : {}) };
   for (const [g0, g1] of [...gaps, [len, len] as [number, number]]) {
     const end = Math.max(cur, Math.min(len, g0));
     if (end - cur > 0.05) out.push({ kind: "wall", from: at(cur), to: at(end), ...base });

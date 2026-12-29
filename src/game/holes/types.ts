@@ -281,6 +281,8 @@ export interface WallPiece {
   bounce?: number;
   /** There's a lip to hop it by on the side away from the cup: the CPU needn't go round. */
   hop?: boolean;
+  /** The face of a step down, under the edge of the floor above: a ball coming the right way goes over it, so the CPU can too. */
+  step?: boolean;
 }
 
 /** What a hole's bumper walls are made of. */
@@ -499,7 +501,9 @@ export interface WindPiece {
    */
   pulse?: number;
   /** "flame": a gas ring on a hob that flares (no fans drawn; the flames show the push). "handfan": a regular fanning himself with a paper fan (`fans[0]` is where the fan is held). */
-  look?: "fans" | "flame" | "handfan";
+  look?: "fans" | "flame" | "handfan" | "rotor";
+  /** What there is to shelter behind: where it is, how far to either side of that it keeps the wind off, and how far downwind. ("rotor": the wash off a helicopter, so no fans.) */
+  lee?: { at: Vec2; r: number; long: number }[];
   /**
    * Only on spilt beer (a slick patch), and it moves a ball lying still there
    * too: the draught is too weak to shift a ball on the dry bar, but on the

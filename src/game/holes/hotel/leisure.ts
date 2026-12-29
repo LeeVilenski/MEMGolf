@@ -1,7 +1,8 @@
 // Holes 10 to 12: the pool, the spa and the ballroom. (See plan.ts for how they fit together.)
 import { arcPoints, extend, ramp, rampWalls, walls } from "../build";
+import { hill } from "../contours";
 import type { HoleDef, Vec2, Vec3 } from "../types";
-import { AT, OFF, across, atZ, bank, box, buffer, flat, lay, oblong, offX, place, spot, thing } from "./plan";
+import { AT, OFF, across, atZ, bank, box, buffer, flat, lay, offX, place, spot, thing } from "./plan";
 
 // ------------------------------------------------------------------ 10. Towels Down
 
@@ -103,26 +104,34 @@ const deepTissue: HoleDef = {
   noScenery: true,
   wallStyle: "dado",
   inSight: [spot(11, ...table(LEFT, 0))],
-  flyover: [spot(11, 25.25, 3.75), spot(11, 25.25, 21.5)],
+  flyover: [spot(11, 17, 4), spot(11, 22, 10), spot(11, 20.6, 18), spot(11, 14, 22)],
   parSign: { at: spot(11, 9, 7.4, -0.07), rotation: -0.4 },
-  powerups: [spot(11, 23.9, 9), spot(11, 20.6, 20)],
+  powerups: [spot(11, 26.4, 8.6), spot(11, 25, 22.6)],
   pits: [],
   catches: 0.4,
+  // Smooth warm stone, up and down like somebody's back, and the cup in a hollow of it.
+  contours: {
+    y: 0,
+    shapes: [
+      hill(flat(11, 21.6, 6.6), [4.2, 4], 0.62), hill(flat(11, 23.2, 15), [3.9, 4.4], 0.75), hill(flat(11, 18.4, 20.6), [3, 3], 0.42), hill(flat(11, 11.4, 3.8), [2.8, 2.6], 0.3),
+      hill(flat(11, 13.4, 21.5), [2.3, 3], 0.2), hill(flat(11, 9.6, 24.6), [4, 1.6], 0.16),
+    ],
+  },
   shortcutHint: "Off the middle of the gong and on to the massage table. Hit it hard: if the masseur hears it ring he stops chopping, gives your ball the full treatment, and sends it off to the cup without a care in the world. If he doesn't, it's just the chop.",
   pieces: [
-    lay(11, [[1, 1], [28, 1], [28, 24.5], [6.5, 24.5], [6.5, 18.5], [22.5, 18.5], [22.5, 6.5], [6.5, 6.5], [6.5, 12], [1, 12]], "warmstone"),
+    lay(11, [[1, 1], [28, 1], [28, 24.5], [6.5, 24.5], [6.5, 18.5], [11.2, 18.5], [11.2, 6.5], [6.5, 6.5], [6.5, 12], [1, 12]], "warmstone"),
     { ...lay(11, [table(12, -1), table(12, 1), table(18.5, 1), table(18.5, -1)], "couch"), risky: true },
     ...walls(place(11, [table(12, -1), [1, 12], [1, 1], [28, 1], [28, 24.5], [6.5, 24.5], [6.5, 18.5], table(18.5, -1)]), { closed: true }),
-    ...walls(place(11, [table(12, 1), [6.5, 12], [6.5, 6.5], [22.5, 6.5], [22.5, 18.5], table(18.5, 1)]), { closed: true }),
-    ...bank(11, [28, 1], -1, 1, 2.75, 2.75, "pebbles"),
-    ...bank(11, [28, 24.5], -1, -1, 2.75, 3, "towels"),
+    ...walls(place(11, [table(12, 1), [6.5, 12], [6.5, 6.5], [11.2, 6.5], [11.2, 18.5], table(18.5, 1)]), { closed: true }),
+    // (The plunge pool, which the spa's got in the middle of it: WestWing.tsx.)
+    { kind: "post", at: spot(11, 14.6, 12.6), radius: 4.45, height: 0.9, style: "pump", hidden: true },
     // (What a ball bounces off is behind the gong.)
     buffer(11, [SKIRT11, OFF11[1] - 1.1], [SKIRT11, OFF11[1] + 1.1])[0],
-    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: 12.5, off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 17.4, 20.2) },
-    ...thing(11, "hotstones", 13, 2, 0.8, 0.9),
-    ...thing(11, "hotstones", 18, 4.8, 0.8, 0.9, 1),
-    ...thing(11, "cucumber", 25.2, 12.4, 0.8, 1.1),
-    ...across(11, [17.2, 22.3], [17.2, 24.3], "towelpile"),
+    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: 12.5, off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 21.4, 23.4) },
+    ...thing(11, "hotstones", 16.4, 2.4, 0.8, 0.9),
+    ...thing(11, "boulder", 26.2, 3.4, 0.8, 1.6),
+    ...thing(11, "boulder", 24.8, 20.6, 0.8, 1.6, 1.4),
+    ...thing(11, "cucumber", 26.4, 11, 0.8, 1.1),
     { kind: "pest", item: "oil", at: spot(11, 27.83, 17), facing: [-1, 0], does: "basted" },
   ],
 };
@@ -130,15 +139,16 @@ const deepTissue: HoleDef = {
 // ------------------------------------------------------------------ 12. Double Booked
 
 const TEE12: Vec2 = [4, 26];
-const CUP12: Vec2 = [13, 4];
+/** (As far from the tee one way round the floor as the other.) */
+const CUP12: Vec2 = [28, 4];
 const FLOOR = { x: 16, z: 15, r: 5.5 };
 const STAR: Vec2 = [14.4, 18];
 /** The same place, once the floor's gone half way round. */
 const RATS: Vec2 = [2 * FLOOR.x - STAR[0], 2 * FLOOR.z - STAR[1]];
-const AISLE = 1;
-/** (The way in's on the slant, straight from the tee, so it takes more of the wall.) */
+/** The way on to the floor and the way off it: a porch each, with rails, on the slant. */
+const PORCH = { in: 21, out: 9 };
 const inAt = (z: number, side: number): Vec2 => [atZ(TEE12, STAR, z) + side * 1.6, z];
-const outAt = (z: number, side: number): Vec2 => [atZ(CUP12, RATS, z) + side * AISLE, z];
+const outAt = (z: number, side: number): Vec2 => [atZ(CUP12, RATS, z) + side * 1.6, z];
 /** Where a side of an aisle meets the edge of the dance floor (looking from z1 to z2). */
 const edge = (side: (z: number) => Vec2, z1: number, z2: number): Vec2 => {
   for (let i = 0; i < 40; i++) {
@@ -148,7 +158,7 @@ const edge = (side: (z: number) => Vec2, z1: number, z2: number): Vec2 => {
   }
   return side(z1);
 };
-const [inW, inE, outW, outE] = [edge((z) => inAt(z, -1), 18, 23), edge((z) => inAt(z, 1), 18, 23), edge((z) => outAt(z, -1), 12, 6.5), edge((z) => outAt(z, 1), 12, 6.5)];
+const [inW, inE, outW, outE] = [edge((z) => inAt(z, -1), 18, 23), edge((z) => inAt(z, 1), 18, 23), edge((z) => outAt(z, -1), 12, 7), edge((z) => outAt(z, 1), 12, 7)];
 const angle = ([x, z]: Vec2) => Math.atan2(z - FLOOR.z, x - FLOOR.x);
 const round = (a: Vec2, b: Vec2) => arcPoints(FLOOR.x, FLOOR.z, FLOOR.r, angle(a), angle(b) < angle(a) ? angle(b) + Math.PI * 2 : angle(b), 14);
 
@@ -165,37 +175,37 @@ const doubleBooked: HoleDef = {
   noScenery: true,
   wallStyle: "lobby",
   inSight: [spot(12, ...STAR)],
-  flyover: [spot(12, 29, 26), spot(12, 29, 3.75)],
+  flyover: [spot(12, 14, 26.4), spot(12, 28, 24), spot(12, 29.4, 15)],
   parSign: { at: spot(12, 1.8, 22.2, -0.07), rotation: 0.3 },
-  powerups: [spot(12, 27.4, 18), spot(12, 24.6, 5.2)],
+  powerups: [spot(12, 24.6, 22.4), spot(12, 2.4, 14.6)],
   pits: [],
   shortcutHint: "Straight out on to the dance floor, to stop dead on the star. That's what the band's been waiting for: it's the first dance, and the floor whirls you round and sends you on to the cup. Stop anywhere else and you're shown the door.",
   pieces: [
-    lay(12, [[1, 1], [32, 1], [32, 29], [1, 29], [1, 23], [26, 23], [26, 6.5], [1, 6.5]], "ballroom"),
+    // (In two halves, with the dance floor between them.)
+    lay(12, [[1, 1], [32, 1], [32, FLOOR.z], ...arcPoints(FLOOR.x, FLOOR.z, FLOOR.r, 0, -Math.PI, 28), [1, FLOOR.z]], "ballroom"),
+    lay(12, [[32, 29], [1, 29], [1, FLOOR.z], ...arcPoints(FLOOR.x, FLOOR.z, FLOOR.r, Math.PI, 0, 28), [32, FLOOR.z]], "ballroom"),
     { ...lay(12, arcPoints(FLOOR.x, FLOOR.z, FLOOR.r, 0, Math.PI * 2, 48).slice(0, -1), "dancefloor"), risky: true },
-    { ...lay(12, [inAt(18.5, -1), inAt(18.5, 1), inAt(23, 1), inAt(23, -1)], "dancefloor"), risky: true },
-    { ...lay(12, [outAt(6.5, -1), outAt(6.5, 1), outAt(11, 1), outAt(11, -1)], "dancefloor"), risky: true },
-    ...walls(place(12, [inAt(23, 1), [26, 23], [26, 6.5], outAt(6.5, 1)])),
-    ...walls(place(12, [inAt(23, -1), [1, 23], [1, 29], [32, 29], [32, 1], [1, 1], [1, 6.5], outAt(6.5, -1)])),
-    ...walls(place(12, [inAt(23, 1), inE])),
-    ...walls(place(12, [inAt(23, -1), inW])),
-    ...walls(place(12, [outAt(6.5, 1), outE])),
-    ...walls(place(12, [outAt(6.5, -1), outW])),
+    ...walls(place(12, box(1, 1, 32, 29)), { closed: true }),
+    ...walls(place(12, [inAt(PORCH.in, 1), inE])),
+    ...walls(place(12, [inAt(PORCH.in, -1), inW])),
+    ...walls(place(12, [outAt(PORCH.out, 1), outE])),
+    ...walls(place(12, [outAt(PORCH.out, -1), outW])),
     ...walls(place(12, round(inW, outW))),
     ...walls(place(12, round(outE, inE))),
     { kind: "wall", from: flat(12, FLOOR.x - FLOOR.r, FLOOR.z), to: flat(12, FLOOR.x + FLOOR.r, FLOOR.z), y: 0, height: 0.9, thickness: 0.24, hidden: true },
-    ...bank(12, [32, 29], -1, -1, 3, 3, "presents"),
-    ...bank(12, [32, 1], -1, 1, 3, 2.75, "chairs"),
     {
       kind: "dancefloor", at: flat(12, FLOOR.x, FLOOR.z), radius: FLOOR.r, star: flat(12, ...STAR), catch: 0.45,
-      way: { z: 22.3 + AT[12][1], x1: inAt(22.3, -1)[0] + AT[12][0], x2: inAt(22.3, 1)[0] + AT[12][0] },
-      out: { z: 7.4 + AT[12][1], x1: outAt(7.4, -1)[0] + AT[12][0], x2: outAt(7.4, 1)[0] + AT[12][0] },
-      door: spot(12, 5, 24.8), bulbs: spot(12, 5.2, 11), pace: 6.9,
+      way: { z: 20.8 + AT[12][1], x1: inAt(20.8, -1)[0] + AT[12][0], x2: inAt(20.8, 1)[0] + AT[12][0] },
+      out: { z: 9.2 + AT[12][1], x1: outAt(9.2, -1)[0] + AT[12][0], x2: outAt(9.2, 1)[0] + AT[12][0] },
+      door: spot(12, 5, 24.8), bulbs: spot(12, 16, -2.6), pace: 8.85,
     },
-    ...thing(12, "toptable", 15.2, 25, 0.85, 1.2),
-    ...thing(12, "conga", 23.4, 28.1, 0.7, 1.8, 1.57),
-    ...thing(12, "flipchart", 28.6, 13, 0.8, 2.2, -0.5),
-    ...thing(12, "cake", 20.6, 2.2, 0.8, 2),
+    // The wedding's tables, down one side, and the conference's down the other.
+    ...([[3.4, 18.4], [7.6, 13], [3.6, 8.4], [9.4, 5.2], [16.6, 25.4]] as Vec2[]).flatMap(([x, z]) => thing(12, "weddingtable", x, z, 1.25, 1.1, x)),
+    ...([[28.8, 11.4], [24.4, 17], [28.4, 21.6], [22.6, 24.6], [15.4, 4.4]] as Vec2[]).flatMap(([x, z]) => thing(12, "salestable", x, z, 1.25, 1.1, x)),
+    ...thing(12, "cake", 11.6, 22.2, 0.8, 2),
+    ...thing(12, "flipchart", 20.4, 7.6, 0.8, 2.2, 0.4),
+    // In and out of the lot of them: seven in a line, and always room for one more.
+    { kind: "parade", who: "conga", path: place(12, [[6.4, 9.2], [5.4, 10.8], [5, 15.6], [7.2, 19.4], [8.8, 23.8], [13.6, 23.4], [20, 21.8], [25.6, 20], [26.8, 15.6], [26, 11], [24.6, 7], [18.6, 1.9], [13, 2.4], [12.6, 6.6]]), loop: true, speed: 2.3, at: [0, 1.25, 2.5, 3.75, 5, 6.25, 7.5], r: 0.4 },
     { kind: "pest", item: "cymbal", at: spot(12, 31.83, 19), facing: [-1, 0], does: "congaed" },
   ],
 };

@@ -1,6 +1,6 @@
 // What the hotel's machinery is doing at a given moment. All on physics time,
 // so the game, the CPU's practice putts and the drawing agree about it.
-import type { AirPostPiece, BayDoorPiece, DryerPiece, DumbWaiterPiece, SecurityPiece, ToasterPiece } from "../holes/hotelTypes";
+import type { AirPostPiece, BayDoorPiece, DryerPiece, DumbWaiterPiece, LiftDoorsPiece, SecurityPiece, ToasterPiece } from "../holes/hotelTypes";
 import { hotelLive } from "./fx";
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -73,3 +73,11 @@ export const roundBelt = (p: ToasterPiece) => p.every * SLICES;
 const WALKS = [0.7, -1, 1.7];
 /** Where the gap in a ring is (0: the outside one), this long after the ball was hit: radians on from where the short cut comes in. */
 export const gapAt = (p: SecurityPiece, i: number, since: number) => (since - p.meets[i]) * WALKS[i];
+
+// ------------------------------------------------------------------ the lift on the top landing
+
+/** How far open its doors are, from 0 to 1. (They let a ball by when they're more than half open.) */
+export const liftOpen = (p: LiftDoorsPiece, t: number) => {
+  const s = mod(t, p.period);
+  return Math.max(0, Math.min(1, s / 0.4, (p.open - s) / 0.4));
+};

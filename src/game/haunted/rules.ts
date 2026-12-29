@@ -1,10 +1,10 @@
 // Ball rules for the Haunted Mansion's own pieces. stepBallRules calls
 // stepHauntedRules once a physics step for a ball on a haunted hole. Something
 // taking hold of the ball returns a HauntEvent; hauntScript says where it takes it.
-import type { DancePiece, FerryPiece, GargoylePiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PendulumPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
+import type { DancePiece, FerryPiece, GargoylePiece, GearPiece, GoldbookPiece, GravePiece, HoundPiece, JackPiece, KnockerPiece, MachinePiece, MirrorPiece, NewelPiece, PendulumPiece, PipesPiece, PortraitPiece, SlabPiece } from "../holes/hauntedTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { WALL_RESTITUTION } from "../constants";
-import { arcing, bellAt, dancerAt, ferryAt, gearSpeed, lidAt, lidOut, mirrorYaw, pendulumAt, pipeOf, puffing, sinceJack, striking } from "./clock";
+import { arcing, bellAt, dancerAt, ferryAt, lidAt, lidOut, mirrorYaw, pendulumAt, pipeOf, puffing, sinceJack, striking } from "./clock";
 import { GEAR_EDGE } from "../holes/haunted/plan";
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 
@@ -115,6 +115,56 @@ export const batSpot = (p: SlabPiece, cup: Vec3): Vec3 => {
   return [m.x + Math.sin(m.yaw) * 1.25 + Math.cos(m.yaw) * 0.1, p.at[1] + 0.5, m.z + Math.cos(m.yaw) * 1.25 - Math.sin(m.yaw) * 0.1];
 };
 
+/** Something flat and round, turning, with a ball on it (or not: then it's false). It's carried round near the edge, and slung off at `out`. */
+export function turntable(p: Pick<GearPiece, "at" | "r" | "dir" | "speed" | "out">, b: RuleBody, st: Pick<RuleState, "gear" | "pace">, r: number, dt: number, { grab, sling, top } = { grab: GEAR_GRAB, sling: GEAR_SLING, top: GEAR_TOP }): boolean {
+  const pos = b.translation();
+  const v = b.linvel();
+  const dx = pos.x - p.at[0];
+  const dz = pos.z - p.at[2];
+  const d = Math.hypot(dx, dz) || 1e-4;
+  if (Math.abs(pos.y - r - p.at[1]) > 0.12 || d > p.r) return false;
+  if (st.gear === "slung") return true;
+  const w = p.dir * p.speed;
+  const [ux, uz] = [dx / d, dz / d];
+  const s = Math.abs(w) * d;
+  // How fast it's going round the way the wheel is, and out from the middle.
+  const along = (-v.x * uz + v.z * ux) * p.dir;
+  const outward = v.x * ux + v.z * uz;
+  // A firm putt goes over it, bending a little. Anything slower is along for the
+  // ride, and so is one that comes on near the edge going the wheel's way: that keeps its pace.
+  const whips = d > p.r * 0.5 && along > s && Math.abs(outward) < along * 0.6;
+  if (st.gear !== "riding" && !whips && Math.hypot(v.x + dz * w, v.z - dx * w) > grab) {
+    const k = 0.5 * dt;
+    b.setLinvel({ x: v.x + (-dz * w - v.x) * k, y: v.y, z: v.z + (dx * w - v.z) * k }, true);
+    return true;
+  }
+  if (st.gear !== "riding") st.pace = Math.min(top, Math.max(s, along));
+  st.gear = "riding";
+  // (It's the brass that's moving, so what pace it brought lasts.)
+  const pace = (st.pace = Math.max(s, (st.pace ?? s) - 0.9 * dt));
+  const edge = p.r - GEAR_EDGE;
+  const past = (Math.atan2(dz, dx) - p.out) * p.dir;
+  let vx: number;
+  let vz: number;
+  if (d > edge - 0.5 && Math.sin(past) >= 0 && Math.sin(past) < 0.3 && Math.cos(past) > 0) {
+    // Off it goes, the way it was going round.
+    st.gear = "slung";
+    const go = Math.max(sling, pace);
+    vx = -uz * p.dir * go;
+    vz = ux * p.dir * go;
+  } else {
+    // Round with the brass, out toward the edge, and held to its circle there.
+    const out = Math.max(-2.4, Math.min(2.4, (edge - d) * 1.6));
+    const k = Math.min(1, 6 * dt);
+    const hold = (along * along) / d;
+    vx = v.x + (-uz * p.dir * pace + ux * out - v.x) * k - hold * ux * dt;
+    vz = v.z + (ux * p.dir * pace + uz * out - v.z) * k - hold * uz * dt;
+  }
+  b.setLinvel({ x: vx, y: v.y, z: vz }, true);
+  b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+  return true;
+}
+
 /** Which piece has the ball at p, and what it does with it. */
 export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGround: boolean, dt: number): HauntEvent | HauntKnock | null {
   const { hole, radius: r } = ctx;
@@ -126,50 +176,7 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
   st.kicked = Math.max(0, (st.kicked ?? 0) - dt);
   for (const p of hole.pieces) {
     if (p.kind === "gear") {
-      const dx = pos.x - p.at[0];
-      const dz = pos.z - p.at[2];
-      const d = Math.hypot(dx, dz) || 1e-4;
-      if (!onGround || Math.abs(pos.y - r - p.at[1]) > 0.12 || d > p.r) continue;
-      geared = true;
-      if (st.gear === "slung") continue;
-      const w = gearSpeed(p);
-      const [ux, uz] = [dx / d, dz / d];
-      const s = Math.abs(w) * d;
-      // How fast it's going round the way the wheel is, and out from the middle.
-      const along = (-v.x * uz + v.z * ux) * p.dir;
-      const outward = v.x * ux + v.z * uz;
-      // A firm putt goes over it, bending a little. Anything slower is along for the
-      // ride, and so is one that comes on near the edge going the wheel's way: that keeps its pace.
-      const whips = d > p.r * 0.5 && along > s && Math.abs(outward) < along * 0.6;
-      if (st.gear !== "riding" && !whips && Math.hypot(v.x + dz * w, v.z - dx * w) > GEAR_GRAB) {
-        const k = 0.5 * dt;
-        b.setLinvel({ x: v.x + (-dz * w - v.x) * k, y: v.y, z: v.z + (dx * w - v.z) * k }, true);
-        continue;
-      }
-      if (st.gear !== "riding") st.pace = Math.min(GEAR_TOP, Math.max(s, along));
-      st.gear = "riding";
-      // (It's the brass that's moving, so what pace it brought lasts.)
-      const pace = (st.pace = Math.max(s, (st.pace ?? s) - 0.9 * dt));
-      const edge = p.r - GEAR_EDGE;
-      const past = (Math.atan2(dz, dx) - p.out) * p.dir;
-      let vx: number;
-      let vz: number;
-      if (d > edge - 0.5 && Math.sin(past) >= 0 && Math.sin(past) < 0.3 && Math.cos(past) > 0) {
-        // Off it goes, the way it was going round.
-        st.gear = "slung";
-        const go = Math.max(GEAR_SLING, pace);
-        vx = -uz * p.dir * go;
-        vz = ux * p.dir * go;
-      } else {
-        // Round with the brass, out toward the edge, and held to its circle there.
-        const out = Math.max(-2.4, Math.min(2.4, (edge - d) * 1.6));
-        const k = Math.min(1, 6 * dt);
-        const hold = (along * along) / d;
-        vx = v.x + (-uz * p.dir * pace + ux * out - v.x) * k - hold * ux * dt;
-        vz = v.z + (ux * p.dir * pace + uz * out - v.z) * k - hold * uz * dt;
-      }
-      b.setLinvel({ x: vx, y: v.y, z: vz }, true);
-      b.setAngvel({ x: vz / r, y: 0, z: -vx / r }, true);
+      if (onGround && turntable(p, b, st, r, dt)) geared = true;
     } else if (p.kind === "pendulum") {
       if (speed < p.maxSpeed && pendulumAt(p, ctx.time) < 0.02 && pos.y < p.a[1] + 0.9 && pos.y > p.a[1] - 0.5 && Math.hypot(pos.x - p.a[0], pos.z - p.a[2]) < p.reach) return "cradled";
     } else if (p.kind === "gargoyle") {

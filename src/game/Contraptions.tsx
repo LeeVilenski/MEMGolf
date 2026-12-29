@@ -257,7 +257,7 @@ export function WindFans({ piece }: { piece: WindPiece }) {
   });
   return (
     <>
-      {piece.fans.map((f, i) => (
+      {piece.look !== "rotor" && piece.fans.map((f, i) => (
         // Each fan faces down the lane, towards the other end.
         <group key={i} position={[f[0], GROUND_Y, f[2]]} rotation={[0, dir.yaw + (i === 0 ? 0 : Math.PI), 0]}>
           {/* Up on a stone plinth, level with its lane. */}

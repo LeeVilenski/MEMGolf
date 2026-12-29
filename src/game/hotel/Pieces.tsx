@@ -20,6 +20,7 @@ import { repeated } from "../textures";
 import { BEEPS, FISH, FLOORS, beepAt, plateAt, plateLong, shutterUp, tillPing, vanBack } from "./clock";
 import { BRASS, CREAM, TEAL } from "./bits";
 import { AirPost, Butter, LobbyBankTop, LobbyPest, LobbyProp, Revolving, Syrup, Toaster } from "./LobbyPieces";
+import { LiftDoors, OpenProp, Parade, Peepers, Susan } from "./ParadePieces";
 import { Beds, GuestRoom, Minibar, RoomBankTop, RoomPest, RoomProp } from "./RoomPieces";
 import { Helipad, Laundry, Security, TopBankTop, TopPest, TopProp } from "./TopPieces";
 import { Drill, Missing, UpperOutside, UpperPest, UpperProp } from "./UpperPieces";
@@ -619,6 +620,7 @@ function Prop({ piece }: { piece: HotelPropPiece }) {
         <LeisureProp item={piece.item} l={l} />
         <UpperProp item={piece.item} l={l} />
         <TopProp item={piece.item} l={l} />
+        <OpenProp item={piece.item} l={l} />
       </Static>
     </group>
   );
@@ -672,6 +674,14 @@ export function HotelPieceView({ piece }: { piece: HotelPiece }) {
       return <Laundry piece={piece} />;
     case "pest":
       return <Pest piece={piece} />;
+    case "parade":
+      return <Parade piece={piece} />;
+    case "peepers":
+      return <Peepers piece={piece} />;
+    case "liftdoors":
+      return <LiftDoors piece={piece} />;
+    case "susan":
+      return <Susan piece={piece} />;
     case "hotelprop":
       return <Prop piece={piece} />;
   }
