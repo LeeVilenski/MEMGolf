@@ -72,6 +72,8 @@ import { useKinematicTrack } from "./kinematics";
 import { useGame } from "./store";
 import { skyLook } from "./timeOfDay";
 
+/** Triangles thinner than this are left out of a floor: the gap is far too small for a ball to notice. */
+const SLIVER = 0.001;
 /** Planks are drawn this far above their collider, so they never flicker against felt they lie on. */
 export const PLANK_LIFT = 0.004;
 /** Draws nothing (for the flat cap of a floor whose top is drawn separately). */
@@ -376,8 +378,10 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
       const A = pts[a];
       const B = pts[b];
       const C = pts[c];
-      const ccw = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) > 0;
-      if (ccw) is.push(base + a, base + b, base + c);
+      const area = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+      // (A corner of the outline a hair off a grid line leaves a sliver, which kicks a ball crossing it: do without.)
+      if (Math.abs(area) < SLIVER * Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A))) continue;
+      if (area > 0) is.push(base + a, base + b, base + c);
       else is.push(base + a, base + c, base + b);
     }
   };
