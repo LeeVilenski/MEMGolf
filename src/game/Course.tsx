@@ -126,6 +126,7 @@ import type { HauntedPiece } from "./holes/hauntedTypes";
 import Terrain from "./Terrain";
 import { Static, asStatic } from "./Static";
 import { ShowcaseContext, ThemeContext } from "./showcase";
+import { Spent } from "./Spent";
 import { brassTexture, oakTexture, towelTexture, leatherTexture } from "./pub/textures";
 import { Chalkboard, SleepingDog, WalkingCat } from "./pub/Props";
 import { PubPieceView } from "./pub/Pieces";
@@ -2693,6 +2694,7 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
       {parSign && <Signpost at={grounded(hole, parSign).at} rotation={parSign.rotation} text={`Par ${hole.par}`} post={parSign.post} side={parSign.side} />}
       {hole.course === "pub" ? <PubTee hole={hole} /> : <TeeMat hole={hole} />}
       <Cup at={hole.cup} course={hole.course} number={hole.number} />
+      {!showcase && <Spent hole={hole} />}
     </group>
     </ThemeContext.Provider>
     </ShowcaseContext.Provider>

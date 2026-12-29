@@ -16,6 +16,7 @@ import { gameRefs } from "../refs";
 import { Oil, eyesOf } from "./Oils";
 import type { Sitter } from "./paintOil";
 import { ShowcaseContext } from "../showcase";
+import { firstPutt } from "../space/first";
 import { HorseNeck, HorseTail, HorseTrunk } from "../beasts/Horse";
 import { Static } from "../Static";
 import { useGame } from "../store";
@@ -599,7 +600,7 @@ export function JackBox({ piece }: { piece: JackPiece }) {
     const now = gameRefs.physTime;
     const c = clock.elapsedTime;
     const thrown = showcase ? 1e6 : sinceHaunt("jacked", now);
-    const shut = !showcase && (useGame.getState().balls[useGame.getState().current]?.strokes ?? 0) > 0 && useGame.getState().phase !== "rolling" && thrown > 5;
+    const shut = !showcase && !firstPutt() && thrown > 5;
     const t = showcase ? 0.7 : sinceJack(piece, now);
     let h = shut ? 0 : t < 0.12 ? t / 0.12 : t < piece.up ? 1 + Math.sin((t - 0.12) * 17) * 0.24 * Math.exp(-(t - 0.12) * 3) : 1 - ramp(t, piece.up, piece.up + 0.35);
     if (thrown < 1.8) h = 1 + Math.sin(thrown * 20) * 0.35 * Math.exp(-thrown * 2.5);
