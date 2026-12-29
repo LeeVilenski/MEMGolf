@@ -31,15 +31,13 @@
   ],
   "careful": 0.146,
   "sharp": 0.468,
-  "usual": 2.375,
-  "wild": 3.025,
+  "usual": 3.175,
+  "wild": 3.825,
   "worst": 5,
-  "dare": -0.482,
-  "pays": 0.218,
+  "dare": -0.365,
+  "pays": 0.593,
   "cheap": 0,
-  "bad": [
-   "it isn't worth it to a practised one (0.22)"
-  ]
+  "bad": []
  },
  "3": {
   "power": 0.421,
@@ -67,11 +65,11 @@
   ],
   "careful": 0.212,
   "sharp": 0.393,
-  "usual": 3.875,
-  "wild": 5.2,
-  "worst": 10,
-  "dare": -0.098,
-  "pays": 0.582,
+  "usual": 4.6,
+  "wild": 5.25,
+  "worst": 8,
+  "dare": 0.056,
+  "pays": 0.866,
   "cheap": 0,
   "bad": []
  },
@@ -86,11 +84,11 @@
   ],
   "careful": 0.199,
   "sharp": 0.443,
-  "usual": 3.425,
-  "wild": 4.45,
+  "usual": 3.725,
+  "wild": 4.75,
   "worst": 8,
-  "dare": -0.239,
-  "pays": 0.571,
+  "dare": -0.18,
+  "pays": 0.704,
   "cheap": 0,
   "bad": []
  },
@@ -105,11 +103,11 @@
   ],
   "careful": 0.199,
   "sharp": 0.5,
-  "usual": 3.425,
-  "wild": 4.2,
+  "usual": 3.825,
+  "wild": 4.6,
   "worst": 8,
-  "dare": -0.239,
-  "pays": 0.762,
+  "dare": -0.16,
+  "pays": 0.962,
   "cheap": 0,
   "bad": []
  },
@@ -130,11 +128,11 @@
   ],
   "careful": 0.194,
   "sharp": 0.496,
-  "usual": 2.85,
-  "wild": 3.925,
+  "usual": 4.15,
+  "wild": 5.225,
   "worst": 6,
-  "dare": -0.446,
-  "pays": 0.414,
+  "dare": -0.193,
+  "pays": 1.059,
   "cheap": 0,
   "bad": []
  },
@@ -149,15 +147,13 @@
   ],
   "careful": 0.163,
   "sharp": 0.487,
-  "usual": 2.3,
-  "wild": 3.05,
+  "usual": 3.2,
+  "wild": 3.95,
   "worst": 7,
-  "dare": -0.459,
-  "pays": 0.224,
+  "dare": -0.313,
+  "pays": 0.663,
   "cheap": 0,
-  "bad": [
-   "it isn't worth it to a practised one (0.22)"
-  ]
+  "bad": []
  },
  "9": {
   "power": 0.691,
@@ -208,16 +204,13 @@
   ],
   "careful": 0.203,
   "sharp": 0.388,
-  "usual": 2.775,
-  "wild": 3.475,
+  "usual": 3.375,
+  "wild": 4.075,
   "worst": 5,
-  "dare": -0.436,
-  "pays": 0.077,
+  "dare": -0.314,
+  "pays": 0.31,
   "cheap": 0,
-  "bad": [
-   "it isn't worth it to a practised one (0.08)",
-   "the usual way takes 2.8, well under par"
-  ]
+  "bad": []
  },
  "12": {
   "power": 0.478,
@@ -226,11 +219,11 @@
   "t": [],
   "careful": 0.168,
   "sharp": 0.399,
-  "usual": 3.125,
-  "wild": 3.75,
+  "usual": 3.525,
+  "wild": 4.15,
   "worst": 6,
-  "dare": -0.308,
-  "pays": 0.368,
+  "dare": -0.241,
+  "pays": 0.528,
   "cheap": 0,
   "bad": []
  },
@@ -247,11 +240,11 @@
   ],
   "careful": 0.204,
   "sharp": 0.453,
-  "usual": 3.65,
-  "wild": 4.625,
+  "usual": 3.95,
+  "wild": 4.925,
   "worst": 10,
-  "dare": -0.254,
-  "pays": 0.654,
+  "dare": -0.193,
+  "pays": 0.79,
   "cheap": 0,
   "bad": []
  },
@@ -266,11 +259,11 @@
   ],
   "careful": 0.206,
   "sharp": 0.408,
-  "usual": 4.025,
-  "wild": 4.8,
+  "usual": 4.525,
+  "wild": 5.3,
   "worst": 8,
-  "dare": -0.567,
-  "pays": 0.347,
+  "dare": -0.464,
+  "pays": 0.551,
   "cheap": 0,
   "bad": []
  },
@@ -291,16 +284,13 @@
   ],
   "careful": 0.134,
   "sharp": 0.367,
-  "usual": 3.2,
-  "wild": 3.85,
-  "worst": 6,
-  "dare": -0.572,
-  "pays": 0.176,
+  "usual": 4.025,
+  "wild": 4.925,
+  "worst": 9,
+  "dare": -0.462,
+  "pays": 0.479,
   "cheap": 0,
-  "bad": [
-   "it isn't worth it to a practised one (0.18)",
-   "the usual way takes 3.2, well under par"
-  ]
+  "bad": []
  },
  "16": {
   "power": 0.582,
@@ -334,15 +324,13 @@
   ],
   "careful": 0.179,
   "sharp": 0.4,
-  "usual": 3.5,
-  "wild": 3.775,
+  "usual": 3.925,
+  "wild": 4.45,
   "worst": 7,
-  "dare": -0.374,
-  "pays": 0.4,
+  "dare": -0.298,
+  "pays": 0.57,
   "cheap": 0,
-  "bad": [
-   "the usual way takes 3.5, well under par"
-  ]
+  "bad": []
  },
  "18": {
   "power": 0.594,
@@ -355,16 +343,14 @@
    0.72,
    1.38
   ],
-  "careful": 0.157,
-  "sharp": 0.504,
-  "usual": 5.9,
-  "wild": 6.975,
-  "worst": 12,
-  "dare": -0.074,
-  "pays": 1.972,
+  "careful": 0.147,
+  "sharp": 0.466,
+  "usual": 5.575,
+  "wild": 6.45,
+  "worst": 9,
+  "dare": -0.181,
+  "pays": 1.599,
   "cheap": 0,
-  "bad": [
-   "a practised one 50% (33 to 50 wanted)"
-  ]
+  "bad": []
  }
 }
