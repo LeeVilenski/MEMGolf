@@ -97,11 +97,11 @@ function Reception() {
   const [ox, oz] = AT[4];
   return (
     <>
-      {/* The keys: a wall of pigeonholes between the back lanes. */}
-      <group position={[ox + 13.6, G, oz + 9.2]}>
+      {/* The keys: a wall of pigeonholes, along the back. */}
+      <group position={[ox + 13.6, G, oz - 1.6]}>
         <Bit at={[0, 1.7, 0]} size={[12.6, 3.4, 1.2]} c={MAHOGANY} />
         <Bit at={[0, 3.46, 0]} size={[13, 0.2, 1.6]} c={BRASS} />
-        {[-1, 1].map((s) => Array.from({ length: 12 }, (_, i) => [0, 1, 2].map((j) => (
+        {[1].map((s) => Array.from({ length: 12 }, (_, i) => [0, 1, 2].map((j) => (
           <group key={`${s}${i}${j}`} position={[-5.72 + i * 1.04, 1.25 + j * 0.78, s * 0.61]}>
             <Bit at={[0, 0, 0]} size={[0.84, 0.62, 0.04]} c="#4a2018" />
             {/* (Hook 13's empty.) */}
@@ -114,7 +114,7 @@ function Reception() {
           </group>
         ))))}
       </group>
-      <group position={[ox + 26.4, G, oz + 6.6]}><PottedPalm size={1.2} pot={CORAL} /></group>
+      <group position={[ox + 25.4, G, oz + 4.2]}><PottedPalm size={1.2} pot={CORAL} /></group>
       <Notice at={[ox + 24.6, 3, N + 0.24]} w={5.4} h={2} k="reception" lines={[{ text: "RECEPTION", size: 96 }, { text: "Back in five minutes", size: 52, colour: "#ffd98a" }]} />
       {/* Clocks for places nobody's from. */}
       {[["PARIS", 0.4], ["HOVE", 2.2], ["BOGOTA", 4]].map(([k, a], i) => (
@@ -161,18 +161,12 @@ function Hall() {
   return (
     <>
       {front(H + 0.2, ox + 6.5)}
-      {front(ox + 13.6, ox + 21.7)}
-      {front(ox + 28.3, E - 0.2)}
-      {/* The side entrance, over the lane. */}
-      {[ox + 21.7, ox + 28.3].map((x) => (
-        <group key={x} position={[x, G, FRONT]}>
-          <Bit at={[0, 2.8, 0]} size={[0.6, 5.6, 0.8]} c={CREAM} />
-          <Bit at={[0, 0.4, 0]} size={[0.76, 0.8, 0.96]} c={MAHOGANY} />
-        </group>
-      ))}
-      <Bit at={[ox + 25, 5 + G, FRONT]} size={[7.4, 0.7, 0.8]} c={CREAM} />
-      <Bit at={[ox + 25, 5.42 + G, FRONT]} size={[7.7, 0.14, 1]} c={BRASS} />
-      <Notice at={[ox + 25, 5 + G, FRONT + 0.42]} w={4.6} h={0.56} k="residents" lines={[{ text: "Residents only", size: 52 }]} />
+      {/* (No wall past here: the drive comes right in under cover.) */}
+      <group position={[ox + 14, G, FRONT]}>
+        <Bit at={[0, 2.8, 0]} size={[0.8, 5.6, 0.8]} c={CREAM} />
+        <Bit at={[0, 0.4, 0]} size={[0.96, 0.8, 0.96]} c={MAHOGANY} />
+        <Blob at={[0, 5.9, 0]} r={0.42} c={unlit2("#fff3d0")} />
+      </group>
       {/* Up to the bedrooms. (They're for later.) */}
       <group position={[ox + 14.6, G, N + 0.5]}>
         {Array.from({ length: 10 }, (_, i) => (
@@ -202,19 +196,19 @@ function Hall() {
         {[-0.2, 0.2].map((x) => <Blob key={x} at={[x, 0.62, 0.25]} r={0.07} scale={[1, 1, 0.3]} c="#2a2d38" />)}
       </group>
       {/* Between the lanes: a sofa, a carpet and more palms. */}
-      <group position={[ox + 17.6, G, oz + 12.6]}>
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#b4342a")} receiveShadow><circleGeometry args={[3.5, 40]} /></mesh>
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#ffd98a")} receiveShadow><ringGeometry args={[2.9, 3.1, 40]} /></mesh>
+      <group position={[ox + 13.6, G, oz + 10.6]}>
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#b4342a")} receiveShadow><circleGeometry args={[3.2, 40]} /></mesh>
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#ffd98a")} receiveShadow><ringGeometry args={[2.6, 2.8, 40]} /></mesh>
         <Tube at={[0, 0.5, 0]} r={1.5} h={0.6} c={CORAL} n={28} />
         <Tube at={[0, 1, 0]} r={0.7} r2={0.85} h={1} c={CORAL} n={24} />
         <Tube at={[0, 0.16, 0]} r={1.42} h={0.2} c={MAHOGANY} n={28} />
         <group position={[0, 1.4, 0]}><PottedPalm size={0.95} pot={BRASS} /></group>
       </group>
-      <group position={[ox + 8.2, G, oz + 9.6]}><Armchair at={[0, 0, 0]} turn={0.5} c={TEAL} /></group>
+      <Armchair at={[ox + 7.6, G, oz + 9]} turn={0.5} c={TEAL} />
       <Column x={ox + 20.6} z={oz + 8.4} />
       <Column x={ox + 6.4} z={oz + 12.2} />
-      <Column x={ox + 30.6} z={oz + 8.4} />
-      <group position={[ox + 30.6, G, oz + 13.6]} rotation={[0, -1.57, 0]} scale={1.35}><Person coat="#b4342a" legs="#2a2d48" hat="pillbox" hatColour="#b4342a" /></group>
+      <Column x={ox + 32.2} z={oz + 8.4} />
+      <group position={[ox + 32.2, G, oz + 13.6]} rotation={[0, -1.57, 0]} scale={1.35}><Person coat="#b4342a" legs="#2a2d48" hat="pillbox" hatColour="#b4342a" /></group>
     </>
   );
 }
@@ -256,7 +250,7 @@ function Seafront() {
           <Tube at={[0, 4.4, 0]} r={0.3} h={0.1} c={BRASS} n={14} />
         </group>
       ))}
-      {[H + 1.6, H + 32.6].map((x) => <group key={x} position={[x, G, FRONT + 2]}><PottedPalm size={1.2} pot={TEAL} /></group>)}
+      {[H + 1.6, H + 33.7].map((x) => <group key={x} position={[x, G, FRONT + 2]}><PottedPalm size={1.2} pot={TEAL} /></group>)}
     </>
   );
 }

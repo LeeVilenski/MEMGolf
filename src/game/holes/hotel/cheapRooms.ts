@@ -53,10 +53,20 @@ const doNotDisturb: HoleDef = {
       bed: oblong(7, [24.1, 10.6, 28.1, 14.6]), boards: [board(9.2, -1), board(11.3, 1), board(13.4, -1)], quiet: 7.4,
       slipper: flat(7, ...rug(SLIPPER, 0)), half: 0.21, tip: flat(7, ...rug(20.9, 0)),
     },
-    ...thing(7, "shoes", 14, 1.85, 0.6, 0.8, 0.4),
+    // Everybody else, wondering what the noise is.
+    {
+      kind: "peepers", length: 2.6, period: 7, move: 0.45, open: 1.5,
+      doors: [
+        { hinge: flat(7, 17.4, 6.35), way: [-1, 0], swing: 1.5, phase: 0 },
+        { hinge: flat(7, 1.15, 12.7), way: [0, -1], swing: 1.5, phase: 0.72 },
+        { hinge: flat(7, 6.35, 15.8), way: [0, 1], swing: 1.5, phase: 0.45 },
+        { hinge: flat(7, 9.8, 20.15), way: [1, 0], swing: 1.5, phase: 0.2 },
+      ],
+    },
+    ...thing(7, "shoes", 12.6, 1.85, 0.6, 0.8, 0.4),
     ...thing(7, "shoes", 9.4, 4.7, 0.6, 0.8, -0.5),
-    ...thing(7, "tray", 4.7, 13.1, 0.66, 0.9),
-    ...thing(7, "iceman", 11.7, 24.65, 0.5, 1.9, Math.PI),
+    ...thing(7, "tray", 5.3, 9.4, 0.66, 0.9),
+    ...thing(7, "iceman", 14.4, 24.65, 0.5, 1.9, Math.PI),
     ...thing(7, "suitcases", 16.2, 21.5, 0.8, 1.3),
     { kind: "pest", item: "boots", at: spot(7, 1.17, 9.2), facing: [1, 0], does: "rapped" },
   ],
@@ -67,6 +77,8 @@ const doNotDisturb: HoleDef = {
 const TEE8: Vec2 = [4, 25];
 const CUP8: Vec2 = [22, 13];
 const RAMP = { x: 7, z: 14, half: 0.7 };
+/** The two beds, and the gap between them. */
+const BEDS = { x1: 7.9, x2: 12.3, x3: 13.9, x4: 18.7, z1: 7.9, z2: 16 };
 const SKIRT8 = 1.25;
 const OFF8 = offX(TEE8, [RAMP.x, RAMP.z], SKIRT8 + OFF);
 
@@ -83,18 +95,18 @@ const twinBeds: HoleDef = {
   noScenery: true,
   wallStyle: "dado",
   inSight: [spot(8, RAMP.x, RAMP.z)],
-  flyover: [spot(8, 4, 3.75), spot(8, 22, 3.75)],
-  parSign: { at: spot(8, 8, 25.6, -0.07), rotation: -0.5 },
-  powerups: [spot(8, 2.2, 14.6), spot(8, 16.4, 2.2)],
+  flyover: [spot(8, 13.4, 20.4), spot(8, 21.4, 18.6)],
+  parSign: { at: spot(8, -0.4, 21.6, -0.07), rotation: 0.5 },
+  powerups: [spot(8, 13.1, 11), spot(8, 23.4, 24.6)],
   pits: [],
   shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came, so there's only a narrow range of pace that lands on dad's belly in the second. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
   pieces: [
-    lay(8, [[1, 1], [25, 1], [25, 17], [19, 17], [19, 6.5], [7, 6.5], [7, 28], [1, 28]], "bedside"),
-    { ...lay(8, box(RAMP.x, RAMP.z - RAMP.half, RAMP.x + 1.1, RAMP.z + RAMP.half), "creaky"), risky: true },
-    ...walls(place(8, [[7, RAMP.z + RAMP.half], [7, 28], [1, 28], [1, 1], [25, 1], [25, 17], [19, 17], [19, 6.5], [7, 6.5], [7, RAMP.z - RAMP.half]])),
+    lay(8, box(1, 1, 25, 28), "bedside"),
+    ...walls(place(8, box(1, 1, 25, 28)), { closed: true }),
+    // (Too low to get under. There's room to get between.)
+    ...walls(place(8, [[BEDS.x1, RAMP.z + RAMP.half], [BEDS.x1, BEDS.z2], [BEDS.x2, BEDS.z2], [BEDS.x2, BEDS.z1], [BEDS.x1, BEDS.z1], [BEDS.x1, RAMP.z - RAMP.half]]), { hidden: true, height: 1, thickness: 0.16 }),
+    ...walls(place(8, box(BEDS.x3, BEDS.z1, BEDS.x4, BEDS.z2)), { closed: true, hidden: true, height: 1, thickness: 0.16 }),
     ...walls(place(8, [[7, RAMP.z - RAMP.half], [8.1, RAMP.z - RAMP.half], [8.1, RAMP.z + RAMP.half], [7, RAMP.z + RAMP.half]]), { hidden: true, height: 0.9, thickness: 0.2 }),
-    ...bank(8, [1, 1], 1, 1, 3, 2.75, "toys"),
-    ...bank(8, [25, 1], -1, 1, 3, 2.75, "toys"),
     ...buffer(8, [SKIRT8, OFF8[1] - 1.1], [SKIRT8, OFF8[1] + 1.1]),
     {
       kind: "beds", ramp: { x: RAMP.x + AT[8][0], z1: RAMP.z - RAMP.half + AT[8][1], z2: RAMP.z + RAMP.half + AT[8][1] },
@@ -103,8 +115,13 @@ const twinBeds: HoleDef = {
       pace: [8.4, 9.6], judges: spot(8, 26.4, 9.4),
     },
     ...thing(8, "teddy", 4.6, 11.4, 0.66, 1.5, 0.3),
-    ...thing(8, "openCase", 12, 3.5, 0.7, 1),
-    ...thing(8, "slippers", 16.4, 5.2, 0.55, 0.6),
+    ...thing(8, "openCase", 20.6, 5, 0.7, 1),
+    ...thing(8, "slippers", 13.1, 4.6, 0.55, 0.6),
+    // Everything they were told to tidy up, and the train set still going round it.
+    ...thing(8, "toybox", 13.4, 21.8, 0.9, 1.2, 0.2),
+    ...thing(8, "bigball", 9.8, 22.1, 0.72, 1.44),
+    ...thing(8, "blocks", 17.4, 21.4, 0.66, 1.6, 0.3),
+    { kind: "parade", who: "train", path: place(8, [[6.9, 21.6], [9, 19], [13.4, 18.3], [18, 18.8], [20.6, 21.6], [18.6, 24.6], [13.4, 25.6], [8.6, 24.8]]), loop: true, speed: 3.2, at: [4.2, 3.05, 1.9, 0.75], r: 0.3, half: 0.35 },
     { kind: "pest", item: "alarm", at: spot(8, 9.4, 1.17), facing: [0, 1], does: "alarmed" },
   ],
 };

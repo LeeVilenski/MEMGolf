@@ -104,7 +104,7 @@ export interface RuleState {
   /** The theatre, this putt: when it rang the till, and when it last set something off, or gave a cue; how long it's been out of the limelight (seconds), whether the chorus line's parted for it, and which footlights it's lit (a bit each). */
   house?: { rung?: number; tapped?: number; cued?: number; dark?: number; lit?: number; star?: boolean };
   /** The hotel: before it can set the same thing off again. */
-  hotel?: { wait?: number; /** It's touched the side by the dumb waiter's plates. */ spilt?: boolean; /** It's left the front of the reception desk. */ strayed?: boolean; /** It's been in at number 7. */ tiptoe?: boolean; /** It's had a miniature over. */ broke?: boolean; /** It's rung the masseur's gong. */ gong?: boolean; /** Gone cold (it'll go through a wall), or alight. */ cold?: boolean; lit?: boolean; /** When the smoke alarm went off. */ alarm?: number; /** How many rings of bodyguards it's past. */ past?: number; /** When it was hit. */ since?: number };
+  hotel?: { wait?: number; /** How often it's been knocked by something going past, and what it was lying under when it was hit (that steps over it). */ bumps?: number; under?: Set<string>; /** It's touched the side by the dumb waiter's plates. */ spilt?: boolean; /** It's left the front of the reception desk. */ strayed?: boolean; /** It's been in at number 7. */ tiptoe?: boolean; /** It's had a miniature over. */ broke?: boolean; /** It's rung the masseur's gong. */ gong?: boolean; /** Gone cold (it'll go through a wall), or alight. */ cold?: boolean; lit?: boolean; /** When the smoke alarm went off. */ alarm?: number; /** How many rings of bodyguards it's past. */ past?: number; /** When it was hit. */ since?: number };
   /** The space station: seconds of floating left, and before it can set the same thing off again. */
   space?: { float?: number; over?: boolean; heavy?: boolean; wait?: number; out?: boolean; ice?: number; rolled?: number; leap?: [number, number]; oily?: boolean; tune?: number; alarm?: number; warp?: number };
   /** Seconds before a ghost can kick it again. */
@@ -765,6 +765,14 @@ export function windAt(p: Extract<Piece, { kind: "wind" }>, t: number) {
   return { sign: u < 0.5 ? 1 : -1, gust: Math.min(1, Math.max(0, (s - calm) / (1 - calm)) * 1.25) };
 }
 
+/** Out of the wind (it's blowing along ux, uz), behind something? */
+export const sheltered = (lee: { at: Vec2; r: number; long: number }[], ux: number, uz: number, x: number, z: number) =>
+  lee.some(({ at, r, long }) => {
+    const [dx, dz] = [x - at[0], z - at[1]];
+    const down = dx * ux + dz * uz;
+    return down > 0 && down < long && Math.abs(dx * uz - dz * ux) < r;
+  });
+
 /** A ball on spilt beer moving faster than this is past being steered by a fan's draught. */
 const WIND_HERD_MAX = 1.0;
 
@@ -1357,6 +1365,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       if (along < -over || along > l + over || Math.abs(side) > p.width / 2) continue;
       if (pos.y - r > Math.max(p.from[1], p.to[1]) + 1 || pos.y - r < Math.min(p.from[1], p.to[1]) - 0.3) continue;
       const w = windAt(p, ctx.time);
+      if (p.lee && sheltered(p.lee, ux * w.sign, uz * w.sign, pos.x, pos.z)) continue;
       // Softer at the edges of the strip.
       const edge = 1 - Math.max(0, Math.abs(side) / (p.width / 2) - 0.6) / 0.4;
       const vv = b.linvel();

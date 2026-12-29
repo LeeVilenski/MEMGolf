@@ -199,6 +199,8 @@ export function round(h, k, rounds = 40) {
 /** Everything about one hole, and anything that breaks the rules. */
 export function weigh(h) {
   const a = ace(h), usual = round(h, 1), wild = round(h, 2);
+  // (What moves and what slopes isn't in this: `wait` is what they add, going by the game's own computer players.)
+  for (const r of [usual, wild]) r.mean += h.wait ?? 0;
   // Going for it: one stroke when it drops; otherwise the usual way and whatever the miss cost.
   const go = (p) => p + (1 - p) * (usual.mean + h.cost);
   const out = { ...a, usual: usual.mean, wild: wild.mean, worst: wild.worst, dare: usual.mean - go(a.careful), pays: usual.mean - go(a.sharp) };

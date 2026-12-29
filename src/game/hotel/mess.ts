@@ -73,6 +73,16 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast(hotelLive.jinxed ? "There's a cat asleep there" : "Shutter's down. Listen for the beeps");
     play("metal", 0.9);
     addShake(0.05);
+  } else if (e === "jostled") {
+    const who = hole.pieces.find((p) => p.kind === "parade")?.who;
+    toast(who === "conga" ? "Mind out! Conga coming through" : who === "taxi" ? "Honk! \"Where to, guv?\"" : who === "evacuees" ? "\"Do NOT stop for belongings\"" : who === "train" ? "Choo choo!" : "A faceful of wet sheet");
+    play(who === "taxi" ? "honk" : who === "train" ? "bell" : "soft", 0.7);
+  } else if (e === "peeped") {
+    toast("\"Do you know what TIME it is?\"");
+    play("wood", 0.7);
+  } else if (e === "liftshut") {
+    toast("Doors closing. Wait for the ding");
+    play("metal", 0.8);
   } else if (e === "clonked") {
     toast("Too fast! Straight back out");
     play("metal", 0.8);

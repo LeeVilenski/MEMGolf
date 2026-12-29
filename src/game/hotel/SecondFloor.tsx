@@ -128,7 +128,7 @@ function FamilyRoom() {
       <Window x={ox + 19} />
       <Sconce at={[ox + 13, 4.6, N + 0.2]} />
       {/* A cot, with somebody stood up in it. */}
-      <group position={[ox + 13, G, oz + 23.6]}>
+      <group position={[ox + 16, G, oz + 29.7]}>
         <Bit at={[0, 0.5, 0]} size={[4, 0.3, 2.4]} c="#ffffff" />
         <Bit at={[0, 0.74, 0]} size={[3.8, 0.2, 2.2]} c="#ffe08a" />
         {[-1.2, 1.2].flatMap((z) => Array.from({ length: 9 }, (_, i) => <Tube key={`${z}${i}`} at={[-2 + i * 0.5, 1, z]} r={0.05} h={1.4} c="#d98f4e" n={8} />))}
@@ -136,21 +136,8 @@ function FamilyRoom() {
         {[-2.05, 2.05].map((x) => <Bit key={x} at={[x, 0.95, 0]} size={[0.14, 1.7, 2.5]} c="#d98f4e" />)}
         <group position={[-0.8, 0.8, 0.7]} scale={1.05}><Person coat="#ff9a7a" legs="#ff9a7a" face={{ style: "curly" }} /></group>
       </group>
-      {/* Toys, and a rug to leave them on. */}
-      <mesh position={[ox + 21, 0.02 + G, oz + 23.6]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#ff9a7a")}><circleGeometry args={[3.2, 36]} /></mesh>
-      <mesh position={[ox + 21, 0.03 + G, oz + 23.6]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#ffe08a")}><ringGeometry args={[2.2, 2.6, 36]} /></mesh>
-      {[["#e2503e", 0], ["#ffd25a", 1], ["#6fc3f0", 2]].map(([c, i]) => (
-        <group key={c} position={[ox + 19.6 + (i as number) * 1.35, G, oz + 23.4]}>
-          <Bit at={[0, 0.5, 0]} size={[1.15, 0.5, 0.8]} c={c as string} />
-          {i === 0 && <><Tube at={[-0.3, 1, 0]} r={0.14} h={0.5} c="#2a2d38" /><Bit at={[0.3, 1, 0]} size={[0.5, 0.6, 0.8]} c="#e2503e" /></>}
-          {[-0.36, 0.36].flatMap((x) => [-0.42, 0.42].map((z) => <Tube key={`${x}${z}`} at={[x, 0.24, z]} r={0.22} h={0.1} rot={[Math.PI / 2, 0, 0]} c={BRASS} n={16} />))}
-        </group>
-      ))}
-      <Bit at={[ox + 25.8, 1.5 + G, oz + 22.6]} size={[1.4, 3, 4]} c="#d98f4e" />
-      {[-1, 1].map((k) => <Bit key={k} at={[ox + 25.06, 1.5 + G, oz + 22.6 + k]} size={[0.08, 2.6, 1.7]} c="#e8a868" />)}
-      {/* Between the beds and the top lane: the shelf over them. */}
-      <Bit at={[ox + 13.1, 0.5 + G, oz + 9]} size={[0.8, 1, 1]} c="#d98f4e" />
-      <Tube at={[ox + 13.1, 1.35, oz + 9]} r={0.24} r2={0.4} h={0.5} c={glow} n={18} />
+      <Bit at={[ox + 26.8, 1.5 + G, oz + 22.6]} size={[1.4, 3, 4]} c="#d98f4e" />
+      {[-1, 1].map((k) => <Bit key={k} at={[ox + 26.06, 1.5 + G, oz + 22.6 + k]} size={[0.08, 2.6, 1.7]} c="#e8a868" />)}
       <Notice at={[ox + 25.4, 3.6, N + 0.2]} w={3.4} h={1.7} k="sleeps" lines={[{ text: "FAMILY ROOM", size: 66 }, { text: "Sleeps four. Doesn't", size: 44, colour: "#ffd98a" }]} />
     </>
   );

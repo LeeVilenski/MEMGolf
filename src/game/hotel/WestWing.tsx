@@ -164,16 +164,6 @@ function Spa() {
   );
 }
 
-const cloth = (x: number, z: number, c: string, k: number) => (
-  <group key={k} position={[x, G, z]}>
-    <Tube at={[0, 0.72, 0]} r={1.35} r2={1.5} h={1.44} c="#ffffff" n={28} />
-    <Tube at={[0, 1.46, 0]} r={1.37} h={0.05} c={c} n={28} />
-    <Blob at={[0, 1.8, 0]} r={0.3} c={c} />
-    {[0.4, 2, 3.6, 5.2].map((a) => <Tube key={a} at={[Math.cos(a) * 0.95, 1.52, Math.sin(a) * 0.95]} r={0.26} h={0.05} c="#eaf6f2" n={16} />)}
-    {[0, 1.57, 3.14, 4.71].map((a) => <group key={a} position={[Math.cos(a) * 2.05, 0, Math.sin(a) * 2.05]} rotation={[0, -a - Math.PI / 2, 0]}><Bit at={[0, 0.8, 0]} size={[0.8, 0.14, 0.8]} c="#b4342a" /><Bit at={[0, 1.4, -0.36]} size={[0.8, 1.2, 0.1]} c={BRASS} />{[-0.32, 0.32].map((k2) => <Bit key={k2} at={[k2, 0.4, 0]} size={[0.08, 0.8, 0.7]} c={BRASS} />)}</group>)}
-  </group>
-);
-
 function Ballroom() {
   const [ox, oz] = AT[12];
   return (
@@ -194,18 +184,8 @@ function Ballroom() {
         {[-0.92, 0.92].map((x) => <Bit key={x} at={[x, 2, 0.24]} size={[1.76, 3.9, 0.12]} c={BRASS} />)}
         <Notice at={[0, 4.9, 0.26]} w={3.2} h={0.8} k="dial" lines={[{ text: "11 · 12 · 14 · 15", size: 72, colour: "#ffd98a" }]} />
       </group>
-      {/* Tables on the wedding's side, and rows of chairs on the other. */}
-      {cloth(ox + 8, oz + 17.8, "#ffc4d6", 0)}
-      {cloth(ox + 23.6, oz + 19.6, "#ffc4d6", 1)}
-      {[9.2, 11.4].flatMap((z) => [22.7, 24.3].map((x) => (
-        <group key={`${x}${z}`} position={[ox + x, G, oz + z]}>
-          <Bit at={[0, 0.7, 0]} size={[0.9, 0.12, 0.9]} c="#2f4f8a" />
-          <Bit at={[0, 1.3, 0.42]} size={[0.9, 1.1, 0.1]} c="#2f4f8a" />
-          {[-0.38, 0.38].map((k) => <Bit key={k} at={[k, 0.35, 0]} size={[0.07, 0.7, 0.8]} c="#d5dee8" />)}
-        </group>
-      )))}
       {/* Balloons. */}
-      {[[1.6, 8.4], [23.4, 15], [1.4, 21]].map(([x, z], i) => (
+      {[[-0.2, 8.4], [33.6, 15], [-0.2, 21]].map(([x, z], i) => (
         <group key={i} position={[ox + x, 0, oz + z]}>
           {[0, 1, 2].map((k) => (
             <group key={k}>

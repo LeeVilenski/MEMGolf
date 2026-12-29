@@ -3,26 +3,27 @@
 // ball returns a HotelEvent; hotelScript says where it takes it.
 import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import { BALL_LINEAR_DAMPING } from "../constants";
-import type { HauntScript } from "../haunted/rules";
+import { turntable, type HauntScript } from "../haunted/rules";
 import type { DryerPiece, DumbWaiterPiece, HotelPiece } from "../holes/hotelTypes";
 import type { HoleDef, Vec2, Vec3 } from "../holes/types";
 import { bounceBack, inside } from "../space/bounce";
-import { FLOORS, plateAt, plateLong, shutterUp, tillPing, wanted } from "./clock";
+import { FLOORS, liftOpen, plateAt, plateLong, shutterUp, tillPing, wanted } from "./clock";
 import { hotelLive } from "./fx";
 import { cheapScript, stepCheapRooms } from "./cheapRooms";
 import { leisureScript, stepLeisure } from "./leisure";
 import { lobbyScript, stepLobby } from "./lobby";
+import { barsAt, clear, PATIENCE, shove, SPRING } from "./parade";
 import { stepTop, topScript } from "./top";
-import { stepUpper, upperScript } from "./upper";
+import { against, stepUpper, upperScript } from "./upper";
 
 /** What can take the ball away (hotelScript says where to)... */
 const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "dominoed", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "chopped", "pampered", "kneaded", "partnered", "ejected", "turnedaway", "welcomed", "plunged", "polished", "retrieved", "mustered", "tackled", "frisked", "safetied", "airlifted", "blownback", "expressed", "bundledout", "herded"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
-const KNOCKS = ["doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled", "chilled", "papered", "kindled", "triggered", "cleared", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;
+const KNOCKS = ["jostled", "peeped", "liftshut", "doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled", "chilled", "papered", "kindled", "triggered", "cleared", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;
 export type HotelKnock = (typeof KNOCKS)[number];
 /** (These send the ball off some other way: not a bad bounce to be put right.) */
-export const BUNDLED: ReadonlySet<string> = new Set(["doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "refused", "billed", "wobbled", "towelled", "papered"]);
+export const BUNDLED: ReadonlySet<string> = new Set(["jostled", "peeped", "liftshut", "doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "refused", "billed", "wobbled", "towelled", "papered"]);
 export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.includes(e as HotelEvent);
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
@@ -51,9 +52,41 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
   const me = (st.hotel ??= {});
   me.wait = Math.max(0, (me.wait ?? 0) - dt);
   me.since ??= time;
+  let turned = false;
 
-  for (const p of hole.pieces) {
-    if (p.kind === "baydoor") {
+  for (const [n, p] of hole.pieces.entries()) {
+    if (p.kind === "parade" || p.kind === "peepers") {
+      if (Math.abs(pos.y - r - (p.kind === "parade" ? (p.y ?? 0) : 0)) > 1.2) continue;
+      const [now, was] = [barsAt(p, time), barsAt(p, time - dt)];
+      const first = !(me.under ??= new Set()).has(`${n}`);
+      if (first) me.under.add(`${n}`);
+      for (const [i, bar] of now.entries()) {
+        // (Whoever's standing right over it when it's hit lifts their feet.)
+        const name = `${n}/${i}`;
+        const room = clear(bar, pos.x, pos.z, r);
+        if (first && room < 0) me.under.add(name);
+        if (me.under.has(name)) {
+          if (room > 0.1) me.under.delete(name);
+          continue;
+        }
+        if (room > 0.3 || (me.bumps ?? 0) >= PATIENCE) continue;
+        const hard = shove(b, bar, was[i], r, dt, p.kind === "parade" ? SPRING[p.who] : 0.5);
+        if (hard < 0.5) continue;
+        me.bumps = (me.bumps ?? 0) + 1;
+        return p.kind === "parade" ? "jostled" : "peeped";
+      }
+      continue;
+    } else if (p.kind === "liftdoors") {
+      if (liftOpen(p, time) > 0.5) continue;
+      const side = against(p.gate, pos, v, r, dt, undefined, p.y);
+      if (!side) continue;
+      const across = "x" in p.gate;
+      bounceBack(b, r, across ? side : 0, across ? 0 : side);
+      return speed > 0.8 ? "liftshut" : null;
+    } else if (p.kind === "susan") {
+      if (turntable(p, b, st, r, dt)) turned = true;
+      continue;
+    } else if (p.kind === "baydoor") {
       const z = p.from[1];
       // (The cat likes it there.)
       if ((shutterUp(p, time) && !hotelLive.jinxed) || pos.x < p.from[0] - r || pos.x > p.to[0] + r || pos.y - r > 1) continue;
@@ -105,6 +138,7 @@ export function stepHotelRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: num
       if (e !== undefined) return e;
     }
   }
+  if (!turned) st.gear = undefined;
   return null;
 }
 
