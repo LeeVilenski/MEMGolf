@@ -10,13 +10,13 @@ import { hotelScript, type HotelEvent, type HotelKnock } from "./rules";
 
 /** Machinery that isn't having it. */
 const REFUSED: Record<number, string> = {
-  6: "One go each at the toaster",
+  6: "Unplugged! One go each at the toaster",
   7: "Do not disturb! First putts only",
-  8: "The blanket's tucked in",
+  8: "Pillows up! No more bouncing",
   9: "The fridge is shut. First putts only",
-  10: "One go each on the slide",
+  10: "Slide's reserved. One go each",
   11: "One session each",
-  12: "One dance each",
+  12: "Not on the list! One dance each",
   14: "The window's been shut",
   15: "Stairs closed. Follow the arrows",
   16: "Nobody goes that way twice, sir",
