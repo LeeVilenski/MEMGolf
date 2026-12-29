@@ -281,6 +281,8 @@ export interface WallPiece {
   bounce?: number;
   /** There's a lip to hop it by on the side away from the cup: the CPU needn't go round. */
   hop?: boolean;
+  /** The face of a step down, under the edge of the floor above: a ball coming the right way goes over it, so the CPU can too. */
+  step?: boolean;
 }
 
 /** What a hole's bumper walls are made of. */

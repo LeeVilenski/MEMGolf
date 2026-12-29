@@ -121,8 +121,8 @@ const withAView: HoleDef = {
     ...walls(place(14, [[OUT14.x, OUT14.z1], [13, OUT14.z1]]), { y: OUT14.y1 }),
     ...walls(place(14, [[OUT14.x, OUT14.z2], [1, OUT14.z2], [1, OUT14.z1]]), { y: OUT14.y2, height: 1 }),
     // (The steps' own faces.)
-    ...walls(place(14, [[OUT14.x + 0.12, OUT14.z1], [OUT14.x + 0.12, OUT14.z2]]), { y: OUT14.y2, height: 0.76, thickness: 0.2, hidden: true }),
-    ...walls(place(14, [[1, OUT14.z1 + 0.12], [OUT14.x, OUT14.z1 + 0.12]]), { y: SKY, height: 0.76, thickness: 0.2, hidden: true }),
+    ...walls(place(14, [[OUT14.x + 0.12, OUT14.z1], [OUT14.x + 0.12, OUT14.z2]]), { y: OUT14.y2, height: 0.76, thickness: 0.2, hidden: true, step: true }),
+    ...walls(place(14, [[1, OUT14.z1 + 0.12], [OUT14.x, OUT14.z1 + 0.12]]), { y: SKY, height: 0.76, thickness: 0.2, hidden: true, step: true }),
     ...bank(14, [20, 30], -1, -1, 2.2, 2.3, "hats", SKY),
     ...bank(14, [1, 1], 1, 1, 2.75, 2.75, "luggage", SKY),
     ...pad(14, TURN14, TURN, 1.2, SKY),
@@ -142,6 +142,8 @@ const TEE15: Vec2 = [14, 3.4];
 const CUP15: Vec2 = [13, 24];
 const DOWN: Vec2 = [3, 3.4];
 const FOOT: Vec2 = [3, 24];
+/** The wall across the hall, from here to here, between the doorways. */
+const HALL15 = [[6, 9.3], [12, 18], [20.5, 24]];
 
 const fireDrill: HoleDef = {
   id: "hotel-15",
@@ -156,7 +158,7 @@ const fireDrill: HoleDef = {
   noScenery: true,
   wallStyle: "lobby",
   inSight: [spot(15, 6, 3.4)],
-  flyover: [spot(15, 28.25, 3.75), spot(15, 28.25, 14.75), spot(15, 17, 15.4)],
+  flyover: [spot(15, 28.25, 3.75), spot(15, 28.25, 14.75), spot(15, 21.4, 16)],
   parSign: { at: spot(15, 13.6, 7.6, -0.07), rotation: 0.1 },
   powerups: [spot(15, 22, 16.4), spot(15, 8, 25.6)],
   pits: [],
@@ -167,6 +169,8 @@ const fireDrill: HoleDef = {
     { ...lay(15, [[1, 1], [6, 1], [6, 6.5], [5, 6.5], [5, 22.5], [6, 22.5], [6, 26.6], [1, 26.6]], "stairwell"), risky: true },
     ...walls(place(15, [[6, 25], [6, 29], [24, 29], [24, 18], [31, 18], [31, 1], [1, 1], [1, 26.6], [6, 26.6]])),
     ...walls(place(15, [[6, 23], [6, 11.5], [25.5, 11.5], [25.5, 6.5], [5, 6.5], [5, 23], [6, 23]])),
+    // Two doorways out of the hall. Everybody's using the near one.
+    ...HALL15.flatMap(([a, b]) => walls(place(15, [[a, 18.6], [b, 18.6]]))),
     ...bank(15, [31, 1], -1, 1, 2.75, 2.75, "luggage"),
     ...bank(15, [31, 18], -1, -1, 2.75, 2.75, "sheets"),
     ...pad(15, DOWN, Math.PI + TURN, 1.4),
@@ -174,10 +178,12 @@ const fireDrill: HoleDef = {
     { kind: "drill", top: { x: 6 + AT[15][0], z1: 1 + AT[15][1], z2: 6.5 + AT[15][1] }, flame: { at: spot(15, 8.6, 3.4), radius: 0.4 }, detector: { at: spot(15, 3, 12), radius: 0.36 }, exit: { x: 6 + AT[15][0], z1: 23 + AT[15][1], z2: 25 + AT[15][1] }, back: spot(15, 17, 4.6), unlocked: 1.95 },
     ...thing(15, "extinguisher", 20.4, 5.2, 0.55, 1.5),
     ...thing(15, "evacuees", 28.2, 9.4, 0.8, 2),
-    ...thing(15, "linen", 14.6, 17.6, 0.75, 1.6),
-    ...thing(15, "bucket", 18, 26.6, 0.6, 0.9),
+    // (The fire marshal, by the exit: UpperPieces.tsx.)
+    { kind: "post", at: spot(15, 7.3, 20.4), radius: 0.42, height: 1.8, style: "pump", hidden: true },
+    ...thing(15, "linen", 14, 14.6, 0.75, 1.6),
+    ...thing(15, "bucket", 14.5, 22.3, 0.6, 0.9),
     // Everybody out, in an orderly fashion, in ones, twos and threes.
-    { kind: "parade", who: "evacuees", path: place(15, [[32.6, 14.2], [25, 13.2], [15, 14.2], [9.4, 15.6], [8.6, 19.6], [13, 20.8], [18.6, 19.8], [21.6, 22.4], [23.4, 24.8], [26.2, 24.4]]), speed: 2, at: [0, 1.4, 2.8, 9, 10.4, 17, 18.4, 19.8, 27, 28.4, 36, 37.4], r: 0.42 },
+    { kind: "parade", who: "evacuees", path: place(15, [[32.6, 14.2], [25, 13.2], [21.5, 14.6], [19.25, 17.2], [19.25, 20], [21.6, 22.4], [23.4, 24.8], [26.2, 24.4]]), speed: 2, at: [0, 1.4, 2.8, 8, 9.4, 14.5, 15.9, 21, 22.4], r: 0.42 },
     ...across(15, [11.4, 25.7], [11.4, 27.5], "trunks"),
     { kind: "suds", over: [12 + AT[15][0], 22.7 + AT[15][1], 23.8 + AT[15][0], 28.8 + AT[15][1]] },
     { kind: "pest", item: "alarmglass", at: spot(15, 30.83, 12.2), facing: [-1, 0], does: "doused" },

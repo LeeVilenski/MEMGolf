@@ -36,9 +36,9 @@ const pleaseRing: HoleDef = {
     ...walls(place(4, [[RAMP.foot, RAMP.z - RAMP.half - 0.1], [RAMP.end, RAMP.z - RAMP.half - 0.1], [RAMP.end, RAMP.z + RAMP.half + 0.1], [RAMP.foot, RAMP.z + RAMP.half + 0.1]]), { hidden: true, height: 0.9, thickness: 0.2 }),
     ...bank(4, [28, 28], -1, -1, 3, 3, "luggage"),
     // The queue: from one end to the other and back, twice. Or there's a gap in each rope where somebody's leaned on it, all in a line.
-    ...rope(4, [5, 13.4], [9.5, 13.4]), ...rope(4, [10.8, 13.4], [20.85, 13.4]), ...rope(4, [22.15, 13.4], [27.85, 13.4]),
-    ...rope(4, [1.15, 10.3], [7, 10.3]), ...rope(4, [8.2, 10.3], [13.5, 10.3]), ...rope(4, [14.8, 10.3], [19, 10.3]), ...rope(4, [20.2, 10.3], [24, 10.3]),
-    ...rope(4, [5, NOTCH], [11.2, NOTCH]), ...rope(4, [12.4, NOTCH], [17.1, NOTCH]), ...rope(4, [18.2, NOTCH], [20.9, NOTCH]),
+    ...rope(4, [5, 13.4], [9.3, 13.4]), ...rope(4, [11, 13.4], [20.7, 13.4]), ...rope(4, [22.3, 13.4], [27.85, 13.4]),
+    ...rope(4, [1.15, 10.3], [6.8, 10.3]), ...rope(4, [8.4, 10.3], [13.4, 10.3]), ...rope(4, [15, 10.3], [18.8, 10.3]), ...rope(4, [20.4, 10.3], [24, 10.3]),
+    ...rope(4, [5, NOTCH], [11, NOTCH]), ...rope(4, [12.6, NOTCH], [16.9, NOTCH]), ...rope(4, [18.5, NOTCH], [20.9, NOTCH]),
     {
       kind: "airpost", desk: oblong(4, [1, 17.5, 22, 22]), ramp: { foot: RAMP.foot + AT[4][0], end: RAMP.end + AT[4][0], z: RAMP.z + AT[4][1], half: RAMP.half }, bell: spot(4, 17.6, 21, 1.5),
       tube: [spot(4, 21.7, 23.2, 1.75), spot(4, 23.4, 23.2, 1.9), spot(4, 23.4, 23.2, 5.2), spot(4, 10, 20.6, 5.2), spot(4, 10, 18.8, 5.2), spot(4, 20.6, 18.8, 5.2), spot(4, 20.6, 9.4, 5.2), spot(4, 24.4, 9.4, 5.2), spot(4, 24.4, 3.75, 5.2), spot(4, 22.6, 3.75, 5.2), spot(4, 22.2, 3.75, 0.45), spot(4, 20.5, 3.75, 0.3)],
