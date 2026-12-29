@@ -499,7 +499,10 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       shape.holes.push(h);
     }
     const depth = piece.thickness ?? cy - DESERT_Y + 0.02;
-    const outlines = [shape.getPoints(48), shape.holes.map((h) => h.getPoints(48))] as const;
+    // (The grid puts its own points along the sides. The outline's extra ones, for a floor that bends, land a rounding
+    // error away from them: triangles with no area all along the edge, which kicked balls rolling on or off it sideways.)
+    const plain = piece.land ? floorOutline(piece).map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz))) : shape.getPoints(48);
+    const outlines = [plain, shape.holes.map((h) => h.getPoints(48))] as const;
     for (const c of piece.cuts ?? []) shape.holes.push(new THREE.Path(c.map(([x, z]) => new THREE.Vector2(x - cx, -(z - cz)))));
     const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
     geom.rotateX(-Math.PI / 2);
