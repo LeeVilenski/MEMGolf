@@ -25,7 +25,7 @@ import Quality from "./Quality";
 import { StillLife } from "./Static";
 import Hud from "./Hud";
 import Golfer from "./Golfer";
-import { Clouds, SkyDome, isNight, type SkyExtras } from "./Scenery";
+import { Clouds, SkyDome, isNight, type SkyExtras, NOISE } from "./Scenery";
 import { AimArrow, AimControls } from "./AimControls";
 import { LastLine, ReplayBalls, ReplayRecorder } from "./Replay";
 import { useGame } from "./store";
@@ -37,6 +37,7 @@ import Weather from "./Weather";
 import GhostBall from "./GhostBall";
 import { watchGhosts } from "./ghosts";
 import { gravityOf } from "./twists";
+import { gfx } from "./gfx";
 import { GRAVITY, PHYSICS_STEP, SLOW_MO } from "./constants";
 import { skyLook, type SkyLook } from "./timeOfDay";
 import { addShake, buzz, play, setPlace } from "./sfx";
@@ -126,7 +127,12 @@ function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: stri
   const thick = useMemo(() => ({ near: 3.5, far: 9, colour: new THREE.Color("#dfe4ea") }), []);
   const gold = useMemo(() => (sunrise ? new THREE.Color(sunrise) : null), [sunrise]);
   const k = useRef(0);
-  useFrame((_, dt) => {
+  const wall = useRef<THREE.Mesh>(null);
+  const wallMat = useMemo(fogWall, []);
+  const banks = useRef<THREE.Group>(null);
+  const bankMats = useMemo(() => BANKS.map(fogBank), []);
+  useEffect(() => () => [wallMat, ...bankMats].forEach((m) => m.dispose()), [wallMat, bankMats]);
+  useFrame(({ clock }, dt) => {
     const fog = scene.fog as THREE.Fog | null;
     if (!fog) return;
     const g = useGame.getState();
@@ -143,9 +149,82 @@ function SceneFog({ colour, indoor = false, near, far, sunrise }: { colour: stri
     // (On the last hole it goes gold with the sky.)
     if (gold) fog.color.lerp(gold, dawn.k);
     fog.color.lerp(thick.colour, e);
+    if (wall.current) wall.current.visible = e > 0.01;
+    wallMat.uniforms.away.value = fog.far;
+    wallMat.uniforms.colour.value.copy(fog.color);
+    wallMat.uniforms.opacity.value = e;
+    wallMat.depthWrite = e > 0.5;
+    // (The struggling phones do without.)
+    if (banks.current) banks.current.visible = e > 0.01 && gfx.level < 3;
+    bankMats.forEach((m, i) => {
+      m.uniforms.away.value = fog.near + (fog.far - fog.near) * BANKS[i].at;
+      m.uniforms.opacity.value = e * BANKS[i].thick;
+      m.uniforms.t.value = clock.elapsedTime;
+    });
   });
-  return null;
+  // (First of the see-through things, so that the near ones still go on top of it.)
+  return (
+    <>
+      <mesh ref={wall} material={wallMat} visible={false} renderOrder={-2} frustumCulled={false} raycast={() => null}>
+        <planeGeometry args={[2, 2]} />
+      </mesh>
+      <group ref={banks} visible={false}>
+        {bankMats.map((m, i) => (
+          <mesh key={i} material={m} renderOrder={-1.9 + i * 0.1} frustumCulled={false} raycast={() => null}>
+            <planeGeometry args={[2, 2]} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
 }
+
+/** Straight in front of the camera, wherever it is, and wider than any screen. */
+const ACROSS = /* glsl */ `uniform float away; varying vec3 vAt;
+  void main(){ vec4 v = vec4(position.xy * away * 8.0, -away, 1.0); vAt = (inverse(viewMatrix) * v).xyz; gl_Position = projectionMatrix * v; }`;
+
+/** The banks of fog that drift about in it, furthest first: how far off (0 where the fog starts, 1 where it ends), how thick, and the colour. */
+const BANKS = [
+  { at: 0.95, thick: 0.75, colour: "#aab5c2" },
+  { at: 0.7, thick: 0.6, colour: "#f6f8fa" },
+  { at: 0.42, thick: 0.32, colour: "#e9edf1" },
+];
+const fogBank = ({ colour }: (typeof BANKS)[number]) =>
+  new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    uniforms: { away: { value: 100 }, colour: { value: new THREE.Color(colour) }, opacity: { value: 0 }, t: { value: 0 } },
+    vertexShader: ACROSS,
+    // (It stays put in the world as you look round, but for its drifting.)
+    fragmentShader: `uniform vec3 colour; uniform float opacity, t; varying vec3 vAt;
+      ${NOISE}
+      void main(){
+        vec3 p = vAt * vec3(0.2, 0.42, 0.2) + vec3(t * 0.11, -t * 0.02, t * 0.06);
+        float n = noise(p) * 0.6 + noise(p * 2.1 + 5.0) * 0.27 + noise(p * 4.3 + 9.0) * 0.13;
+        gl_FragColor = vec4(colour, opacity * smoothstep(0.35, 0.8, n));
+        #include <colorspace_fragment>
+      }`,
+  });
+
+/**
+ * The end of the thick fog: a sheet across the whole view, just where nothing
+ * can be seen any more. The sky, the stars and whatever glows take no notice of
+ * the fog, and without this the course would stand out against them, cut out in
+ * plain white.
+ */
+const fogWall = () =>
+  new THREE.ShaderMaterial({
+    transparent: true,
+    fog: false,
+    toneMapped: false,
+    uniforms: { away: { value: 100 }, colour: { value: new THREE.Color() }, opacity: { value: 0 } },
+    vertexShader: ACROSS,
+    fragmentShader: `uniform vec3 colour; uniform float opacity; void main(){ gl_FragColor = vec4(colour, opacity);
+      #include <colorspace_fragment>
+    }`,
+  });
 
 const MINE_DARK = "#1d140e";
 

@@ -14,7 +14,7 @@ import { saveDaily } from "./daily";
 import { FIND_NAME, foundOn, loadFinds } from "./finds";
 import { useGhosts } from "./ghosts";
 import { FINDS_A_HOLE } from "./spots";
-import { breezeOf, twistText } from "./twists";
+import { breezeOf, gravityOf, twistText } from "./twists";
 import { useNotices } from "./badges";
 import { loadRecords } from "./records";
 import { canTarget, springJump } from "./powerFx";
@@ -615,6 +615,8 @@ function FindsLine() {
 function TwistChip() {
   const twist = useGame((s) => s.twist);
   const holeIndex = useGame((s) => s.holeIndex);
+  // What it does, spelt out until you've had your first putt (unless it makes no difference on this hole).
+  const spell = useGame((s) => s.balls[s.current]?.strokes === 0 && (s.phase === "ready" || s.phase === "aiming") && !(s.twist?.id === "moon" && gravityOf(s.twist, s.hole) === 1));
   const arrow = useRef<HTMLElement>(null);
   const wind = breezeOf(twist, holeIndex);
   const blowing = !!wind;
@@ -641,6 +643,7 @@ function TwistChip() {
           ↑
         </i>
       )}
+      {spell && <small>{blurb}</small>}
     </div>
   );
 }
