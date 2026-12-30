@@ -55,5 +55,14 @@ const LOFTY: SkyLook = { ...MORNING, top: "#3f97ea", horizon: "#d9f0fb", fog: "#
 const MISSING: SkyLook = { ...NIGHT, top: "#16294a", horizon: "#3f6a7e", fog: "#34566a", hemiSky: "#d4f0ee", hemiGround: "#6f7a7e", sun: "#ffe9c4", sunIntensity: 1.8 };
 /** The President's floor, in the evening. */
 const EVENING: SkyLook = { ...SUNRISE, top: "#5a6cc0", horizon: "#ffb58a", fog: "#f0bfa4", hemiGround: "#a8848c", sun: "#ffd9a4" };
-const LOOKS = [DAWN, LAUNDRY, KITCHEN, MORNING, MORNING, MORNING, NIGHT, NIGHT, MIDNIGHT, SUNRISE, CALM, GLITTER, MISSING, LOFTY, MISSING, EVENING, LOFTY, MORNING];
+/** Indoors: what's past the walls, if you look over the top of them. */
+const within = (look: SkyLook, dark: string): SkyLook => ({ ...look, top: dark, horizon: dark, fog: dark });
+const LOOKS = [
+  DAWN, within(LAUNDRY, "#16302f"), within(KITCHEN, "#1c2236"),
+  within(MORNING, "#10302f"), MORNING, within(MORNING, "#3a1f1a"),
+  within(NIGHT, "#1c1430"), within(NIGHT, "#121c38"), within(MIDNIGHT, "#15202e"),
+  within(SUNRISE, "#16303a"), within(CALM, "#14302e"), within(GLITTER, "#26102a"),
+  within(MISSING, "#101e28"), LOFTY, within(MISSING, "#1a1630"),
+  within(EVENING, "#241420"), LOFTY, within(MORNING, "#10302f"),
+];
 export const hotelLook = ({ number }: HoleDef): SkyLook => LOOKS[number - 1] ?? DAWN;

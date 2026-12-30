@@ -2,28 +2,28 @@
 
 // The hotel round the holes. Here it's the back of it: the yard, the laundry
 // and the kitchens in a row, with the hotel itself going up behind. (The lobby's in GroundFloor.tsx, and the cheap rooms are in SecondFloor.tsx. The pool, the spa and the ballroom are in WestWing.tsx, and everything above that's in UpperFloors.tsx and TopFloors.tsx.)
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { KITCHEN, LAUNDRY, VAN, YARD } from "../holes/hotel/plan";
-import type { HoleDef, Vec3 } from "../holes/types";
+import { KITCHEN, LAUNDRY, VAN, YARD, middleOf } from "../holes/hotel/plan";
+import type { HoleDef } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
-import { toon, toonMap } from "../materials";
+import { toon } from "../materials";
 import { watching } from "../online/role";
 import { Person } from "../people/Person";
 import { Static } from "../Static";
 import { useGame } from "../store";
-import { repeated } from "../textures";
-import { BRASS, Bush, CREAM, LowWall, Notice, TEAL } from "./bits";
+import { BRASS, Bush, CREAM, Notice, TEAL } from "./bits";
 import { hotelFx, hotelLive } from "./fx";
 import GroundFloor from "./GroundFloor";
 import { YardLife } from "./YardLife";
+import { CEILING, OnNorth, Room, Wall, type Decor } from "./Room";
 import SecondFloor from "./SecondFloor";
-import { Outside, UpperFloors } from "./UpperFloors";
+import { Landing, Outside, Wing } from "./UpperFloors";
 import { Penthouse, Roof, Stairs } from "./TopFloors";
 import WestWing from "./WestWing";
-import { brickworkTexture, facadeTexture, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
+import { brickworkTexture, facadeTexture, laid, noticeTexture, stripesTexture, tilesTexture, unlit } from "./textures";
 
 const G = GROUND_Y;
 const [W, N] = YARD[0];
@@ -39,14 +39,14 @@ function Front() {
   const bays = 16;
   const floors = 4;
   const H = 20;
-  const wall = toonMap(repeated(facadeTexture(), bays, floors));
+  const wall = laid(facadeTexture(), bays, floors);
   return (
     <>
       <mesh position={[mid, 5.5 + H / 2, BACK - 3]} material={[toon(CREAM), toon(CREAM), toon(CREAM), toon(CREAM), wall, toon(CREAM)]} receiveShadow>
         <boxGeometry args={[wide, H, 6]} />
       </mesh>
       {/* Below stairs it's brick. */}
-      <Bit at={[mid, 2.7 + G, BACK - 3]} size={[wide + 0.4, 5.4, 6.4]} c={toonMap(repeated(brickworkTexture(), 26, 1.5))} />
+      <Bit at={[mid, 2.7 + G, BACK - 3]} size={[wide + 0.4, 5.4, 6.4]} c={laid(brickworkTexture(), 26, 1.5)} />
       <Bit at={[mid, 5.5, BACK - 3]} size={[wide + 1, 0.34, 7]} c={BRASS} />
       <Bit at={[mid, 5.6 + H, BACK - 3]} size={[wide + 1.2, 0.6, 7.2]} c={BRASS} />
       {/* The roof, with a turret at each end. */}
@@ -72,8 +72,7 @@ function Front() {
   );
 }
 
-/** Lockers, shelves, ranges and so on along the back wall, and odds and ends in the corners. */
-function Yard() {
+function YardNorth() {
   const z = BACK + 0.2;
   return (
     <>
@@ -81,7 +80,7 @@ function Yard() {
       <Bit at={[3, 1.6 + G, z]} size={[2.5, 3.3, 0.24]} c={CREAM} />
       <Bit at={[3, 1.5 + G, z + 0.08]} size={[2, 3, 0.2]} c={TEAL} />
       <Blob at={[3.75, 1.5, z + 0.24]} r={0.1} c={BRASS} />
-      <Bit at={[3, 3.7, z + 0.75]} size={[3.4, 0.12, 1.7]} rot={[0.35, 0, 0]} c={toonMap(repeated(stripesTexture("#ffffff", "#f07a6b"), 5, 1))} />
+      <Bit at={[3, 3.7, z + 0.75]} size={[3.4, 0.12, 1.7]} rot={[0.35, 0, 0]} c={laid(stripesTexture("#ffffff", "#f07a6b"), 5, 1)} />
       <Notice at={[7.6, 2.7, z + 0.1]} w={4} h={1.5} k="round" lines={[{ text: "NO HAWKERS", size: 80 }, { text: "NO GOLFERS", size: 80, colour: "#ffd98a" }]} />
       {/* Barrels, and a bike. */}
       {[[12, 0], [13.5, 0.2], [12.7, 0.1]].map(([x, d], i) => (
@@ -103,6 +102,14 @@ function Yard() {
         <Bit at={[-0.62, 1.44, 0]} size={[0.44, 0.1, 0.24]} c="#5a3a24" />
         <Bit at={[1.05, 1.5, 0]} size={[0.8, 0.55, 0.7]} c="#d9a860" />
       </group>
+    </>
+  );
+}
+
+/** Odds and ends in the corners. */
+function Yard() {
+  return (
+    <>
       <group position={[-4.6, G, 5]}>
         <Bush at={[0, 1.1, 0]} r={1.1} />
         <Tube at={[0, 0.35, 0]} r={0.8} r2={0.6} h={0.7} c="#d8775a" n={18} />
@@ -122,12 +129,11 @@ function Yard() {
 const RED = "#d0453a";
 
 const WASH = ["#ffffff", "#bfe2f7", "#ffd3df", "#fff0b8", "#ffffff", "#c9efcf"];
-function LaundryRoom() {
+function LaundryNorth() {
   const z = BACK + 0.3;
   const [x] = LAUNDRY[0];
   return (
     <>
-      <Bit at={[x + 15, 2.6, BACK + 0.14]} size={[29.6, 5.3, 0.2]} c={toonMap(repeated(tilesTexture(), 14, 5))} />
       {/* A row of washing machines. */}
       {[3, 6, 9, 12].map((k, i) => (
         <group key={k} position={[x + k, G, z + 1.1]}>
@@ -149,6 +155,14 @@ function LaundryRoom() {
         {[-4, 4].map((k) => <Bit key={k} at={[k, 2, 0]} size={[0.14, 4, 1.2]} c="#b98449" />)}
         {[0.36, 1.56, 2.76].flatMap((y, j) => [-3, -1.5, 0, 1.5, 3].map((k, i) => [0, 1, 2].map((q) => (q + i + j) % 4 === 3 ? null : <Bit key={`${y}${k}${q}`} at={[k, y + 0.16 + q * 0.27, 0]} size={[1.1, 0.24, 0.9]} c={WASH[(i + j + q) % 6]} />)))}
       </group>
+    </>
+  );
+}
+
+function LaundryRoom() {
+  const [x] = LAUNDRY[0];
+  return (
+    <>
       {/* And the sheets, hung up to dry over the middle of the island. */}
       {[[x + 27.6, 8], [x + 27.6, 18]].map(([px, pz], i) => <Tube key={i} at={[px, 2.5, pz]} r={0.1} h={5} c="#b98449" />)}
       <Bit at={[x + 27.6, 4.6, 13]} size={[0.04, 0.04, 10]} c="#5a6472" />
@@ -165,12 +179,11 @@ function LaundryRoom() {
   );
 }
 
-function KitchenRoom() {
+function KitchenNorth() {
   const z = BACK + 0.3;
   const [x] = KITCHEN[0];
   return (
     <>
-      <Bit at={[x + 15, 2.6, BACK + 0.14]} size={[29.6, 5.3, 0.2]} c={toonMap(repeated(tilesTexture(), 14, 5))} />
       {/* The ranges, under a copper hood. */}
       <group position={[x + 9, G, z + 1.3]}>
         <Bit at={[0, 1.1, 0]} size={[11, 2.2, 2.3]} c="#3d4656" />
@@ -201,6 +214,14 @@ function KitchenRoom() {
       {[18.3, 19.4, 20.5].map((k) => <Blob key={k} at={[x + k, 2.3, z + 1]} r={0.36} scale={[1.2, 0.8, 1]} c="#e9a95a" />)}
       <Tube at={[x + 23.6, 2.35, z + 1]} r={0.5} h={0.7} c="#ffffff" n={20} />
       <Tube at={[x + 23.6, 2.72, z + 1]} r={0.46} h={0.06} c="#ff8ab8" n={20} />
+    </>
+  );
+}
+
+function KitchenRoom() {
+  const [x] = KITCHEN[0];
+  return (
+    <>
       {/* The chef. He's just been told about the soup. */}
       <group position={[x + 28, G, 12.4]} rotation={[0, -1.57, 0]} scale={1.5}>
         <Person coat="#ffffff" legs="#4a5260" belly={0.8} apron="#ffffff" face={{ style: "short", moustache: true }} />
@@ -213,14 +234,21 @@ function KitchenRoom() {
   );
 }
 
-function Gardens() {
+/** The backs of the houses over the wall. */
+function Rooftops() {
   return (
     <>
-      {Array.from({ length: 22 }, (_, i) => {
-        const side = i % 3;
-        const u = Math.floor(i / 3) / 7;
-        const at: Vec3 = side === 0 ? [W - 9 - (i % 4) * 3, 1.4, N + u * 44] : side === 1 ? [W + u * (E - W), 1.2, S + 9 + (i % 4) * 4] : [E + 9 + (i % 4) * 3, 1.5, N + u * 44];
-        return <Bush key={i} at={at} r={1.9 + (i % 3) * 0.8} />;
+      {Array.from({ length: 13 }, (_, i) => {
+        const west = i < 6;
+        const h = 6 + (i % 3) * 1.6;
+        return (
+          <group key={i} position={west ? [W - 13, G, N + 2 + i * 8] : [W - 6 + (i - 6) * 8, G, S + 15]} rotation={[0, west ? Math.PI / 2 : Math.PI, 0]}>
+            <Bit at={[0, h / 2, 0]} size={[7.9, h, 6]} c={laid(brickworkTexture(), 2, h / 4)} />
+            {[-1, 1].map((k) => <Bit key={k} at={[0, h + 1, k * 1.6]} size={[8.1, 0.24, 4.2]} rot={[k * 0.62, 0, 0]} c={i % 2 ? "#6d5a68" : "#7d6a72"} />)}
+            <Bit at={[2.6, h + 2.6, 0]} size={[1.1, 2, 1.1]} c="#b9674a" />
+            {[-2, 2].flatMap((x) => [2.2, 5].map((y) => <Bit key={`${x}${y}`} at={[x, y, 3.02]} size={[1.4, 1.7, 0.1]} c={(x + y + i) % 3 > 1 ? "#ffe9b0" : "#a8dff5"} />))}
+          </group>
+        );
       })}
     </>
   );
@@ -254,37 +282,60 @@ function useFreshHole(hole: HoleDef) {
 
 export default function Hotel({ hole }: { hole: HoleDef }) {
   useFreshHole(hole);
+  const n = hole.number;
   return (
     <group>
       <Jinx />
-      {hole.number < 4 ? <BelowStairs /> : hole.number < 7 ? <GroundFloor /> : hole.number < 10 ? <SecondFloor /> : hole.number < 13 ? <WestWing /> : hole.number === 13 || hole.number === 15 ? <UpperFloors /> : hole.number === 14 ? <Outside /> : hole.number === 16 ? <Penthouse /> : hole.number === 17 ? <Roof /> : <Stairs />}
+      {n < 4 ? <BelowStairs n={n} /> : n < 7 ? <GroundFloor n={n} /> : n < 10 ? <SecondFloor n={n} /> : n < 13 ? <WestWing n={n} /> : n === 13 ? <Landing /> : n === 15 ? <Wing /> : n === 14 ? <Outside /> : n === 16 ? <Penthouse /> : n === 17 ? <Roof /> : <Stairs />}
     </group>
   );
 }
 
-function BelowStairs() {
-  const brick = toonMap(repeated(brickworkTexture(), 8, 0.4));
-  const tile = toonMap(repeated(tilesTexture(), 8, 1));
+function BelowStairs({ n }: { n: number }) {
+  const from = middleOf(n);
   const [x1] = LAUNDRY[0];
-  const [x2] = KITCHEN[0];
+  const tile = laid(tilesTexture());
+  const brick: Decor = { paper: laid(brickworkTexture(), 0.8, 0.8), dado: null, view: "yard", curtain: ["#ffffff", "#f07a6b"], ceiling: null, h: 5 };
+  const scullery: Decor = { paper: tile, dado: null, view: "yard", ceiling: "#eef4ee" };
   return (
     <group>
-      <Static>
-        <Front />
-        <LowWall a={[W, BACK]} b={[W, S]} map={brick} />
-        <LowWall a={[W, S]} b={[x1, S]} map={brick} />
-        <LowWall a={[x1, S]} b={[E, S]} map={tile} />
-        <LowWall a={[E, S]} b={[E, BACK]} map={tile} />
-        <LowWall a={[x1, BACK]} b={[x1, 8]} map={tile} />
-        <LowWall a={[x1, 13]} b={[x1, S]} map={tile} />
-        <LowWall a={[x2, BACK]} b={[x2, 8]} map={tile} />
-        <LowWall a={[x2, 13]} b={[x2, S]} map={tile} />
-      </Static>
-      <Static><Yard /></Static>
-      <YardLife period={VAN} />
+      {n === 1 ? (
+        <>
+          <OnNorth z={BACK}><Front /><YardNorth /></OnNorth>
+          <Room room={YARD} look={brick} bare="sw" sides={{ n: null, e: null, w: [{ at: 21, kind: "shut", half: 2.4, label: "DELIVERIES" }] }} />
+          {/* The back of the hotel: that's the way in. */}
+          <Wall a={[x1, BACK]} b={[x1, S]} look={brick} h={CEILING} fittings={[{ at: 10.5, kind: "way", half: 2.4, label: "LAUNDRY" }, { at: -2, kind: "window" }, { at: 4, kind: "window" }, { at: 17, kind: "window" }, { at: 23, kind: "window" }]} />
+          <WingRoof />
+          <Static><Yard /></Static>
+          <YardLife period={VAN} />
+          <Static><Rooftops /></Static>
+        </>
+      ) : null}
+      <Room room={LAUNDRY} look={scullery} from={n === 2 ? undefined : from} bare="n" inner="e" sides={{ w: [{ at: 10.5, kind: n === 1 ? "way" : "shut", half: 2.4, label: "YARD" }], e: [{ at: 10.5, kind: "way", half: 2.4, label: "KITCHENS" }] }}>
+        <LaundryNorth />
+      </Room>
       <Static><LaundryRoom /></Static>
-      <Static><KitchenRoom /></Static>
-      <Static><Gardens /></Static>
+      <Room room={KITCHEN} look={{ ...scullery, ceiling: "#f6ead6" }} from={n === 3 ? undefined : from} bare="n" sides={{ w: [{ at: 10.5, kind: "way", half: 2.4, label: "LAUNDRY" }], e: [{ at: 2, kind: "lift", label: "B · G · 2" }] }} inner="w">
+        {n > 1 && <KitchenNorth />}
+      </Room>
+      {n > 1 && <Static><KitchenRoom /></Static>}
+    </group>
+  );
+}
+
+/** The roof of the laundry and the kitchens, seen from the yard. (From indoors, there's a ceiling.) */
+function WingRoof() {
+  const g = useRef<THREE.Group>(null);
+  const [x1] = LAUNDRY[0];
+  useFrame(({ camera }) => {
+    if (g.current) g.current.visible = camera.position.x < x1;
+  });
+  return (
+    <group ref={g} userData={{ noCam: true, noFade: true }}>
+      <Static>
+        <mesh position={[(x1 + E) / 2, CEILING + G + 0.15, (BACK + S) / 2]} material={toon("#7d8a92")}><boxGeometry args={[E - x1 + 0.6, 0.3, S - BACK + 0.6]} /></mesh>
+        {[8, 20].map((z) => <mesh key={z} position={[x1 + 5, CEILING + 1.2, z]} material={toon("#b9674a")}><boxGeometry args={[1.4, 2.6, 1.4]} /></mesh>)}
+      </Static>
     </group>
   );
 }

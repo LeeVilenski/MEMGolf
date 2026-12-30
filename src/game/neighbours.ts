@@ -7,6 +7,7 @@
 // lies beyond the cup (its tee near our cup), the way you'd walk a real course.
 import type { HoleDef, Vec2, Vec3 } from "./holes/types";
 import { holeBox } from "./Course";
+import { opensOn } from "./holes/hotel/plan";
 import { pubAreaOf } from "./pub/time";
 
 /** Gap of open desert between the hole being played and its neighbours. */
@@ -67,18 +68,23 @@ export function neighbourLayout(course: HoleDef[], index: number): Neighbour[] {
   if (!Number.isFinite(box.x1)) return [];
   const out: Neighbour[] = [];
   // The mansion's grounds are one place (and so are the island and the space station), and every hole in them is already drawn where it really is.
-  if (here.course === "haunted" || here.course === "island" || here.course === "space" || here.course === "hotel") {
+  if (here.course === "haunted" || here.course === "island" || here.course === "space") {
     // (The island's big: only what's near enough to make out, and the ship and the jetty, which you can see for miles.)
     // (Nor can you make much out from one end of the station to the other.)
     const near = (h: HoleDef) => {
-      if ((h.course !== "island" && h.course !== "space" && h.course !== "hotel") || (h.course === "island" && (h.number === 4 || h.number === 6))) return true;
+      if ((h.course !== "island" && h.course !== "space") || (h.course === "island" && (h.number === 4 || h.number === 6))) return true;
       const b = fullBox(h);
-      return Math.hypot(Math.max(0, b.x1 - box.x2, box.x1 - b.x2), Math.max(0, b.z1 - box.z2, box.z1 - b.z2)) < (h.course === "space" || h.course === "hotel" ? 36 : 30);
+      return Math.hypot(Math.max(0, b.x1 - box.x2, box.x1 - b.x2), Math.max(0, b.z1 - box.z2, box.z1 - b.z2)) < (h.course === "space" ? 36 : 30);
     };
     return course
       .filter((h, i) => i !== index && showable(h) && near(h))
       .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }));
   }
+  // At the hotel you're in a room, and all you can see are the ones it opens into.
+  if (here.course === "hotel")
+    return course
+      .filter((h) => h !== here && opensOn(here.number, h.number))
+      .map((hole) => ({ hole, offset: [0, 0, 0] as Vec3, box: fullBox(hole), pits: hole.pits ?? [] }));
   const place = (hole: HoleDef, ox: number, oz: number) => {
     const b = fullBox(hole);
     out.push({

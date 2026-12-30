@@ -32,7 +32,7 @@ export const PAVEMENT = rect(62.5, FRONT, 97, 130);
 export const CORRIDOR = rect(-4, 194, 30.5, 231);
 export const FAMILY = rect(30.5, 194, 60.5, 231);
 export const SINGLE = rect(60.5, 194, 92, 231);
-/** Leisure, in the west wing: the pool (out of doors), the spa and the ballroom. */
+/** Leisure, in the west wing: the pool (under glass), the spa and the ballroom. */
 export const POOL = rect(-5, 294, 34, 334);
 export const SPA = rect(34, 294, 65, 334);
 export const BALLROOM = rect(65, 294, 101, 334);
@@ -46,6 +46,17 @@ export const BELOW_ROOF = rect(-10, 692, 50, 744);
 export const STAIRCASE = rect(-3, 794, 41, 843);
 /** The rooms on the same floor as a hole (the first one's north-west corner and the last one's south-east are the whole floor's). */
 export const roomsOf = (hole: number) => (hole < 4 ? [YARD, LAUNDRY, KITCHEN] : hole < 7 ? [BREAKFAST, RECEPTION, HALL, PAVEMENT] : hole < 10 ? [CORRIDOR, FAMILY, SINGLE] : hole < 13 ? [POOL, SPA, BALLROOM] : hole === 14 ? [FRONTAGE] : hole < 16 ? [LANDING, WING] : hole === 16 ? [PENTHOUSE] : hole === 17 ? [BELOW_ROOF] : [STAIRCASE]);
+
+/** The room each hole's in. (Number 5's both sides of the front door.) */
+const ROOM_OF: Record<number, Vec2[]> = { 1: YARD, 2: LAUNDRY, 3: KITCHEN, 4: RECEPTION, 5: HALL, 6: BREAKFAST, 7: CORRIDOR, 8: FAMILY, 9: SINGLE, 10: POOL, 11: SPA, 12: BALLROOM, 13: LANDING, 14: FRONTAGE, 15: WING, 16: PENTHOUSE, 17: BELOW_ROOF, 18: STAIRCASE };
+/** The middle of it. */
+export const middleOf = (hole: number): Vec2 => [(ROOM_OF[hole][0][0] + ROOM_OF[hole][2][0]) / 2, (ROOM_OF[hole][0][1] + ROOM_OF[hole][2][1]) / 2];
+/** Which rooms you can see into from each hole's, through an open door. (From indoors, the door to the yard's shut. And 13's not on the same floor as 15, or any other.) */
+const OPEN: Record<number, number[]> = { 1: [2], 2: [3], 3: [2], 4: [5, 6], 5: [4], 6: [4], 7: [8], 8: [7, 9], 9: [8], 10: [11], 11: [10, 12], 12: [11] };
+/** Can you see room `n` from hole `from`'s? */
+export const opensOn = (from: number, n: number) => from === n || !!OPEN[from]?.includes(n);
+/** The only ones with any sky: the yard, the pavement, the ledge and the roof. Everything else is indoors. */
+export const underSky = (hole: number) => hole === 1 || hole === 5 || hole === 14 || hole === 17;
 
 /** A floor in a hole's own coordinates. */
 export const lay = (hole: number, pts: Vec2[], surface: FloorPiece["surface"], y = 0): FloorPiece => ({ ...polyFloor(place(hole, pts), y), surface, ...(hole > 12 && { trued: true }) });
