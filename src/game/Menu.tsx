@@ -8,6 +8,7 @@ import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
 import { dailyFor, loadDaily, streakNow } from "./daily";
 import { FIND_NAME, foundOf, foundOn, loadFinds } from "./finds";
+import { KNACKS, KNACKS_ON } from "./knacks";
 import { FINDS_A_HOLE } from "./spots";
 import { TWISTS, TWIST_ORDER, twistText, type TwistId } from "./twists";
 import { askToInstall, useInstall } from "./install";
@@ -19,7 +20,7 @@ import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, courseOf, isCourseId, r
 import { useGame } from "./store";
 import { holesAced, progress as progressFrom, type HoleRecords } from "./records";
 import { ACE_REWARDS, CHALLENGES, HALF_REWARDS, PRIZES, REWARDS, earned, fullName, holeStars, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
-import { BADGES, BADGE_GROUPS, badgePrize, prizesWon, rewardHow, rewardPrice, whereYouStand } from "./badges";
+import { BADGES, BADGE_GROUPS, badgePrize, findsFor, knacksFor, prizesWon, rewardHow, rewardPrice, whereYouStand } from "./badges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -367,6 +368,38 @@ function Sheet({ title, colour, onBack, children }: { title: string; colour: str
 }
 
 /** Every badge, how far along it is, and what comes with it. */
+/** What there is to collect on each course, and what's been had: its hidden things, and its two knick-knacks. */
+function Collection({ facts }: { facts: ReturnType<typeof whereYouStand>["facts"] }) {
+  return (
+    <div className="mcollect">
+      <div className="mhint">
+        Hidden things are for rolling over, and tucked away. Knick-knacks (bells, bottles, bats) stand by the walls. {knacksFor()}
+      </div>
+      {COURSE_ORDER.map((id) => {
+        const { holes, name } = COURSES[id];
+        const { icon, many } = FIND_NAME[id];
+        return (
+          <div key={id} className="mcollect-row">
+            <b>{name}</b>
+            <span>
+              {icon} {foundOf(facts.finds, holes)}/{holes.length * FINDS_A_HOLE} {many}
+            </span>
+            {KNACKS_ON[id].map((k) => {
+              const had = facts.stats.knacks.includes(k);
+              return (
+                <span key={k} className={had ? "had" : "not-yet"}>
+                  {KNACKS[k].icon} {KNACKS[k].name} {had ? "✓" : ""}
+                  <span className="sr-only">{had ? "(got it)" : "(not yet)"}</span>
+                </span>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BadgeList({ stand }: { stand: ReturnType<typeof whereYouStand> }) {
   const { facts, badges, progress } = stand;
   return (
@@ -406,6 +439,7 @@ function BadgeList({ stand }: { stand: ReturnType<typeof whereYouStand> }) {
               );
             })}
           </div>
+          {g.name === "Finds" && <Collection facts={facts} />}
         </section>
       ))}
     </div>
@@ -910,7 +944,7 @@ export default function Menu() {
                       : ` Half this course's stars (${progress.courseStars(courseId).have}/${progress.courseStars(courseId).half}) wins: ${fullName(half)}.`)}
                 </div>
                 <div className="mhint">
-                  {FIND_NAME[courseId].icon} {foundOf(finds, course)} of the {course.length * FINDS_A_HOLE} {FIND_NAME[courseId].many} hidden on this course found, {FINDS_A_HOLE} to a hole.
+                  {FIND_NAME[courseId].icon} {foundOf(finds, course)} of the {course.length * FINDS_A_HOLE} {FIND_NAME[courseId].many} hidden on this course found, {FINDS_A_HOLE} to a hole. {findsFor(courseId, progress.badges)}
                 </div>
                 {locked && (
                   <div className="mhint">
@@ -1010,7 +1044,10 @@ export default function Menu() {
                 <b>Challenges</b> — three stars on every hole. And <b>badges</b> for all sorts. They unlock outfits, hats, putters, balls and trails: put them on under <b>Golfer</b>.
               </li>
               <li>
-                <b>Hidden things</b> — three on every hole, in places you&apos;d never putt on purpose. Roll over them to keep them. (The little things by the walls are just for knocking into.)
+                <b>Hidden things</b> — three on every hole, in places you&apos;d never putt on purpose. Roll over them to keep them: all of one course&apos;s win a prize. A pale one is one you&apos;ve already got.
+              </li>
+              <li>
+                <b>Knick-knacks</b> — the bells, bottles, bats and so on by the walls. {knacksFor()} What you&apos;ve had is under <b>Challenges</b>, <b>Badges</b>.
               </li>
               <li>
                 <b>Your ghost</b> — the pale ball is your best go at the hole, playing along with you. Turn it off in the ☰ menu.
