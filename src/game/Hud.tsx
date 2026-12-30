@@ -996,7 +996,8 @@ function OptionsMenu() {
   }, []);
   if (replaying || flyover) return null;
 
-  const canReplay = hasReplay && !cpuTurn && (phase === "ready" || phase === "holeDone");
+  const canFly = !cpuTurn && (phase === "ready" || phase === "holeDone");
+  const canReplay = hasReplay && canFly;
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -1020,19 +1021,16 @@ function OptionsMenu() {
         <>
           <div className="options-backdrop" onPointerDown={() => setOpen(false)} />
           <div className="options-menu" role="menu">
-            {canReplay && (
-              <button role="menuitem" onClick={pick(() => setReplaying(true))}>
-                Replay last shot
-              </button>
-            )}
+            {/* (What can't be done just now is greyed out, not left out, so nothing moves about.) */}
+            <button role="menuitem" disabled={!canReplay} onClick={pick(() => setReplaying(true))}>
+              Replay last shot
+            </button>
             <button role="menuitem" onClick={pick(toggleOverview)}>
               {overview ? "Back to ball" : "Overview"}
             </button>
-            {(phase === "ready" || phase === "holeDone") && !cpuTurn && (
-              <button role="menuitem" onClick={pick(playFlyover)}>
-                Fly over the hole
-              </button>
-            )}
+            <button role="menuitem" disabled={!canFly} onClick={pick(playFlyover)}>
+              Fly over the hole
+            </button>
             <button role="menuitem" onClick={pick(() => setScorecard(true))}>
               Scorecard
             </button>
@@ -1050,17 +1048,16 @@ function OptionsMenu() {
             >
               Sound {muted ? "off" : "on"}
             </button>
-            {!muted && (
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setAmbienceOn(!ambience);
-                  setA(!ambience);
-                }}
-              >
-                Background {ambience ? "on" : "off"}
-              </button>
-            )}
+            <button
+              role="menuitem"
+              disabled={muted}
+              onClick={() => {
+                setAmbienceOn(!ambience);
+                setA(!ambience);
+              }}
+            >
+              Background {ambience ? "on" : "off"}
+            </button>
             {!role.on && (
               <button role="menuitem" onClick={() => ghosts.set(!ghosts.on)}>
                 Ghost of your best {ghosts.on ? "on" : "off"}
