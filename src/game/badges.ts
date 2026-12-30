@@ -242,7 +242,8 @@ export interface Notice {
   id: number;
   icon: string;
   title: string;
-  text: string;
+  /** (Without it, it's only a small one.) */
+  text?: string;
   prize?: string;
 }
 
@@ -288,7 +289,7 @@ export function noteFind(id: CourseId) {
   fresh.forEach(say);
 }
 
-/** Rolled into one of these. The first of each kind says what it counts towards, until they've all been had. */
+/** Rolled into one of these. The first of each kind gives the count so far, until they've all been had. */
 export function noteKnack(id: KnackId) {
   const stats = loadStats();
   if (stats.knacks.includes(id) && stats.told.includes(id)) return;
@@ -296,8 +297,7 @@ export function noteKnack(id: KnackId) {
   keep(STATS_KEY, { ...stats, knacks, told: [...new Set([...stats.told, id])] });
   const { badges, fresh } = checkBadges();
   if (!badges.has("knacks")) {
-    const { icon, name } = KNACKS[id];
-    announce({ icon, title: `${name}: ${knacks.length} of ${Object.keys(KNACKS).length} knick-knacks`, text: knacksFor() });
+    announce({ icon: KNACKS[id].icon, title: `${knacks.length} of ${Object.keys(KNACKS).length} knick-knacks` });
   }
   fresh.forEach(say);
 }

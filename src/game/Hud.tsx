@@ -548,14 +548,14 @@ function ChallengeLine() {
 }
 
 /** How long each notice stays up (ms): longer if there's more to read. */
-const noticeTime = (text: string) => 3500 + 45 * text.length;
+const noticeTime = (text?: string) => (text ? 3500 + 45 * text.length : 2500);
 
 /** A badge just earned, dropping in at the top: one at a time, tap to put it away. */
 function Notices() {
   const notice = useNotices((s) => s.queue[0]);
   const next = useNotices((s) => s.next);
   const id = notice?.id;
-  const time = noticeTime(notice?.text ?? "");
+  const time = noticeTime(notice?.text);
   useEffect(() => {
     if (id === undefined) return;
     play("pickup");
@@ -564,11 +564,11 @@ function Notices() {
   }, [id, next, time]);
   if (!notice) return null;
   return (
-    <button key={notice.id} className="notice-card" onClick={next}>
+    <button key={notice.id} className={`notice-card ${notice.text ? "" : "small"}`} onClick={next}>
       <span className="badge-icon">{notice.icon}</span>
       <span role="status">
         <b>{notice.title}</b>
-        <small>{notice.text}</small>
+        {notice.text && <small>{notice.text}</small>}
         {notice.prize && <small className="notice-prize">Prize: {notice.prize}</small>}
       </span>
     </button>

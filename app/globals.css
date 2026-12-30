@@ -1746,6 +1746,21 @@ body {
   color: #ffd23f;
 }
 
+.notice-card.small {
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+}
+
+.notice-card.small .badge-icon {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+.notice-card.small b {
+  font-size: 15px;
+}
+
 @keyframes notice-in {
   from {
     transform: translate(-50%, -130%);
