@@ -1,6 +1,6 @@
 // Holes 16 to 18: an asteroid, a black hole and a big red button. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import type { HoleDef, Vec2 } from "../types";
-import { hill } from "../contours";
 import { arcPoints, walls } from "../build";
 import { GHOSTS } from "./ghosts";
 import { as, bank, buffer, flat, mitre, patch, place, planter, spot } from "./plan";
@@ -17,6 +17,8 @@ const crackShot: HoleDef = {
   number: 16,
   name: "Crack Shot",
   catches: 0.2,
+  // It's a lumpy one: a long haul up and over, a ridge between the rolling rocks, and up and over again.
+  contours: { y: 0, shapes: [terrace(flat(16, -1, 15.5), flat(16, 7, 18), 1, [0, 6, 0, 6]), terrace(flat(16, 15.6, -1), flat(16, 17, 7), 0.6, [2.4, 0, 2.4, 0]), terrace(flat(16, 27.5, 11), flat(16, 35, 13), 0.9, [0, 5, 0, 5])] },
   par: 5,
   tee: spot(16, 3.5, 28.1),
   cup: spot(16, 25.4, 20.6),
@@ -57,6 +59,8 @@ const dejaVu: HoleDef = {
   number: 17,
   name: "Déjà Vu",
   catches: 0.3,
+  // The walkway's buckled, all the way round the outside.
+  contours: { y: 0, shapes: [terrace(flat(17, 20.8, 24.5), flat(17, 21.8, 31.5), 0.7, [2.3, 0, 3, 0]), terrace(flat(17, 24.9, 14), flat(17, 31, 17), 1, [0, 6, 0, 6]), terrace(flat(17, 16.5, -1), flat(17, 19, 6), 0.7, [4.5, 0, 4.5, 0])] },
   par: 5,
   tee: spot(17, 3, 28),
   cup: spot(17, 8, 12.6),
@@ -92,7 +96,7 @@ const doNotPress: HoleDef = {
   number: 18,
   name: "Do Not Press",
   // The bridge has a list to it, by the cup.
-  contours: { y: 0, shapes: [hill([433.5, 922.8], [5, 5.5], 0.18)], tilted: 1 },
+  contours: { y: 0, shapes: [terrace(flat(18, 7, 25), flat(18, 8.6, 32), 0.6, [2.2, 0, 2.2, 0]), terrace(flat(18, -1, 19), flat(18, 6, 21), 0.8, [0, 4.5, 0, 4.5]), hill(flat(18, 1.3, 8.5), [3.6, 3], 0.4), terrace(flat(18, 9, -1), flat(18, 11, 6), 0.7, [4, 0, 4, 0]), terrace(flat(18, 23.5, 9.5), flat(18, 25, 16.5), 0.7, [3.5, 0, 3.5, 0]), hill([433.5, 922.8], [5, 5.5], 0.18)], tilted: 1 },
   par: 6,
   tee: spot(18, 15, 28.5),
   cup: spot(18, 31, 23.4),

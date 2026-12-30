@@ -1,6 +1,6 @@
 // Holes 4 to 6: the ring, where the crew eat, grow lunch and get frozen. (See plan.ts for how they fit together.)
-import type { HoleDef, Vec2 } from "../types";
 import { hill } from "../contours";
+import type { HoleDef, Vec2 } from "../types";
 import { walls } from "../build";
 import { as, bank, box, flat, mitre, place, planter, solid, spot } from "./plan";
 
@@ -17,7 +17,7 @@ const floatingLunch: HoleDef = {
   name: "Floating Lunch",
   catches: 0,
   // The ring curves, and so does its floor: up to the outside wall by the cup.
-  contours: { y: 0, shapes: [hill([91, -8], [3.8, 5], 0.175)], tilted: 1 },
+  contours: { y: 0, shapes: [hill(flat(4, 12.4, 2.5), [3, 6], 0.55), hill(flat(4, 20.3, 8), [3.2, 2.8], 0.4), hill([91, -8], [3.8, 5], 0.175)], tilted: 1 },
   par: 3,
   tee: spot(4, 2.5, 14.3),
   cup: spot(4, 4.5, 2.5),
@@ -54,6 +54,8 @@ const cropCircle: HoleDef = {
   number: 5,
   name: "Crop Circle",
   catches: 0.5,
+  // Up over the soil heap, then along the side of another that wants to roll you into the corn.
+  contours: { y: 0, shapes: [hill(flat(5, 1.6, 8), [3.4, 2.6], 0.5), hill(flat(5, 11, 1), [4.5, 3.9], 0.7)] },
   par: 3,
   tee: spot(5, 2.5, 15.5),
   cup: spot(5, 19.5, 11.5),
@@ -94,6 +96,8 @@ const deepFreeze: HoleDef = {
   number: 6,
   name: "Deep Freeze",
   catches: 0,
+  // Drifts against the walls. (Down the middle, where the ice goes, it's as flat as ever.)
+  contours: { y: 0, shapes: [hill(flat(6, 0, 10.6), [2, 2.2], 0.4), hill(flat(6, 10, 13), [2.6, 2], 0.35), hill(flat(6, 9.4, 18), [2.6, 2], 0.35), hill(flat(6, 19, 11.3), [2, 2.4], 0.45)] },
   par: 4,
   tee: spot(6, 2.5, 2.5),
   cup: spot(6, 9.3, 6.33),

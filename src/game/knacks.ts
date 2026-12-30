@@ -1,6 +1,7 @@
 // Knick-knacks: small things left standing by the walls that do something when
 // a ball rolls into them. They're no obstacle (a ball goes straight through),
-// so they never spoil a putt.
+// so they never spoil a putt. Rolling into every kind there is wins a badge
+// (badges.ts, which also tells people so the first time they hit each one).
 import type { CourseId } from "./holes/courses";
 import type { HoleDef } from "./holes/types";
 import type { Sfx } from "./sfx";
@@ -16,6 +17,8 @@ export type KnackId =
   | "duck" | "deskbell";
 
 export interface Knack {
+  name: string;
+  icon: string;
   /** What becomes of it: it's smashed, it's knocked flying, it takes itself off, or it jumps up (and can be hit again). */
   act: "smash" | "roll" | "flee" | "hop";
   sound: Sfx;
@@ -25,23 +28,24 @@ export interface Knack {
 }
 
 export const KNACKS: Record<KnackId, Knack> = {
-  bottle: { act: "smash", sound: "smash", stuff: "glass" },
-  can: { act: "roll", sound: "metal", stuff: "metal" },
-  tumbler: { act: "smash", sound: "smash", stuff: "glass" },
-  dogtoy: { act: "hop", sound: "squeak", stuff: "cloth" },
-  pumpkin: { act: "smash", sound: "groan", stuff: "ember" },
-  bat: { act: "flee", sound: "squeak", stuff: "cloth" },
-  crab: { act: "flee", sound: "rattle", stuff: "sand" },
-  coconut: { act: "roll", sound: "wood", stuff: "wood" },
-  flute: { act: "smash", sound: "smash", stuff: "fizz" },
-  tambourine: { act: "hop", sound: "rattle", stuff: "gold" },
-  slimeling: { act: "hop", sound: "blip", stuff: "slime" },
-  robot: { act: "flee", sound: "blip", stuff: "metal" },
-  duck: { act: "hop", sound: "quack", stuff: "water" },
-  deskbell: { act: "hop", sound: "bell", note: 1175, stuff: "gold" },
+  bottle: { name: "Bottle", icon: "🍾", act: "smash", sound: "smash", stuff: "glass" },
+  can: { name: "Tin can", icon: "🥫", act: "roll", sound: "metal", stuff: "metal" },
+  tumbler: { name: "Tumbler", icon: "🥃", act: "smash", sound: "smash", stuff: "glass" },
+  dogtoy: { name: "Dog toy", icon: "🦴", act: "hop", sound: "squeak", stuff: "cloth" },
+  pumpkin: { name: "Pumpkin", icon: "🎃", act: "smash", sound: "groan", stuff: "ember" },
+  bat: { name: "Bat", icon: "🦇", act: "flee", sound: "squeak", stuff: "cloth" },
+  crab: { name: "Crab", icon: "🦀", act: "flee", sound: "rattle", stuff: "sand" },
+  coconut: { name: "Coconut", icon: "🥥", act: "roll", sound: "wood", stuff: "wood" },
+  flute: { name: "Champagne flute", icon: "🥂", act: "smash", sound: "smash", stuff: "fizz" },
+  tambourine: { name: "Tambourine", icon: "🪘", act: "hop", sound: "rattle", stuff: "gold" },
+  slimeling: { name: "Slimeling", icon: "🟢", act: "hop", sound: "blip", stuff: "slime" },
+  robot: { name: "Little robot", icon: "🤖", act: "flee", sound: "blip", stuff: "metal" },
+  duck: { name: "Rubber duck", icon: "🦆", act: "hop", sound: "quack", stuff: "water" },
+  deskbell: { name: "Desk bell", icon: "🛎️", act: "hop", sound: "bell", note: 1175, stuff: "gold" },
 };
 
-const HERE: Record<CourseId, [KnackId, KnackId]> = {
+/** The two kinds on each course. */
+export const KNACKS_ON: Record<CourseId, [KnackId, KnackId]> = {
   "wild-west": ["bottle", "can"],
   pub: ["tumbler", "dogtoy"],
   haunted: ["pumpkin", "bat"],
@@ -52,4 +56,4 @@ const HERE: Record<CourseId, [KnackId, KnackId]> = {
 };
 
 /** Which knick-knack stands in the hole's `i`th spot. */
-export const knackAt = (hole: HoleDef, i: number): KnackId => HERE[hole.course][(hole.number + i) % 2];
+export const knackAt = (hole: HoleDef, i: number): KnackId => KNACKS_ON[hole.course][(hole.number + i) % 2];

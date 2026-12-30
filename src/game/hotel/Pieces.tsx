@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { CurledCat } from "../beasts/Cat";
 import type { BayDoorPiece, DryerPiece, DumbWaiterPiece, HotelPiece, HotelPropPiece, PestPiece, SudsPiece } from "../holes/hotelTypes";
+import { landRise } from "../holes/contours";
 import type { Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient, toonMap } from "../materials";
@@ -293,12 +294,17 @@ function Suds({ piece }: { piece: SudsPiece }) {
       all.current.scale.y = 0.05 + mat.opacity;
     }
   });
+  const sheet = useMemo(() => {
+    const [w, d] = [x2 - x1, z2 - z1];
+    const g = new THREE.PlaneGeometry(w, d, Math.ceil(w / 0.3), Math.ceil(d / 0.3)).rotateX(-Math.PI / 2).translate((x1 + x2) / 2, 0.012, (z1 + z2) / 2);
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + landRise(piece.land, p.getX(i), p.getZ(i)));
+    return g;
+  }, [x1, x2, z1, z2, piece.land]);
   return (
     <group ref={all} visible={false}>
-      <mesh position={[(x1 + x2) / 2, 0.012, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={mat}>
-        <planeGeometry args={[x2 - x1, z2 - z1]} />
-      </mesh>
-      {heaps.map(([x, z, r]) => [0, 1, 2].map((k) => <Blob key={`${x}${k}`} at={[x + (k - 1) * r, r * 0.4, z]} r={r * (k === 1 ? 1.1 : 0.7)} c="#f4fcff" />))}
+      <mesh geometry={sheet} material={mat} />
+      {heaps.map(([x, z, r]) => [0, 1, 2].map((k) => <Blob key={`${x}${k}`} at={[x + (k - 1) * r, landRise(piece.land, x, z) + r * 0.4, z]} r={r * (k === 1 ? 1.1 : 0.7)} c="#f4fcff" />))}
     </group>
   );
 }

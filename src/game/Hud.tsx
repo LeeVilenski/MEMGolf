@@ -11,7 +11,7 @@ import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
 import { saveDaily } from "./daily";
-import { FIND_NAME, foundOn, loadFinds } from "./finds";
+import { FIND_NAME, foundOf, foundOn, loadFinds } from "./finds";
 import { useGhosts } from "./ghosts";
 import { FINDS_A_HOLE } from "./spots";
 import { breezeOf, gravityOf, twistText } from "./twists";
@@ -547,27 +547,28 @@ function ChallengeLine() {
   );
 }
 
-/** How long each notice stays up (ms). */
-const NOTICE_MS = 5000;
+/** How long each notice stays up (ms): longer if there's more to read. */
+const noticeTime = (text?: string) => (text ? 3500 + 45 * text.length : 2500);
 
 /** A badge just earned, dropping in at the top: one at a time, tap to put it away. */
 function Notices() {
   const notice = useNotices((s) => s.queue[0]);
   const next = useNotices((s) => s.next);
   const id = notice?.id;
+  const time = noticeTime(notice?.text);
   useEffect(() => {
     if (id === undefined) return;
     play("pickup");
-    const t = setTimeout(next, NOTICE_MS);
+    const t = setTimeout(next, time);
     return () => clearTimeout(t);
-  }, [id, next]);
+  }, [id, next, time]);
   if (!notice) return null;
   return (
-    <button key={notice.id} className="notice-card" onClick={next}>
+    <button key={notice.id} className={`notice-card ${notice.text ? "" : "small"}`} onClick={next}>
       <span className="badge-icon">{notice.icon}</span>
       <span role="status">
         <b>{notice.title}</b>
-        <small>{notice.text}</small>
+        {notice.text && <small>{notice.text}</small>}
         {notice.prize && <small className="notice-prize">Prize: {notice.prize}</small>}
       </span>
     </button>
@@ -601,12 +602,16 @@ function RecordLine() {
 function FindsLine() {
   const hole = useGame((s) => s.hole);
   const counts = useGame((s) => !s.practice && !s.twist && s.players.filter((p) => !p.cpu).length === 1);
-  const [n] = useState(() => foundOn(loadFinds(), hole));
+  const course = COURSES[hole.course].holes;
+  const [{ n, all }] = useState(() => {
+    const finds = loadFinds();
+    return { n: foundOn(finds, hole), all: foundOf(finds, course) };
+  });
   if (!counts) return null;
   const { icon, many } = FIND_NAME[hole.course];
   return (
     <div className="record-line">
-      {icon} {n === FINDS_A_HOLE ? `All ${n} ${many} found` : `${n} of ${FINDS_A_HOLE} ${many} found`}
+      {icon} {n === FINDS_A_HOLE ? `All ${n} ${many} found` : `${n} of ${FINDS_A_HOLE} hidden ${many} found`} · {all}/{course.length * FINDS_A_HOLE} on the course
     </div>
   );
 }

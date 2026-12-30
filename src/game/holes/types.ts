@@ -636,7 +636,20 @@ export type Contour =
   /** Level before `from` and after `to` (x, z), climbing `rise` between them (falling, if it's below 0). About a third steeper in the middle than rise over length. */
   | { shape: "bank"; from: Vec2; to: Vec2; rise: number }
   /** A round or oval hump (a hollow, if `rise` is below 0), level again at its edge. Steepest halfway out, at 1.57 x rise / radius. */
-  | { shape: "mound"; at: Vec2; radii: Vec2; rise: number };
+  | { shape: "mound"; at: Vec2; radii: Vec2; rise: number }
+  /**
+   * A level top over `over` (x1, z1, x2, z2), with a slope down on each side as long as its `ease` (west, north, east, south).
+   * An ease of 0 stops dead at the edge, for a side with no floor beyond the wall. A lane's worth of hill, or a whole end of a hole raised up.
+   * Steepest at 1.33 x rise / ease.
+   */
+  | { shape: "terrace"; over: [number, number, number, number]; ease: [number, number, number, number]; rise: number };
+
+/** Slopes for every floor whose top is at `y` (see HoleDef.contours). */
+export interface Contours {
+  y: number;
+  shapes: Contour[];
+  tilted?: number;
+}
 
 /** What the contours come to: with the cup, which has level ground round its rim. */
 export interface LieOfLand {
@@ -661,9 +674,10 @@ export interface HoleDef {
    * Slopes laid over every floor whose top is at `y`. They must come to nothing where such a
    * floor meets a ramp, plank or path. The cup, bunkers, posts and critters go up and down with
    * the ground. On a floor at ground level only go up (the desert is just underneath).
+   * More than one level can have its own: list them.
    * `tilted`: a long gentle slope rather than a hump, so it's shaded by height, or you'd never see it. How strongly: 1, or more on a floor so bright the shadow's lost.
    */
-  contours?: { y: number; shapes: Contour[]; tilted?: number };
+  contours?: Contours | Contours[];
   /** How much help the cup gives a first putt (constants.ts): 1 (if left out) stops a quick ball dead in it, 0 is an ordinary cup, for an ace that would otherwise be too easy. */
   catches?: number;
   /** Point the camera looks towards for the first shot (defaults to the cup). */

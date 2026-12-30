@@ -1,4 +1,5 @@
 // Holes 7 to 9: the corridor, the family room and the minibar. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import { walls } from "../build";
 import type { HoleDef, Piece, Vec2 } from "../types";
 import { AT, OFF, atZ, bank, box, buffer, flat, lay, oblong, offX, place, spot, thing } from "./plan";
@@ -44,6 +45,8 @@ const doNotDisturb: HoleDef = {
   number: 7,
   stars: 78,
   name: "Do Not Disturb",
+  // Where the boards have warped, between everybody's doors.
+  contours: { y: 0, shapes: [terrace(flat(7, 10.4, 0), flat(7, 12.2, 7), 0.6, [4, 0, 2.4, 0]), hill(flat(7, 3.75, 14.25), [6, 1.5], 0.35), hill(flat(7, 10, 25.6), [3.2, 3.2], 0.45)] },
   par: 4,
   tee: spot(7, ...TEE7),
   cup: spot(7, ...CUP7),
@@ -117,6 +120,8 @@ const twinBeds: HoleDef = {
   number: 8,
   stars: 90,
   name: "Twin Beds",
+  // What's been swept under the carpet: a heap each way round the beds, and one in the middle of the train set.
+  contours: { y: 0, shapes: [hill(flat(8, 23, 20), [2.3, 3.2], 0.5), hill(flat(8, 13.4, 22), [3.6, 2.4], 0.4), hill(flat(8, 10.4, 4.6), [3, 3.2], 0.5), hill(flat(8, 17, 3.6), [3, 3], 0.5)] },
   par: 3,
   tee: spot(8, ...TEE8),
   cup: spot(8, ...CUP8),
@@ -128,7 +133,7 @@ const twinBeds: HoleDef = {
   parSign: { at: spot(8, -0.4, 21.6, -0.07), rotation: 0.5 },
   powerups: [spot(8, 13.1, 11), spot(8, 23.4, 24.6)],
   pits: [],
-  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came, so there's only a narrow range of pace that lands on dad's belly in the second. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
+  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came: the right pace lands on dad's belly in the second, and too soft or too hard goes down the gap. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
   pieces: [
     lay(8, box(1, 1, 25, 28), "bedside"),
     ...walls(place(8, box(1, 1, 25, 28)), { closed: true }),
@@ -141,7 +146,7 @@ const twinBeds: HoleDef = {
       kind: "beds", ramp: { x: RAMP.x + AT[8][0], z1: RAMP.z - RAMP.half + AT[8][1], z2: RAMP.z + RAMP.half + AT[8][1] },
       line: [RAMP.x - OFF8[0], RAMP.z - OFF8[1]],
       first: spot(8, 10.2, 11.6, 1.25), belly: spot(8, 15.8, 11.3, 2.35), rug: spot(8, 20, 9.6, 0.16), head: 8 + AT[8][1], gap: spot(8, 12.9, 11, 0.5), foot: spot(8, 5.6, 17.6, 0.16),
-      pace: [8.4, 9.6], judges: spot(8, 26.4, 9.4),
+      pace: [8.4, 10.4], judges: spot(8, 26.4, 9.4),
     },
     ...thing(8, "teddy", 4.6, 11.4, 0.66, 1.5, 0.3),
     ...thing(8, "openCase", 20.6, 5, 0.7, 1),
@@ -177,6 +182,7 @@ const minibar: HoleDef = {
   number: 9,
   stars: 105,
   name: "The Minibar",
+  contours: { y: 0, shapes: [terrace(flat(9, 11, 19), flat(9, 14.5, 27), 0.6, [4, 0, 4, 0]), hill(flat(9, 3.75, 18.6), [6, 1.8], 0.35), hill(flat(9, 10.25, 8.9), [2.8, 2.4], 0.45)] },
   par: 4,
   tee: spot(9, ...TEE9),
   cup: spot(9, ...CUP9),
