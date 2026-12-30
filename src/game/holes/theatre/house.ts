@@ -144,7 +144,7 @@ const pit: HoleDef = {
   noScenery: true,
   powerups: [at3(6, 11.4, 5, PIT), at3(6, 20.5, 18.6, PIT), at3(6, 26, 16, PIT)],
   parSign: { at: at3(6, 7.8, 2.6, PIT), rotation: -0.4 },
-  shortcutHint: "Off the left-hand wall, to be rolling gently past the end of the trombone as its slide shoots out through the music desks",
+  shortcutHint: "Off the left-hand wall and onto the arrows in front of the trombone: stop there, or be crossing them as its slide shoots out through the music desks",
   pieces: [
     lay(6, 1, 1, 31, 21, PIT, "pitboards"),
     ...rail(6, [[1, 1], [31, 1], [31, 21], [1, 21], [1, 1]], PIT),
@@ -160,7 +160,7 @@ const pit: HoleDef = {
     ...bank(6, 24, 1, -1, 1, PIT),
     ...bank(6, 17, 21, 1, -1, PIT),
     ...bank(6, 31, 21, -1, -1, PIT),
-    { kind: "slide", from: at3(6, 6.2, 12.05, PIT), to: at3(6, 25, 8.872, PIT), period: 8, gentle: 1.5, near: 0.035, flaps: ([[9, 11.57], [17, 10.22], [24, 9.02]] as Vec2[]).map(([x, z]) => at2(6, x, z)) },
+    { kind: "slide", from: at3(6, 6.2, 12.05, PIT), to: at3(6, 25, 8.872, PIT), period: 8, flaps: ([[9, 11.57], [17, 10.22], [24, 9.02]] as Vec2[]).map(([x, z]) => at2(6, x, z)) },
     ...thing("drum", 6, 14.4, 7.8, PIT, 0.9, 0, "bumper"),
     ...thing("drum", 6, 20.5, 15.8, PIT, 0.9, 0, "bumper"),
     { kind: "mover", from: at3(6, 19.6, 12.2, PIT), to: at3(6, 21.4, 12.2, PIT), period: 3.6, style: "bow", size: [3.4, 0.35, 0.24] },

@@ -4,7 +4,7 @@ import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import type { HauntScript } from "../haunted/rules";
 import type { PromptPiece, TheatrePiece } from "../holes/theatreTypes";
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
-import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, slideSpeed, swell, SLIDE, TROMBONE, slideOver } from "./clock";
+import { baronAt, boatAt, feetAt, glassesAt, onMark, rowAt, slideAt, slideSpeed, swell, SLIDE, TROMBONE, slideOver } from "./clock";
 
 export const ACT_CARRIED = ["sat", "shrunk", "tromboned", "spotted", "aboard", "swamped", "sawn"] as const;
 export type ActEvent = (typeof ACT_CARRIED)[number];
@@ -88,7 +88,6 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
     case "slide": {
       if (pos.y - r > p.from[1] + 0.8) return null;
       const s = slideAt(p, time);
-      if (s.t > SLIDE.out + SLIDE.hold) return null; // (Drawing it in again, he lifts it clear.)
       const [ux, uz] = [p.to[0] - p.from[0], p.to[2] - p.from[2]];
       const l = Math.hypot(ux, uz);
       const [ex, ez] = [ux / l, uz / l];
@@ -96,8 +95,13 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
       const along = dx * ex + dz * ez;
       const off = dx * -ez + dz * ex;
       const ahead = along - s.k * l;
-      // The cup on the end of it scoops up whatever's in the way, all along the line.
-      if (s.push && Math.abs(off) < TROMBONE.half + r * 0.5 && ahead > -0.2 && ahead < 0.1 + r + 0.16 && speed < p.gentle && s.k * l < p.near) return "tromboned";
+      // The cup on the end of it scoops up whatever's on the target as it goes across.
+      if (onMark(along, off, r)) {
+        if (s.push && ahead > -0.2 && ahead < 0.1 + r + 0.16) return "tromboned";
+        // Stopped there, it's not done yet: it waits for the next note.
+        if (onGround && speed < 0.3) b.setLinvel({ x: Math.sin(time * 40) * 0.3, y: v.y, z: 0 }, true);
+      }
+      if (s.t > SLIDE.out + SLIDE.hold) return null; // (Drawing it in again, he lifts it clear.)
       // Behind that there are only the tubes, and they're over a ball's head till near the end.
       if (Math.abs(off) > 0.23 + r || ahead > 0.1 + r || along < 0 || slideOver(along, s.k * l) > r * 2 + 0.06) return null;
       if (Math.sign(v.x * -ez + v.z * ex) === Math.sign(off)) return null;

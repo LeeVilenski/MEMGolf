@@ -105,10 +105,6 @@ export interface SlidePiece {
   from: Vec3;
   to: Vec3;
   period: number;
-  /** Faster than this across the end of it and the ball gets by. */
-  gentle: number;
-  /** It only has the push to carry a ball off if it meets it this near the start: further out, it just knocks it aside. */
-  near: number;
   /** Where the doors are. */
   flaps: Vec2[];
 }
