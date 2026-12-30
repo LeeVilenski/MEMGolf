@@ -217,14 +217,14 @@ export function butlerAt(p: Pick<FarcePiece, "period" | "ways">, time: number): 
   const way = dealt(n, p.ways.length);
   return { way, wrong: (way + 1) % p.ways.length, t: time - n * p.period };
 }
-/** How far open the door used at `at` is, for how long (0 to 1). */
-const ajar = (t: number, at: number, open: number) => smooth(Math.max(0, Math.min(1, (t - at + SWING) / SWING, (at + open + SWING - t) / SWING)));
+/** How far open is a door that's used at `at` and shuts at `shut` (0 to 1)? */
+const ajar = (t: number, at: number, shut: number) => smooth(Math.max(0, Math.min(1, (t - at + SWING) / SWING, (shut + SWING - t) / SWING)));
 /** How far open is door `i` of a row: "a" the way in, "b" the way out, "c" the top row? */
 export function doorAt(p: FarcePiece, row: "a" | "b" | "c", i: number, time: number): number {
   const b = butlerAt(p, time);
-  if (row === "a" && i === b.wrong) return ajar(b.t, p.vicar, 1);
+  if (row === "a" && i === b.wrong) return ajar(b.t, p.vicar, p.vicar + 1);
   if (i !== b.way) return 0;
-  return row === "c" ? ajar(b.t, p.second, p.open) : ajar(b.t, p.first + (row === "b" ? 0.4 : 0), p.open);
+  return row === "c" ? ajar(b.t, p.second, p.shut[1]) : ajar(b.t, p.first + (row === "b" ? 0.4 : 0), p.shut[0] + (row === "b" ? 0.4 : 0));
 }
 
 // ------------------------------------------------------------------ the star traps

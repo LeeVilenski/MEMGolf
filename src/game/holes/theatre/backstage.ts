@@ -45,7 +45,7 @@ const farce: HoleDef = {
     ...bank(10, 29, 9.5, -1, 1, Y),
     ...bank(10, 1, 15, 1, -1, Y),
     ...bank(10, 1, 1.5, 1, 1, Y),
-    { kind: "farce", ways: [farceWay(0.7), farceWay(1.2), farceWay(1.8)], lower: [17.5 - 175, 15 - 175], upper: [9.5 - 175, 7 - 175], y: Y, half: 0.6, period: 9, first: 4, second: 5.7, open: 1.3, vicar: 7.4 },
+    { kind: "farce", ways: [farceWay(0.7), farceWay(1.2), farceWay(1.8)], lower: [17.5 - 175, 15 - 175], upper: [9.5 - 175, 7 - 175], y: Y, half: 0.6, period: 18, first: 4, second: 5.7, shut: [13, 15.4], vicar: 16.2 },
     { kind: "mover", from: at3(10, 22, 18.7, Y), to: at3(10, 22, 21.8, Y), period: 4.6, dwell: 0.4, style: "bishop", size: [0.7, 1.5, 0.7] },
     { kind: "mover", from: at3(10, 16.6, 2.6, Y), to: at3(10, 16.6, 5.9, Y), period: 5.6, dwell: 0.5, style: "barrelman", size: [1, 1.1, 1] },
     ...thing("trunk", 10, 9.4, 12.2, Y, 0.75, 0.3),
