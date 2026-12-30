@@ -75,7 +75,7 @@ const storm: HoleDef = {
   lostBelow: Y - 1.2,
   powerups: [at3(8, 17, 24.2, Y), at3(8, 29.6, 15, Y), at3(8, 24, 2.4, Y)],
   parSign: { at: at3(8, 0.4, 20.4, Y), rotation: 0.35 },
-  shortcutHint: "Off the harbour wall, and gently into the rowing boat while it waits at the gap in the quay",
+  shortcutHint: "Off the harbour wall, and into the middle of the rowing boat while it waits at the gap in the quay",
   pieces: [
     lay(8, 1, 19.5, 31, 25.5, Y, "quay"),
     lay(8, 26.5, 6.5, 31, 19.5, Y, "quay"),
@@ -101,7 +101,6 @@ const storm: HoleDef = {
       ],
       quay: 0,
       steps: 4,
-      gentle: 4.5,
       off: at3(8, 7, 5.9, Y),
       roll: 3.1,
     },

@@ -1,6 +1,7 @@
 // When things happen in the theatre, as plain functions of physics time: the
 // game, the computer players' practice putts and the drawing all go by these.
 import type { BaronPiece, BoatPiece, CarpetPiece, ChandelierPiece, ChariotsPiece, FarcePiece, GlassesPiece, LimelightPiece, RowsPiece, SawboxPiece, SlidePiece, ThunderPiece, TrapezePiece, TrapsPiece } from "../holes/theatreTypes";
+import type { Vec2 } from "../holes/types";
 
 const wrap = (t: number, period: number) => ((t % period) + period) % period;
 const smooth = (u: number) => u * u * (3 - 2 * u);
@@ -155,6 +156,19 @@ export function boatAt(p: Pick<BoatPiece, "way">, time: number): { x: number; z:
     t -= secs;
   }
   return { x: p.way[0].at[0], z: p.way[0].at[1], leg: 0, left: 0 };
+}
+/** Which way it's pointing: where it'll be in a moment, or if it's hardly moving, the way it came. */
+export function boatHeading(p: Pick<BoatPiece, "way" | "quay">, time: number): Vec2 {
+  const a = boatAt(p, time);
+  const b = boatAt(p, time + 0.4);
+  let [dx, dz] = [b.x - a.x, b.z - a.z];
+  for (let i = a.leg; Math.hypot(dx, dz) < 0.3; i--) {
+    const n = p.way.length;
+    const [q, o] = [p.way[(i + n) % n].at, p.way[(i - 1 + n) % n].at];
+    [dx, dz] = [q[0] - o[0], q[1] - o[1]];
+  }
+  const l = Math.hypot(dx, dz);
+  return [dx / l, dz / l];
 }
 /** Up and down with the waves. */
 export const swell = (x: number, time: number) => 0.13 * Math.sin(x * 0.9 + time * 2.4);

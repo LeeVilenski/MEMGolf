@@ -137,8 +137,7 @@ export interface BoatPiece {
   /** Which point it waits at for a ball, and which it's put off at. */
   quay: number;
   steps: number;
-  /** Harder than this and a ball skips over the boat. */
-  gentle: number;
+  /** Where a ball from the middle of the boat is put off. */
   off: Vec3;
   roll: number;
 }
