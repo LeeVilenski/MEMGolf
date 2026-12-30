@@ -18,7 +18,7 @@ export const TWISTS: Record<TwistId, { name: string; icon: string; blurb: string
   moon: { name: "Moon boots", icon: "🌙", blurb: "Half the gravity: everything that jumps, soars" },
   breeze: { name: "Stiff breeze", icon: "🌬️", blurb: "It pushes the ball along, a different way on every hole" },
   slick: { name: "Greased lightning", icon: "🧈", blurb: "Fast greens: go easy, it rolls for ever" },
-  souper: { name: "Pea souper", icon: "🌫️", blurb: "Thick fog, all the way round" },
+  souper: { name: "Pea souper", icon: "🌫️", blurb: "Thick fog: you can't see far" },
   beachball: { name: "Beach ball", icon: "🏐", blurb: "A ball half as big again. It does fit in the cup" },
   crates: { name: "Job lot", icon: "📦", blurb: "The same power-up in every crate" },
 };

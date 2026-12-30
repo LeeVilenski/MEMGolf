@@ -74,8 +74,11 @@ function Shade({ hole }: { hole: HoleDef }) {
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,
-        vertexShader: `attribute float dark; varying float vD; void main(){ vD = dark; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `varying float vD; void main(){ gl_FragColor = vec4(0.05, 0.03, 0.08, vD * vD * ${DARK}); }`,
+        // (It goes with the fog, or it'd be left as dark streaks hanging in it.)
+        fog: true,
+        uniforms: THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+        vertexShader: `attribute float dark; varying float vD, vFar; void main(){ vD = dark; vec4 v = modelViewMatrix * vec4(position, 1.0); vFar = -v.z; gl_Position = projectionMatrix * v; }`,
+        fragmentShader: `uniform float fogNear, fogFar; varying float vD, vFar; void main(){ gl_FragColor = vec4(0.05, 0.03, 0.08, vD * vD * ${DARK} * (1.0 - smoothstep(fogNear, fogFar, vFar))); }`,
       }),
     [],
   );

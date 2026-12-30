@@ -747,6 +747,12 @@ body {
   text-shadow: none;
 }
 
+.twist-chip small {
+  display: block;
+  font-weight: 600;
+  font-size: calc(13px * var(--fs, 1));
+}
+
 .twist-chip i {
   display: inline-block;
   margin-left: 6px;
