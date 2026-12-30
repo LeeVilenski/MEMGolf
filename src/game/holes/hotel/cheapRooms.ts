@@ -99,7 +99,7 @@ const twinBeds: HoleDef = {
   parSign: { at: spot(8, -0.4, 21.6, -0.07), rotation: 0.5 },
   powerups: [spot(8, 13.1, 11), spot(8, 23.4, 24.6)],
   pits: [],
-  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came, so there's only a narrow range of pace that lands on dad's belly in the second. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
+  shortcutHint: "Off the padded skirting and up the turned-down blanket at a fair lick. The first bed throws you as far as you came: the right pace lands on dad's belly in the second, and too soft or too hard goes down the gap. He won't wake up, and it's the best trampoline in the hotel: right up in the air and down on to the rug.",
   pieces: [
     lay(8, box(1, 1, 25, 28), "bedside"),
     ...walls(place(8, box(1, 1, 25, 28)), { closed: true }),
@@ -112,7 +112,7 @@ const twinBeds: HoleDef = {
       kind: "beds", ramp: { x: RAMP.x + AT[8][0], z1: RAMP.z - RAMP.half + AT[8][1], z2: RAMP.z + RAMP.half + AT[8][1] },
       line: [RAMP.x - OFF8[0], RAMP.z - OFF8[1]],
       first: spot(8, 10.2, 11.6, 1.25), belly: spot(8, 15.8, 11.3, 2.35), rug: spot(8, 20, 9.6, 0.16), head: 8 + AT[8][1], gap: spot(8, 12.9, 11, 0.5), foot: spot(8, 5.6, 17.6, 0.16),
-      pace: [8.4, 9.6], judges: spot(8, 26.4, 9.4),
+      pace: [8.4, 10.4], judges: spot(8, 26.4, 9.4),
     },
     ...thing(8, "teddy", 4.6, 11.4, 0.66, 1.5, 0.3),
     ...thing(8, "openCase", 20.6, 5, 0.7, 1),

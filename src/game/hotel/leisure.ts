@@ -9,8 +9,8 @@ import { hotelLive } from "./fx";
 import type { HotelEvent, HotelKnock } from "./rules";
 import { along, track } from "./track";
 
-/** The slide: how nearly along its line a ball has to come (1 is dead straight), how fast it goes down (ft/s), how long it's in the air, how fast it leaves (of what it came with), and how much further off line. */
-export const FLUME = { square: 0.985, rush: 13, toss: 0.35, keep: 0.38, wide: 0.55 };
+/** The slide: how nearly along its line a ball has to come (1 is dead straight), how fast it goes down (ft/s), how long it's in the air, how fast the swimmers send it off (always enough to get to the cup), and how much further off line. (Not much: once they've done their bit, it ought to go in.) */
+export const FLUME = { square: 0.985, rush: 13, toss: 0.35, out: 3.2, wide: 0.25 };
 /** The swimmers: how long the ball's under for, how long they take to come up with it, and to pass it on. How high up they hold it. */
 export const SWIM = { under: 0.95, rise: 0.75, pass: 0.5, hold: 1.55 };
 /** The masseur: how long he takes to get hold of the ball, to knead it, to finish it off, and to roll it off the table. How fast it leaves, and how much further off line for each foot it was off the middle of the table. */
@@ -115,7 +115,6 @@ export function stepLeisure(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, 
 /** What each does with the ball once it's got it. (Undefined: it isn't one of these.) `v`: how it went in. */
 export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, { v }: { v: Vec2 }): HauntScript | undefined {
   const here: Vec3 = [pos.x, pos.y, pos.z];
-  const speed = Math.hypot(...v);
   const lift = ([x, y, z]: Vec3, up = 0.02): Vec3 => [x, y + r + up, z];
   if (e === "flumed" || e === "becalmed" || e === "capsized") {
     const p = hole.pieces.find((q) => q.kind === "flume") as FlumePiece;
@@ -144,7 +143,6 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
     const l = Math.hypot(...p.line);
     const off = (((here[0] - p.lip[0]) * p.line[1] - (here[2] - p.lip[2]) * p.line[0]) / l) * FLUME.wide;
     const a = Math.atan2(hole.cup[0] - p.out[0], hole.cup[2] - p.out[2]) + off;
-    const pace = speed * FLUME.keep;
     const [one, ...rest] = p.swimmers;
     const up = ([x, y, z]: Vec3): Vec3 => [x, y + SWIM.hold + r, z];
     const pool = { from: [one[0] - 3.4, 4.6, one[2] + 8] as Vec3, look: [one[0] - 2, 0.9, one[2]] as Vec3 };
@@ -158,7 +156,7 @@ export function leisureScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number,
         ...rest.map((s) => ({ dur: SWIM.pass, view: pool, to: up(s), arc: 0.9, toast: "Hup!", sound: "whoosh" as const })),
         { dur: SWIM.pass + 0.1, view: pool, to: lift(p.out), arc: 0.8, toast: "Ta-daaa!", sound: "chime" },
       ],
-      end: [Math.sin(a) * pace, Math.cos(a) * pace],
+      end: [Math.sin(a) * FLUME.out, Math.cos(a) * FLUME.out],
     };
   }
   if (e === "chopped" || e === "kneaded" || e === "pampered") {
