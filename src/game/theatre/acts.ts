@@ -4,7 +4,7 @@ import type { RuleBody, RuleCtx, RuleState } from "../ballRules";
 import type { HauntScript } from "../haunted/rules";
 import type { PromptPiece, TheatrePiece } from "../holes/theatreTypes";
 import type { HoleDef, Piece, Vec3 } from "../holes/types";
-import { baronAt, boatAt, feetAt, glassesAt, onMark, rowAt, slideAt, slideSpeed, swell, SLIDE, TROMBONE, slideOver } from "./clock";
+import { baronAt, boatAt, boatHeading, feetAt, glassesAt, onMark, rowAt, slideAt, slideSpeed, swell, SLIDE, TROMBONE, slideOver } from "./clock";
 
 export const ACT_CARRIED = ["sat", "shrunk", "tromboned", "spotted", "aboard", "swamped", "sawn"] as const;
 export type ActEvent = (typeof ACT_CARRIED)[number];
@@ -20,7 +20,8 @@ export interface How {
 /** Half the depth of a row of seats. */
 const SEAT = 0.25;
 export const GLASSES = { reach: 1.15, mouth: 0.12, quick: 11 };
-export const BOAT = { long: 0.88, wide: 0.68 };
+/** The boat as it's drawn, from its middle: to the stern, to the bow, and to each side. `lie`: where along it a ball can sit (clear of the rower, and of the point of the bow). */
+export const BOAT = { stern: 1.25, bow: 1.6, wide: 0.68, lie: [-0.6, 1.1] };
 export const FEET = 0.95;
 /** Inside the box, and through the air. */
 export const SAWN = { inside: 0.8, fly: 0.55 };
@@ -118,7 +119,10 @@ export function stepAct(p: TheatrePiece, b: RuleBody, st: RuleState, ctx: RuleCt
       const s = p.sea;
       if (pos.x < s.x1 || pos.x > s.x2 || pos.z < s.z1 || pos.z > s.z2) return null;
       const boat = boatAt(p, time);
-      if (pos.y - r < s.y + 0.08 && speed < p.gentle && Math.abs(pos.x - boat.x) < BOAT.long && Math.abs(pos.z - boat.z) < BOAT.wide + r) return "aboard";
+      const along = pos.x - boat.x;
+      // Alongside the quay it takes anything that drops off the edge, however slow (it'd never reach the boat) or fast (it's stopped by the far side).
+      const moored = s.z2 - boat.z < 1.6;
+      if (moored && pos.y - r < s.y + 0.3 && along > -BOAT.stern - r && along < BOAT.bow + r && pos.z > boat.z - BOAT.wide - r) return "aboard";
       return pos.y < s.y - 0.45 ? "swamped" : null;
     }
     case "sawbox": {
@@ -203,15 +207,19 @@ export function actScript(hole: HoleDef, e: ActEvent, here: Vec3, r: number, how
     case "aboard": {
       const p = find(hole, "boat");
       const s0 = boatAt(p, how.t);
+      // It stays where it landed, along the boat (which points along the quay).
+      const lie = Math.min(BOAT.lie[1], Math.max(BOAT.lie[0], x - s0.x));
       // Round to the steps: the rest of this leg, and the ones between.
       let wait = s0.left;
       for (let i = s0.leg + 1; i % p.way.length !== p.steps; i++) wait += p.way[i % p.way.length].secs;
       wait += 0.35;
       const inBoat = (t: number): Vec3 => {
         const q = boatAt(p, how.t + t);
-        return [q.x, p.sea.y - 0.28 + swell(q.x, how.t + t) + r, q.z];
+        const [hx, hz] = boatHeading(p, how.t + t);
+        return [q.x + hx * lie, p.sea.y - 0.28 + swell(q.x, how.t + t) + r, q.z + hz * lie];
       };
-      const off: Vec3 = [p.off[0], p.off[1] + r + 0.01, p.off[2]];
+      // Put off from where it lay: only from near the middle is it straight in front of the cup.
+      const off: Vec3 = [p.off[0] + boatHeading(p, how.t + wait)[0] * lie, p.off[1] + r + 0.01, p.off[2]];
       const view = { from: [-4.2, 3.6, 5.4] as Vec3, look: [0.6, 0, -0.6] as Vec3, along: true };
       return {
         legs: [
