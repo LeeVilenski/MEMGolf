@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { counted, noteFind, noteKnack } from "./badges";
+import { counted, noteFind, noteKnack, noteUncounted } from "./badges";
 import { burst } from "./bursts";
 import { FIND_NAME, isFound, keepFind, loadFinds } from "./finds";
 import type { CourseId } from "./holes/courses";
@@ -183,14 +183,17 @@ function Finds({ spots }: { spots: Vec3[] }) {
   useNear(
     (i, player) => {
       const g = useGame.getState();
-      if (gone.includes(i) || had[i] || counted(g) !== player) return;
+      if (gone.includes(i) || had[i]) return;
+      const who = counted(g);
+      if (who < 0) noteUncounted(g, player);
+      if (who !== player) return;
       setGone((l) => (l.includes(i) ? l : [...l, i]));
       const n = keepFind(hole, i);
       const [x, y, z] = spots[i];
       play("coin");
       burst("gold", { x, y: y + 0.15, z }, 22, 0.7);
       g.showToast(`${FIND_NAME[hole.course].one}! ${n} of ${spots.length} found here`, "event");
-      noteFind();
+      noteFind(hole.course);
     },
     spots,
     0.17,
@@ -432,7 +435,10 @@ function Knacks({ spots }: { spots: Vec3[] }) {
       play(k.sound, 0.4 + force * 0.6, k.note);
       if (id === "pumpkin") play("soft", 0.8);
       burst(k.stuff, { x, y: y + 0.09, z }, k.act === "smash" ? 22 : 8, force, { x: dir.x * 0.6, y: 0.8, z: dir.z * 0.6 });
-      if (counted(useGame.getState()) === player) noteKnack(id);
+      const g = useGame.getState();
+      const who = counted(g);
+      if (who === player) noteKnack(id);
+      else if (who < 0) noteUncounted(g, player);
     },
     spots,
     0.07,

@@ -1670,7 +1670,40 @@ body {
   clip-path: inset(50%);
 }
 
-/* A badge just earned. */
+/* What's been collected, course by course. */
+.mcollect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mcollect-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #2c3b5c;
+}
+
+.mcollect-row b {
+  flex: 1 0 100%;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.mcollect-row .had {
+  color: #ffd23f;
+}
+
+.mcollect-row .not-yet {
+  opacity: 0.65;
+}
+
+/* A badge just earned, or what something's for. */
 .notice-card {
   position: absolute;
   left: 50%;

@@ -7,10 +7,11 @@ import { BADGE_REWARDS, PRIZES, earned, fullName, holeStars, type Progress, type
 import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, type CourseId } from "./holes/courses";
 import { loadBest, maxStrokes, medalFor } from "./players";
 import { POWER_UPS, type PowerUpId } from "./powerups";
-import { foundOf, loadFinds, type Finds } from "./finds";
+import { FIND_NAME, foundOf, loadFinds, type Finds } from "./finds";
 import { KNACKS, type KnackId } from "./knacks";
 import { FINDS_A_HOLE } from "./spots";
 import { holesAced, loadRecords, progress, type HoleRecords } from "./records";
+import { role } from "./online/role";
 import { useGame } from "./store";
 
 type State = ReturnType<typeof useGame.getState>;
@@ -32,10 +33,12 @@ interface Stats {
   /** Which kinds of knick-knack have been knocked into. */
   knacks: KnackId[];
   feats: Feat[];
+  /** What's been explained: a course's hidden things, or a kind of knick-knack. */
+  told: (CourseId | KnackId)[];
   /** The best finished round on each whole course, against par. */
   rounds: Partial<Record<CourseId, number>>;
 }
-const NONE: Stats = { holes: 0, penalties: 0, aces: 0, under: 0, par: 0, longestUnder: 0, longestPar: 0, used: [], knacks: [], feats: [], rounds: {} };
+const NONE: Stats = { holes: 0, penalties: 0, aces: 0, under: 0, par: 0, longestUnder: 0, longestPar: 0, used: [], knacks: [], feats: [], told: [], rounds: {} };
 
 /** Bounces it takes on the way to the cup for the Pinball badge. */
 const PINBALL = 12;
@@ -256,16 +259,56 @@ function say(b: Badge) {
   announce({ icon: b.icon, title: `Badge: ${b.name}`, text: b.how, prize: prize && fullName(prize) });
 }
 
-/** Something hidden has been found (finds.ts keeps which). */
-export const noteFind = () => checkBadges().fresh.forEach(say);
+/** What the badge for a set of things wins, for saying what they're for. */
+const winsYou = (id: BadgeId) => {
+  const prize = badgePrize(id);
+  return prize ? `win the ${fullName(prize)}` : `earn the “${BADGES.find((b) => b.id === id)?.name}” badge`;
+};
 
-/** Rolled into one of these. */
+/** What a course's hidden things are for. */
+export function findsFor(id: CourseId, badges: ReadonlySet<BadgeId>) {
+  if (badges.has("finds-all")) return "You've found every one there is.";
+  return badges.has("finds-course")
+    ? `Find everything hidden on every course to ${winsYou("finds-all")}.`
+    : `Find all ${COURSES[id].holes.length * FINDS_A_HOLE} on this course to ${winsYou("finds-course")}.`;
+}
+/** What knick-knacks are for. */
+export const knacksFor = () => `Roll into all ${Object.keys(KNACKS).length} kinds, two to a course, to ${winsYou("knacks")}.`;
+
+/** Something hidden has been found (finds.ts keeps which). The first on each course comes with what it's for. */
+export function noteFind(id: CourseId) {
+  const { badges, fresh } = checkBadges();
+  const stats = loadStats();
+  if (!stats.told.includes(id)) {
+    keep(STATS_KEY, { ...stats, told: [...stats.told, id] });
+    const { icon, one } = FIND_NAME[id];
+    const all = COURSES[id].holes;
+    announce({ icon, title: `${one}: ${foundOf(loadFinds(), all)} of ${all.length * FINDS_A_HOLE}`, text: `Three are hidden on every hole. ${findsFor(id, badges)}` });
+  }
+  fresh.forEach(say);
+}
+
+/** Rolled into one of these. The first of each kind says what it counts towards, until they've all been had. */
 export function noteKnack(id: KnackId) {
   const stats = loadStats();
-  if (stats.knacks.includes(id)) return;
-  stats.knacks.push(id);
-  keep(STATS_KEY, stats);
-  noteFind();
+  if (stats.knacks.includes(id) && stats.told.includes(id)) return;
+  const knacks = [...new Set([...stats.knacks, id])];
+  keep(STATS_KEY, { ...stats, knacks, told: [...new Set([...stats.told, id])] });
+  const { badges, fresh } = checkBadges();
+  if (!badges.has("knacks")) {
+    const { icon, name } = KNACKS[id];
+    announce({ icon, title: `${name}: ${knacks.length} of ${Object.keys(KNACKS).length} knick-knacks`, text: knacksFor() });
+  }
+  fresh.forEach(say);
+}
+
+let toldUncounted = false;
+/** Rolled over something in a game that doesn't count: say why nothing came of it (once is enough). */
+export function noteUncounted(s: State, player: number) {
+  if (toldUncounted || s.players[player]?.cpu || (role.on && player !== role.me)) return;
+  toldUncounted = true;
+  const why = s.practice ? "in practice" : s.twist ? "in a round with a twist" : "with more than one person playing";
+  announce({ icon: "🔎", title: "Not counted this time", text: `Hidden things and knick-knacks don't count ${why}. Play on your own, or against the CPUs, to collect them.` });
 }
 
 /** The one person playing, if this game counts; otherwise -1. */
