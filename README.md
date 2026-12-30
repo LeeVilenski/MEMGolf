@@ -15,7 +15,7 @@ Open http://localhost:3000 on your phone (same Wi‑Fi, use the Network URL), ei
 
 ## Install it
 
-The menu has an *Install the app* button wherever the browser allows it (Chrome and Edge ask there and then; on an iPhone or iPad it explains *Add to Home Screen*). Installed, it opens full screen from its own icon. It needs https, or localhost.
+The menu has an *Install the app* button wherever the browser allows it (Chrome and Edge ask there and then; on an iPhone or iPad it explains *Add to Home Screen*). Installed, it opens full screen from its own icon. It needs https, or localhost. On Android the installed app also gets a *Screen* button, on the menu and in a hole's options, to have it turn with the phone or stay portrait or landscape (`src/game/turning.ts`); an iPhone always turns, unless its own rotation lock is on.
 
 After one visit the whole game is kept on the device (`public/sw.js`, about 7 MB), installed or not, so everything but Online plays with no connection. Updates arrive by themselves: with a connection the newest version is the one that opens. None of this happens under `npm run dev`, or on a testing link such as `?hole=3`; use `npm run build && npm start` to try it. The icons are drawn from `public/icon.svg` by `npm run icons`.
 

@@ -28,7 +28,7 @@ export async function askToInstall() {
   await o?.prompt();
 }
 
-function isInstalled() {
+export function isInstalled() {
   return (
     window.matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
