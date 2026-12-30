@@ -3053,3 +3053,11 @@ kbd {
     margin: 2px 0;
   }
 }
+
+/* And every option, side by side. */
+@media (max-height: 480px) and (min-width: 520px) {
+  .options-menu {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+  }
+}

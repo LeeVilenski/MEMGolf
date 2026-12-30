@@ -12,6 +12,7 @@ import { KNACKS, KNACKS_ON } from "./knacks";
 import { FINDS_A_HOLE } from "./spots";
 import { TWISTS, TWIST_ORDER, twistText, type TwistId } from "./twists";
 import { askToInstall, useInstall } from "./install";
+import { TURN_NAME, nextTurn, useTurn } from "./turning";
 import OnlineMenu from "./online/OnlineMenu";
 import { leave, tidyCode, useOnline } from "./online/session";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -111,6 +112,12 @@ const ICONS = {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 4" />
       <circle cx="12" cy="17.6" r="0.6" fill="currentColor" />
+    </>,
+  ),
+  turn: icon(
+    <>
+      <rect x="8" y="5.5" width="8" height="13" rx="1.5" />
+      <path d="M3.5 9.5v-3a3 3 0 0 1 3-3M20.5 14.5v3a3 3 0 0 1-3 3" />
     </>,
   ),
   install: icon(
@@ -530,6 +537,7 @@ export default function Menu() {
   const canTwist = mode === "pass" || cpus === 0;
   const bent = () => (canTwist && twist ? { id: twist, seed: Math.floor(Math.random() * 1000) } : null);
   const installWay = useInstall((s) => s.way);
+  const { turn, can: canTurn } = useTurn();
   const changePick = (p: HolePick) => {
     setPick(p);
     savePick(p);
@@ -726,6 +734,11 @@ export default function Menu() {
               {installWay && (
                 <button className="mfoot-btn wide" onClick={() => (installWay === "ask" ? askToInstall() : go("install"))}>
                   {ICONS.install} Install the app
+                </button>
+              )}
+              {canTurn && (
+                <button className="mfoot-btn wide" onClick={nextTurn}>
+                  {ICONS.turn} Screen: {TURN_NAME[turn]}
                 </button>
               )}
             </div>

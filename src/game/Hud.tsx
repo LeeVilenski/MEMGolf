@@ -22,6 +22,7 @@ import { FREEZE_RUSH } from "./constants";
 import { SPIKED_CAP } from "./west/rules";
 import { keysBusy, tabbedTo } from "./KeyAim";
 import { handsOff, role, watching } from "./online/role";
+import { TURN_NAME, nextTurn, useTurn } from "./turning";
 import { hostSteps, useOnline } from "./online/session";
 import { OnlineStatus } from "./online/Status";
 import { isAmbienceOn, isMuted, play, setAmbienceOn, onMuteChange, setMuted, unlockAudio } from "./sfx";
@@ -953,6 +954,7 @@ function OptionsMenu() {
   const replaying = useGame((s) => s.replaying);
   const hasReplay = useGame((s) => s.replayId > 0);
   const ghosts = useGhosts();
+  const { turn, can: canTurn } = useTurn();
   const cpuTurn = useGame((s) => !!s.players[s.current]?.cpu);
   const toggleOverview = useGame((s) => s.toggleOverview);
   const playFlyover = useGame((s) => s.playFlyover);
@@ -1062,6 +1064,11 @@ function OptionsMenu() {
             {!role.on && (
               <button role="menuitem" onClick={() => ghosts.set(!ghosts.on)}>
                 Ghost of your best {ghosts.on ? "on" : "off"}
+              </button>
+            )}
+            {canTurn && (
+              <button role="menuitem" onClick={nextTurn}>
+                Screen: {TURN_NAME[turn]}
               </button>
             )}
             <button role="menuitem" onClick={pick(backToMenu)}>
