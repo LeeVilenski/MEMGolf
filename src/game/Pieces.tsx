@@ -333,7 +333,9 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
   const gy = (j: number) => minY + ((maxY - minY) * j) / ny;
   // Each hole's box, snapped out to grid lines with a cell of margin; overlapping boxes merge.
   type Box = { i1: number; j1: number; i2: number; j2: number; holes: THREE.Vector2[][] };
-  let boxes: Box[] = holes.map((h) => {
+  const overlaps = (A: Box, B: Box) => A.i1 < B.i2 && B.i1 < A.i2 && A.j1 < B.j2 && B.j1 < A.j2;
+  let first: Box | null = null;
+  let boxes: Box[] = holes.map((h, k) => {
     let a = Infinity;
     let b = Infinity;
     let c = -Infinity;
@@ -346,13 +348,16 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
     }
     const ci = (x: number) => ((x - minX) / (maxX - minX)) * nx;
     const cj = (y: number) => ((y - minY) / (maxY - minY)) * ny;
-    return {
-      i1: Math.max(0, Math.floor(ci(a)) - 1),
-      j1: Math.max(0, Math.floor(cj(b)) - 1),
-      i2: Math.min(nx, Math.ceil(ci(c)) + 1),
-      j2: Math.min(ny, Math.ceil(cj(d)) + 1),
+    const box = (margin: number): Box => ({
+      i1: Math.max(0, Math.floor(ci(a)) - margin),
+      j1: Math.max(0, Math.floor(cj(b)) - margin),
+      i2: Math.min(nx, Math.ceil(ci(c)) + margin),
+      j2: Math.min(ny, Math.ceil(cj(d)) + margin),
       holes: [h],
-    };
+    });
+    // (Right by the cup it goes without: merged with this one, the cup would lose its rings.)
+    if (k === 0) return (first = box(1));
+    return ringed && first && overlaps(first, box(1)) ? box(0) : box(1);
   });
   for (let merged = true; merged; ) {
     merged = false;
@@ -360,7 +365,7 @@ function gridTop(outline: THREE.Vector2[], holes: THREE.Vector2[][], cell = 0.3,
       for (let b = a + 1; b < boxes.length; b++) {
         const A = boxes[a];
         const B = boxes[b];
-        if (A.i1 < B.i2 && B.i1 < A.i2 && A.j1 < B.j2 && B.j1 < A.j2) {
+        if (overlaps(A, B)) {
           boxes[a] = { i1: Math.min(A.i1, B.i1), j1: Math.min(A.j1, B.j1), i2: Math.max(A.i2, B.i2), j2: Math.max(A.j2, B.j2), holes: [...A.holes, ...B.holes] };
           boxes = boxes.filter((_, k) => k !== b);
           merged = true;

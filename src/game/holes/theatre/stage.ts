@@ -65,6 +65,7 @@ const storm: HoleDef = {
   course: "theatre",
   number: 8,
   name: "Storm at Sea",
+  catches: 0,
   par: 5,
   tee: at3(8, 3, 22, Y),
   cup: at3(8, 7, 3.4, Y),
@@ -79,7 +80,8 @@ const storm: HoleDef = {
   pieces: [
     lay(8, 1, 19.5, 31, 25.5, Y, "quay"),
     lay(8, 26.5, 6.5, 31, 19.5, Y, "quay"),
-    lay(8, 1, 1, 31, 6.5, Y, "quay"),
+    // (Without the even triangles, a slow ball was pushed back from the cup.)
+    lay(8, 1, 1, 31, 6.5, Y, "quay", { trued: true }),
     ...rail(8, [[1, 19.5], [1, 25.5]], Y),
     ...rail(8, [[1, 25.5], [31, 25.5]], Y, { bounce: 0.8 }),
     ...rail(8, [[31, 25.5], [31, 1], [1, 1], [1, 6.5], [5, 6.5]], Y),
@@ -102,7 +104,7 @@ const storm: HoleDef = {
       quay: 0,
       steps: 4,
       off: at3(8, 7, 5.9, Y),
-      roll: 3.1,
+      roll: 4.3,
     },
     { kind: "mover", from: at3(8, 21.6, 11.5, Y), to: at3(8, 28, 11.5, Y), period: 6.5, dwell: 0.9, style: "bowsprit", size: [4.6, 0.6, 0.5] },
     ...thing("lighthouse", 8, 15, 3.4, Y, 1),

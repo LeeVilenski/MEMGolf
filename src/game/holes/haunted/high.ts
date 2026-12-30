@@ -174,7 +174,7 @@ const clockwork: HoleDef = {
     ...rails([ENTRY[0], [LANE.x1, LANE.z], [LANE.x2, LANE.z], ENTRY[1]]),
     ...ONE.pieces,
     ...TWO.pieces,
-    as(polyFloor([...GREEN.edge, ...round(THIRD, GREEN.s, GREEN.n).slice(1, -1)], E), "attic", { thickness: 0.4 }),
+    as(polyFloor([...GREEN.edge, ...round(THIRD, GREEN.s, GREEN.n).slice(1, -1)], E), "attic", { thickness: 0.4, trued: true }),
     ...rails(GREEN.edge),
     as(polyFloor(SPOUT.edge, E), "boards", { thickness: 0.25 }),
     ...GEARS.map((g): Piece => as(disc(g.at[0], g.at[2], g.r, g.at[1], 64), "attic", { invisible: true, thickness: 0.4 })),
