@@ -6,7 +6,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { BedsPiece, GuestRoomPiece, HotelPropPiece, MinibarPiece, PestPiece } from "../holes/hotelTypes";
-import type { Vec3 } from "../holes/types";
+import type { Vec2, Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonMap } from "../materials";
 import { Person } from "../people/Person";
@@ -18,7 +18,7 @@ import { firstPutt } from "../space/first";
 import { Static } from "../Static";
 import { repeated } from "../textures";
 import { BRASS, CORAL, CREAM, MAHOGANY, TEAL } from "./bits";
-import { HOPS, TOPPLE, WALK, shuffle } from "./cheapRooms";
+import { HOPS, TOPPLE, WALK, fromRoom, shuffle, walkOf } from "./cheapRooms";
 import { useCue } from "./cue";
 import { hotelFx, hotelLive, sinceHotel } from "./fx";
 import { bead } from "./LobbyPieces";
@@ -59,17 +59,17 @@ export function Bedstead({ x1, z1, x2, z2, top = 1.1, quilt, frame = MAHOGANY }:
 function Slipper() {
   return (
     <>
-      <Bit at={[0, 0.03, 0]} size={[0.44, 0.06, 1.05]} c="#5a3a6a" />
-      <Tube at={[0, 0.06, 0.42]} r={0.22} h={0.08} c="#7a5ac8" n={18} />
-      {[-0.21, 0.21].map((x) => <Bit key={x} at={[x, 0.13, 0.12]} size={[0.07, 0.2, 0.6]} c="#7a5ac8" />)}
-      <Blob at={[0, 0.17, 0.36]} r={0.25} scale={[0.95, 0.8, 0.9]} c="#7a5ac8" />
-      <Blob at={[0, 0.38, 0.4]} r={0.1} c="#ffd98a" />
+      <Bit at={[0, 0.03, 0]} size={[0.5, 0.06, 0.86]} c="#5a3a6a" />
+      <Bit at={[0, 0.07, -0.08]} size={[0.42, 0.03, 0.66]} c="#ffe9c4" />
+      {[-0.245, 0.245].map((x) => <Bit key={x} at={[x, 0.12, 0.02]} size={[0.06, 0.18, 0.78]} c="#7a5ac8" />)}
+      <Blob at={[0, 0.17, 0.33]} r={0.27} scale={[1, 0.95, 0.5]} c="#7a5ac8" />
+      <Blob at={[0, 0.42, 0.36]} r={0.09} c="#ffd98a" />
     </>
   );
 }
 
 export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
-  const { door, latch, bed, boards, slipper, tip } = piece;
+  const { door, latch, bed, boards, line, ramp, rails, slippers } = piece;
   const mid = (door.x1 + door.x2) / 2;
   const wide = door.x2 - door.x1;
   const leaf = useRef<THREE.Group>(null);
@@ -81,39 +81,48 @@ export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
   const glow = useMemo(() => lamp("#ffe0a0"), []);
   const cue = useCue("hotel-7", () => play("soft", 0.16));
   const step = useCue("hotel-7", () => play("soft", 0.5));
-  const way = Math.atan2(tip[0] - slipper[0], tip[1] - slipper[1]);
+  const walks = useMemo(() => ({ right: walkOf(piece, -1), left: walkOf(piece, 1) }), [piece]);
+  const along = Math.atan2(line.way[0], line.way[1]);
   useFrame((_, dt) => {
     const t = gameRefs.physTime;
     // (Snoring.)
     cue(Math.floor(t / 3.2) % 2);
     const out = sinceHotel("evicted", t);
-    const walk = sinceHotel("sleepwalked", t);
+    // (Which slipper's it in?)
+    const strayed = sinceHotel("strayed", t);
+    const walk = Math.min(sinceHotel("sleepwalked", t), strayed);
+    const side = strayed < 1e5 ? 1 : -1;
+    const w = side > 0 ? walks.left : walks.right;
     // It's ajar for a first putt, with the boot boy holding it, and he shuts it after you.
     const open = firstPutt() || out < 1.9;
     if (leaf.current) leaf.current.rotation.y = ease(leaf.current.rotation.y, open ? 1.5 : 0, dt, open ? 26 : 8);
     if (arm.current) arm.current.rotation.x = ease(arm.current.rotation.x, open ? -2.45 : -0.2, dt, 10);
     // Up he gets, along to where he tips it out, and back to bed.
-    const go = (walk - WALK.stir - WALK.rise) / WALK.go;
-    const home = (walk - WALK.stir - WALK.rise - WALK.go - 1.6) / (WALK.go * 0.8);
+    const go = (walk - WALK.stir - WALK.rise) / w.go;
+    const home = (walk - WALK.stir - WALK.rise - w.go - 1.6) / (w.go * 0.8);
     const about = walk > WALK.stir && home < 1;
     const back = home > 0;
     const u = back ? 1 - home : go;
-    const [x, z] = shuffle(piece, u);
+    const now = shuffle(w, u);
+    // (Off to one side of the ball: its slipper's `side` of the middle of him.)
+    const beside = ({ at, facing }: typeof now, by: number): Vec2 => [at[0] + Math.cos(facing) * by, at[1] - Math.sin(facing) * by];
+    const [x, z] = beside(now, -side * slippers.off);
     if (walker.current) {
       walker.current.visible = about;
-      const k = Math.max(0, Math.min(1, u)) * WALK.steps;
+      const k = Math.max(0, Math.min(1, u)) * w.steps;
       const moving = u > 0 && u < 1;
-      walker.current.position.set(x + 0.22, moving ? Math.abs(Math.sin(k * Math.PI)) * 0.07 : 0, z);
-      walker.current.rotation.set(0, back ? way + Math.PI : way, moving ? Math.sin(k * Math.PI) * 0.09 : 0);
+      walker.current.position.set(x, moving ? Math.abs(Math.sin(k * Math.PI)) * 0.07 : 0, z);
+      walker.current.rotation.set(0, back ? now.facing + Math.PI : now.facing, moving ? Math.sin(k * Math.PI) * 0.09 : 0);
       if (about && moving) step(Math.floor(k));
     }
-    // (One foot and then the other. The ball's in the left one.)
+    // (One foot and then the other: his right, and his left.)
     feet.forEach(({ current }, i) => {
       if (!current) return;
-      const lag = i && about && u > 0 && u < 1 ? shuffle(piece, u + (0.5 / WALK.steps) * (back ? -1 : 1)) : [x, z];
-      const [px, pz] = about ? lag : slipper;
-      current.position.set(px + i * 0.52, 0, pz + (about ? 0 : i * 0.12));
-      current.rotation.y = back ? way + Math.PI : way;
+      const mine = i ? 1 : -1;
+      const foot = !about ? shuffle(w, 0) : mine !== side && u > 0 && u < 1 ? shuffle(w, u + (0.5 / w.steps) * (back ? -1 : 1)) : now;
+      const [px, pz] = beside(foot, mine === side ? 0 : -side * slippers.off * 2);
+      current.position.set(px, 0, pz);
+      current.rotation.y = back && about ? foot.facing + Math.PI : foot.facing;
     });
     const p = gameRefs.ball?.translation();
     const v = gameRefs.ball?.linvel();
@@ -149,15 +158,35 @@ export function GuestRoom({ piece }: { piece: GuestRoomPiece }) {
       </group>
       <Static>
         {/* The boards that creak: sprung at one end, with their nails out. */}
-        {boards.map(([a, c, b, d]) => (
-          <group key={c} position={[(a + b) / 2, 0, (c + d) / 2]}>
-            <Bit at={[0, 0.012, 0]} size={[b - a + 0.04, 0.03, d - c + 0.1]} c="#5a2f1c" />
-            <Bit at={[0, 0.035, 0]} size={[b - a - 0.04, 0.04, d - c - 0.06]} rot={[0, 0, 0.03]} c="#e0843a" />
-            {[-1, 1].flatMap((h) => [-0.14, 0.14].map((k) => <Tube key={`${h}${k}`} at={[h * ((b - a) / 2 - 0.09), 0.075, k]} r={0.035} h={0.05} c="#d5dee8" n={8} />))}
-          </group>
-        ))}
+        {boards.map(({ s1, s2, o1, o2, back }) => {
+          const [x, z] = fromRoom(piece, (s1 + s2) / 2, (o1 + o2) / 2);
+          const [w, d] = [o2 - o1, s2 - s1];
+          return (
+            <group key={s1} position={[x, 0, z]} rotation={[0, along, 0]}>
+              <Bit at={[0, 0.012, 0]} size={[w + 0.04, 0.03, d + 0.1]} c="#5a2f1c" />
+              <Bit at={[0, 0.035, 0]} size={[w - 0.04, 0.04, d - 0.06]} rot={back ? [-0.05, 0, 0] : [0, 0, 0.03]} c="#e0843a" />
+              {[-1, 1].flatMap((h) => [-1, 1].map((k) => <Tube key={`${h}${k}`} at={[h * (w / 2 - 0.09), 0.075, k * (d / 2 - 0.16)]} r={0.035} h={0.05} c="#d5dee8" n={8} />))}
+            </group>
+          );
+        })}
+        {[-1, 1].map((side) => {
+          const [x, z] = fromRoom(piece, (rails.s1 + rails.s2) / 2, side * rails.o);
+          const l = rails.s2 - rails.s1;
+          return (
+            <group key={side} position={[x, 0, z]} rotation={[0, along, 0]}>
+              {[0.75, rails.high - 0.04].map((y) => <Bit key={y} at={[0, y, 0]} size={[0.07, 0.07, l]} c={BRASS} />)}
+              {[-0.5, -0.17, 0.17, 0.5].map((k) => <Bit key={k} at={[0, rails.high / 2, k * (l - 0.08)]} size={[0.08, rails.high, 0.08]} c={BRASS} />)}
+              <Bit at={[0, 0.98, side * 0.22 * l]} size={[0.13, 0.86, 0.9]} c={side > 0 ? "#fff3d6" : CORAL} />
+            </group>
+          );
+        })}
+        {/* The trouser press: a brass edge to its lid, and his trousers still in it. */}
+        <group position={[fromRoom(piece, ramp.lip, 0)[0], 0, fromRoom(piece, ramp.lip, 0)[1]]} rotation={[0, along, 0]}>
+          <Bit at={[0, ramp.rise - 0.045, 0.02]} size={[1.56, 0.05, 0.05]} c={BRASS} />
+          <Bit at={[0, ramp.rise / 2 - 0.04, 0.02]} size={[1.56, ramp.rise - 0.08, 0.04]} c="#41507e" />
+        </group>
       </Static>
-      {feet.map((ref, i) => <group key={i} ref={ref} position={[slipper[0] + i * 0.52, 0, slipper[1]]}><Slipper /></group>)}
+      {feet.map((ref, i) => <group key={i} ref={ref}><Slipper /></group>)}
       <group ref={walker} visible={false} scale={1.65}>
         <Person coat="#e9e2ff" legs="#e9e2ff" reach={1} face={{ style: "short", mood: "asleep", moustache: true }} far={false} />
         <mesh position={[0, 1.68, 0]} material={toon("#fff3d6")} castShadow><coneGeometry args={[0.17, 0.42, 14]} /></mesh>

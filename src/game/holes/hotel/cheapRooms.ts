@@ -1,7 +1,7 @@
 // Holes 7 to 9: the corridor, the family room and the minibar. (See plan.ts for how they fit together.)
 import { hill, terrace } from "../contours";
 import { walls } from "../build";
-import type { HoleDef, Vec2 } from "../types";
+import type { HoleDef, Piece, Vec2 } from "../types";
 import { AT, OFF, atZ, bank, box, buffer, flat, lay, oblong, offX, place, spot, thing } from "./plan";
 
 // ------------------------------------------------------------------ 7. Do Not Disturb
@@ -13,14 +13,31 @@ const RUG = 1;
 const rug = (z: number, side: number): Vec2 => [atZ(TEE7, CUP7, z) + side * RUG, z];
 const DOOR7 = 7;
 const LATCH = 19.6;
-/** The slipper, and the boards that creak: to within `CLEAR` of the way there, on one side and then the other. */
-const SLIPPER = 15.7;
-const CLEAR = 0.26;
-const board = (z: number, side: 1 | -1): [number, number, number, number] => {
-  const a = rug(z, side)[0];
-  const b = rug(z, 0)[0] + side * CLEAR;
-  return oblong(7, [Math.min(a, b), z - 0.3, Math.max(a, b), z + 0.3]);
-};
+/** Everything in the room's laid out along the line from the tee to the cup: this far along it, and this far off it (to the left, going in). */
+const LONG7 = Math.hypot(CUP7[0] - TEE7[0], CUP7[1] - TEE7[1]);
+const WAY7: Vec2 = [(CUP7[0] - TEE7[0]) / LONG7, (CUP7[1] - TEE7[1]) / LONG7];
+const room = (s: number, o: number): Vec2 => [TEE7[0] + WAY7[0] * s + WAY7[1] * o, TEE7[1] + WAY7[1] * s - WAY7[0] * o];
+/** The trouser press, and the slippers at the top of it (a pair, `off` either side of `mid`: they're over to the right, where the skirting sends a ball). */
+const PRESS = { foot: 9.9, lip: 11, rise: 0.46 };
+const SLIPPERS = { mid: -0.2, off: 0.28, half: 0.1, high: 0.2, heel: 11.4, toe: 11.95 };
+/** Towel rails either side, so that nothing in the air there goes over the skirting. */
+const RAILS = { s1: 9.6, s2: 16, o: 0.95, high: 1.4 };
+/** The padded skirting that gets a ball round the first loose board. */
+const PAD = { s1: 3.6, s2: 7.7, o: 0.82 };
+const low = (a: Vec2, b: Vec2, height: number, thickness = 0.07): Piece => ({ kind: "wall", from: flat(7, ...a), to: flat(7, ...b), y: 0, height, thickness, hidden: true, step: true, bounce: 0.2 });
+const slippers: Piece[] = [
+  // (Under the top of the press.)
+  low(room(PRESS.lip + 0.05, -0.85), room(PRESS.lip + 0.05, 0.85), PRESS.rise - 0.05),
+  // Each of them: two sides, a heel and a toe.
+  ...[-1, 1].flatMap((side) => {
+    const [o, w] = [SLIPPERS.mid + side * SLIPPERS.off, SLIPPERS.half + 0.1];
+    return [
+      ...[-w, w].map((k) => low(room(SLIPPERS.heel, o + k), room(SLIPPERS.toe, o + k), SLIPPERS.high)),
+      low(room(SLIPPERS.heel, o - w), room(SLIPPERS.heel, o + w), 0.12),
+      low(room(SLIPPERS.toe + 0.08, o - w + 0.04), room(SLIPPERS.toe + 0.08, o + w - 0.04), 0.3, 0.16),
+    ];
+  }),
+];
 
 const doNotDisturb: HoleDef = {
   id: "hotel-7",
@@ -42,19 +59,31 @@ const doNotDisturb: HoleDef = {
   powerups: [spot(7, 2.2, 9.6), spot(7, 8.4, 21.4)],
   pits: [],
   catches: 0.19,
-  shortcutHint: "Straight in at number 7, softly, between the boards that creak, and into the slipper by the bed. Come in too fast, or touch a creaky board, and he wakes up. Do it quietly and he gets up, still asleep, and shuffles off down the room with your ball in his slipper, all the way to the cup.",
+  shortcutHint: "In at number 7, off the padded skirting on your left, and up the trouser press he's left open. Land in his right slipper and he gets up, still asleep, and shuffles all the way to the cup with your ball in it. The left one's always wandering off. Come up short, go over the top or touch a creaky board, and he wakes up.",
   pieces: [
     lay(7, [[1, 1], [28, 1], [28, 6.5], [6.5, 6.5], [6.5, 20], [28, 20], [28, 25.5], [1, 25.5]], "runner"),
     { ...lay(7, [rug(6.5, -1), rug(6.5, 1), rug(20, 1), rug(20, -1)], "creaky"), risky: true },
     ...walls(place(7, [rug(6.5, 1), [28, 6.5], [28, 1], [1, 1], [1, 25.5], [28, 25.5], [28, 20], rug(20, 1)]), { closed: true }),
     ...walls(place(7, [rug(6.5, -1), [6.5, 6.5], [6.5, 20], rug(20, -1)]), { closed: true }),
+    ...buffer(7, room(PAD.s1, PAD.o), room(PAD.s2, PAD.o)),
+    { kind: "strip", from: spot(7, ...room(PRESS.foot, 0)), to: spot(7, ...room(PRESS.lip, 0), PRESS.rise), width: 1.8, style: "felt", cover: "wood", launch: true, risky: true },
+    ...slippers,
+    ...[-1, 1].map((side): Piece => ({ kind: "wall", from: flat(7, ...room(RAILS.s1, side * RAILS.o)), to: flat(7, ...room(RAILS.s2, side * RAILS.o)), height: RAILS.high, hidden: true })),
     ...bank(7, [1, 1], 1, 1, 2.75, 2.75, "sheets"),
     ...bank(7, [1, 25.5], 1, -1, 2.75, 2.75, "luggage"),
     {
       kind: "guestroom", door: { z: DOOR7 + AT[7][1], x1: rug(DOOR7, -1)[0] + AT[7][0], x2: rug(DOOR7, 1)[0] + AT[7][0] },
       latch: { z: LATCH + AT[7][1], x1: rug(LATCH, -1)[0] + AT[7][0], x2: rug(LATCH, 1)[0] + AT[7][0] },
-      bed: oblong(7, [24.1, 10.6, 28.1, 14.6]), boards: [board(9.2, -1), board(11.3, 1), board(13.4, -1)], quiet: 7.4,
-      slipper: flat(7, ...rug(SLIPPER, 0)), half: 0.21, tip: flat(7, ...rug(20.9, 0)),
+      bed: oblong(7, [24.1, 10.6, 28.1, 14.6]), line: { at: flat(7, ...TEE7), way: WAY7 },
+      boards: [
+        // Across the straight way in; down the right, for anything that's come off both sides; at the foot of the press, for what rolls back off it; and beyond the slippers.
+        { s1: 5.7, s2: 6.3, o1: -0.78, o2: 0.22 },
+        { s1: 7.9, s2: 9.1, o1: -0.78, o2: -0.42 },
+        { s1: 9.4, s2: 9.9, o1: -0.78, o2: 0.78, back: true },
+        { s1: 12.6, s2: 13.3, o1: -0.78, o2: 0.78 },
+        { s1: 13.7, s2: 14.4, o1: -0.78, o2: 0.78 },
+      ],
+      pad: { ...PAD, o: PAD.o - 0.1 }, ramp: PRESS, rails: RAILS, slippers: SLIPPERS, tip: flat(7, ...rug(20.9, 0)), stray: flat(7, 24, 22.6),
     },
     // Everybody else, wondering what the noise is.
     {

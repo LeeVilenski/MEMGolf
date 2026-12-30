@@ -108,21 +108,31 @@ export interface ButterPiece {
   to: Vec2;
 }
 
-/** Number 7: in at the door, between the boards that creak, and softly into the guest's slipper. He gets up, still asleep, and shuffles off with it to the cup. */
+/**
+ * Number 7: in at the door, off the padded skirting, up the trouser press and into one of the sleeping guest's slippers.
+ * He gets up, still asleep, and shuffles off with it: the right one as far as the cup, the left one not quite.
+ * `s` is how far along the line from the tee to the cup something is, and `o` how far off it (to the left, going in: the right's negative).
+ */
 export interface GuestRoomPiece {
   kind: "guestroom";
   door: { z: number; x1: number; x2: number };
   latch: { z: number; x1: number; x2: number };
   bed: Oblong;
-  /** The floorboards that creak. */
-  boards: Oblong[];
-  /** How fast a ball can come in at the door and not wake him. */
-  quiet: number;
-  /** The slipper, and how far either side of its middle a ball still goes in. */
-  slipper: Vec2;
-  half: number;
-  /** Where he tips it out. */
+  /** Where the line starts, and which way it goes (a foot of it). */
+  line: { at: Vec2; way: Vec2 };
+  /** The floorboards that creak: from `s1` to `s2` along the line, and `o1` to `o2` off it. (`back`: only under a ball that's rolling back.) */
+  boards: { s1: number; s2: number; o1: number; o2: number; back?: boolean }[];
+  /** The face of the padded skirting on the left, `o` off the line. (Its bounce is a rule: a ball comes at it so finely that, left to the physics, one in seven slides along it instead.) */
+  pad: { s1: number; s2: number; o: number };
+  /** The trouser press, left open: from the floor at `foot` up to `rise` at `lip`. */
+  ramp: { foot: number; lip: number; rise: number };
+  /** The towel rails, `o` either side of the line. */
+  rails: { s1: number; s2: number; o: number; high: number };
+  /** The slippers: how far off the line the middle of the pair is, and each of them off that; how far either side of the middle of one there's room for a ball, how high their sides are, and where they start and end. */
+  slippers: { mid: number; off: number; half: number; high: number; heel: number; toe: number };
+  /** Where he tips it out: by the cup, from the right one; somewhere along the corridor, from the left. */
   tip: Vec2;
+  stray: Vec2;
 }
 
 /** Two sprung beds: up the turned-down blanket, off one, off dad in the other, and down on to the rug. */

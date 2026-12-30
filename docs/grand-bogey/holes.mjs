@@ -190,22 +190,26 @@ const H = [];
 }
 {
   const tee = [25, 3.75], cup = [19, 22.75], at = (z) => atZ(tee, cup, z);
+  // So far along the line from the tee to the cup, and so far to the left of it.
+  const far = Math.hypot(6, 19), room = (s, o) => [25 - (6 / far) * s + (19 / far) * o, 3.75 + (19 / far) * s + (6 / far) * o];
+  const slipper = room(11.68, -0.48), pad = room((11.68 * 0.648) / (0.648 * 2 + 0.48), 0.648);
   H.push({
-    n: 7, name: "Do Not Disturb", par: 4, stars: 78, tee, cup, cost: 1, arrive: 1.8,
+    n: 7, name: "Do Not Disturb", par: 4, stars: 78, tee, cup, cost: 1, arrive: 4.95,
     intro: "Sssh.",
     place: "A second floor corridor at two in the morning: worn carpet, humming lights, a row of shoes out to be cleaned, and a lot of snoring.",
     floors: [R(1, 1, 28, 6.5), R(1, 1, 6.5, 25.5), R(1, 20, 28, 25.5), alongZ(tee, cup, 6.5, 20, 1)],
-    walls: [], banks: [],
+    walls: [], banks: [[...room(3.6, 0.648), ...room(7.7, 0.648)]],
     route: [tee, [3.75, 3.75], [3.75, 22.75], cup],
-    ace: [["roll", [tee, at(15.7)]], ["ride", [at(15.7), at(20.9)]], ["roll", [at(20.9), cup]]], marks: [at(7), at(15.7), at(20.9)],
-    tests: [{ at: at(7), half: 0.6, speed: [0, 7.4] }, { at: at(9.2), half: 0.26 }, { at: at(13.4), half: 0.26 }, { at: at(15.7), half: 0.155 }],
-    set: [["A", b(at(7)[0] - 1.2, 6.5, at(7)[0] + 1.2, 7.3), "The door of number 7, with the boot boy holding it"], ["B", b(24.1, 10.6, 28.1, 14.6), "The guest, asleep, and his slippers"], ["C", c(12.6, 1.85, 0.6), "Shoes, in pairs"], ["C", c(9.4, 4.7, 0.6), ""], ["D", c(5.3, 9.4, 0.66), "Breakfast tray on the floor"], ["E", c(14.4, 24.65, 0.5), "A guest looking for the ice machine"], ["F", c(16.2, 21.5, 0.8), "Somebody's luggage"], ["G", l([17.4, 6.4], [14.8, 6.4]), "Bedroom doors, opening out by turns"], ["G", l([1.1, 12.7], [1.1, 10.1]), ""], ["G", l([6.4, 15.8], [6.4, 18.4]), ""], ["G", l([9.8, 20.1], [12.4, 20.1]), ""]],
+    ace: [["roll", [tee, pad, slipper]], ["ride", [slipper, at(20.9)]], ["roll", [at(20.9), cup]]], marks: [pad, slipper, at(20.9)],
+    // (Flat, so the speed's what it takes to get up the press and land in the slipper, and no further.)
+    tests: [{ at: slipper, half: 0.1, speed: [4.45, 5.45] }],
+    set: [["H", l(room(9.9, -0.78), room(9.9, 0.78), room(11, 0.78), room(11, -0.78), room(9.9, -0.78)), "His trouser press, left open, with his slippers at the top of it"], ["A", b(at(7)[0] - 1.2, 6.5, at(7)[0] + 1.2, 7.3), "The door of number 7, with the boot boy holding it"], ["B", b(24.1, 10.6, 28.1, 14.6), "The guest, asleep"], ["C", c(12.6, 1.85, 0.6), "Shoes, in pairs"], ["C", c(9.4, 4.7, 0.6), ""], ["D", c(5.3, 9.4, 0.66), "Breakfast tray on the floor"], ["E", c(14.4, 24.65, 0.5), "A guest looking for the ice machine"], ["F", c(16.2, 21.5, 0.8), "Somebody's luggage"], ["G", l([17.4, 6.4], [14.8, 6.4]), "Bedroom doors, opening out by turns"], ["G", l([1.1, 12.7], [1.1, 10.1]), ""], ["G", l([6.4, 15.8], [6.4, 18.4]), ""], ["G", l([9.8, 20.1], [12.4, 20.1]), ""]],
     solid: ["C", "D", "E", "F"], wait: 1.3, built: true,
     way: "Along the corridor between the shoes, round two corners, and back past the ice machine. Every so often one of the other guests opens a door right across the corridor to see who's making the noise. Wait for them to go back to bed, or use the other side.",
     aceName: "Room service",
-    steps: ["Straight in at number 7. No bank and no waiting: the boot boy's holding the door, with a finger to his lips.", "Softly, and between the boards that creak: left, right, left.", "Into the slipper by the bed. The guest gets up, still asleep, and shuffles out of the far door with your ball in his slipper. He tips it out at the cup and goes back to bed."],
-    needs: ["Soft touch", "Straight line"],
-    miss: "Too fast, or a creaky board, and he wakes up and puts you out of the door you came in by. Too soft and you're left on his floor, with a putt out.",
+    steps: ["In at number 7 while the boot boy's holding the door, and off the padded skirting on the left, to get round the loose board.", "Up the trouser press, with just enough on it to come off the end and drop into the right slipper.", "The guest gets up, still asleep, and shuffles out of the far door with your ball in his slipper. He tips it out at the cup and goes back to bed."],
+    needs: ["Bank", "Pace"],
+    miss: "In the left slipper, he wanders off along the corridor and leaves you a 5 ft putt. Rolled back off the press, over the top or between the two, it's a creaky board: he wakes up and puts you out of the door you came in by.",
     mess: "Kick a pair of shoes down the corridor and every other ball lying in it gets a door opened on it, and is knocked 7 feet back.",
     view: "Down the stairwell to the lobby (4). Next door, somebody's bouncing on the beds (8).",
   });
