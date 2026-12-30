@@ -222,6 +222,11 @@ body {
 .options-menu button:active {
   background: rgba(224, 164, 88, 0.22);
 }
+.options-menu button:disabled {
+  opacity: 0.4;
+  background: none;
+  cursor: default;
+}
 .btn {
   pointer-events: auto;
   appearance: none;
