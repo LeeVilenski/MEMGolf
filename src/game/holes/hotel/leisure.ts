@@ -65,7 +65,7 @@ const towelsDown: HoleDef = {
       kind: "flume", mouth: { z: LIP[1] + AT[10][1], x1: LIP[0] - 1.1 + AT[10][0], x2: LIP[0] + 1.3 + AT[10][0] },
       lip: spot(10, ...LIP, DECK), line: [LIP[0] - END10[0], LIP[1] - END10[1]], chute: chute(), tower: spot(10, TOWER.x, TOWER.z),
       swimmers: [spot(10, 11.2, 18.1), spot(10, 9.9, 18.6), spot(10, 8.6, 18.1)], out: spot(10, 6.1, 17.9), back: spot(10, 17, 2.6, DECK),
-      pace: [6.7, 8.1],
+      pace: [6.3, 8.7],
     },
     // (So that nobody goes in off the end rail alone.)
     ...thing(10, "cocktails", 8.6, 4.35, 0.55, 1.2, 0, DECK),

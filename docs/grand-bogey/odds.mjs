@@ -212,8 +212,10 @@ export function weigh(h) {
       if (s.c ? dist(p, s.c) < s.c[2] + 0.25 : p[0] > s.b[0] - 0.25 && p[0] < s.b[2] + 0.25 && p[1] > s.b[1] - 0.25 && p[1] < s.b[3] + 0.25) { bad.push(`${key} is on the ${kind === "usual" ? "usual way" : "ace"}'s line`); break; }
     }
   });
-  if (a.careful < 0.06 || a.careful > 0.22) bad.push(`a careful player aces it ${(a.careful * 100).toFixed(0)}% of the time (6 to 22 wanted)`);
-  if (a.sharp < 0.33 || a.sharp > 0.5) bad.push(`a practised one ${(a.sharp * 100).toFixed(0)}% (33 to 50 wanted)`);
+  // (`kinder`: a hole whose ace was too fussy to play has been eased past the usual limits.)
+  const [most, best] = h.kinder ? [0.36, 0.72] : [0.22, 0.5];
+  if (a.careful < 0.06 || a.careful > most) bad.push(`a careful player aces it ${(a.careful * 100).toFixed(0)}% of the time (6 to ${most * 100} wanted)`);
+  if (a.sharp < 0.33 || a.sharp > best) bad.push(`a practised one ${(a.sharp * 100).toFixed(0)}% (33 to ${best * 100} wanted)`);
   // (Within a tenth of a stroke is about even.)
   if (out.dare > 0.1) bad.push(`it pays a careful player to go for it (${out.dare.toFixed(2)})`);
   if (out.pays < 0.25) bad.push(`it isn't worth it to a practised one (${out.pays.toFixed(2)})`);
