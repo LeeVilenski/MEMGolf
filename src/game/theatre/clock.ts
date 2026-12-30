@@ -219,11 +219,10 @@ export function butlerAt(p: Pick<FarcePiece, "period" | "ways">, time: number): 
 }
 /** How far open is a door that's used at `at` and shuts at `shut` (0 to 1)? */
 const ajar = (t: number, at: number, shut: number) => smooth(Math.max(0, Math.min(1, (t - at + SWING) / SWING, (shut + SWING - t) / SWING)));
-/** How far open is door `i` of a row: "a" the way in, "b" the way out, "c" the top row? */
+/** How far open is door `i` of a row: "a" the way in, "b" the way out, "c" the top row? (They all go together, so only the butler gives away which is his.) */
 export function doorAt(p: FarcePiece, row: "a" | "b" | "c", i: number, time: number): number {
   const b = butlerAt(p, time);
-  if (row === "a" && i === b.wrong) return ajar(b.t, p.vicar, p.vicar + 1);
-  if (i !== b.way) return 0;
+  if (row === "a" && i === b.wrong && b.t > p.vicar - 0.5) return ajar(b.t, p.vicar, p.vicar + 1);
   return row === "c" ? ajar(b.t, p.second, p.shut[1]) : ajar(b.t, p.first + (row === "b" ? 0.4 : 0), p.shut[0] + (row === "b" ? 0.4 : 0));
 }
 

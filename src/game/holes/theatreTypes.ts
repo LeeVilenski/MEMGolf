@@ -173,8 +173,8 @@ export type BackstageProp = "firebucket" | "trunk" | "pincushion" | "reel" | "pa
 
 /**
  * The dressing rooms between three corridors, and the butler. Every time round he goes in at one of the lower doors, comes
- * out of the one that goes with it, crosses the corridor and goes through a top one. A door's open for a moment as he uses
- * it (long enough to see which it was, line one up and hit it), and a ball that follows him comes out where he does, going the way it was. (Which way he goes: butlerAt in theatre/clock.ts.)
+ * out of the one that goes with it, crosses the corridor and goes through a top one. All the doors in a row open as he
+ * uses his (long enough to line one up and hit it), but only his go anywhere: a ball that follows him comes out where he does, going the way it was, and one that doesn't is sent back. (Which way he goes: butlerAt in theatre/clock.ts.)
  */
 export interface FarcePiece {
   kind: "farce";
