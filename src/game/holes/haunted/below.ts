@@ -166,7 +166,7 @@ const ferry: HoleDef = {
   pits: [[[R.x1, BANK.n - 0.2], [R.x2, BANK.n - 0.2], [R.x2, R.z2], [25, R.z2], [25, BANK.s + 0.2], [R.x1, BANK.s + 0.2]]],
   pieces: [
     as(polyFloor(near, Y), "tombs"),
-    as(polyFloor(far, Y), "tombs"),
+    as(polyFloor(far, Y), "tombs", { trued: true }),
     ...walls(near, { y: Y, height: 0.6, style: "graveyard", closed: true, cut: [gapAt(JETTY, BANK.n, 1.5), gapAt(BRIDGE, BANK.n, 2.4)] }),
     ...walls(far, { y: Y, height: 0.6, style: "graveyard", closed: true, cut: [gapAt(BRIDGE, BANK.s, 2.4)] }),
     { kind: "strip", from: [JETTY, Y, BANK.n - 0.1], to: [JETTY, Y, BANK.n + 1.9], width: 1.5, style: "plank" },

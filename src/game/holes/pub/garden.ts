@@ -308,7 +308,7 @@ function lockIn(): HoleDef {
       // The counter (top is playable), with the bar flap open at the east end.
       surfaced(floor(-8.1, -6.0, 5.6, -4.4, counterY), "oak"),
       // Behind the bar: the serving aisle, open to the room through the flap.
-      { ...surfaced(floor(-8.1, -8.0, 8.1, -6.0), "oak"), painted: true },
+      { ...surfaced(floor(-8.1, -8.0, 8.1, -6.0), "oak"), painted: true, trued: true },
       { ...surfaced(floor(5.6, -6.0, 8.1, -4.4), "oak"), painted: true },
       // Counter front and back faces (drawn by the dressing).
       // (Thick, so a ball slammed into them can't squeeze through into the counter.)

@@ -137,7 +137,7 @@ function deadMansPlank(): HoleDef {
     pieces: [
       floor(-2, -3, 2, 12.5),
       climb,
-      floor(5, -3, 14.5, 1.5, 0.6),
+      { ...floor(5, -3, 14.5, 1.5, 0.6), trued: true },
       floor(6.8, 1.5, 14.5, 4, 0.6),
       trail,
       ...walls(
@@ -479,7 +479,7 @@ function minecartExpress(): HoleDef {
       spinner(5.4, 1.6, 0.66, 0.9, 3),
 
       // Green ledge
-      floor(0, -8.5, 7, -0.52),
+      { ...floor(0, -8.5, 7, -0.52), trued: true },
       ...wall([0, -0.69], [1.15, -0.69]),
       ...wall([2.85, -0.69], [4.6, -0.69]),
       ...wall([6.2, -0.69], [7, -0.69]),
@@ -593,14 +593,14 @@ function canyonLeap(): HoleDef {
   const down = ramp([5.5, 0.6, 0.6], [5.5, 0, -1.6], 3);
   // A ridge across the front of the green: the plank and the long way both
   // have to get over it, and it turns away anything without the pace.
-  const ridgeUp = ramp([1.5, 0, -1.95], [1.5, 0.16, -2.75], 11);
-  const ridgeDown = ramp([1.5, 0.16, -2.75], [1.5, 0, -3.65], 11);
+  const ridgeUp = ramp([1.5, 0, -1.95], [1.5, 0.19, -2.75], 11);
+  const ridgeDown = ramp([1.5, 0.19, -2.75], [1.5, 0, -3.65], 11);
   return {
     id: "ww-07",
     course,
     number: 7,
     name: "Canyon Leap",
-    catches: 0.3,
+    catches: 0,
     wallStyle: "sandstone",
     par: 4,
     tee: [0, 0, 13],
@@ -638,7 +638,7 @@ function canyonLeap(): HoleDef {
       ...rampWalls(shelfUp, 0.3),
       ...walls([[1.6, 6.2], [1.6, 5.6], [-1.4, 5.6], [-1.4, 7.6]], { y: -0.4, height: 0.3, thickness: 0.2 }),
       // The green, with a drop off the back behind the flag.
-      floor(-4, -7, 7, -2),
+      { ...floor(-4, -7, 7, -2), trued: true },
       ridgeUp,
       ridgeDown,
       kick,

@@ -82,7 +82,7 @@ export interface FloorPiece {
    * a plinth running all the way down to the ground. Its sides are wood.
    */
   thickness?: number;
-  /** Its cup is ringed with even triangles, as a sloping green's is: no slivers for a slow ball to sink through. (The holes from before this was here are tuned without it.) */
+  /** Its cup is ringed with even triangles, as a sloping green's is: no slivers for a slow ball to sink through, or be pushed back by. (Most of the older holes are fine, and tuned, without it.) */
   trued?: boolean;
   /** A warped top that falls away from a crown line (an old bar top): see Camber. */
   camber?: Camber;
