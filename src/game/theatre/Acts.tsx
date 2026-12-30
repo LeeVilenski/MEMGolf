@@ -19,7 +19,7 @@ import { ShowcaseContext } from "../showcase";
 import { Static } from "../Static";
 import { useGame } from "../store";
 import { repeated } from "../textures";
-import { baronAt, boatAt, feetAt, glassesAt, rowAt, slideAt, SLIDE, swell, TROMBONE } from "./clock";
+import { baronAt, boatAt, feetAt, glassesAt, MARK, rowAt, slideAt, SLIDE, swell, TROMBONE } from "./clock";
 import { Crowd, sitters } from "./Crowd";
 import { sinceCarried, sinceKnocked } from "./fx";
 import { LatePieceView } from "./ActTwo";
@@ -248,10 +248,10 @@ function Slide({ piece: p }: { piece: SlidePiece }) {
         <group position={[mouth[0] - 0.25, p.from[1] + 0.3, mouth[2] - 0.05]} rotation={[0, yaw + Math.PI / 2, 0]}><Person coat="#1f1d33" tie reach={0.85} hair="#c98a4a" /></group>
         <Bit at={[mouth[0] - 0.3, p.from[1] + 0.13, mouth[2]]} size={[0.9, 0.3, 1]} c="#5d2f16" />
       </Static>
-      {/* Where it's going to go, let into the boards: be on this as he plays the last note. */}
+      {/* Where it's going to go, let into the boards: lie on this, or be crossing it, as he plays the last note. */}
       <group position={p.from} rotation={[0, yaw, 0]}>
         <Static>
-          {[-half, half].map((z) => <Bit key={z} at={[1.15, 0.012, z]} size={[2.7, 0.02, 0.06]} c="#ffd257" />)}
+          {[-half, half].map((z) => <Bit key={z} at={[(MARK.from + MARK.to) / 2, 0.012, z]} size={[MARK.to - MARK.from, 0.02, 0.06]} c="#ffd257" />)}
           {[0.25, 0.95, 1.65].map((x) => [-1, 1].map((z) => <Bit key={`${x}${z}`} at={[x, 0.012, z * 0.13]} size={[0.4, 0.02, 0.09]} rot={[0, z * 0.75, 0]} c="#ffd257" />))}
         </Static>
       </group>

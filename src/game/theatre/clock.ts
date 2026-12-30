@@ -115,6 +115,10 @@ export function slideAt(p: Pick<SlidePiece, "period">, time: number): { k: numbe
 }
 /** The slide's drawn (and gets in the way) as it lies: from his mouth, `reach` back and `mouth` up, down to `low` off the floor at the end. */
 export const TROMBONE = { reach: 6.4, mouth: 1.75, low: 0.15, half: 0.52 };
+/** The target painted on the boards in front of it: from here to here along the line, and as wide as the cup on the end of the slide. */
+export const MARK = { from: -0.2, to: 2.5 };
+/** Is a ball on it? (Overlapping the edge by half counts, but it can't be behind the slide.) */
+export const onMark = (along: number, off: number, r: number) => along > MARK.from && along < MARK.to + r * 0.5 && Math.abs(off) < TROMBONE.half + r * 0.5;
 /** How high its tubes are over a point this far along the line, with the end `out` along. */
 export const slideOver = (along: number, out: number) => TROMBONE.low + (TROMBONE.mouth - TROMBONE.low) * Math.max(0, 1 - (TROMBONE.reach + along) / (TROMBONE.reach + out));
 
