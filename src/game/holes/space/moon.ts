@@ -1,4 +1,5 @@
 // Holes 10 to 12: down on the Moon. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import type { HoleDef, Vec2 } from "../types";
 import { walls } from "../build";
 import { as, bank, box, flat, mitre, patch, place, planter, solid, spot } from "./plan";
@@ -16,6 +17,8 @@ const oneSmallPutt: HoleDef = {
   number: 10,
   name: "One Small Putt",
   catches: 0,
+  // Moon hills: over one, then a bigger one after the bend.
+  contours: { y: 0, shapes: [terrace(flat(10, 12, 17), flat(10, 14.5, 25), 0.7, [3.4, 0, 3.4, 0]), terrace(flat(10, 24, 11), flat(10, 30.5, 13), 0.9, [0, 5, 0, 5])] },
   par: 4,
   tee: spot(10, 3, 21.2),
   cup: spot(10, 14, 2.8),
@@ -56,6 +59,8 @@ const ignition: HoleDef = {
   number: 11,
   name: "Ignition",
   catches: 0,
+  // Up and down over the spoil heaps, all the way round to the trench.
+  contours: { y: 0, shapes: [terrace(flat(11, 13, 17), flat(11, 14, 24), 0.5, [2.3, 0, 2.3, 0]), hill(flat(11, 26.2, 16.2), [3.4, 2.2], 0.4), hill(flat(11, 17.5, 9.2), [4.6, 4.6], 0.7), hill(flat(11, 10.5, 7.75), [6, 2], 0.4)] },
   par: 4,
   tee: spot(11, 9, 20.5),
   cup: spot(11, 20, 3.5),
@@ -97,6 +102,7 @@ const nothingToSee: HoleDef = {
   number: 12,
   name: "Nothing to See Here",
   catches: 0,
+  contours: { y: 0, shapes: [hill(flat(12, 8.5, 22), [3, 6], 0.5), hill(flat(12, 1, 12), [4, 4.5], 0.8), terrace(flat(12, 8, -1), flat(12, 9.5, 6), 0.6, [3, 0, 3, 0])] },
   par: 4,
   tee: spot(12, ...TEE),
   cup: spot(12, ...CUP),

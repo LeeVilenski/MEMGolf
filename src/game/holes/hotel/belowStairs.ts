@@ -1,4 +1,5 @@
 // Holes 1 to 3: the yard, the laundry and the kitchens. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import { extend, ramp, rampWalls, walls } from "../build";
 import type { HoleDef, Vec2 } from "../types";
 import { OFF, VAN, across, atZ, bank, box, buffer, flat, lay, oblong, offZ, place, spot, thing } from "./plan";
@@ -22,6 +23,8 @@ const tradesmansEntrance: HoleDef = {
   number: 1,
   stars: 10,
   name: "Tradesman's Entrance",
+  // The cobbles go up and over, three times: off the tee, past the porter, and round the crates.
+  contours: { y: 0, shapes: [terrace(flat(1, 12, 13), flat(1, 13.5, 21), 0.6, [3.7, 0, 3.7, 0]), terrace(flat(1, 16.5, 9.6), flat(1, 24, 11), 0.6, [0, 3.5, 0, 3.5]), terrace(flat(1, 14.6, 0), flat(1, 15.4, 7), 0.4, [2.2, 0, 2.2, 0])] },
   par: 3,
   tee: spot(1, ...TEE1),
   cup: spot(1, ...CUP1),
@@ -70,6 +73,8 @@ const hotWash: HoleDef = {
   number: 2,
   stars: 20,
   name: "Hot Wash",
+  // The floor's come up with the damp. Whichever way round, there are two of them.
+  contours: { y: 0, shapes: [hill(flat(2, 4.6, 14.2), [5, 2.4], 0.5), hill(flat(2, 7.6, 3.4), [3, 3.6], 0.55), hill(flat(2, 20.8, 14.8), [3.6, 2.6], 0.5), hill(flat(2, 20.4, 8.6), [2.9, 2.4], 0.4)] },
   par: 3,
   tee: spot(2, ...TEE2),
   cup: spot(2, ...CUP2),
@@ -120,6 +125,7 @@ const dumbWaiter: HoleDef = {
   number: 3,
   stars: 30,
   name: "The Dumb Waiter",
+  contours: { y: 0, shapes: [hill(flat(3, 2.9, 11), [3, 4.5], 0.6), terrace(flat(3, 10.6, 16.6), flat(3, 12.6, 24), 0.6, [3.6, 0, 3.6, 0])] },
   par: 4,
   tee: spot(3, ...TEE3),
   cup: spot(3, ...CUP3, PASS),

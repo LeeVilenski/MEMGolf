@@ -1,4 +1,5 @@
 // Holes 1 to 3: the arrivals hall of Eagle Station. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import type { HoleDef, Vec2 } from "../types";
 import { walls } from "../build";
 import { as, bank, box, flat, mitre, place, planter, solid, spot } from "./plan";
@@ -12,6 +13,8 @@ const mindTheDoors: HoleDef = {
   course: "space",
   number: 1,
   name: "Mind the Doors",
+  // Up on to the end of the hall, round the bend there, and down again to the cup.
+  contours: { y: 0, shapes: [terrace(flat(1, 9.7, -1), flat(1, 15, 15), 0.5, [2.3, 0, 0, 0])] },
   par: 3,
   tee: [2.5, 0, 11.5],
   cup: [5.7, 0, 2.2],
@@ -52,6 +55,8 @@ const nothingToDeclare: HoleDef = {
   course: "space",
   number: 2,
   name: "Nothing to Declare",
+  // Right over the hump at the top, and the last bend leans.
+  contours: { y: 0, shapes: [terrace(flat(2, 7.6, -1), flat(2, 9.8, 6), 0.7, [3, 0, 2.6, 0]), hill(flat(2, 16.9, 6.9), [2.6, 2.2], 0.35)] },
   par: 3,
   tee: spot(2, 2.3, 11.7),
   cup: spot(2, 14.7, 10.9),
@@ -104,6 +109,8 @@ const artificialGravity: HoleDef = {
   number: 3,
   name: "Artificial Gravity",
   catches: 0,
+  // A ridge across the lane either side of the bend. (Clear of the way the ball floats.)
+  contours: { y: 0, shapes: [hill(flat(3, 17.5, 7.7), [5, 2.2], 0.5), hill(flat(3, 11.2, 2.5), [2.6, 6], 0.5)] },
   par: 3,
   tee: spot(3, 9.5, 17),
   cup: spot(3, 4.7, 4.7),

@@ -1,7 +1,7 @@
 import type { SpaceKnock } from "../space/rules";
 // Pieces only One Small Putt has. What they do to a ball is in space/rules.ts,
 // when they do it in space/clock.ts, and what they look like in space/Pieces.tsx.
-import type { Vec2, Vec3 } from "./types";
+import type { LieOfLand, Vec2, Vec3 } from "./types";
 
 /** x1, z1, x2, z2. */
 type Oblong = [number, number, number, number];
@@ -154,6 +154,8 @@ export interface SpillPiece {
   wet?: boolean;
   /** ...or Moon dust, slime (both slow), or oil, which gets a ball mistaken for a cow. */
   what?: "dust" | "goo" | "oil";
+  /** The slopes of the floor it's on (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 // ------------------------------------------------------------------ the Moon

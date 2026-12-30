@@ -1,4 +1,5 @@
 // Holes 7 to 9: the corridor, the family room and the minibar. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import { walls } from "../build";
 import type { HoleDef, Vec2 } from "../types";
 import { AT, OFF, atZ, bank, box, buffer, flat, lay, oblong, offX, place, spot, thing } from "./plan";
@@ -27,6 +28,8 @@ const doNotDisturb: HoleDef = {
   number: 7,
   stars: 78,
   name: "Do Not Disturb",
+  // Where the boards have warped, between everybody's doors.
+  contours: { y: 0, shapes: [terrace(flat(7, 10.4, 0), flat(7, 12.2, 7), 0.6, [4, 0, 2.4, 0]), hill(flat(7, 3.75, 14.25), [6, 1.5], 0.35), hill(flat(7, 10, 25.6), [3.2, 3.2], 0.45)] },
   par: 4,
   tee: spot(7, ...TEE7),
   cup: spot(7, ...CUP7),
@@ -88,6 +91,8 @@ const twinBeds: HoleDef = {
   number: 8,
   stars: 90,
   name: "Twin Beds",
+  // What's been swept under the carpet: a heap each way round the beds, and one in the middle of the train set.
+  contours: { y: 0, shapes: [hill(flat(8, 23, 20), [2.3, 3.2], 0.5), hill(flat(8, 13.4, 22), [3.6, 2.4], 0.4), hill(flat(8, 10.4, 4.6), [3, 3.2], 0.5), hill(flat(8, 17, 3.6), [3, 3], 0.5)] },
   par: 3,
   tee: spot(8, ...TEE8),
   cup: spot(8, ...CUP8),
@@ -148,6 +153,7 @@ const minibar: HoleDef = {
   number: 9,
   stars: 105,
   name: "The Minibar",
+  contours: { y: 0, shapes: [terrace(flat(9, 11, 19), flat(9, 14.5, 27), 0.6, [4, 0, 4, 0]), hill(flat(9, 3.75, 18.6), [6, 1.8], 0.35), hill(flat(9, 10.25, 8.9), [2.8, 2.4], 0.45)] },
   par: 4,
   tee: spot(9, ...TEE9),
   cup: spot(9, ...CUP9),

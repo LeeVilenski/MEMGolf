@@ -146,7 +146,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
       const dx = pos.x - p.at[0];
       const dz = pos.z - p.at[2];
       const into = -(v.x * nx + v.z * nz);
-      if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || pos.y - r > 0.6) continue;
+      if (me.wait || into < 0.4 || Math.abs(dx * nz - dz * nx) > 0.5 || dx * nx + dz * nz > 0.16 + r + into * dt || pos.y - r - p.at[1] > 0.6) continue;
       me.wait = 1;
       return p.does;
     } else if (p.kind === "gate") {
