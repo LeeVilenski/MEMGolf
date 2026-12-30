@@ -158,40 +158,95 @@ export interface Crossing {
 /** Clear by this much on the far side counts as through (the thinnest walls are 0.08); less is a corner clipped. */
 const THROUGH = 0.075;
 
+type V3 = { x: number; y: number; z: number };
+type Quat = V3 & { w: number };
+/** v turned by q (or back again). */
+const turned = (v: V3, q: Quat, back = false): V3 => {
+  const [x, y, z] = back ? [-q.x, -q.y, -q.z] : [q.x, q.y, q.z];
+  const [a, b, c] = [2 * (y * v.z - z * v.y), 2 * (z * v.x - x * v.z), 2 * (x * v.y - y * v.x)];
+  return { x: v.x + q.w * a + y * c - z * b, y: v.y + q.w * b + z * a - x * c, z: v.z + q.w * c + x * b - y * a };
+};
+/** Something that's moved a ball's spot further than this in one step hasn't swept there: it's a scorpion turning round, say. */
+const FLIPPED = 0.3;
+/** Where a body is, and which way round. */
+interface Pose {
+  p: V3;
+  q: Quat;
+}
+const poseOf = (b: NonNullable<Body>): Pose => ({ p: { ...b.translation() }, q: { ...b.rotation() } });
+/** A point as something at that pose sees it, and the other way about. */
+const seenFrom = ({ p, q }: Pose, v: V3) => turned({ x: v.x - p.x, y: v.y - p.y, z: v.z - p.z }, q, true);
+const placed = ({ p, q }: Pose, v: V3): V3 => {
+  const t = turned(v, q);
+  return { x: t.x + p.x, y: t.y + p.y, z: t.z + p.z };
+};
+
 /**
  * Watches the ball's centre step by step for anything solid it goes through.
  * A fast ball sinks into a wall for a step before it's pushed back out: that's
  * a bounce. Coming clear on the far side of the face it went in by isn't.
+ *
+ * Anything that moves is watched from where it's standing: a ball knocked along
+ * in front of the edge of a swinging axe hasn't been through it, though the axe
+ * ends the step where the ball began it.
  */
 function crossingWatch(w: World, b: NonNullable<Body>, out: Crossing[]) {
-  type V = { x: number; y: number; z: number };
-  let inside: { at: V; n: V; speed: number; moving: boolean } | null = null;
+  const movers: { body: NonNullable<Body>; was: Pose }[] = [];
+  w.bodies.forEach((m) => void (m.isKinematic() && movers.push({ body: m, was: poseOf(m) })));
+  /** What it's in: where it went in and that face's normal (as the thing itself sees them, if it moves). */
+  let inside: { at: V3; n: V3; from: V3; speed: number; mover?: NonNullable<Body> } | null = null;
+  type Solid = { isSensor(): boolean; parent(): { handle: number; isDynamic(): boolean; isKinematic(): boolean } | null };
   // (Not loose things, like skittles: they're there to be knocked flying.)
-  const solid = (c: { isSensor(): boolean; parent(): { isDynamic(): boolean } | null }) => !c.isSensor() && !c.parent()?.isDynamic();
-  return (was: V) => {
-    const p = b.translation();
-    const d = { x: p.x - was.x, y: p.y - was.y, z: p.z - was.z };
+  const solid = (c: Solid) => !c.isSensor() && !c.parent()?.isDynamic();
+  /** Whatever solid thing's on the way from a to p. (Anything a ball touches, except another ball.) */
+  const between = (a: V3, p: V3, only: (c: Solid) => boolean) => {
+    const d = { x: p.x - a.x, y: p.y - a.y, z: p.z - a.z };
     const l = Math.hypot(d.x, d.y, d.z);
+    if (l < 1e-6) return null;
+    const dir = { x: d.x / l, y: d.y / l, z: d.z / l };
+    const hit = w.castRayAndGetNormal({ origin: a, dir } as never, l, true, undefined, BALL_GROUPS & ~(1 << 2), undefined, b, ((c: Solid) => solid(c) && only(c)) as never);
+    if (!hit || hit.timeOfImpact <= 0) return null;
+    const t = hit.timeOfImpact;
+    return { share: t / l, at: { x: a.x + dir.x * t, y: a.y + dir.y * t, z: a.z + dir.z * t }, n: { ...hit.normal } };
+  };
+  const look = (was: V3) => {
+    const p = b.translation();
+    const l = Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z);
     // (Squeezed out at an impossible speed: the rules are about to put it back.)
     if (l < 1e-6 || l > IMPOSSIBLE_SPEED * PHYSICS_STEP) return;
-    const ray = { origin: was, dir: { x: d.x / l, y: d.y / l, z: d.z / l } };
-    // (Anything a ball touches, except another ball.)
-    const hit = w.castRayAndGetNormal(ray as never, l, true, undefined, BALL_GROUPS & ~(1 << 2), undefined, b, solid as never);
-    if (hit && !inside && hit.timeOfImpact > 0) {
-      const t = hit.timeOfImpact;
-      inside = {
-        at: { x: was.x + ray.dir.x * t, y: was.y + ray.dir.y * t, z: was.z + ray.dir.z * t },
-        n: { ...hit.normal },
-        speed: l / PHYSICS_STEP,
-        moving: !!hit.collider.parent()?.isKinematic(),
-      };
+    // (In something that's just turned round? The way in is still where it was.)
+    const round = inside?.mover && movers.find((m) => m.body === inside?.mover);
+    if (inside && round) {
+      const now = poseOf(round.body);
+      const [a, z] = [placed(round.was, inside.at), placed(now, inside.at)];
+      if (Math.hypot(a.x - z.x, a.y - z.y, a.z - z.z) > FLIPPED) inside = { ...inside, at: seenFrom(now, a), n: turned(turned(inside.n, round.was.q), now.q, true) };
+    }
+    if (!inside) {
+      const speed = l / PHYSICS_STEP;
+      let first = between(was, p, (c) => !c.parent()?.isKinematic());
+      if (first) inside = { at: first.at, n: first.n, from: first.at, speed };
+      for (const m of movers) {
+        const now = poseOf(m.body);
+        const swept = placed(now, seenFrom(m.was, was));
+        const flipped = Math.hypot(swept.x - was.x, swept.y - was.y, swept.z - was.z) > FLIPPED;
+        const hit = between(flipped ? was : swept, p, (c) => c.parent()?.handle === m.body.handle);
+        if (!hit || (first && first.share <= hit.share)) continue;
+        first = hit;
+        inside = { at: seenFrom(now, hit.at), n: turned(hit.n, now.q, true), from: hit.at, speed, mover: m.body };
+      }
     }
     if (!inside) return;
     // Still in it?
     if (w.projectPoint(p, true, undefined, BALL_GROUPS & ~(1 << 2), undefined, b, solid as never)?.isInside) return;
-    const { at, n, speed, moving } = inside;
+    const { at, n, from, speed, mover } = inside;
     inside = null;
-    if ((p.x - at.x) * n.x + (p.y - at.y) * n.y + (p.z - at.z) * n.z < -THROUGH) out.push({ at: [at.x, at.y, at.z], out: [p.x, p.y, p.z], speed, moving });
+    const q = mover ? seenFrom(poseOf(mover), p) : p;
+    if ((q.x - at.x) * n.x + (q.y - at.y) * n.y + (q.z - at.z) * n.z < -THROUGH) out.push({ at: [from.x, from.y, from.z], out: [p.x, p.y, p.z], speed, moving: !!mover });
+  };
+  /** `counts`: false to only note where everything's got to. */
+  return (was: V3, counts: boolean) => {
+    if (counts) look(was);
+    for (const m of movers) m.was = poseOf(m.body);
   };
 }
 
@@ -441,7 +496,7 @@ function play(
       const was = watch && b.translation();
       w.step();
       // (Not the first step: in a fresh copy, looking for the moved obstacles only works after one.)
-      if (was && s > 0) watch(was);
+      if (was) watch(was, s > 0);
       if (extras.placed) extras.placed = others.map((o) => { const q = o.translation(); return [q.x, q.y, q.z]; });
     }
     const p = b.translation();
