@@ -80,10 +80,11 @@ function Doorway({ p, row, i, z, faces }: { p: FarcePiece; row: "a" | "b" | "c";
   const w = p.half * 2;
   useFrame(() => {
     const t = now();
-    const k = doorAt(p, row, i, t);
+    const locked = i === lockedPair(t);
+    const k = locked ? 0 : doorAt(p, row, i, t);
     leaf.current!.rotation.y = -k * 1.9;
     light.current!.visible = k > 0.05;
-    bolt.current!.visible = i === lockedPair(t);
+    bolt.current!.visible = locked;
   });
   const h = 1.5;
   return (

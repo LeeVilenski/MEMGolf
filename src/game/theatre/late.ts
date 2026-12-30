@@ -64,9 +64,10 @@ export function stepLate(p: BackstagePiece, b: RuleBody, st: RuleState, ctx: Rul
       if (pos.z > face + 0.06 || pos.z < face - 0.3) return null;
       const i = p.ways.findIndex((w) => Math.abs(pos.x - w[row]) < p.half - 0.04);
       if (i < 0 || doorAt(p, row, i, time) < 0.6) return null;
-      if (row === "c") return i === lockedPair(time) ? null : "ushered";
-      if (i === butlerAt(p, time).wrong) return "wrongroom";
-      return i === lockedPair(time) ? null : "butled";
+      if (i === lockedPair(time)) return null;
+      // (They all open, but only the butler's go anywhere.)
+      if (i !== butlerAt(p, time).way) return "wrongroom";
+      return row === "c" ? "ushered" : "butled";
     }
     case "rails": {
       const [x, y, z] = p.way[0];
@@ -217,18 +218,19 @@ export function lateScript(hole: HoleDef, e: LateEvent, here: Vec3, r: number, h
     case "ushered":
     case "wrongroom": {
       const p = find("farce");
-      const row = e === "ushered" ? "c" : "a";
+      const row = e === "ushered" || z < p.lower[1] ? "c" : "a";
       const i = p.ways.reduce((a, w, k) => (Math.abs(w[row] - x) < Math.abs(p.ways[a][row] - x) ? k : a), 0);
       const w = p.ways[i];
       const y0 = p.y + r + 0.01;
       if (e === "wrongroom") {
-        // In at one, and straight back out into the first corridor from the next one along.
+        // In at one, and straight back out into the same corridor from the next one along.
         const back = p.ways[(i + 1) % p.ways.length];
-        const out: Vec3 = [back.a, y0, p.lower[0] + 0.3 + r];
+        const south = (row === "c" ? p.upper : p.lower)[0];
+        const out: Vec3 = [back[row], y0, south + 0.3 + r];
         return {
           legs: [
-            { dur: 0.25, to: [w.a, y0, p.lower[0] - 0.6], sound: "creak", toast: "Oh! I do beg your pardon!" },
-            { dur: 0.9, to: [back.a, y0, p.lower[0] - 0.6], size: 0.6 },
+            { dur: 0.25, to: [w[row], y0, south - 0.6], sound: "creak", toast: "Oh! I do beg your pardon!" },
+            { dur: 0.9, to: [back[row], y0, south - 0.6], size: 0.6 },
             { dur: 0.25, to: out, sound: "wood", size: 1 },
           ],
           end: [0, 2.4],
