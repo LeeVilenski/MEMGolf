@@ -186,14 +186,14 @@ export interface TowelledPiece {
   to: Vec2;
 }
 
-/** The massage table. Ring the gong on the way and the masseur gives a ball the full treatment; otherwise it's chopped. */
+/** The massage table. Ring the gong nicely on the way and the masseur gives a ball the full treatment; otherwise it's chopped. */
 export interface MassagePiece {
   kind: "massage";
   hands: [{ z: number; x1: number; x2: number }, { z: number; x1: number; x2: number }];
-  /** The gong, how far along the wall it goes either side of its middle, and how hard a ball has to hit it. */
+  /** The gong, how far along the wall it goes either side of its middle, and how fast a ball has to hit it (softer and he doesn't hear, harder and it's too loud for him). */
   gong: Vec2;
   half: number;
-  ring: number;
+  ring: Vec2;
   /** The end of the table, where he lets go. */
   off: Vec3;
   /** Where a ball that's been chopped ends up. */

@@ -220,9 +220,10 @@ export function Massage({ piece }: { piece: MassagePiece }) {
     const t = gameRefs.physTime;
     const rung = sinceHotelKnock("gonged", t);
     const ting = sinceHotelKnock("tinged", t);
+    const clang = sinceHotelKnock("clanged", t);
     const s = sinceHotel("pampered", t);
     if (gong.current) {
-      const [w, k] = rung < ting ? [0.42, rung] : [0.1, ting];
+      const [w, k] = clang < Math.min(rung, ting) ? [0.8, clang] : rung < ting ? [0.42, rung] : [0.1, ting];
       gong.current.rotation.z = k < 6 ? Math.sin(k * 9) * w * Math.exp(-k * 0.8) : 0;
       gong.current.position.x = gx + (k < 3 ? Math.sin(k * 90) * 0.05 * w * Math.exp(-k * 1.6) : 0);
     }

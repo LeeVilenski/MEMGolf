@@ -282,21 +282,21 @@ const H = [];
 {
   const tee = [4, 3.75], cup = [9.5, 21.5], p = offX(tee, cup, 1), at = (z) => atZ(p, cup, z);
   H.push({
-    n: 11, name: "Deep Tissue", par: 4, stars: 135, tee, cup, cost: 1, arrive: 3,
+    n: 11, name: "Deep Tissue", par: 4, stars: 135, tee, cup, cost: 1, arrive: 8,
     intro: "You may feel a little pressure.",
     place: "The spa: whale music, warm stone, thick steam, and a very keen masseur with hands like shovels.",
     floors: [R(1, 1, 28, 6.5), R(1, 1, 6.5, 12), R(11.2, 1, 28, 24.5), R(6.5, 18.5, 28, 24.5), alongZ(p, cup, 12, 18.5, 1)],
     walls: [], banks: [[1, p[1] - 1.1, 1, p[1] + 1.1]],
     route: [tee, [17, 4], [22, 10], [20.6, 18], cup], open: [1, 2, 3],
     ace: [["roll", [tee, p, cup]]], marks: [p, at(13.4), at(17)],
-    tests: [{ at: at(13.4), half: 0.05, speed: [5, 26] }],
+    tests: [{ at: at(13.4), half: 0.07, speed: [11.6, 13.4] }],
     set: [["A", b(at(13.4)[0] - 1.1, 12.9, at(13.4)[0] + 1.1, 13.9), "His left hand, chopping"], ["B", b(at(17)[0] - 1.1, 16.5, at(17)[0] + 1.1, 17.5), "His right"], ["C", c(16.4, 2.4, 0.8), "Hot stones (bouncy)"], ["G", c(26.2, 3.4, 0.8), "Boulders"], ["G", c(24.8, 20.6, 0.8), ""], ["F", c(23.2, 15, 3), "Humps in the stone, up to 9 inches"], ["F", c(21.6, 6.6, 2.8), ""], ["F", c(18.4, 20.6, 1.8), ""], ["D", c(26.4, 11, 0.8), "A lady with cucumber on her eyes"], ["E", c(14.6, 12.6, 4.45), "The plunge pool"]],
     solid: ["C", "D", "E", "G"], wait: 0.6, built: true,
     way: "Round the plunge pool, over smooth warm stone that rises and falls like somebody's back. Nothing's flat and nothing's in a straight line, but the hollows are kind, and the cup's in one of them.",
     aceName: "You rang?",
-    steps: ["Off the middle of the gong, by the plunge pool, and on to the massage table.", "Hit it hard enough to ring. The masseur's chopping away, and only stops for that.", "He takes your ball in both hands, kneads it, cracks it, and rolls it off the end of the table to the cup, completely relaxed."],
+    steps: ["Off the middle of the gong, by the plunge pool, and on to the massage table.", "Ring it nicely: firm, but not flat out. The masseur's chopping away, and only stops for that.", "He takes your ball in both hands, kneads it, cracks it, and rolls it off the end of the table to the cup, completely relaxed."],
     needs: ["Firm", "Bank"],
-    miss: "Too soft and it only goes ting, he doesn't hear, and you're chopped back into the corner by the tee, feeling wonderful.",
+    miss: "Too soft and it only goes ting, and he doesn't hear. Too hard and he's got his fingers in his ears. Either way you're chopped back into the corner by the tee, feeling wonderful.",
     mess: "Hit the oil bottle and, on everybody else's next turn, a ball that stops near the cup is rolled out to eight feet from it.",
     view: "The pool (10) through the steamed-up glass. Bass from the ballroom (12) in the walls.",
   });

@@ -119,7 +119,7 @@ const deepTissue: HoleDef = {
       hill(flat(11, 13.4, 21.5), [2.3, 3], 0.2), hill(flat(11, 9.6, 24.6), [4, 1.6], 0.16),
     ],
   },
-  shortcutHint: "Off the middle of the gong and on to the massage table. Hit it hard: if the masseur hears it ring he stops chopping, gives your ball the full treatment, and sends it off to the cup without a care in the world. If he doesn't, it's just the chop.",
+  shortcutHint: "Off the middle of the gong and on to the massage table. Firm, but not flat out: ring it nicely and the masseur stops chopping, gives your ball the full treatment, and sends it off to the cup without a care in the world. Too soft and he doesn't hear. Too hard and he's got his fingers in his ears. Either way, it's just the chop.",
   pieces: [
     lay(11, [[1, 1], [28, 1], [28, 24.5], [6.5, 24.5], [6.5, 18.5], [11.2, 18.5], [11.2, 6.5], [6.5, 6.5], [6.5, 12], [1, 12]], "warmstone"),
     { ...lay(11, [table(12, -1), table(12, 1), table(18.5, 1), table(18.5, -1)], "couch"), risky: true },
@@ -129,7 +129,7 @@ const deepTissue: HoleDef = {
     { kind: "post", at: spot(11, 14.6, 12.6), radius: 4.45, height: 0.9, style: "pump", hidden: true },
     // (What a ball bounces off is behind the gong.)
     buffer(11, [SKIRT11, OFF11[1] - 1.1], [SKIRT11, OFF11[1] + 1.1])[0],
-    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: 12.5, off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 21.4, 23.4) },
+    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: [14.8, 16.8], off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 21.4, 23.4) },
     ...thing(11, "hotstones", 16.4, 2.4, 0.8, 0.9),
     ...thing(11, "boulder", 26.2, 3.4, 0.8, 1.6),
     ...thing(11, "boulder", 24.8, 20.6, 0.8, 1.6, 1.4),
