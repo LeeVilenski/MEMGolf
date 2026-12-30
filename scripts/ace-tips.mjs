@@ -54,6 +54,7 @@ export const TIPS = {
   "space:18": [{ deg: [101.5, 108], power: [0.5, 1], n: 700 }],
   "theatre:1": [{ deg: [98, 110], power: [0.4, 1], n: 700 }],
   "theatre:4": [{ deg: [10, 28], power: [0.5, 1], n: 900 }],
+  "theatre:8": [{ deg: [50, 57], power: [0.6, 1], n: 400 }],
   "theatre:9": [{ deg: [41.5, 46.5], power: [0.7, 1], n: 1500 }],
   "theatre:11": [{ deg: [262, 278], power: [0.4, 1], n: 400, opts: { big: true } }],
   "theatre:12": [{ deg: [6, 32], power: [0.8, 1], n: 900 }],
