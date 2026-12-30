@@ -17,7 +17,7 @@ import { stepTop, topScript } from "./top";
 import { against, stepUpper, upperScript } from "./upper";
 
 /** What can take the ball away (hotelScript says where to)... */
-const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "dominoed", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "chopped", "pampered", "kneaded", "partnered", "ejected", "turnedaway", "welcomed", "plunged", "polished", "retrieved", "mustered", "tackled", "frisked", "safetied", "airlifted", "blownback", "expressed", "bundledout", "herded"] as const;
+const CARRIED = ["tumbled", "dizzied", "hoisted", "returned", "posted", "whirled", "spun", "toasted", "scraped", "portered", "evicted", "sleepwalked", "strayed", "dominoed", "trampolined", "flopped", "ousted", "flumed", "becalmed", "capsized", "chopped", "pampered", "kneaded", "partnered", "ejected", "turnedaway", "welcomed", "plunged", "polished", "retrieved", "mustered", "tackled", "frisked", "safetied", "airlifted", "blownback", "expressed", "bundledout", "herded"] as const;
 export type HotelEvent = (typeof CARRIED)[number];
 /** ...and what only knocks it about, or gets knocked by it. */
 const KNOCKS = ["jostled", "peeped", "liftshut", "doorstopped", "shuttered", "clonked", "washershut", "floured", "unstamped", "purred", "soaped", "shouted", "refused", "buttered", "dinged", "hurried", "charred", "billed", "rapped", "alarmed", "invoiced", "tiptoed", "wobbled", "reserved", "basted", "congaed", "gonged", "tinged", "towelled", "chilled", "papered", "kindled", "triggered", "cleared", "summoned", "flustered", "doused", "scanned", "waveddown", "checkedout"] as const;

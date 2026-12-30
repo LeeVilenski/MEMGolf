@@ -10,23 +10,47 @@ import type { HotelEvent, HotelKnock } from "./rules";
 
 /** The beds: how nearly straight up the blanket a ball has to come (1 is dead straight), how long each hop takes, how fast it leaves the rug (of what it came with), and how much further off line. */
 export const HOPS = { square: 0.94, first: 0.75, second: 0.75, belly: 1.45, last: 0.3, keep: 0.42, wide: 0.28 };
-/** The guest: seconds before he stirs, and to get up; how long he shuffles for, in how many steps. How fast the ball's tipped out, and how much further off line for each foot it was off the middle of the slipper. */
-export const WALK = { stir: 0.7, rise: 0.8, go: 3.6, steps: 7, tip: 2.9, wide: 1 };
+/** The guest: seconds before he stirs, and to get up; how long he takes over a step, and how far one gets him. How fast the ball's tipped out, and how much further off line for each foot it was off the middle of the slipper. */
+export const WALK = { stir: 0.7, rise: 0.8, step: 0.51, stride: 0.75, tip: 2.9, wide: 0.35 };
 /** The miniatures: how big round one is, how hard and how nearly square the first has to be hit, how long each takes to knock the next, and how long the champagne thinks about it. How fast the ball lands, and how much further off line. */
 export const TOPPLE = { round: 0.24, least: 8.5, square: 0.115, each: 0.085, fizz: 0.75, fly: 0.55, out: 4.3, wide: 1.5 };
 
-/** Where the guest's got to with the slipper: this far (0 to 1) from the bed to where he tips it out. He goes a step at a time. */
-export function shuffle(p: GuestRoomPiece, u: number): Vec2 {
-  const k = Math.max(0, Math.min(1, u)) * WALK.steps;
-  const n = Math.min(WALK.steps - 1, Math.floor(k));
+/** Where something is in number 7: how far along the line from the tee, and how far off it (to the left). */
+export const inRoom = ({ line: { at, way } }: GuestRoomPiece, x: number, z: number): Vec2 => [(x - at[0]) * way[0] + (z - at[1]) * way[1], (x - at[0]) * way[1] - (z - at[1]) * way[0]];
+/** And the other way about. */
+export const fromRoom = ({ line: { at, way } }: GuestRoomPiece, s: number, o: number): Vec2 => [at[0] + way[0] * s + way[1] * o, at[1] + way[1] * s - way[0] * o];
+
+/** The guest's walk, going by the slipper the ball's in (side -1: his right, 1: his left): the corners of it, how many steps it takes him, and how long. */
+export function walkOf(p: GuestRoomPiece, side: 1 | -1) {
+  const from = fromRoom(p, (p.slippers.heel + p.slippers.toe) / 2, p.slippers.mid + side * p.slippers.off);
+  // (The left one goes out at the same door, and then wanders off along the corridor.)
+  const way: Vec2[] = side < 0 ? [from, p.tip] : [from, fromRoom(p, inRoom(p, (p.latch.x1 + p.latch.x2) / 2, p.latch.z)[0] + 0.6, p.slippers.mid + p.slippers.off), p.stray];
+  const long = way.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - way[i][0], q[1] - way[i][1]), 0);
+  const steps = Math.round(long / WALK.stride);
+  return { way, long, steps, go: steps * WALK.step };
+}
+type Walk = ReturnType<typeof walkOf>;
+
+/** Where he's got to with it: this far (0 to 1) along his walk, and which way he's facing. He goes a step at a time. */
+export function shuffle({ way, long, steps }: Walk, u: number): { at: Vec2; facing: number } {
+  const k = Math.max(0, Math.min(1, u)) * steps;
+  const n = Math.min(steps - 1, Math.floor(k));
   const s = Math.min(1, (k - n) * 1.7);
-  const f = (n + s * s * (3 - 2 * s)) / WALK.steps;
-  return [p.slipper[0] + (p.tip[0] - p.slipper[0]) * f, p.slipper[1] + (p.tip[1] - p.slipper[1]) * f];
+  let left = ((n + s * s * (3 - 2 * s)) / steps) * long;
+  for (let i = 1; ; i++) {
+    const [a, b] = [way[i - 1], way[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (left <= l || i === way.length - 1) {
+      const f = Math.min(1, left / l);
+      return { at: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], facing: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    }
+    left -= l;
+  }
 }
 
 type Pos = { x: number; y: number; z: number };
 
-export function stepCheapRooms(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number, me: { wait?: number; tiptoe?: boolean; broke?: boolean }): HotelEvent | HotelKnock | null | undefined {
+export function stepCheapRooms(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Pos, v: { x: number; z: number }, dt: number, me: { wait?: number; tiptoe?: boolean; perched?: number; broke?: boolean }): HotelEvent | HotelKnock | null | undefined {
   const { radius: r } = ctx;
   const speed = Math.hypot(v.x, v.z);
   /** Is it up against something shut at z (coming from this side of it, or either)? */
@@ -48,15 +72,32 @@ export function stepCheapRooms(p: HotelPiece, b: RuleBody, ctx: RuleCtx, pos: Po
       bounceBack(b, r, 0, 1);
       return speed > 0.8 ? "refused" : null;
     }
-    if (ctx.gravesShut || pos.z < p.door.z || pos.z > p.latch.z || pos.x < p.latch.x1 - 1 || pos.x > p.door.x2 + 1) return undefined;
-    // In at the door: is it quiet enough?
-    if (!me.tiptoe && v.z > 0) {
+    if (pos.z < p.door.z || pos.z > p.latch.z || pos.x < p.latch.x1 - 1 || pos.x > p.door.x2 + 1) return undefined;
+    const [s, o] = inRoom(p, pos.x, pos.z);
+    const { pad, line: { way } } = p;
+    const into = v.x * way[1] - v.z * way[0];
+    if (into > 0 && s > pad.s1 && s < pad.s2 && o < pad.o && o + r + 0.01 + into * dt > pad.o) bounceBack(b, r, -way[1], way[0], 0.95);
+    // In at the door. (A computer player hasn't a hope of not waking him.)
+    if (!ctx.gravesShut && !me.tiptoe && v.z > 0) {
       me.tiptoe = true;
-      return ctx.blind || speed > p.quiet ? "evicted" : "tiptoed";
+      return ctx.blind ? "evicted" : "tiptoed";
     }
-    if (speed > 0.3 && p.boards.some(([x1, z1, x2, z2]) => pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2)) return "evicted";
-    const [sx, sz] = p.slipper;
-    return Math.abs(pos.x - sx) < p.half && Math.abs(pos.z - sz) < 0.12 + speed * dt && v.z > 0 ? "sleepwalked" : undefined;
+    const { mid, off, half, high, heel, toe } = p.slippers;
+    const low = pos.y - r;
+    // Down as far as the slippers: is it in at the top of one, or on an edge?
+    if (s > heel - 0.04 && s < toe && low < high) {
+      if (Math.abs(Math.abs(o - mid) - off) < half) return o < mid ? "sleepwalked" : "strayed";
+      if (!ctx.gravesShut) return "evicted";
+    }
+    // (Balanced on top of the press, or a toe? Not for long.)
+    me.perched = s > p.ramp.lip - 0.1 && s < toe + 0.3 && low > 0.08 && speed < 0.2 ? (me.perched ?? 0) + dt : 0;
+    if (me.perched > 0.25) return !ctx.gravesShut ? "evicted" : o < mid ? "sleepwalked" : "strayed";
+    // (He's only woken the once: somebody who's been left on his floor can take their time.)
+    if (ctx.gravesShut) return undefined;
+    // Over the top: down beside the slippers or past them, or into the far door.
+    if (s > p.ramp.lip + 0.05 && (low < 0.05 || pos.z > p.latch.z - 0.4)) return "evicted";
+    const on = v.x * way[0] + v.z * way[1];
+    return speed > 0.3 && low < 0.05 && p.boards.some((b) => (!b.back || on < -0.2) && s > b.s1 && s < b.s2 && o > b.o1 && o < b.o2) ? "evicted" : undefined;
   }
   if (p.kind === "beds") {
     const { x, z1, z2 } = p.ramp;
@@ -114,33 +155,34 @@ export function cheapScript(hole: HoleDef, e: HotelEvent, pos: Pos, r: number, {
     const view = { from: [x - 6, 6.4, p.door.z - 5] as Vec3, look: [x + 0.8, 0.8, p.door.z + 4.6] as Vec3 };
     return {
       legs: [
-        { dur: 0.55, view, to: [here[0], floor, here[2] + 0.5], toast: "CREAK!", sound: "creak" },
+        { dur: 0.55, view, to: [here[0], floor, here[2] + 0.5], toast: here[1] > floor + 0.06 ? "You've trodden on his slipper!" : "CREAK!", sound: "creak" },
         { dur: 0.6, view, to: [here[0] + 0.3, 1.5, here[2] - 0.3], arc: 0.3, toast: "Do you know what TIME it is?", sound: "thud", shake: 0.05 },
-        { dur: 0.75, view, to: [x, floor, p.door.z - 0.9], arc: 1.2, toast: "And stay out!", sound: "bang" },
+        { dur: 0.75 + Math.max(0, here[2] - p.door.z - 6) * 0.05, view, to: [x, floor, p.door.z - 0.9], arc: 1.2, toast: "And stay out!", sound: "bang" },
       ],
       end: [-0.6, -1.4],
     };
   }
-  if (e === "sleepwalked") {
+  if (e === "sleepwalked" || e === "strayed") {
     const p = hole.pieces.find((q) => q.kind === "guestroom") as GuestRoomPiece;
-    const [sx, sz] = p.slipper;
-    const [tx, tz] = p.tip;
-    const view = { from: [sx - 7.5, 5.6, tz + 2.5] as Vec3, look: [(sx + tx) / 2 + 0.6, 1.1, (sz + tz) / 2 - 0.6] as Vec3 };
+    const right = e === "sleepwalked";
+    const walk = walkOf(p, right ? -1 : 1);
+    const [sx, sz] = walk.way[0];
+    const [tx, tz] = walk.way[walk.way.length - 1];
+    const view = { from: [Math.min(sx, tx) - (right ? 6 : 5), 5.6, tz + 2.5] as Vec3, look: [(sx + tx) / 2 + (right ? 0.6 : 0), 1.1, (sz + tz) / 2 - 0.6] as Vec3 };
     const go = (u: number): Vec3 => {
-      const [x, z] = shuffle(p, u);
+      const [x, z] = shuffle(walk, u).at;
       return [x, floor + 0.06, z];
     };
+    const legs = [
+      { dur: WALK.stir, view, to: go(0), toast: right ? "Into his right slipper..." : "Into his left slipper...", sound: "soft" as const },
+      { dur: WALK.rise, view, to: go(0), toast: "Zzz... coming, mother...", sound: "creak" as const },
+      { dur: walk.go, view, to: go(1), path: go, toast: right ? "He's sleepwalking!" : "He's sleepwalking! Not that way...", sound: "soft" as const },
+      { dur: 0.25, view, to: [tx, floor, tz] as Vec3, toast: right ? "Zzz... there you are, dear" : "Zzz... is this the kitchen?", sound: right ? ("chime" as const) : ("thud" as const) },
+    ];
+    if (!right) return { legs, end: [0, 0.3] };
     // (As far off line as it went into the slipper.)
-    const a = Math.atan2(hole.cup[0] - tx, hole.cup[2] - tz) + (here[0] - sx) * WALK.wide;
-    return {
-      legs: [
-        { dur: WALK.stir, view, to: go(0), toast: "Into his slipper...", sound: "soft" },
-        { dur: WALK.rise, view, to: go(0), toast: "Zzz... coming, mother...", sound: "creak" },
-        { dur: WALK.go, view, to: go(1), path: go, toast: "He's sleepwalking!", sound: "soft" },
-        { dur: 0.25, view, to: [tx, floor, tz], toast: "Zzz... there you are, dear", sound: "chime" },
-      ],
-      end: [Math.sin(a) * WALK.tip, Math.cos(a) * WALK.tip],
-    };
+    const a = Math.atan2(hole.cup[0] - tx, hole.cup[2] - tz) + (inRoom(p, here[0], here[2])[1] - p.slippers.mid + p.slippers.off) * WALK.wide;
+    return { legs, end: [Math.sin(a) * WALK.tip, Math.cos(a) * WALK.tip] };
   }
   if (e === "dominoed") {
     const p = hole.pieces.find((q) => q.kind === "minibar") as MinibarPiece;
