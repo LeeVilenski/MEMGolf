@@ -1,6 +1,6 @@
 // Holes 13 to 15: the floor that isn't there, the ledge outside 14, and the back stairs. (See plan.ts for how they fit together.)
+import { hill, landRise, terrace } from "../contours";
 import { walls, extend, ramp, rampWalls } from "../build";
-import { landRise } from "../contours";
 import type { Contour, HoleDef, Vec2 } from "../types";
 import { AT, OFF, flat, across, atZ, bank, box, buffer, lay, offZ, place, spot, thing } from "./plan";
 
@@ -151,6 +151,7 @@ const fireDrill: HoleDef = {
   number: 15,
   stars: 195,
   name: "Fire Drill",
+  contours: { y: 0, shapes: [terrace(flat(15, 21, 0), flat(15, 21.6, 7.4), 0.6, [3.2, 0, 4, 0]), terrace(flat(15, 24.6, 8.4), flat(15, 32, 8.8), 0.4, [0, 2.1, 0, 2.6]), hill(flat(15, 14.8, 15), [3.2, 3], 0.5)] },
   par: 5,
   tee: spot(15, ...TEE15),
   cup: spot(15, ...CUP15),

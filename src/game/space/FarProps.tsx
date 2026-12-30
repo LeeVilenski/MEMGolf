@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { GatePiece, SpacePropPiece, SpillPiece } from "../holes/spaceTypes";
 import type { Vec3 } from "../holes/types";
+import { puddle } from "./RingPieces";
 import { toon, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
@@ -205,18 +206,16 @@ export function FarSpill({ piece }: { piece: SpillPiece & { what: NonNullable<Sp
     return new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false });
   }, [piece.what]);
   const blobs = useMemo(
-    () => Array.from({ length: 22 }, (_, i) => [x1 + 0.7 + ((i * 0.618) % 1) * (x2 - x1 - 1.4), z1 + 0.7 + ((i * 0.381 + 0.2) % 1) * (z2 - z1 - 1.4), 0.4 + ((i * 0.27) % 1) * 0.35] as const),
-    [x1, z1, x2, z2],
+    () => Array.from({ length: 22 }, (_, i) => [x1 + 0.7 + ((i * 0.618) % 1) * (x2 - x1 - 1.4), z1 + 0.7 + ((i * 0.381 + 0.2) % 1) * (z2 - z1 - 1.4), 0.4 + ((i * 0.27) % 1) * 0.35] as const).map(([x, z, r], i) => ({ x, z, shape: puddle(piece.land, x, z, r, i) })),
+    [x1, z1, x2, z2, piece.land],
   );
   useFrame(() => {
     if (g.current) g.current.visible = spaceLive.jinxed;
   });
   return (
     <group ref={g} visible={false}>
-      {blobs.map(([x, z, r], i) => (
-        <mesh key={i} position={[x, 0.018 + i * 0.0005, z]} rotation={[-Math.PI / 2, 0, i]} scale={[1.2, 0.85, 1]} material={m} renderOrder={1} raycast={() => null}>
-          <circleGeometry args={[r, 20]} />
-        </mesh>
+      {blobs.map(({ x, z, shape }, i) => (
+        <mesh key={i} geometry={shape} position={[x, 0.018 + i * 0.0005, z]} material={m} renderOrder={1} raycast={() => null} />
       ))}
     </group>
   );

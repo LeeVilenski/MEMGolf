@@ -1,7 +1,7 @@
 // Pieces only The Grand Bogey has. What they do to a ball is in hotel/rules.ts,
 // when they do it in hotel/clock.ts, and what they look like in hotel/Pieces.tsx.
 import type { HotelKnock } from "../hotel/rules";
-import type { Vec2, Vec3 } from "./types";
+import type { LieOfLand, Vec2, Vec3 } from "./types";
 
 /** x1, z1, x2, z2. */
 export type Oblong = [number, number, number, number];
@@ -327,6 +327,8 @@ export interface PestPiece {
 export interface SudsPiece {
   kind: "suds";
   over: Oblong;
+  /** The slopes of the floor it's on (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /**

@@ -1,6 +1,6 @@
 // Holes 10 to 12: the pool, the spa and the ballroom. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import { arcPoints, extend, ramp, rampWalls, walls } from "../build";
-import { hill } from "../contours";
 import type { HoleDef, Vec2, Vec3 } from "../types";
 import { AT, OFF, across, atZ, bank, box, buffer, flat, lay, offX, place, spot, thing } from "./plan";
 
@@ -35,6 +35,8 @@ const towelsDown: HoleDef = {
   number: 10,
   stars: 120,
   name: "Towels Down",
+  // Round the pool: a long way up and over, past the sunbather.
+  contours: { y: 0, shapes: [terrace(flat(10, 14, 23), flat(10, 17, 31), 0.6, [5, 0, 5, 0])] },
   par: 5,
   tee: spot(10, ...TEE10, DECK),
   cup: spot(10, ...CUP10),
@@ -168,6 +170,8 @@ const doubleBooked: HoleDef = {
   number: 12,
   stars: 150,
   name: "Double Booked",
+  // A bump in each gap between the tables. (Off the conga's way, and the dance floor's dead level.)
+  contours: { y: 0, shapes: [hill(flat(12, 2.9, 12), [1.7, 2.9], 0.45), hill(flat(12, 5, 3.4), [2.6, 2.1], 0.45), hill(flat(12, 20.4, 27.6), [2.6, 1.7], 0.4), hill(flat(12, 28.4, 26.4), [2.8, 2.5], 0.5), hill(flat(12, 30, 17.9), [1.9, 2.8], 0.45)] },
   par: 4,
   tee: spot(12, ...TEE12),
   cup: spot(12, ...CUP12),

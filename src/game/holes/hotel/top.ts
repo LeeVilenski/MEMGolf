@@ -1,4 +1,5 @@
 // Holes 16 to 18: the penthouse, the roof and all the way down again. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import { arcPoints, extend, ramp, rampWalls, walls } from "../build";
 import type { HoleDef, Piece, Vec2, Vec3 } from "../types";
 import { AT, across, atZ, bank, box, flat, lay, place, spot, thing } from "./plan";
@@ -41,6 +42,8 @@ const presidential: HoleDef = {
   number: 16,
   stars: 210,
   name: "The Presidential Suite",
+  // The deepest carpet in the hotel: up past the metal detector and down, then a long climb over by the piano.
+  contours: { y: 0, shapes: [terrace(flat(16, 18, 24), flat(16, 20.5, 32), 0.6, [4, 0, 4, 0]), terrace(flat(16, 24.6, 13), flat(16, 32, 17), 0.9, [0, 6, 0, 6]), hill(flat(16, 22, 1.6), [2.9, 4.7], 0.5)] },
   par: 4,
   tee: spot(16, ...TEE16),
   cup: spot(16, ...CUP16),
@@ -102,6 +105,8 @@ const helipad: HoleDef = {
   number: 17,
   stars: 225,
   name: "Helipad",
+  // Up over the ducts before the drop, and one more on the way home.
+  contours: { y: ROOF, shapes: [terrace(flat(17, 18, 26), flat(17, 19.5, 34), 0.6, [3, 0, 2.5, 0]), hill(flat(17, 25.5, 3.7), [3, 6], 0.5)] },
   par: 5,
   tee: spot(17, ...TEE17, ROOF),
   cup: spot(17, ...CUP17, ROOF),
@@ -171,6 +176,11 @@ const checkingOut: HoleDef = {
   number: 18,
   stars: 240,
   name: "Checking Out",
+  // The landings have risen in the middle, or the ends have sunk.
+  contours: [
+    { y: Y2, shapes: [terrace(flat(18, 21, 10.5), flat(18, 25, 18), 0.6, [5, 0, 5, 0])] },
+    { y: Y3, shapes: [hill(flat(18, 24, 28), [5, 4.6], 0.6)] },
+  ],
   par: 7,
   tee: spot(18, ...TEE18, Y1),
   cup: spot(18, ...CUP18),

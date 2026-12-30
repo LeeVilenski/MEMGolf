@@ -122,6 +122,10 @@ export function floorOutline(p: FloorPiece): Vec2[] {
   ];
 }
 
+/** Is it laid over another floor at the same height? */
+const LAID = new Set(["driptray", "towel", "mat", "grip", "matting", "compost", "goo", "pasture"]);
+const laidOver = (p: FloorPiece) => LAID.has(p.surface ?? "") || (p.surface === "dust" && p.roll === 8);
+
 /** Is the cup at this floor's height (there, if it slopes)? */
 const cupLevel = (f: FloorPiece, cup: [number, number, number]) => Math.abs(cup[1] - f.center[1] - landRise(f.land, cup[0], cup[2])) < 0.01;
 
@@ -208,12 +212,14 @@ function shade(land: LieOfLand, v: ArrayLike<number>, ox: number, oz: number) {
     }
     return out;
   }
+  // (A big hill's no lighter on top than a small one, or the light up there would hide the shadow on its far side.)
+  const high = 0.9 * Math.min(1, 0.3 / land.contours.reduce((m, c) => Math.max(m, c.rise), 0.3));
   const e = 0.08;
   for (let i = 0; i < v.length; i += 3) {
     const [x, z] = [v[i] + ox, v[i + 2] + oz];
     const gx = (landRise(land, x + e, z) - landRise(land, x - e, z)) / (2 * e);
     const gz = (landRise(land, x, z + e) - landRise(land, x, z - e)) / (2 * e);
-    const k = Math.min(1.45, Math.max(0.45, 1 + (gx * 0.8 + gz * 0.6) * 2 + landRise(land, x, z) * 0.9));
+    const k = Math.min(1.45, Math.max(0.45, 1 + (gx * 0.8 + gz * 0.6) * 2 + landRise(land, x, z) * high));
     out.push(k, k, k);
   }
   return out;
@@ -628,7 +634,7 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       topMat = new THREE.MeshStandardMaterial({ map: worldAligned(repeated(steelTexture(), 0.6, 0.6), 0.6), metalness: 0.55, roughness: 0.35 });
     else topMat = new THREE.MeshToonMaterial({ map: worldAligned(repeated(checkerTexture(piece.color ?? PALETTE.felt, PALETTE.feltAlt), 1, 1), 1), gradientMap });
     // Laid over a floor at the same height (a drip tray let into the bar, a doormat): it shows, not the floor.
-    if (surface === "driptray" || surface === "towel" || surface === "mat" || surface === "grip" || surface === "matting" || surface === "compost" || surface === "goo" || surface === "pasture" || (surface === "dust" && piece.roll === 8)) {
+    if (laidOver(piece)) {
       topMat.polygonOffset = true;
       topMat.polygonOffsetFactor = -1;
       topMat.polygonOffsetUnits = -4;
@@ -672,7 +678,8 @@ export function Floor({ piece, cup, bunkers = [] }: { piece: FloorPiece; cup: [n
       {piece.invisible ? null : topGeom ? (
         <>
           <mesh geometry={geom} material={[HIDDEN, mats[1]]} castShadow />
-          <mesh geometry={topGeom} material={mats[0]} receiveShadow />
+          {/* (Over a hill, two tops don't bend at quite the same points: the one that's laid over the other's drawn a hair higher.) */}
+          <mesh geometry={topGeom} position={[0, laidOver(piece) ? 0.012 : 0, 0]} material={mats[0]} receiveShadow />
         </>
       ) : (
         <mesh geometry={geom} material={mats} receiveShadow castShadow />

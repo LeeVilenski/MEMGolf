@@ -1,6 +1,6 @@
 // Holes 13 to 15: aboard a flying saucer. They've been very welcoming. (See plan.ts for how they fit together.)
+import { hill, terrace } from "../contours";
 import type { HoleDef, Vec2 } from "../types";
-import { hill } from "../contours";
 import { walls } from "../build";
 import { as, bank, box, buffer, flat, mitre, patch, place, planter, spot } from "./plan";
 
@@ -16,7 +16,7 @@ const holyCow: HoleDef = {
   number: 13,
   name: "Holy Cow",
   // (They never did land it level.)
-  contours: { y: 0, shapes: [hill([0.5, -579], [5, 5.5], 0.18)], tilted: 1 },
+  contours: { y: 0, shapes: [hill(flat(13, 28, 12), [3.4, 4.2], 0.8), terrace(flat(13, 20.4, 19.6), flat(13, 21.4, 26), 0.6, [3, 0, 3, 0]), hill(flat(13, 13, 17.5), [3.5, 2.6], 0.4), terrace(flat(13, 8.5, 9), flat(13, 9.5, 16), 0.6, [3, 0, 3, 0]), hill([0.5, -579], [5, 5.5], 0.18)], tilted: 1 },
   par: 5,
   tee: spot(13, 27, 3),
   cup: spot(13, 3, 22),
@@ -59,6 +59,8 @@ const closeEncounter: HoleDef = {
   number: 14,
   name: "Close Encounter",
   catches: 0.1,
+  // A bulge half way along each side of the ring.
+  contours: { y: 0, shapes: [hill(flat(14, 6.1, 20.7), [2.3, 2.3], 0.5), hill(flat(14, 6.2, 9.3), [2.3, 2.3], 0.5), hill(flat(14, 16, 3.7), [2.3, 2.3], 0.5), hill(flat(14, 25.8, 9.4), [2.3, 2.3], 0.5)] },
   par: 5,
   tee: spot(14, ...FROM),
   cup: spot(14, ...TO),
@@ -104,6 +106,7 @@ const theyComeInRows: HoleDef = {
   course: "space",
   number: 15,
   name: "They Come in Rows",
+  contours: { y: 0, shapes: [hill(flat(15, 8, 29.4), [3, 3.8], 0.6), hill(flat(15, 1.6, 15.1), [3.4, 2.4], 0.5), hill(flat(15, 15.8, 1), [3.6, 4.4], 0.7), hill(flat(15, 28, 12), [3, 2.2], 0.35)] },
   par: 5,
   tee: spot(15, 13, 28),
   cup: spot(15, 25.5, 16.5),

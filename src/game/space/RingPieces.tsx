@@ -6,7 +6,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { BubblePiece, CropsPiece, GatePiece, PodPiece, SpillPiece } from "../holes/spaceTypes";
-import type { Vec3 } from "../holes/types";
+import { landRise } from "../holes/contours";
+import type { LieOfLand, Vec3 } from "../holes/types";
 import { toon, toonGradient, toonMap } from "../materials";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
@@ -185,26 +186,32 @@ export function Bubble({ piece, cup }: { piece: BubblePiece; cup: Vec3 }) {
   );
 }
 
+/** A round puddle that follows the slope of the ground it's on. */
+export function puddle(land: LieOfLand | undefined, x: number, z: number, r: number, turn: number) {
+  const g = new THREE.CircleGeometry(r, 20).rotateZ(turn).scale(1.2, 0.85, 1).rotateX(-Math.PI / 2);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) p.setY(i, landRise(land, x + p.getX(i), z + p.getZ(i)));
+  return g;
+}
+
 export function Spill({ piece }: { piece: SpillPiece }) {
   const g = useRef<THREE.Group>(null);
   const [x1, z1, x2, z2] = piece.over;
   const m = useMemo(() => clear(piece.wet ? "#3fa7e0" : "#ff2f35", piece.wet ? 0.5 : 0.85), [piece.wet]);
   const blobs = useMemo(
-    () => Array.from({ length: 16 }, (_, i) => [x1 + 0.7 + ((i * 0.618) % 1) * (x2 - x1 - 1.4), z1 + 0.7 + ((i * 0.381 + 0.2) % 1) * (z2 - z1 - 1.4), 0.45 + ((i * 0.27) % 1) * 0.55] as const),
-    [x1, z1, x2, z2],
+    () => Array.from({ length: 16 }, (_, i) => [x1 + 0.7 + ((i * 0.618) % 1) * (x2 - x1 - 1.4), z1 + 0.7 + ((i * 0.381 + 0.2) % 1) * (z2 - z1 - 1.4), 0.45 + ((i * 0.27) % 1) * 0.55] as const).map(([x, z, r], i) => ({ x, z, y: landRise(piece.land, x, z), shape: puddle(piece.land, x, z, r, i) })),
+    [x1, z1, x2, z2, piece.land],
   );
   const drops = useRef<(THREE.Mesh | null)[]>([]);
   useFrame(({ clock }) => {
     if (g.current) g.current.visible = spaceLive.jinxed;
-    if (piece.wet && spaceLive.jinxed) drops.current.forEach((d, i) => d && (d.position.y = 2.6 - ((clock.elapsedTime * 3 + i * 0.37) % 2.6)));
+    if (piece.wet && spaceLive.jinxed) drops.current.forEach((d, i) => d && (d.position.y = blobs[i].y + 2.6 - ((clock.elapsedTime * 3 + i * 0.37) % 2.6)));
   });
   return (
     <group ref={g} visible={false}>
-      {blobs.map(([x, z, r], i) => (
+      {blobs.map(({ x, z, shape }, i) => (
         <group key={i} position={[x, 0, z]}>
-          <mesh position={[0, 0.018 + i * 0.0006, 0]} rotation={[-Math.PI / 2, 0, i]} scale={[1.2, 0.85, 1]} material={m} renderOrder={1}>
-            <circleGeometry args={[r, 20]} />
-          </mesh>
+          <mesh geometry={shape} position={[0, 0.018 + i * 0.0006, 0]} material={m} renderOrder={1} />
           {piece.wet && (
             <mesh ref={(d) => void (drops.current[i] = d)} material={m}>
               <boxGeometry args={[0.04, 0.3, 0.04]} />
