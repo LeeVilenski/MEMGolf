@@ -109,7 +109,7 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
   } else if (e === "doorstopped") {
     toast("The door's locked. One go round each");
     play("glass", 0.6);
-  } else if ((e === "gonged" || e === "tinged") && (g.balls[player]?.strokes ?? 0) > 1) {
+  } else if ((e === "gonged" || e === "tinged" || e === "clanged") && (g.balls[player]?.strokes ?? 0) > 1) {
     // (Ringing it's no use once they've had their session.)
     toast("Clunk. He's finished for the day");
     play("metal", 0.4);
@@ -117,6 +117,11 @@ export function hotelKnock(e: HotelKnock, hole: HoleDef, player: number) {
     toast("GONNNNG!");
     play("bell", 1, 98);
     play("crash", 0.35);
+  } else if (e === "clanged") {
+    toast("CLANNNNG! Too loud. He's got his fingers in his ears");
+    play("bell", 1, 65);
+    play("crash", 0.9);
+    addShake(0.08);
   } else if (e === "tinged") {
     toast("Ting. He didn't hear that. Hit it harder");
     play("metal", 0.3);
