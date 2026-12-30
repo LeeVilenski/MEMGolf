@@ -1,7 +1,7 @@
 "use client";
 
 import { COURSES, roundName } from "./holes/courses";
-import { introOf } from "./holes/intros";
+import { introOf, LIFT_STOPS, roomOf } from "./holes/intros";
 import { CHALLENGES, fullName, isClean } from "./challenges";
 import { useGame, type Toast, scoreName, scoreTone } from "./store";
 import { OOB } from "./misses";
@@ -457,9 +457,19 @@ function Flyover() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [endFlyover]);
+  const lift = roomOf(hole);
   return (
     <div className="flyover" onPointerDown={endFlyover} role="button" aria-label="Skip the flyover">
       <div className="flyover-card">
+        {lift && (
+          <div className="lift-dial" aria-label={lift.room}>
+            {/* (The needle starts from wherever the last hole was.) */}
+            <div className="lift-stops" style={{ "--n": LIFT_STOPS.length, "--from": LIFT_STOPS.indexOf(lift.from), "--to": LIFT_STOPS.indexOf(lift.stop) } as React.CSSProperties}>
+              {LIFT_STOPS.map((s) => <span key={s} className={s === lift.stop ? "here" : undefined}>{s === "13" && s !== lift.stop ? "·" : s}</span>)}
+            </div>
+            <div className="lift-room">{lift.room}</div>
+          </div>
+        )}
         <div className="flyover-hole">Hole {holeIndex + 1}</div>
         <div className="flyover-name">{hole.name}</div>
         <div className="flyover-par">Par {hole.par}</div>

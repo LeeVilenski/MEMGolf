@@ -2628,6 +2628,55 @@ body {
   animation: flyover-in 0.7s ease-out both;
 }
 
+/* The Grand Bogey: the dial over the lift, and where it's stopped. */
+.lift-dial {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+  padding: 7px 12px 8px;
+  border: 2px solid #e2b355;
+  border-radius: 12px;
+  background: #17444c;
+  color: #fff3d6;
+}
+.lift-stops {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 26px);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.lift-stops::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e2b355;
+  transform: translateX(calc(var(--to) * 26px));
+  animation: lift-goes 1.6s 0.4s cubic-bezier(0.5, 0, 0.3, 1) backwards;
+}
+.lift-stops span {
+  position: relative;
+}
+.lift-stops .here {
+  color: #17444c;
+}
+.lift-room {
+  font-size: 15px;
+  font-weight: 700;
+}
+@keyframes lift-goes {
+  from {
+    transform: translateX(calc(var(--from) * 26px));
+  }
+}
+
 .flyover-hole {
   font-size: calc(22px * var(--fs, 1));
   font-weight: 800;

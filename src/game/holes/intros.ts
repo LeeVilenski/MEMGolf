@@ -2,6 +2,19 @@
 // gives away the shortcut (finding that is the game).
 import type { HoleDef } from "./types";
 
+/** Where the lift stops at The Grand Bogey, from the bottom. */
+export const LIFT_STOPS = ["B", "G", "2", "11", "13", "14", "15", "P", "R"];
+/** Which of them each hole's on, and which room that is. */
+const ROOMS: [string, string][] = [
+  ["B", "The back yard"], ["B", "The laundry"], ["B", "The kitchens"],
+  ["G", "Reception"], ["G", "The front hall"], ["G", "The breakfast room"],
+  ["2", "The corridor"], ["2", "The family room"], ["2", "The single room"],
+  ["11", "The pool"], ["11", "The spa"], ["11", "The ballroom"],
+  ["13", "No such floor"], ["14", "Out of the window"], ["15", "The back stairs"],
+  ["P", "The penthouse"], ["R", "The roof"], ["G", "Down the stairs, to the front door"],
+];
+export const roomOf = (hole: HoleDef) => (hole.course === "hotel" ? { stop: ROOMS[hole.number - 1][0], room: ROOMS[hole.number - 1][1], from: ROOMS[hole.number - 2]?.[0] ?? "B" } : null);
+
 const INTROS: Record<HoleDef["course"], string[]> = {
   "wild-west": [
     "Round the corner, or something riskier?",

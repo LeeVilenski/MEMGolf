@@ -9,15 +9,15 @@ import { GROUND_Y } from "../constants";
 import { AT, BELOW_ROOF, PENTHOUSE, STAIRCASE } from "../holes/hotel/plan";
 import { ROOF } from "../holes/hotel/top";
 import { Bit, Blob, Tube } from "../island/parts";
-import { toon, toonMap } from "../materials";
+import { toon } from "../materials";
 import { Person } from "../people/Person";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
-import { repeated } from "../textures";
 import { BRASS, CREAM, MAHOGANY, Notice, TEAL } from "./bits";
 import { lamp } from "./lamp";
-import { BackWall, Hut, RoomDoor, Round, Sconce, Umbrella } from "./rooms";
-import { dadoTexture, facadeTexture, seaTexture, stripesTexture } from "./textures";
+import { Room } from "./Room";
+import { Hut, RoomDoor, Sconce, Umbrella } from "./rooms";
+import { facadeTexture, laid, roadsideTexture, seaTexture, skirtingTexture, stripesTexture, unlit, viewTexture, wallpaperTexture } from "./textures";
 
 const G = GROUND_Y;
 
@@ -33,18 +33,18 @@ function Flag({ x, z, a, b, c }: { x: number; z: number; a: string; b: string; c
 
 export function Penthouse() {
   const [ox, oz] = AT[16];
-  const [[w, n], [e]] = PENTHOUSE;
+  const [[, n]] = PENTHOUSE;
   return (
     <>
-      <Static>
-        <BackWall z={n} papers={[[w, e, "#c9b27a", "#d6c08a"]]} />
-        <Round room={PENTHOUSE} map={toonMap(repeated(dadoTexture(), 9, 1))} />
+      <Room room={PENTHOUSE} look={{ paper: laid(wallpaperTexture("#c9b27a", "#cfb983", "#e8d8a8", "damask")), dado: laid(skirtingTexture()), view: "dusk", curtain: ["#2f4a86", "#233a6c"], h: 10, ceiling: "#fff3d6" }} bare="n" sides={{ s: [{ at: ox + 26, kind: "lift", label: "12 · 14 · 15 · P" }] }}>
         {/* The double doors, and who's on them. */}
         <RoomDoor x={ox + 14.8} z={n} n="1600" c={MAHOGANY} />
         <RoomDoor x={ox + 17.4} z={n} n="VIP" c={MAHOGANY} />
         {[4, 10, 22, 28].map((x) => <Sconce key={x} at={[ox + x, 4.6, n + 0.2]} />)}
-        {[-0.4, 32.2].map((x) => <group key={x} position={[ox + x, 0, 0]}>{[4, 9].map((z, i) => <Flag key={z} x={0} z={oz + z} a={i ? "#2f4a86" : "#b4342a"} b="#ffffff" c={i ? "#b4342a" : "#2f7f86"} />)}</group>)}
         <Notice at={[ox + 16.1, 6, n + 0.2]} w={7} h={1.5} k="president" back="#2f4a86" lines={[{ text: "THE PRESIDENTIAL SUITE", size: 74 }, { text: "No photographs. No putters", size: 44, colour: "#ffd98a" }]} />
+      </Room>
+      <Static>
+        {[-0.4, 32.2].map((x) => <group key={x} position={[ox + x, 0, 0]}>{[4, 9].map((z, i) => <Flag key={z} x={0} z={oz + z} a={i ? "#2f4a86" : "#b4342a"} b="#ffffff" c={i ? "#b4342a" : "#2f7f86"} />)}</group>)}
         {/* The press, kept well back. */}
         {[[3.4, 14.4], [5.2, 13.2], [3.2, 11]].map(([x, z], i) => (
           <group key={z} position={[ox + x, G, oz + z]} rotation={[0, 1.5, 0]} scale={1.3}>
@@ -84,7 +84,7 @@ function Sock({ at }: { at: [number, number, number] }) {
 export function Roof() {
   const [ox, oz] = AT[17];
   const [[w, n], [e], [, s]] = BELOW_ROOF;
-  const face = (x: number, y: number) => toonMap(repeated(facadeTexture(), x, y));
+  const face = (x: number, y: number) => laid(facadeTexture(), x, y);
   return (
     <>
       <Static>
@@ -113,7 +113,7 @@ export function Roof() {
       <Static>
         <Bit at={[ox + 3, ROOF / 2 - 0.2, oz + 25.8]} size={[2.2, ROOF, 2.2]} c={face(0.6, 3)} />
         {/* The front, a long way down. */}
-        <mesh position={[ox + 17, G + 0.05, s + 30]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(seaTexture(), 24, 12))}><planeGeometry args={[170, 60]} /></mesh>
+        <mesh position={[ox + 17, G + 0.05, s + 30]} rotation={[-Math.PI / 2, 0, 0]} material={laid(seaTexture(), 24, 12)}><planeGeometry args={[170, 60]} /></mesh>
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Hut key={i} at={[w + 5 + i * 7, G, s - 5]} c={["#ef8a6a", "#49b8cf", "#ffd25a", "#7a5ac8", "#5fae5a", "#ff8fb0", "#49b8cf", "#ef8a6a"][i]} />)}
         {Array.from({ length: 10 }, (_, i) => <Umbrella key={i} at={[i % 2 ? w + 2 + ((i * 3.1) % 6) : e - 2 - ((i * 3.7) % 9), G, n + 9 + ((i * 9.7) % 36)]} c={["#ef8a6a", "#49b8cf", "#ffd25a"][i % 3]} />)}
       </Static>
@@ -124,14 +124,17 @@ export function Roof() {
 /** The hall from top to bottom, with a taxi waiting. */
 export function Stairs() {
   const [ox, oz] = AT[18];
-  const [[w, n], [e], [, s]] = STAIRCASE;
+  const [[, n], , [, s]] = STAIRCASE;
   return (
     <>
-      <Static>
-        <BackWall z={n} papers={[[w, e, "#8fc0b4", "#9ccabf"]]} />
-        <Round room={STAIRCASE} map={toonMap(repeated(dadoTexture(), 9, 1))} />
+      <Room room={STAIRCASE} look={{ paper: laid(wallpaperTexture("#1f6f66", "#247a70", "#c9a44e", "fans")), dado: laid(skirtingTexture()), view: "sea", curtain: ["#ffe0cc", "#ef8a6a"], h: 14 }} bare="n" sides={{ s: [{ at: ox + 26, kind: "way", half: 3, label: "WAY OUT" }] }}>
         {[5, 12, 26, 33].map((x) => <Sconce key={x} at={[ox + x, 6, n + 0.2]} />)}
         <Notice at={[ox + 19, 6.2, n + 0.2]} w={8} h={1.5} k="checkout" lines={[{ text: "CHECK-OUT IS AT TEN", size: 92 }, { text: "It is five past", size: 48, colour: "#ffd98a" }]} />
+      </Room>
+      {/* The street, through the front door. */}
+      <mesh position={[ox + 26, 5, s + 10]} rotation={[0, Math.PI, 0]} material={unlit(viewTexture("sea"))}><planeGeometry args={[26, 14]} /></mesh>
+      <mesh position={[ox + 26, G + 0.02, s + 5]} rotation={[-Math.PI / 2, 0, 0]} material={laid(roadsideTexture(), 5, 2)} receiveShadow><planeGeometry args={[26, 10]} /></mesh>
+      <Static>
         {/* Panelling up the sides of the landings, and portraits of the management. */}
         {[[24, 11.4, 2.4], [24, 22.4, 1.2]].map(([x, z, y]) => [-8, -3, 2, 7].map((k, i) => (
           <group key={`${z}${k}`} position={[ox + x + k - 3, y / 2, oz + z + 5.7]}>
@@ -150,7 +153,7 @@ export function Stairs() {
           <Bit at={[-0.2, 1.5, 0]} size={[2.8, 0.8, 1.8]} c="#ffd23d" />
           <Bit at={[-0.2, 1.52, 0]} size={[2.5, 0.56, 1.86]} c="#bfeaf6" />
           <Bit at={[-0.2, 1.52, 0]} size={[0.2, 0.7, 1.88]} c="#ffd23d" />
-          <Bit at={[0, 0.78, 0]} size={[5.02, 0.16, 2.02]} c={toonMap(repeated(stripesTexture("#ffffff", "#2a2d38"), 14, 1))} />
+          <Bit at={[0, 0.78, 0]} size={[5.02, 0.16, 2.02]} c={laid(stripesTexture("#ffffff", "#2a2d38"), 14, 1)} />
           <Notice at={[-0.2, 2.1, 0]} w={0.9} h={0.32} k="taxi" turn={Math.PI} lines={[{ text: "TAXI", size: 38 }]} />
           {[-1.6, 1.6].flatMap((x) => [-0.95, 0.95].map((z) => <group key={`${x}${z}`} position={[x, 0.38, z]}><Tube at={[0, 0, 0]} r={0.42} h={0.24} rot={[Math.PI / 2, 0, 0]} c="#2a2d38" n={20} /><Tube at={[0, 0, 0]} r={0.2} h={0.27} rot={[Math.PI / 2, 0, 0]} c="#d5dee8" n={16} /></group>))}
         </group>

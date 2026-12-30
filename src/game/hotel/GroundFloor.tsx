@@ -2,53 +2,28 @@
 
 // The front of the hotel, on the ground floor: breakfast, reception and the
 // hall in a row, with the pavement and the sea out past the front door.
+import { useRef } from "react";
 import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { AT, BREAKFAST, FRONT, HALL, PAVEMENT, RECEPTION } from "../holes/hotel/plan";
+import { AT, BREAKFAST, FRONT, HALL, PAVEMENT, RECEPTION, middleOf, opensOn } from "../holes/hotel/plan";
 import type { Vec3 } from "../holes/types";
 import { Bit, Blob, Tube } from "../island/parts";
 import { toon, toonGradient, toonMap } from "../materials";
 import { Person } from "../people/Person";
+import { gameRefs } from "../refs";
 import { Static } from "../Static";
-import { repeated } from "../textures";
-import { BRASS, Bush, CORAL, CREAM, LowWall, MAHOGANY, Notice, TEAL } from "./bits";
+import { BRASS, CORAL, CREAM, MAHOGANY, Notice, TEAL } from "./bits";
 import { PottedPalm, bead } from "./LobbyPieces";
-import { facadeTexture, skirtingTexture, stripesTexture, unlit } from "./textures";
+import { Room, type Decor } from "./Room";
+import { dadoTexture, facadeTexture, laid, skirtingTexture, stripesTexture, wallpaperTexture } from "./textures";
 
 const G = GROUND_Y;
 const [W, N] = BREAKFAST[0];
 const [E, S] = PAVEMENT[2];
-const [R] = RECEPTION[0];
 const [H] = HALL[0];
-/** How high the back wall is. */
-const TALL = 9;
-
-/** The back wall: plaster, with a mahogany dado, pilasters and a cornice, and the bedrooms going up behind it. */
-function BackWall() {
-  const mid = (W + E) / 2;
-  const wide = E - W;
-  const pillars = [W + 0.6, R - 6.2, R, R + 10.6, R + 21.4, H, H + 11, H + 24, E - 0.6];
-  return (
-    <>
-      <Bit at={[mid, TALL / 2 + G, N - 0.3]} size={[wide + 1, TALL, 0.6]} c="#fbe3c8" />
-      <Bit at={[mid, 1.1 + G, N + 0.06]} size={[wide, 2.2, 0.2]} c={toonMap(repeated(skirtingTexture(), 24, 1))} />
-      <Bit at={[mid, 2.26 + G, N + 0.12]} size={[wide, 0.12, 0.34]} c={BRASS} />
-      <Bit at={[mid, TALL + G - 0.4, N + 0.16]} size={[wide + 1, 0.8, 0.7]} c={CREAM} />
-      <Bit at={[mid, TALL + G - 0.86, N + 0.12]} size={[wide + 1, 0.14, 0.5]} c={BRASS} />
-      {pillars.map((x) => (
-        <group key={x} position={[x, G, N + 0.3]}>
-          <Bit at={[0, TALL / 2, 0]} size={[0.9, TALL, 0.5]} c={CREAM} />
-          <Bit at={[0, 0.4, 0]} size={[1.16, 0.8, 0.7]} c={MAHOGANY} />
-          <Bit at={[0, TALL - 1.2, 0]} size={[1.2, 0.5, 0.7]} c={BRASS} />
-        </group>
-      ))}
-      <mesh position={[mid, TALL + 5, N - 3.4]} material={[toon(CREAM), toon(CREAM), toon("#3f9c96"), toon(CREAM), toonMap(repeated(facadeTexture(), 16, 2)), toon(CREAM)]} receiveShadow>
-        <boxGeometry args={[wide + 8, 10, 6]} />
-      </mesh>
-      <Bit at={[mid, TALL + 10.2, N - 3.4]} size={[wide + 9, 0.5, 7]} c={BRASS} />
-    </>
-  );
-}
+/** How high it is up to the first floor, at the front door. */
+const CANOPY = 6.2;
 
 /** A lamp on a wall. */
 const Sconce = ({ at }: { at: Vec3 }) => (
@@ -93,7 +68,7 @@ function Armchair({ at, turn, c }: { at: Vec3; turn: number; c: string }) {
   );
 }
 
-function Reception() {
+function ReceptionNorth() {
   const [ox, oz] = AT[4];
   return (
     <>
@@ -114,7 +89,6 @@ function Reception() {
           </group>
         ))))}
       </group>
-      <group position={[ox + 25.4, G, oz + 4.2]}><PottedPalm size={1.2} pot={CORAL} /></group>
       <Notice at={[ox + 24.6, 3, N + 0.24]} w={5.4} h={2} k="reception" lines={[{ text: "RECEPTION", size: 96 }, { text: "Back in five minutes", size: 52, colour: "#ffd98a" }]} />
       {/* Clocks for places nobody's from. */}
       {[["PARIS", 0.4], ["HOVE", 2.2], ["BOGOTA", 4]].map(([k, a], i) => (
@@ -127,46 +101,29 @@ function Reception() {
         </group>
       ))}
       {[ox + 1.4, ox + 15.8].map((x) => <Sconce key={x} at={[x, 5.6, N + 0.2]} />)}
-      {/* Somebody waiting. */}
-      <Armchair at={[ox + 29.2, G, oz + 15]} turn={-1.57} c={CORAL} />
-      <group position={[ox + 29.2, G + 0.42, oz + 22]} rotation={[0, -1.2, 0]} scale={1.3}><Person coat="#7a5aa8" dress hat="bun" hair="#d8d8e0" /></group>
-      <Bit at={[ox + 29.3, G + 0.2, oz + 22]} size={[1.4, 0.4, 1.4]} c={MAHOGANY} />
-      <Column x={ox + 29.2} z={oz + 9} />
-      <Column x={ox - 0.4} z={oz + 9} />
     </>
   );
 }
 
-function Hall() {
-  const [ox, oz] = AT[5];
-  const glass = new THREE.MeshToonMaterial({ color: "#bfeaf5", transparent: true, opacity: 0.42, gradientMap: toonGradient(), depthWrite: false });
-  /** The front wall, from one x to another: brick below, windows above. */
-  const front = (a: number, b: number) => {
-    const w = b - a;
-    const n = Math.max(1, Math.round(w / 3.4));
-    return (
-      <group key={a} position={[(a + b) / 2, G, FRONT]}>
-        <Bit at={[0, 0.75, 0]} size={[w, 1.5, 0.5]} c={CREAM} />
-        <Bit at={[0, 1.54, 0]} size={[w, 0.12, 0.7]} c={BRASS} />
-        <Bit at={[0, 3.7, 0]} size={[w, 0.5, 0.5]} c={CREAM} />
-        <Bit at={[0, 4, 0]} size={[w + 0.1, 0.14, 0.76]} c={BRASS} />
-        {Array.from({ length: n + 1 }, (_, i) => <Bit key={i} at={[-w / 2 + 0.16 + ((w - 0.32) * i) / n, 2.6, 0]} size={[0.32, 2, 0.44]} c={CREAM} />)}
-        <mesh position={[0, 2.6, 0]} material={glass}><boxGeometry args={[w, 1.9, 0.06]} /></mesh>
-        <Bit at={[0, 2.95, 0]} size={[w, 0.08, 0.1]} c={TEAL} />
-        {/* An awning. */}
-        <Bit at={[0, 3.32, 0.8]} size={[w - 0.4, 0.1, 1.5]} rot={[0.42, 0, 0]} c={toonMap(repeated(stripesTexture("#ffffff", "#f07a6b"), Math.round(w * 0.9), 1))} />
-      </group>
-    );
-  };
+function Reception() {
+  const [ox, oz] = AT[4];
   return (
     <>
-      {front(H + 0.2, ox + 6.5)}
-      {/* (No wall past here: the drive comes right in under cover.) */}
-      <group position={[ox + 14, G, FRONT]}>
-        <Bit at={[0, 2.8, 0]} size={[0.8, 5.6, 0.8]} c={CREAM} />
-        <Bit at={[0, 0.4, 0]} size={[0.96, 0.8, 0.96]} c={MAHOGANY} />
-        <Blob at={[0, 5.9, 0]} r={0.42} c={unlit2("#fff3d0")} />
-      </group>
+      <group position={[ox + 25.4, G, oz + 4.2]}><PottedPalm size={1.2} pot={CORAL} /></group>
+      {/* Somebody waiting. */}
+      <Armchair at={[ox + 29.2, G, oz + 15]} turn={-1.57} c={CORAL} />
+      <group position={[ox + 29.2, G + 0.42, oz + 22]} rotation={[0, -1.2, 0]} scale={1.3}><Person coat="#7a5aa8" dress hat="bun" hair="#d8d8e0" /></group>
+      <Bit at={[ox + 29.3, G + 0.2, oz + 22]} size={[1.4, 0.4, 1.4]} c={MAHOGANY} />
+      <Column x={ox + 29.2} z={oz + 4} />
+      <Column x={ox - 0.4} z={oz + 4} />
+    </>
+  );
+}
+
+function HallNorth() {
+  const [ox] = AT[5];
+  return (
+    <>
       {/* Up to the bedrooms. (They're for later.) */}
       <group position={[ox + 14.6, G, N + 0.5]}>
         {Array.from({ length: 10 }, (_, i) => (
@@ -194,6 +151,40 @@ function Hall() {
         <Blob at={[0, 1, 0.13]} r={0.6} scale={[1, 0.45, 0.2]} c="#6b5a4a" />
         <Blob at={[0, 0.28, 0.26]} r={0.34} scale={[1.2, 0.3, 0.2]} c="#6b5a4a" />
         {[-0.2, 0.2].map((x) => <Blob key={x} at={[x, 0.62, 0.25]} r={0.07} scale={[1, 1, 0.3]} c="#2a2d38" />)}
+      </group>
+    </>
+  );
+}
+
+function Hall() {
+  const [ox, oz] = AT[5];
+  const glass = new THREE.MeshToonMaterial({ color: "#bfeaf5", transparent: true, opacity: 0.42, gradientMap: toonGradient(), depthWrite: false });
+  /** The front wall, from one x to another: brick below, windows above. */
+  const front = (a: number, b: number) => {
+    const w = b - a;
+    const n = Math.max(1, Math.round(w / 3.4));
+    return (
+      <group key={a} position={[(a + b) / 2, G, FRONT]}>
+        <Bit at={[0, 0.75, 0]} size={[w, 1.5, 0.5]} c={CREAM} />
+        <Bit at={[0, 1.54, 0]} size={[w, 0.12, 0.7]} c={BRASS} />
+        <Bit at={[0, 3.7, 0]} size={[w, 0.5, 0.5]} c={CREAM} />
+        <Bit at={[0, 4, 0]} size={[w + 0.1, 0.14, 0.76]} c={BRASS} />
+        {Array.from({ length: n + 1 }, (_, i) => <Bit key={i} at={[-w / 2 + 0.16 + ((w - 0.32) * i) / n, 2.6, 0]} size={[0.32, 2, 0.44]} c={CREAM} />)}
+        <mesh position={[0, 2.6, 0]} material={glass}><boxGeometry args={[w, 1.9, 0.06]} /></mesh>
+        <Bit at={[0, 2.95, 0]} size={[w, 0.08, 0.1]} c={TEAL} />
+        {/* An awning. */}
+        <Bit at={[0, 3.32, 0.8]} size={[w - 0.4, 0.1, 1.5]} rot={[0.42, 0, 0]} c={laid(stripesTexture("#ffffff", "#f07a6b"), Math.round(w * 0.9), 1)} />
+      </group>
+    );
+  };
+  return (
+    <>
+      {front(H + 0.2, ox + 6.5)}
+      {/* (No wall past here: the drive comes right in under cover.) */}
+      <group position={[ox + 14, G, FRONT]}>
+        <Bit at={[0, 2.8, 0]} size={[0.8, 5.6, 0.8]} c={CREAM} />
+        <Bit at={[0, 0.4, 0]} size={[0.96, 0.8, 0.96]} c={MAHOGANY} />
+        <Blob at={[0, 5.9, 0]} r={0.42} c={unlit2("#fff3d0")} />
       </group>
       {/* Between the lanes: a sofa, a carpet and more palms. */}
       <group position={[ox + 13.6, G, oz + 10.6]}>
@@ -273,8 +264,8 @@ function Table({ at, c }: { at: Vec3; c: string }) {
   );
 }
 
-function BreakfastRoom() {
-  const [ox, oz] = AT[6];
+function BreakfastNorth() {
+  const [ox] = AT[6];
   return (
     <>
       {/* Tall windows, with the sun coming in. */}
@@ -284,11 +275,19 @@ function BreakfastRoom() {
           <Bit at={[0, 0, 0.06]} size={[2.7, 4.1, 0.16]} c={unlit2("#bfe8ff")} />
           <Bit at={[0, 0, 0.12]} size={[0.14, 4.1, 0.16]} c={CREAM} />
           <Bit at={[0, 0.6, 0.12]} size={[2.7, 0.14, 0.16]} c={CREAM} />
-          {[-1.42, 1.42].map((s) => <Bit key={s} at={[s, 0, 0.26]} size={[0.6, 4.7, 0.2]} c={toonMap(repeated(stripesTexture("#ffe0cc", CORAL), 3, 1))} />)}
+          {[-1.42, 1.42].map((s) => <Bit key={s} at={[s, 0, 0.26]} size={[0.6, 4.7, 0.2]} c={laid(stripesTexture("#ffe0cc", CORAL), 3, 1)} />)}
           <Bit at={[0, 2.36, 0.3]} size={[3.7, 0.4, 0.3]} c={CORAL} />
         </group>
       ))}
       <Notice at={[ox + 26.4, 4.4, N + 0.24]} w={5.2} h={2.2} k="breakfast" lines={[{ text: "BREAKFAST", size: 92 }, { text: "7 till 10. Not a minute past", size: 46, colour: "#ffd98a" }]} />
+    </>
+  );
+}
+
+function BreakfastRoom() {
+  const [ox, oz] = AT[6];
+  return (
+    <>
       {/* The buffet, between the lanes: a hill of croissants, and a lake of beans. */}
       <Bit at={[ox + 9, 0.72 + G, oz + 17.2]} size={[5.4, 1.44, 4]} c="#ffffff" />
       <Bit at={[ox + 9, 1.48 + G, oz + 17.2]} size={[5.6, 0.1, 4.2]} c={CORAL} />
@@ -322,26 +321,42 @@ function BreakfastRoom() {
   );
 }
 
-export default function GroundFloor() {
-  const dado = toonMap(repeated(skirtingTexture(), 6, 1));
+/** The front of the hotel, going up over the door. Once the ball's gone inside it comes away, like the front of a doll's house. */
+function Frontage() {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    const at = gameRefs.ball?.isEnabled() ? gameRefs.ball.translation() : null;
+    if (g.current) g.current.visible = camera.position.z > FRONT + 0.6 && camera.position.y < CANOPY + 1 && (!at || at.z > FRONT - 0.6);
+  });
+  const up = 13;
+  const wide = E - H;
+  return (
+    <group ref={g} userData={{ noCam: true, noFade: true }}>
+      <Static>
+        <mesh position={[(H + E) / 2, G + CANOPY + up / 2, FRONT - 3]} material={[toon(CREAM), toon(CREAM), toon("#3f9c96"), toon(CREAM), laid(facadeTexture(), 7, 2), toon(CREAM)]}><boxGeometry args={[wide, up, 6]} /></mesh>
+        <mesh position={[(W + H) / 2, G + CANOPY + up / 2 - 3.1, (FRONT + S) / 2]} material={[laid(facadeTexture(), 2, 3), toon(CREAM), toon("#3f9c96"), toon(CREAM), laid(facadeTexture(), 13, 3), toon(CREAM)]}><boxGeometry args={[H - W, up + CANOPY, S - FRONT]} /></mesh>
+        <mesh position={[(H + E) / 2, G + CANOPY, FRONT]} material={toon(BRASS)}><boxGeometry args={[wide, 0.4, 1]} /></mesh>
+        <mesh position={[(W + E) / 2, G + CANOPY + up + 0.2, FRONT - 3]} material={toon(BRASS)}><boxGeometry args={[E - W + 1, 0.5, 7]} /></mesh>
+      </Static>
+    </group>
+  );
+}
+
+export default function GroundFloor({ n }: { n: number }) {
+  const from = middleOf(n);
+  const wood = laid(skirtingTexture());
+  const lobby: Decor = { paper: laid(wallpaperTexture("#1f6f66", "#247a70", "#c9a44e", "fans")), dado: wood, view: "sea", curtain: ["#ffe0cc", CORAL] };
+  const morning: Decor = { paper: laid(wallpaperTexture("#fbe3c8", "#f8d8b8", "#ef9f7e", "sprig")), dado: laid(dadoTexture()), view: "sea", curtain: ["#ffe0cc", CORAL], ceiling: "#fff8ea" };
+  const away = (k: number) => (n === k ? undefined : from);
   return (
     <>
-      <Static>
-        <BackWall />
-        <LowWall a={[W, N]} b={[W, S]} map={dado} />
-        <LowWall a={[W, S]} b={[H, S]} map={dado} />
-        <LowWall a={[E, FRONT]} b={[E, N]} map={dado} />
-        <LowWall a={[H, FRONT]} b={[H, S]} map={dado} />
-        {[R, H].map((x) => <LowWall key={x} a={[x, N]} b={[x, 107]} map={dado} />)}
-        {[R, H].map((x) => <LowWall key={`${x}s`} a={[x, 112]} b={[x, x === H ? FRONT : S]} map={dado} />)}
-      </Static>
+      <Room room={BREAKFAST} look={morning} from={away(6)} inner="e" bare="n" sides={{ e: [{ at: 109.5, kind: "way", label: "RECEPTION" }] }}>{opensOn(n, 6) && <BreakfastNorth />}</Room>
+      <Room room={RECEPTION} look={lobby} from={away(4)} inner="ew" bare="n" sides={{ w: [{ at: 109.5, kind: "way", label: "BREAKFAST" }], e: [{ at: 109.5, kind: "way", label: "FRONT HALL" }] }}><ReceptionNorth /></Room>
+      <Room room={HALL} look={lobby} from={away(5)} inner="w" bare="n" sides={{ s: null, w: [{ at: 109.5, kind: "way", label: "RECEPTION" }], n: [{ at: AT[5][0] + 26, kind: "lift", label: "G · 2 · 11 · 12" }] }}>{opensOn(n, 5) && <HallNorth />}</Room>
       <Static><Reception /></Static>
-      <Static><Hall /></Static>
-      <Static><BreakfastRoom /></Static>
-      <Static><Seafront /></Static>
-      <Static>
-        {Array.from({ length: 12 }, (_, i) => <Bush key={i} at={[i % 2 ? W - 8 - (i % 3) * 3 : E + 8 + (i % 3) * 3, 1.4, N + 4 + Math.floor(i / 2) * 6]} r={2 + (i % 3) * 0.7} />)}
-      </Static>
+      {opensOn(n, 5) && <Static><Hall /></Static>}
+      {opensOn(n, 6) && <Static><BreakfastRoom /></Static>}
+      {n === 5 && <><Static><Seafront /></Static><Frontage /></>}
     </>
   );
 }

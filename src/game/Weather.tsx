@@ -46,7 +46,7 @@ const EMBERS: Air = { colour: "#ff8a30", n: 130, size: 0.06, drift: [0.25, 0.75,
 
 /** Is it a hole with the sky over it? */
 const openAir = (h: HoleDef) =>
-  h.course === "wild-west" ? h.setting !== "mine" : h.course === "pub" ? !!h.outdoors : h.course === "haunted" ? h.setting !== "manor" || !!h.outdoors : h.course === "island" ? h.number !== 15 : h.course === "theatre" ? outside(h) : h.course === "hotel" ? [1, 10, 14, 17].includes(h.number) : false;
+  h.course === "wild-west" ? h.setting !== "mine" : h.course === "pub" ? !!h.outdoors : h.course === "haunted" ? h.setting !== "manor" || !!h.outdoors : h.course === "island" ? h.number !== 15 : h.course === "theatre" ? outside(h) : h.course === "hotel" ? [1, 14, 17].includes(h.number) : false;
 
 function airOf(h: HoleDef): Air | null {
   const n = h.number;
@@ -321,7 +321,7 @@ const BIRDS: Partial<Record<HoleDef["course"], { colour: string; size: number; c
 };
 
 /** Whether this hole gets shafts of light, and how strong. */
-const shaftsOn = (h: HoleDef) => (h.course === "pub" && !h.outdoors ? (h.number > 12 && h.number < 15 ? 0.05 : 0.075) : h.course === "haunted" && h.setting === "manor" && !h.outdoors ? 0.07 : h.course === "hotel" && h.number > 3 && h.number < 7 ? 0.06 : 0);
+const shaftsOn = (h: HoleDef) => (h.course === "pub" && !h.outdoors ? (h.number > 12 && h.number < 15 ? 0.05 : 0.075) : h.course === "haunted" && h.setting === "manor" && !h.outdoors ? 0.07 : h.course === "hotel" && ((h.number > 3 && h.number < 7) || h.number === 10) ? 0.06 : 0);
 
 export default function Weather({ look }: { look: SkyLook }) {
   const hole = useGame((s) => s.hole);

@@ -8,6 +8,7 @@ import { ballInCart, gameRefs } from "./refs";
 import { courseBelow, inCupHole } from "./ballRules";
 import { BALL_RADIUS, CUP_RADIUS } from "./constants";
 import { replayFocus } from "./Replay";
+import { underSky } from "./holes/hotel/plan";
 import type { HoleDef } from "./holes/types";
 import { play, shake } from "./sfx";
 import { chuteExit } from "./pub/rules";
@@ -92,7 +93,8 @@ function offsetLook(dx: number, dz: number, turnId: number, player: number) {
 const FLY_HIGH = { height: 9.5, back: 6 };
 const FLY_LOW = { height: 3.2, back: 5 };
 const FLY_AHEAD = 2.2;
-const flyHeight = (hole: HoleDef) => ((hole.course === "pub" && !hole.outdoors) || hole.setting === "manor" ? FLY_LOW : FLY_HIGH);
+/** (At the hotel, number 5 ends up indoors.) */
+const flyHeight = (hole: HoleDef) => ((hole.course === "hotel" && (!underSky(hole.number) || hole.number === 5)) || (hole.course === "pub" && !hole.outdoors) || hole.setting === "manor" ? FLY_LOW : FLY_HIGH);
 /** Its pace: a moment to get going, then this many m/s on average. */
 const FLY_SPEED = 5.5;
 const FLY_START = 1.4;

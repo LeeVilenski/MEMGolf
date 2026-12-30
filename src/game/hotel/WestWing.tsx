@@ -1,74 +1,38 @@
 "use client";
 
-// The west wing: the pool out on its terrace, the spa and the ballroom, side by
+// The west wing: the pool under its glass roof, the spa and the ballroom, side by
 // side. (What can be played on or bumped into is in holes/hotel/leisure.ts.)
 import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { GROUND_Y } from "../constants";
-import { AT, BALLROOM, POOL, SPA } from "../holes/hotel/plan";
-import type { Vec3 } from "../holes/types";
+import { AT, BALLROOM, POOL, SPA, middleOf, opensOn } from "../holes/hotel/plan";
 import { Bit, Blob, Tube } from "../island/parts";
-import { toon, toonMap } from "../materials";
+import { toon } from "../materials";
 import { Person } from "../people/Person";
 import { gameRefs } from "../refs";
 import { Static } from "../Static";
-import { repeated } from "../textures";
-import { BRASS, Bush, CORAL, CREAM, LowWall, MAHOGANY, Notice } from "./bits";
+import { BRASS, Bush, CORAL, CREAM, MAHOGANY, Notice } from "./bits";
 import { lamp } from "./lamp";
+import { PottedPalm } from "./LobbyPieces";
+import { Room, type Decor } from "./Room";
 import { Lounger } from "./LeisurePieces";
 import { Sheen } from "../Sheen";
-import { dadoTexture, facadeTexture, kerbTexture, poolTexture, skirtingTexture, stripesTexture, tilesTexture } from "./textures";
+import { kerbTexture, laid, poolTexture, skirtingTexture, stripesTexture, tilesTexture, wallpaperTexture } from "./textures";
 
 const G = GROUND_Y;
-const [W, N] = POOL[0];
-const [E, S] = BALLROOM[2];
-const [P] = SPA[0];
-const [B] = BALLROOM[0];
-const TALL = 8;
-const glow = lamp("#ffe9b8");
+const [, N] = POOL[0];
 const AQUA = "#49b8cf";
-
-function Parasol({ at, c }: { at: Vec3; c: string }) {
-  return (
-    <group position={at}>
-      <Tube at={[0, 1.7, 0]} r={0.07} h={3.4} c={CREAM} n={8} />
-      <Tube at={[0, 3.3, 0]} r={0.08} r2={1.9} h={0.8} c={toonMap(repeated(stripesTexture(CREAM, c), 8, 1))} n={24} />
-      <Blob at={[0, 3.78, 0]} r={0.13} c={BRASS} />
-      <Tube at={[0, 0.12, 0]} r={0.5} h={0.24} c={CREAM} n={18} />
-    </group>
-  );
-}
-
-/** The hotel itself, behind the lot, with the pool's bit of it set back. */
-function Behind() {
-  const mid = (W + E) / 2;
-  const wide = E - W;
-  return (
-    <>
-      {([[P, B, "#d6eee4", "#c4e3d8"], [B, E, "#8a4a78", "#985886"]] as const).map(([a, b, c, d]) => <Bit key={a} at={[(a + b) / 2, TALL / 2 + G, N - 0.3]} size={[b - a, TALL, 0.6]} c={toonMap(repeated(stripesTexture(c, d), Math.round((b - a) / 1.6), 1))} />)}
-      <Bit at={[(W + P) / 2, TALL / 2 + G, N - 0.3]} size={[P - W, TALL, 0.6]} c={toonMap(repeated(facadeTexture(), 5, 1))} />
-      <Bit at={[(B + E) / 2, 0.9 + G, N + 0.04]} size={[E - B, 1.8, 0.16]} c={toonMap(repeated(skirtingTexture(), 9, 1))} />
-      <Bit at={[(P + B) / 2, 0.9 + G, N + 0.04]} size={[B - P, 1.8, 0.16]} c={toonMap(repeated(tilesTexture(), 9, 1))} />
-      <Bit at={[mid, TALL + G - 0.2, N + 0.05]} size={[wide + 0.6, 0.5, 0.6]} c={CREAM} />
-      {[W + 0.4, P, B, E - 0.4].map((x) => <Bit key={x} at={[x, TALL / 2 + G, N + 0.2]} size={[0.8, TALL, 0.5]} c={CREAM} />)}
-      <mesh position={[mid, TALL + 5, N - 3.4]} material={[toon(CREAM), toon(CREAM), toon("#3f9c96"), toon(CREAM), toonMap(repeated(facadeTexture(), 18, 2)), toon(CREAM)]}>
-        <boxGeometry args={[wide + 8, 10, 6]} />
-      </mesh>
-      <Bit at={[mid, TALL + 10.2, N - 3.4]} size={[wide + 9, 0.5, 7]} c={BRASS} />
-    </>
-  );
-}
 
 function Terrace() {
   const [ox, oz] = AT[10];
   const water: [number, number, number, number] = [ox + 7.9, oz + 8.6, ox + 24.1, oz + 23.3];
   const [x1, z1, x2, z2] = water;
-  const kerb = toonMap(repeated(kerbTexture(), 6, 1));
+  const kerb = laid(kerbTexture(), 6, 1);
   return (
     <>
       {/* The pool. */}
-      <mesh position={[(x1 + x2) / 2, G + 0.03, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(poolTexture(), 4, 3.6))} receiveShadow><planeGeometry args={[x2 - x1, z2 - z1]} /></mesh>
+      <mesh position={[(x1 + x2) / 2, G + 0.03, (z1 + z2) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={laid(poolTexture(), 4, 3.6)} receiveShadow><planeGeometry args={[x2 - x1, z2 - z1]} /></mesh>
       <Sheen w={x2 - x1} d={z2 - z1} at={[(x1 + x2) / 2, G + 0.036, (z1 + z2) / 2]} shine={0.45} scale={0.9} />
       {[z1, z2].map((z) => <Bit key={z} at={[(x1 + x2) / 2, 0.06, z]} size={[x2 - x1 + 0.5, 0.26, 0.5]} c={kerb} />)}
       {[x1, x2].map((x) => <Bit key={x} at={[x, 0.06, (z1 + z2) / 2]} size={[0.5, 0.26, z2 - z1 + 0.5]} c={kerb} />)}
@@ -92,7 +56,7 @@ function Terrace() {
       ))}
       {/* Loungers, every one of them with a towel on. */}
       {[2.4, 5.4, 8.4, 11.4, 14.4, 17.4, 20.4, 23.4, 26.4, 29.4].map((x, i) => <group key={x} position={[ox + x, G, oz + 32]} rotation={[0, Math.PI + ((i * 7) % 5) * 0.06 - 0.12, 0]} scale={1.05}><Lounger towel={[CORAL, AQUA, "#ffd25a", "#7a5ac8", "#5fae5a"][i % 5]} /></group>)}
-      {[3.9, 12.9, 21.9, 30.6].map((x, i) => <Parasol key={x} at={[ox + x, G, oz + 32.6]} c={i % 2 ? AQUA : CORAL} />)}
+      {[3.9, 12.9, 21.9, 30.6].map((x, i) => <group key={x} position={[ox + x, G, oz + 32.9]}><PottedPalm size={1.35} pot={i % 2 ? AQUA : CORAL} /></group>)}
       {[[-3.2, 9], [-3.2, 20], [-3.2, 27]].map(([x, z]) => (
         <group key={z} position={[ox + x, G, oz + z]}>
           <Tube at={[0, 0.45, 0]} r={0.7} r2={0.5} h={0.9} c={CORAL} n={20} />
@@ -105,28 +69,10 @@ function Terrace() {
   );
 }
 
-function Spa() {
-  const [ox, oz] = AT[11];
+function SpaNorth() {
+  const [ox] = AT[11];
   return (
     <>
-      {/* The plunge pool, in the middle of it all. */}
-      <group position={[ox + 14.6, G, oz + 12.6]}>
-        <Tube at={[0, 0.3, 0]} r={4.3} h={0.6} c={toonMap(repeated(tilesTexture(), 14, 1))} n={40} />
-        <Tube at={[0, 0.62, 0]} r={4.4} h={0.1} c={CREAM} n={40} />
-        <mesh position={[0, 0.69, 0]} rotation={[-Math.PI / 2, 0, 0]} material={toonMap(repeated(poolTexture(), 2, 2))}><circleGeometry args={[3.9, 40]} /></mesh>
-        <Sheen r={3.9} y={0.7} shine={0.5} scale={1.1} />
-        {[[-1.6, 0.6, "#ffd25a"], [1.4, -1, "#ff9ab8"], [1.6, 1.6, "#6fc3f0"]].map(([x, z, c]) => (
-          <group key={c} position={[x as number, 0.72, z as number]}>
-            <Blob at={[0, 0.02, 0]} r={0.55} scale={[1, 0.55, 0.8]} c="#f0b48c" />
-            <Blob at={[0, 0.62, 0]} r={0.31} c="#f0b48c" />
-            <Blob at={[0, 0.8, 0]} r={0.33} scale={[1, 0.65, 1]} c={c as string} />
-            {[-0.1, 0.1].map((k) => <Blob key={k} at={[k, 0.62, 0.29]} r={0.04} c="#3a2a24" />)}
-          </group>
-        ))}
-        {/* A little fountain. */}
-        <Blob at={[0, 0.8, -0.2]} r={0.5} scale={[1, 0.7, 1]} c="#75818e" />
-        <Tube at={[0, 1.3, -0.2]} r={0.05} r2={0.16} h={0.7} c="#e8fbff" n={10} />
-      </group>
       {/* A row of tall windows on the pool side, and the products. */}
       {[4, 10].map((x) => (
         <group key={x} position={[ox + x, 4.6, N + 0.1]}>
@@ -143,6 +89,32 @@ function Spa() {
           {[-1.6, -0.8, 0, 0.8, 1.6].map((x, k) => <Tube key={x} at={[x, 0.42, 0]} r={0.2} r2={0.26} h={0.7} c={["#8fd3c8", "#ffffff", "#ffd3c0", "#e0a23a"][(k + i) % 4]} n={14} />)}
         </group>
       ))}
+    </>
+  );
+}
+
+function Spa() {
+  const [ox, oz] = AT[11];
+  return (
+    <>
+      {/* The plunge pool, in the middle of it all. */}
+      <group position={[ox + 14.6, G, oz + 12.6]}>
+        <Tube at={[0, 0.3, 0]} r={4.3} h={0.6} c={laid(tilesTexture(), 14, 1)} n={40} />
+        <Tube at={[0, 0.62, 0]} r={4.4} h={0.1} c={CREAM} n={40} />
+        <mesh position={[0, 0.69, 0]} rotation={[-Math.PI / 2, 0, 0]} material={laid(poolTexture(), 2, 2)}><circleGeometry args={[3.9, 40]} /></mesh>
+        <Sheen r={3.9} y={0.7} shine={0.5} scale={1.1} />
+        {[[-1.6, 0.6, "#ffd25a"], [1.4, -1, "#ff9ab8"], [1.6, 1.6, "#6fc3f0"]].map(([x, z, c]) => (
+          <group key={c} position={[x as number, 0.72, z as number]}>
+            <Blob at={[0, 0.02, 0]} r={0.55} scale={[1, 0.55, 0.8]} c="#f0b48c" />
+            <Blob at={[0, 0.62, 0]} r={0.31} c="#f0b48c" />
+            <Blob at={[0, 0.8, 0]} r={0.33} scale={[1, 0.65, 1]} c={c as string} />
+            {[-0.1, 0.1].map((k) => <Blob key={k} at={[k, 0.62, 0.29]} r={0.04} c="#3a2a24" />)}
+          </group>
+        ))}
+        {/* A little fountain. */}
+        <Blob at={[0, 0.8, -0.2]} r={0.5} scale={[1, 0.7, 1]} c="#75818e" />
+        <Tube at={[0, 1.3, -0.2]} r={0.05} r2={0.16} h={0.7} c="#e8fbff" n={10} />
+      </group>
       {/* Bamboo, a gong, and a queue. */}
       {[[-0.2, 16], [0.4, 20], [-0.3, 23.6]].map(([x, z], i) => (
         <group key={z} position={[ox + x + 1.4, G, oz + z]}>
@@ -164,8 +136,8 @@ function Spa() {
   );
 }
 
-function Ballroom() {
-  const [ox, oz] = AT[12];
+function BallroomNorth() {
+  const [ox] = AT[12];
   return (
     <>
       {/* Two banners, one for each party, and tall windows between. */}
@@ -175,7 +147,7 @@ function Ballroom() {
         <group key={x} position={[ox + x, 3.4, N + 0.14]}>
           <Bit at={[0, 0, 0]} size={[2.4, 3.8, 0.2]} c={CREAM} />
           <Bit at={[0, 0, 0.06]} size={[2, 3.4, 0.16]} c={lamp("#34407c")} />
-          {[-1.1, 1.1].map((s) => <Bit key={s} at={[s, 0.1, 0.24]} size={[0.6, 4.2, 0.22]} c={toonMap(repeated(stripesTexture("#c9505a", "#b4342a"), 3, 1))} />)}
+          {[-1.1, 1.1].map((s) => <Bit key={s} at={[s, 0.1, 0.24]} size={[0.6, 4.2, 0.22]} c={laid(stripesTexture("#c9505a", "#b4342a"), 3, 1)} />)}
         </group>
       ))}
       {/* The lift, whose dial goes from 12 to 14. */}
@@ -184,6 +156,14 @@ function Ballroom() {
         {[-0.92, 0.92].map((x) => <Bit key={x} at={[x, 2, 0.24]} size={[1.76, 3.9, 0.12]} c={BRASS} />)}
         <Notice at={[0, 4.9, 0.26]} w={3.2} h={0.8} k="dial" lines={[{ text: "11 · 12 · 14 · 15", size: 72, colour: "#ffd98a" }]} />
       </group>
+    </>
+  );
+}
+
+function Ballroom() {
+  const [ox, oz] = AT[12];
+  return (
+    <>
       {/* Balloons. */}
       {[[-0.2, 8.4], [33.6, 15], [-0.2, 21]].map(([x, z], i) => (
         <group key={i} position={[ox + x, 0, oz + z]}>
@@ -209,35 +189,28 @@ function MirrorBall() {
   const [ox, oz] = AT[12];
   return (
     <group position={[ox + 18.6, 6.9, oz - 3.2]}>
-      <Tube at={[0, 1.3, 0]} r={0.04} h={1.6} c={BRASS} n={6} />
+      <Tube at={[0, 2.6, 0]} r={0.04} h={4.2} c={BRASS} n={6} />
       <mesh ref={ball} material={facets}><icosahedronGeometry args={[0.95, 3]} /></mesh>
     </group>
   );
 }
 const facets = new THREE.MeshStandardMaterial({ color: "#eef4ff", metalness: 0.35, roughness: 0.25, flatShading: true });
 
-export default function WestWing() {
-  const dado = toonMap(repeated(dadoTexture(), 7, 1));
-  const wood = toonMap(repeated(skirtingTexture(), 7, 1));
-  const kerb = toonMap(repeated(kerbTexture(), 7, 1));
+export default function WestWing({ n }: { n: number }) {
+  const from = middleOf(n);
+  const away = (k: number) => (n === k ? undefined : from);
+  // The pool's under glass.
+  const baths: Decor = { paper: laid(wallpaperTexture("#e4f4f2", "#d2ebea", "#8fcfd6", "fans")), dado: laid(tilesTexture()), view: "sunrise", h: 11, ceiling: "glass" };
+  const calm: Decor = { paper: laid(wallpaperTexture("#cfe9de", "#c4e3d8", "#9fcdbc", "sprig")), dado: laid(tilesTexture()), view: "sea", ceiling: "#eef8f2" };
+  const grand: Decor = { paper: laid(wallpaperTexture("#8a4a78", "#935080", "#c987a8", "damask")), dado: laid(skirtingTexture()), view: "night", curtain: ["#c9505a", "#b4342a"], h: 11, ceiling: "#f6dfe4" };
   return (
     <>
-      <Static>
-        <Behind />
-        <LowWall a={[W, N]} b={[W, S]} map={kerb} />
-        <LowWall a={[W, S]} b={[P, S]} map={kerb} />
-        <LowWall a={[P, S]} b={[B, S]} map={dado} />
-        <LowWall a={[B, S]} b={[E, S]} map={wood} />
-        <LowWall a={[E, S]} b={[E, N]} map={wood} />
-        {[P, B].map((x) => <LowWall key={x} a={[x, N]} b={[x, S]} map={dado} />)}
-      </Static>
-      <Static><Terrace /></Static>
+      <Room room={POOL} look={baths} from={away(10)} inner="e" sides={{ e: [{ at: 311.5, kind: "way", label: "THE SPA" }] }} />
+      <Room room={SPA} look={calm} from={away(11)} inner="ew" bare="n" sides={{ w: [{ at: 311.5, kind: "way", label: "THE POOL" }], e: [{ at: 314.5, kind: "way", label: "BALLROOM", c: "#8a3f5a" }] }}><SpaNorth /></Room>
+      <Room room={BALLROOM} look={grand} from={away(12)} inner="w" bare="n" sides={{ w: [{ at: 314.5, kind: "way", label: "THE SPA" }] }}>{opensOn(n, 12) && <BallroomNorth />}</Room>
+      {opensOn(n, 10) && <Static><Terrace /></Static>}
       <Static><Spa /></Static>
-      <Static><Ballroom /></Static>
-      <MirrorBall />
-      <Static>
-        {Array.from({ length: 14 }, (_, i) => <Bush key={i} at={[i % 2 ? W - 9 - (i % 3) * 3 : E + 9 + (i % 3) * 3, 1.4, N + 4 + Math.floor(i / 2) * 6]} r={2 + (i % 3) * 0.7} />)}
-      </Static>
+      {opensOn(n, 12) && <><Static><Ballroom /></Static><MirrorBall /></>}
     </>
   );
 }
