@@ -185,7 +185,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     };
     return {
       legs: [
-        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "No peeking! Wait till we've stopped" : e === "startled" ? "You made me jump! Gently, from the front" : "Not under that one!", sound: "wood" },
+        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "Not while we're on the move! Putt as soon as we stop" : e === "startled" ? "You made me jump! Gently, from the front" : "Not under that one!", sound: "wood" },
         { dur: CLAW.run, to: held(1), path: held, sound: "soft" },
         { dur: CLAW.bow, to: tee, sound: "soft" },
       ],
