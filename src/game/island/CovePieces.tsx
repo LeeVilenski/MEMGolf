@@ -111,6 +111,8 @@ export function Pelican({ piece }: { piece: PelicanPiece }) {
   const showcase = useContext(ShowcaseContext);
   const bird = useRef<THREE.Group>(null);
   const crate = useRef<THREE.Group>(null);
+  /** When the ball got into the crate, if it's in it. */
+  const landed = useRef<number | null>(null);
   const shade = useRef<THREE.Mesh>(null);
   const wings = useRef<(THREE.Group | null)[]>([]);
   const shadow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#20303a", transparent: true, opacity: 0.4, depthWrite: false }), []);
@@ -152,7 +154,13 @@ export function Pelican({ piece }: { piece: PelicanPiece }) {
     }
     if (crate.current) {
       const tip = showcase ? 1e6 : sinceIsland("tipped", t);
-      crate.current.rotation.x = tip < 1.6 ? Math.sin(clamp(tip / 1.6) * Math.PI) * 1.1 : Math.sin(t * 2.1) * 0.015;
+      // With a ball in it, it teeters further and further over until it goes.
+      const inside = !showcase && ball && Math.abs(ball.x - cx) < piece.size / 2 && Math.abs(ball.z - cz) < piece.size / 2 && ball.y < cy + piece.depth;
+      if (!inside) landed.current = null;
+      else landed.current ??= t;
+      const k = landed.current === null ? 0 : clamp((t - landed.current) / PELICAN.wait);
+      const teeter = k * (0.1 + Math.sin(t * 24) * 0.04);
+      crate.current.rotation.x = tip < 1.6 ? Math.max(teeter, Math.sin(clamp(tip / 1.6) * Math.PI) * 1.1) : teeter + Math.sin(t * 2.1) * 0.015;
     }
   });
   const h = piece.size / 2;
