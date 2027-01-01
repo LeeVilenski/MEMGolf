@@ -1,15 +1,13 @@
 "use client";
 
 import { CHARACTERS } from "./avatar/golfer";
+import ChallengeScreen from "./ChallengeScreen";
 import GolferPreview from "./GolferPreview";
 import HolePicker from "./HolePicker";
 import { Choice, CourseTabs, LockedHole } from "./MenuParts";
 import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
 import { dailyFor, loadDaily, streakNow } from "./daily";
-import { FIND_NAME, foundOf, foundOn, loadFinds } from "./finds";
-import { KNACKS, KNACKS_ON } from "./knacks";
-import { FINDS_A_HOLE } from "./spots";
 import { TWISTS, TWIST_ORDER, twistText, type TwistId } from "./twists";
 import { askToInstall, useInstall } from "./install";
 import { TURN_NAME, nextTurn, useTurn } from "./turning";
@@ -20,8 +18,8 @@ import { loadRound, roundHoles, type SavedRound } from "./savedRound";
 import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, progress as progressFrom, type HoleRecords } from "./records";
-import { ACE_REWARDS, CHALLENGES, HALF_REWARDS, PRIZES, REWARDS, earned, fullName, holeStars, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
-import { BADGES, BADGE_GROUPS, badgePrize, findsFor, knacksFor, prizesWon, rewardHow, rewardPrice, whereYouStand } from "./badges";
+import { CHALLENGES, PRIZES, earned, fullName, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
+import { BADGES, knacksFor, rewardHow, rewardPrice, whereYouStand } from "./badges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -374,85 +372,6 @@ function Sheet({ title, colour, onBack, children }: { title: string; colour: str
   );
 }
 
-/** Every badge, how far along it is, and what comes with it. */
-/** What there is to collect on each course, and what's been had: its hidden things, and its two knick-knacks. */
-function Collection({ facts }: { facts: ReturnType<typeof whereYouStand>["facts"] }) {
-  return (
-    <div className="mcollect">
-      <div className="mhint">
-        Hidden things are for rolling over, and tucked away. Knick-knacks (bells, bottles, bats) stand by the walls. {knacksFor()}
-      </div>
-      {COURSE_ORDER.map((id) => {
-        const { holes, name } = COURSES[id];
-        const { icon, many } = FIND_NAME[id];
-        return (
-          <div key={id} className="mcollect-row">
-            <b>{name}</b>
-            <span>
-              {icon} {foundOf(facts.finds, holes)}/{holes.length * FINDS_A_HOLE} {many}
-            </span>
-            {KNACKS_ON[id].map((k) => {
-              const had = facts.stats.knacks.includes(k);
-              return (
-                <span key={k} className={had ? "had" : "not-yet"}>
-                  {KNACKS[k].icon} {KNACKS[k].name} {had ? "✓" : ""}
-                  <span className="sr-only">{had ? "(got it)" : "(not yet)"}</span>
-                </span>
-              );
-            })}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function BadgeList({ stand }: { stand: ReturnType<typeof whereYouStand> }) {
-  const { facts, badges, progress } = stand;
-  return (
-    <div className="mbadges">
-      <div className="mhint">
-        {prizesWon(progress)} of {PRIZES.length} prizes won, from stars, aces and badges. Playing on your own or against the CPUs counts; practice doesn&apos;t.
-      </div>
-      {BADGE_GROUPS.map((g) => (
-        <section key={g.name}>
-          <h3 className="mlabel">{g.name}</h3>
-          <div className="mbadge-grid">
-            {g.badges.map((b) => {
-              const won = badges.has(b.id);
-              const { have, of } = b.count(facts);
-              const prize = badgePrize(b.id);
-              const secret = !won && !!b.hint;
-              return (
-                <div key={b.id} className={`mbadge ${won ? "won" : ""}`}>
-                  <span className="badge-icon" aria-hidden="true">
-                    {secret ? "?" : b.icon}
-                  </span>
-                  <span className="mbadge-text">
-                    <b>{b.name}</b>
-                    <span>{secret ? `Secret: “${b.hint}”` : b.how}</span>
-                    {prize && <span className="mbadge-prize">Prize: {fullName(prize)}</span>}
-                    {!won && of > 1 && (
-                      <span className="mbadge-bar">
-                        <i style={{ width: `${(100 * Math.min(have, of)) / of}%` }} />
-                        <em>
-                          {Math.min(have, of)}/{of}
-                        </em>
-                      </span>
-                    )}
-                    {won && <span className="sr-only">Earned</span>}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {g.name === "Finds" && <Collection facts={facts} />}
-        </section>
-      ))}
-    </div>
-  );
-}
-
 /* ---------- Backdrop: cycle the course's holes behind the menu ---------- */
 
 function HolePreview() {
@@ -553,7 +472,6 @@ export default function Menu() {
   /** The ones on this course that are open, and the next that isn't. (Keys come in order, so the open ones are the first so many.) */
   const ready = openHoles(course, stars);
   const locked = nextKey(course, stars);
-  const [tab, setTab] = useState<"stars" | "badges">("stars");
   /** A round left part way through. */
   const [left, setLeft] = useState<SavedRound | null>(null);
   useEffect(() => setLeft(loadRound()), []);
@@ -645,20 +563,14 @@ export default function Menu() {
     remember(count);
     startGame(named([me]), { holes: daily.d.holes, twist: daily.d.twist, daily: daily.d.date, round: true });
   };
-  const [finds, setFinds] = useState<ReturnType<typeof loadFinds>>({});
-  useEffect(() => setFinds(loadFinds()), []);
-
   /** One hole on your own, counting towards your records (and carrying on from there). */
-  const startChallenge = (hole: number) => {
+  const startChallenge = (id: CourseId, hole: number) => {
+    pickCourse(id);
     remember(count);
-    startGame(named([me]), { holes: ready, hole });
+    startGame(named([me]), { holes: openHoles(COURSES[id].holes, stars), hole });
   };
   const starsMax = ALL_HOLES.length * CHALLENGES.length;
-  const nextUp = REWARDS.find((r) => r.stars > stars);
   const badgesWon = progress.badges.size;
-  /** This course's own prizes: for half its stars, and for all its aces. */
-  const half = HALF_REWARDS.find((r) => r.half === courseId);
-  const acePrize = ACE_REWARDS.find((r) => r.aces === courseId);
 
   const carryOn = () => {
     if (!left) return;
@@ -673,7 +585,6 @@ export default function Menu() {
   };
   const leftAt = left && whereLeft(left);
 
-  const aced = holesAced(records, course);
   const bestOn = (id: CourseId) => {
     const best = loadBest(id);
     return best ? `Best ${best.total} (${best.diff === 0 ? "E" : best.diff > 0 ? `+${best.diff}` : best.diff}) · ${medalFor(best.diff).name}` : "";
@@ -923,69 +834,7 @@ export default function Menu() {
 
         {screen === "challenges" && (
           <Sheet title="Challenges" colour="purple" onBack={() => go("home")}>
-            <Choice
-              options={[
-                { v: "stars", label: "Stars" },
-                { v: "badges", label: `Badges ${badgesWon}/${BADGES.length}` },
-              ]}
-              value={tab}
-              onPick={setTab}
-              label={(t) => (t === "stars" ? "Stars" : "Badges")}
-            />
-            {tab === "badges" && stand && <BadgeList stand={stand} />}
-            {tab === "stars" && (
-              <>
-                <div className="mstars">
-                  <b>
-                    ★ {stars}/{starsMax}
-                  </b>
-                  <span>
-                    {nextUp
-                      ? `${fullName(nextUp)} in ${rewardHow(nextUp, progress)}`
-                      : "Every star there is!"}
-                  </span>
-                  <i style={{ width: `${(100 * stars) / (nextUp?.stars ?? starsMax)}%` }} />
-                </div>
-                <CourseTabs value={courseId} onPick={pickCourse} />
-                <div className="mhint">
-                  Three stars a hole: par or better, under par, and no walls or penalties. They needn&apos;t be in one go. A gold ring means you&apos;ve aced it
-                  {" "}({aced}/{course.length}
-                  {acePrize && `; ace them all for the ${fullName(acePrize)}`}).
-                  {half &&
-                    (earned(half, progress)
-                      ? ` Half this course's stars won you: ${fullName(half)}.`
-                      : ` Half this course's stars (${progress.courseStars(courseId).have}/${progress.courseStars(courseId).half}) wins: ${fullName(half)}.`)}
-                </div>
-                <div className="mhint">
-                  {FIND_NAME[courseId].icon} {foundOf(finds, course)} of the {course.length * FINDS_A_HOLE} {FIND_NAME[courseId].many} hidden on this course found, {FINDS_A_HOLE} to a hole. {findsFor(courseId, progress.badges)}
-                </div>
-                {locked && (
-                  <div className="mhint">
-                    🗝️ Every hole here wants its own key. {starsToGo(locked, stars)}, from any course, opens {locked.name}.
-                  </div>
-                )}
-                <div className="mholes">
-                  {course.map((h, i) => !isOpen(h, stars) ? <LockedHole key={h.id} hole={h} stars={stars} /> : (
-                    <button key={h.id} className="mhole purple" onClick={() => startChallenge(i)}>
-                      <span className={`mhole-n ${records[h.id]?.aces ? "aced" : ""}`} title={records[h.id]?.aces ? "Aced" : undefined}>
-                        {h.number}
-                      </span>
-                      <span className="mhole-name">{h.name}</span>
-                      <span className="mhole-stars" aria-label={`${holeStars(records[h.id], h).filter(Boolean).length} of 3 stars`}>
-                        {holeStars(records[h.id], h).map((s, k) => (
-                          <i key={k} className={s ? "on" : ""} title={CHALLENGES[k].label(h)}>
-                            ★
-                          </i>
-                        ))}
-                        <small>
-                          Par {h.par} · {FIND_NAME[h.course].icon} {foundOn(finds, h)}/{FINDS_A_HOLE}
-                        </small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            {stand && <ChallengeScreen stand={stand} courseId={courseId} onCourse={pickCourse} onPlay={startChallenge} />}
           </Sheet>
         )}
 
@@ -1060,7 +909,7 @@ export default function Menu() {
                 <b>Hidden things</b> — three on every hole, in places you&apos;d never putt on purpose. Roll over them to keep them: all of one course&apos;s win a prize. A pale one is one you&apos;ve already got.
               </li>
               <li>
-                <b>Knick-knacks</b> — the bells, bottles, bats and so on by the walls. {knacksFor()} What you&apos;ve had is under <b>Challenges</b>, <b>Badges</b>.
+                <b>Knick-knacks</b> — the bells, bottles, bats and so on by the walls. {knacksFor()} What you&apos;ve had is under <b>Challenges</b>, <b>Finds</b>.
               </li>
               <li>
                 <b>Your ghost</b> — the pale ball is your best go at the hole, playing along with you. Turn it off in the ☰ menu.
