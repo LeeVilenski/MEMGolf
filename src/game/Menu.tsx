@@ -448,7 +448,6 @@ export default function Menu() {
   // Somebody's sent a link to their game, or one's just come to an end: straight to Online.
   const [invited] = useState(() => tidyCode(new URLSearchParams(window.location.search).get("join") ?? ""));
   const [screen, setScreen] = useState<Screen>(() => (invited || useOnline.getState().notice ? "online" : "home"));
-  const [onlineFrom, setOnlineFrom] = useState<"home" | "new">("home");
   const [count, setCount] = useState(2);
   const [roster, setRoster] = useState<Player[]>(DEFAULT_PLAYERS);
   const [editing, setEditing] = useState<number | null>(null);
@@ -518,11 +517,6 @@ export default function Menu() {
     setEditing(null);
     setDraft(to === "golfer" ? me : null);
     setScreen(to);
-  };
-  /** Online's on the front of the menu and under New game: back goes to whichever it was. */
-  const online = (from: "home" | "new") => {
-    setOnlineFrom(from);
-    go("online");
   };
   const change = (f: (p: Player) => Player) => setDraft((d) => d && f(d));
   const saveGolfer = () => {
@@ -642,7 +636,7 @@ export default function Menu() {
                 sub={`${stars} stars · ${holesAced(records, ALL_HOLES)} aces · ${progress.badges.size} badges`}
                 onClick={() => go("challenges")}
               />
-              <Tile colour="teal" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => online("home")} />
+              <Tile colour="teal" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => go("online")} />
               <Tile colour="navy" ic={ICONS.sliders} title="Settings" sub="Golfer, sound, how to play" onClick={() => go("settings")} />
             </div>
           </>
@@ -653,7 +647,6 @@ export default function Menu() {
             <div className="mgrid">
               <Tile colour="blue" wide ic={ICONS.person} title="Single player" sub="Just you, or against the CPUs" onClick={() => go("single")} />
               <Tile colour="orange" wide ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
-              <Tile colour="teal" wide ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => online("new")} />
               <Tile colour="green" wide ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
             </div>
           </Sheet>
@@ -813,7 +806,7 @@ export default function Menu() {
             colour="teal"
             onBack={() => {
               leave();
-              go(onlineFrom);
+              go("home");
             }}
           >
             <OnlineMenu
