@@ -114,7 +114,7 @@ export default function OnlineMenu({
         </form>
         <div className="mhint center">or</div>
         <button
-          className="mgo blue"
+          className="mgo teal"
           onClick={() => {
             ready();
             void hostGame(golfer, holes.map((h) => h.id));
@@ -166,7 +166,7 @@ export default function OnlineMenu({
         )}
       </div>
       {host ? (
-        <button className="mgo blue" disabled={seats.length < 2 || !holes.length} onClick={startOnline}>
+        <button className="mgo teal" disabled={seats.length < 2 || !holes.length} onClick={startOnline}>
           {seats.length < 2 ? "Waiting for players…" : holes.length ? "Tee off" : "Pick a hole first"}
         </button>
       ) : (

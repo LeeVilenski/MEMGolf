@@ -1,10 +1,12 @@
-// Today's challenge: the same few holes and the same twist for everybody, off
+// The daily round: the same few holes and the same twist for everybody, off
 // nothing but the date, so there's no server to ask. Holes that want a key
 // aren't in it (not everyone has them). Your best at each is kept on this device.
 import { COURSES, OPEN_COURSES } from "./holes/courses";
 import type { HoleDef } from "./holes/types";
 import { TWIST_ORDER, gravityOf, type Twist } from "./twists";
 
+/** What it's called, everywhere it's mentioned. */
+export const DAILY_NAME = "Today's Special";
 export const DAILY_HOLES = 5;
 
 export interface Daily {

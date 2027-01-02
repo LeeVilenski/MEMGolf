@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { gameRefs, replayState } from "./refs";
 import { MAX_PER_TURN, POWER_UPS } from "./powerups";
 import { medalFor, saveBest } from "./players";
-import { saveDaily } from "./daily";
+import { DAILY_NAME, saveDaily } from "./daily";
 import { FIND_NAME, foundOf, foundOn, loadFinds } from "./finds";
 import { useGhosts } from "./ghosts";
 import { FINDS_A_HOLE } from "./spots";
@@ -1140,7 +1140,7 @@ export default function Hud() {
           Hole {holeIndex + 1}: {hole.name}
         </div>
         <div className="hole-course">
-          {practice ? "Practice · " : daily ? "Today's challenge · " : ""}
+          {practice ? "Practice · " : daily ? `${DAILY_NAME} · ` : ""}
           {COURSES[hole.course].name}
           {mixed && ` ${hole.number}`} · Par {hole.par}
           {solo && !practice ? ` · Round ${vsPar(totals[0].diff)}` : ""}

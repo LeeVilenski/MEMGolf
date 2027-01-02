@@ -7,19 +7,19 @@ import HolePicker from "./HolePicker";
 import { Choice, CourseTabs, LockedHole } from "./MenuParts";
 import { isOpen, nextKey, openHoles, starsToGo } from "./keys";
 import { DEFAULT_PICK, loadPick, pickedHoles, savePick, type HolePick } from "./holePick";
-import { dailyFor, loadDaily, streakNow } from "./daily";
+import { DAILY_HOLES, DAILY_NAME, dailyFor, loadDaily, streakNow } from "./daily";
 import { TWISTS, TWIST_ORDER, twistText, type TwistId } from "./twists";
 import { askToInstall, useInstall } from "./install";
-import { TURN_NAME, nextTurn, useTurn } from "./turning";
+import SettingsScreen from "./SettingsScreen";
 import OnlineMenu from "./online/OnlineMenu";
 import { leave, tidyCode, useOnline } from "./online/session";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadRound, roundHoles, type SavedRound } from "./savedRound";
-import { ALL_HOLES, COURSES, COURSE_ORDER, OPEN_COURSES, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
+import { ALL_HOLES, COURSES, COURSE_ORDER, courseOf, isCourseId, roundName, type CourseId } from "./holes/courses";
 import { useGame } from "./store";
 import { holesAced, progress as progressFrom, type HoleRecords } from "./records";
-import { CHALLENGES, PRIZES, earned, fullName, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
-import { BADGES, knacksFor, rewardHow, rewardPrice, whereYouStand } from "./badges";
+import { PRIZES, earned, fullName, wear, wearing, type ItemKind, type Progress, type Reward } from "./challenges";
+import { knacksFor, rewardHow, rewardPrice, whereYouStand } from "./badges";
 import {
   CPU_PLAYERS,
   DEFAULT_PLAYERS,
@@ -47,7 +47,7 @@ const NO_RECORDS: HoleRecords = {};
 const NO_PROGRESS = progressFrom(NO_RECORDS);
 
 /** "holes": choosing what to play, after "single" or "pass". */
-type Screen = "home" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "install" | "online" | "daily";
+type Screen = "home" | "new" | "settings" | "single" | "pass" | "holes" | "practice" | "challenges" | "golfer" | "howto" | "install" | "online" | "daily";
 
 /* ---------- Icons (simple line drawings, drawn in currentColor) ---------- */
 
@@ -103,6 +103,13 @@ const ICONS = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4.5 21c.8-4.2 3.8-6.8 7.5-6.8s6.7 2.6 7.5 6.8" />
+    </>,
+  ),
+  sliders: icon(
+    <>
+      <path d="M4 7h7M17 7h3M4 17h3M13 17h7" />
+      <circle cx="14" cy="7" r="2.8" />
+      <circle cx="10" cy="17" r="2.8" />
     </>,
   ),
   help: icon(
@@ -430,7 +437,7 @@ function ReplacesNote({ hole }: { hole: number }) {
 
 /* ---------- Menu ---------- */
 
-/** Main menu: single player, practice, pass and play, online, over a flyby of the course. */
+/** Main menu: a new game, the daily round, online, achievements and settings, over a flyby of the course. */
 export default function Menu() {
   const startGame = useGame((s) => s.startGame);
   const resumeRound = useGame((s) => s.resumeRound);
@@ -456,7 +463,6 @@ export default function Menu() {
   const canTwist = mode === "pass" || cpus === 0;
   const bent = () => (canTwist && twist ? { id: twist, seed: Math.floor(Math.random() * 1000) } : null);
   const installWay = useInstall((s) => s.way);
-  const { turn, can: canTurn } = useTurn();
   const changePick = (p: HolePick) => {
     setPick(p);
     savePick(p);
@@ -518,7 +524,7 @@ export default function Menu() {
     const next = roster.map((p, i) => (i === 0 ? draft : p));
     setRoster(next);
     remember(count, next);
-    go("home");
+    go("settings");
   };
 
   const pickCourse = (id: CourseId) => {
@@ -551,13 +557,19 @@ export default function Menu() {
     startGame(named([me]), { holes: ready, practice: true, hole });
   };
 
-  /** Today's (daily.ts), and how you've got on with it. (Not known until the page is up, like the records.) */
+  /** Today's round (daily.ts), and how you've got on with it. (Not known until the page is up, like the records.) */
   const [daily, setDaily] = useState<{ d: ReturnType<typeof dailyFor>; best?: number; streak: number } | null>(null);
   useEffect(() => {
     const d = dailyFor();
     const card = loadDaily();
     setDaily({ d, best: card.best[d.date], streak: streakNow(card) });
   }, []);
+  const best = daily?.best;
+  const bestToday = best === undefined ? null : best === 0 ? "E" : best > 0 ? `+${best}` : String(best);
+  const dailyTwist = daily && twistText(daily.d.twist);
+  const dailySub = dailyTwist
+    ? `${dailyTwist.icon} ${dailyTwist.name}${left ? "" : bestToday === null ? ` · ${DAILY_HOLES} holes` : ` · Best ${bestToday}`}${daily.streak > 1 ? ` · 🔥 ${daily.streak} days` : ""}`
+    : `${DAILY_HOLES} holes`;
   const startDaily = () => {
     if (!daily) return;
     remember(count);
@@ -569,8 +581,6 @@ export default function Menu() {
     remember(count);
     startGame(named([me]), { holes: openHoles(COURSES[id].holes, stars), hole });
   };
-  const starsMax = ALL_HOLES.length * CHALLENGES.length;
-  const badgesWon = progress.badges.size;
 
   const carryOn = () => {
     if (!left) return;
@@ -605,41 +615,47 @@ export default function Menu() {
 
         {screen === "home" && (
           <>
-            <button className="mplayer" onClick={() => go("golfer")}>
-              <span className="mplayer-av" style={{ background: me.colour }}>
-                {(me.name.trim()[0] ?? "P").toUpperCase()}
-              </span>
-              <span className="mplayer-text">
-                <span className="mplayer-name">{me.name.trim() || "Player 1"}</span>
-                <span className="mplayer-sub">{stars}/{starsMax} stars · {holesAced(records, ALL_HOLES)}/{ALL_HOLES.length} holes aced</span>
-              </span>
-              <span className="mplayer-change">Change ›</span>
-            </button>
-
+            {/* (With a round to carry on with, New game makes room for it: no more rows than before.) */}
             <div className="mgrid">
               {left && leftAt && <Tile colour="yellow" wide hero ic={ICONS.play} title="Carry on" sub={leftAt.text} onClick={carryOn} />}
-              <Tile colour="blue" wide hero ic={ICONS.play} title="Single player" sub="Just you, or against the CPUs" onClick={() => go("single")} />
-              {daily && (
-                <Tile
-                  colour="red"
-                  wide
-                  ic={ICONS.sun}
-                  title="Today's challenge"
-                  sub={`${twistText(daily.d.twist).icon} ${twistText(daily.d.twist).name} · ${daily.d.holes.length} holes${daily.best === undefined ? "" : ` · Best ${daily.best === 0 ? "E" : daily.best > 0 ? `+${daily.best}` : daily.best}`}${daily.streak > 1 ? ` · 🔥 ${daily.streak} days` : ""}`}
-                  onClick={() => go("daily")}
-                />
-              )}
-              <Tile colour="orange" ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
-              <Tile colour="green" ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
-              <Tile colour="purple" ic={ICONS.star} title="Challenges" sub={`${stars}/${starsMax} stars · ${badgesWon}/${BADGES.length} badges`} onClick={() => go("challenges")} />
-              <Tile colour="blue" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => go("online")} />
+              <Tile
+                colour="blue"
+                wide={!left}
+                hero={!left}
+                ic={left ? ICONS.flag : ICONS.play}
+                title="New game"
+                sub={left ? "Solo or with friends" : "On your own, with friends, or just practising"}
+                onClick={() => go("new")}
+              />
+              <Tile colour="red" wide={!left} ic={ICONS.sun} title={DAILY_NAME} sub={dailySub} onClick={() => go("daily")} />
+              <Tile
+                colour="purple"
+                wide
+                ic={ICONS.star}
+                title="Achievements"
+                sub={`${stars} stars · ${holesAced(records, ALL_HOLES)} aces · ${progress.badges.size} badges`}
+                onClick={() => go("challenges")}
+              />
+              <Tile colour="teal" ic={ICONS.globe} title="Online" sub="2–4 players, a phone each" onClick={() => go("online")} />
+              <Tile colour="navy" ic={ICONS.sliders} title="Settings" sub="Golfer, sound, how to play" onClick={() => go("settings")} />
             </div>
+          </>
+        )}
 
-            <div className="mfoot">
-              <button className="mfoot-btn" onClick={() => go("golfer")}>
-                {ICONS.person} Golfer
-              </button>
-              <button className="mfoot-btn" onClick={() => go("howto")}>
+        {screen === "new" && (
+          <Sheet title="New game" colour="blue" onBack={() => go("home")}>
+            <div className="mgrid">
+              <Tile colour="blue" wide ic={ICONS.person} title="Single player" sub="Just you, or against the CPUs" onClick={() => go("single")} />
+              <Tile colour="orange" wide ic={ICONS.people} title="Pass & Play" sub="2–4 players, one phone" onClick={() => go("pass")} />
+              <Tile colour="green" wide ic={ICONS.target} title="Practice" sub="Any hole, no score" onClick={() => go("practice")} />
+            </div>
+          </Sheet>
+        )}
+
+        {screen === "settings" && (
+          <Sheet title="Settings" colour="navy" onBack={() => go("home")}>
+            <SettingsScreen me={me} onGolfer={() => go("golfer")}>
+              <button className="mfoot-btn wide" onClick={() => go("howto")}>
                 {ICONS.help} How to play
               </button>
               {installWay && (
@@ -647,20 +663,12 @@ export default function Menu() {
                   {ICONS.install} Install the app
                 </button>
               )}
-              {canTurn && (
-                <button className="mfoot-btn wide" onClick={nextTurn}>
-                  {ICONS.turn} Screen: {TURN_NAME[turn]}
-                </button>
-              )}
-            </div>
-            <div className="mnote">
-              {COURSE_ORDER.length} courses · {ALL_HOLES.length} holes{COURSE_ORDER.length > OPEN_COURSES.length ? ", and a hotel to unlock" : ", in any order you like"}
-            </div>
-          </>
+            </SettingsScreen>
+          </Sheet>
         )}
 
         {screen === "single" && (
-          <Sheet title="Single player" colour="blue" onBack={() => go("home")}>
+          <Sheet title="Single player" colour="blue" onBack={() => go("new")}>
             <div className="mfield">
               <span className="mlabel">CPU opponents</span>
               <Choice
@@ -689,7 +697,7 @@ export default function Menu() {
         )}
 
         {screen === "pass" && (
-          <Sheet title="Pass & Play" colour="orange" onBack={() => go("home")}>
+          <Sheet title="Pass & Play" colour="orange" onBack={() => go("new")}>
             <div className="mfield">
               <span className="mlabel">Players</span>
               <Choice
@@ -757,7 +765,7 @@ export default function Menu() {
         )}
 
         {screen === "daily" && daily && (
-          <Sheet title="Today's challenge" colour="red" onBack={() => go("home")}>
+          <Sheet title={DAILY_NAME} colour="red" onBack={() => go("home")}>
             <div className="mhint">The same {daily.d.holes.length} holes and the same twist for everybody, and new ones tomorrow. Have as many goes as you like.</div>
             <div className="mtwist">
               <span>{twistText(daily.d.twist).icon}</span>
@@ -785,7 +793,7 @@ export default function Menu() {
                 {ICONS.play} Tee off
                 <small>
                   Par {daily.d.holes.reduce((a, h) => a + h.par, 0)}
-                  {daily.best !== undefined && ` · Best today ${daily.best === 0 ? "E" : daily.best > 0 ? `+${daily.best}` : daily.best}`}
+                  {bestToday !== null && ` · Best today ${bestToday}`}
                 </small>
               </button>
             </div>
@@ -795,7 +803,7 @@ export default function Menu() {
         {screen === "online" && (
           <Sheet
             title="Online"
-            colour="blue"
+            colour="teal"
             onBack={() => {
               leave();
               go("home");
@@ -813,7 +821,7 @@ export default function Menu() {
         )}
 
         {screen === "practice" && (
-          <Sheet title="Practice" colour="green" onBack={() => go("home")}>
+          <Sheet title="Practice" colour="green" onBack={() => go("new")}>
             <div className="mhint">Pick a hole. Play it as often as you like — nothing counts towards your records.</div>
             <CourseTabs value={courseId} onPick={pickCourse} />
             <div className="mholes">
@@ -833,13 +841,13 @@ export default function Menu() {
         )}
 
         {screen === "challenges" && (
-          <Sheet title="Challenges" colour="purple" onBack={() => go("home")}>
+          <Sheet title="Achievements" colour="purple" onBack={() => go("home")}>
             {stand && <ChallengeScreen stand={stand} courseId={courseId} onCourse={pickCourse} onPlay={startChallenge} />}
           </Sheet>
         )}
 
         {screen === "golfer" && draft && (
-          <Sheet title="Your golfer" colour="navy" onBack={() => go("home")}>
+          <Sheet title="Your golfer" colour="navy" onBack={() => go("settings")}>
             <div className="mroster-row">
               <span className="mplayer-av small" style={{ background: draft.colour }}>
                 {(draft.name.trim()[0] ?? "P").toUpperCase()}
@@ -860,7 +868,7 @@ export default function Menu() {
         )}
 
         {screen === "install" && (
-          <Sheet title="Install the app" colour="navy" onBack={() => go("home")}>
+          <Sheet title="Install the app" colour="navy" onBack={() => go("settings")}>
             <div className="mhint">Put the game on your home screen: it fills the whole screen, and plays without a connection.</div>
             <ol className="mhow">
               <li>
@@ -878,7 +886,7 @@ export default function Menu() {
         )}
 
         {screen === "howto" && (
-          <Sheet title="How to play" colour="navy" onBack={() => go("home")}>
+          <Sheet title="How to play" colour="navy" onBack={() => go("settings")}>
             <ul className="mhow">
               <li>
                 <b>Aim</b> — turn the view, or drag out from the ball. The arrow shows your line.
@@ -903,19 +911,19 @@ export default function Menu() {
                 <b>Online</b> — one of you hosts and sends the others the code. Watch each other&apos;s shots as they happen, wherever you are.
               </li>
               <li>
-                <b>Challenges</b> — three stars on every hole. And <b>badges</b> for all sorts. They unlock outfits, hats, putters, balls and trails: put them on under <b>Golfer</b>.
+                <b>Achievements</b> — three stars on every hole. And <b>badges</b> for all sorts. They unlock outfits, hats, putters, balls and trails: put them on in <b>Settings</b>.
               </li>
               <li>
                 <b>Hidden things</b> — three on every hole, in places you&apos;d never putt on purpose. Roll over them to keep them: all of one course&apos;s win a prize. A pale one is one you&apos;ve already got.
               </li>
               <li>
-                <b>Knick-knacks</b> — the bells, bottles, bats and so on by the walls. {knacksFor()} What you&apos;ve had is under <b>Challenges</b>, <b>Finds</b>.
+                <b>Knick-knacks</b> — the bells, bottles, bats and so on by the walls. {knacksFor()} What you&apos;ve had is under <b>Achievements</b>, <b>Finds</b>.
               </li>
               <li>
-                <b>Your ghost</b> — the pale ball is your best go at the hole, playing along with you. Turn it off in the ☰ menu.
+                <b>Your ghost</b> — the pale ball is your best go at the hole, playing along with you. Turn it off in <b>Settings</b>, or the ☰ menu.
               </li>
               <li>
-                <b>Today&apos;s challenge</b> — five holes and a twist, the same for everybody, new every day. Any round without CPUs can have a twist too.
+                <b>{DAILY_NAME}</b> — five holes and a twist, the same for everybody, new every day. Any round without CPUs can have a twist too.
               </li>
               <li>
                 <b>Holes</b> — play a whole course, have a mix dealt out for you, or pick your own holes from any course and put them in any order.

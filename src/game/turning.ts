@@ -37,8 +37,9 @@ async function ask() {
   }
 }
 
-export function nextTurn() {
-  const turn = NEXT[useTurn.getState().turn];
+export const nextTurn = () => setTurn(NEXT[useTurn.getState().turn]);
+
+export function setTurn(turn: Turn) {
   useTurn.setState({ turn });
   try {
     localStorage.setItem(KEY, turn);
