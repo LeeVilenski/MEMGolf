@@ -10,7 +10,7 @@ import type { HoleDef, Vec2 } from "./holes/types";
 import { DESERT_SIZE, DESERT_Y, GROUND_Y } from "./constants";
 import { PALETTE, SANDSTONE, toon } from "./materials";
 import { bandTexture, canyonTexture, desertTexture, repeated } from "./textures";
-import { hasGround } from "./ballRules";
+import { hasGround, inPit } from "./ballRules";
 import { SURFACE_GROUPS } from "./groups";
 import { holeBox } from "./Course";
 import { bunkerOnFloor, bunkerRim } from "./Pieces";
@@ -34,10 +34,11 @@ import { roughTexture } from "./pub/gardenTextures";
 /**
  * Holes in the desert surface under the course where something goes below
  * ground level: the cup and bunker bowls on floors at ground height.
+ * (Not over a pit, where there's nothing left to cut: a hole in a hole spoils the surface all round it.)
  */
 function sunkenHoles(hole: HoleDef): Vec2[][] {
   const out: Vec2[][] = [];
-  if (hole.cup[1] < 0.35) {
+  if (hole.cup[1] < 0.35 && !inPit(hole, hole.cup[0], hole.cup[2])) {
     out.push(
       Array.from({ length: 20 }, (_, i) => {
         const a = (i / 20) * Math.PI * 2;
@@ -47,7 +48,7 @@ function sunkenHoles(hole: HoleDef): Vec2[][] {
   }
   const floors = hole.pieces.filter((p): p is FloorPiece => p.kind === "floor");
   for (const p of hole.pieces) {
-    if (p.kind !== "sand" || p.at[1] > 0.35) continue;
+    if (p.kind !== "sand" || p.at[1] > 0.35 || inPit(hole, p.at[0], p.at[2])) continue;
     if (!floors.some((f) => bunkerOnFloor(p, f, hole.cup))) continue;
     out.push(bunkerRim({ ...p, radii: [p.radii[0] + 0.03, p.radii[1] + 0.03] }));
   }

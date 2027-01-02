@@ -134,7 +134,7 @@ import { carpetAt, rollRadius } from "./theatre/clock";
 import type { Neighbour } from "./neighbours";
 import { Pool, Waterfall } from "./Water";
 import { KickHorse } from "./KickHorse";
-import { Wandering, WestPieceView, WestPostMesh, WhiskeyMesh } from "./west/Pieces";
+import { WestPieceView, WestPostMesh, WhiskeyMesh } from "./west/Pieces";
 import { shuttle } from "./west/rules";
 import { CRITTER_SIZE, GasFlare, MouseMesh } from "./pub/CellarPieces";
 import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "./groups";
@@ -1400,11 +1400,11 @@ function Tunnel({ piece }: { piece: TunnelPiece }) {
   return (
     <>
       {piece.shaft ? (
-        <Wandering piece={piece}>
+        <>
           <ShaftHead at={piece.entrance} dir={piece.entranceDir} />
           {/* Its cold breath shows on this side of the wall in front of it. */}
-          {piece.drift && <WallGlow piece={{ kind: "decor", item: "wallglow", at: [piece.entrance[0] + 0.45, 0.24, piece.entrance[2] + 0.79], size: [1.9, 0.55] }} />}
-        </Wandering>
+          {piece.glint && <WallGlow piece={{ kind: "decor", item: "wallglow", at: piece.glint, size: [0.9, 0.55] }} />}
+        </>
       ) : (
         <MineFrame at={piece.entrance} dir={piece.entranceDir} />
       )}
@@ -2535,7 +2535,6 @@ export default function Course({ hole, around = [], showcase = false }: { hole: 
             return <Keg key={i} piece={p} />;
           case "kickhorse":
             return <KickHorse key={i} piece={p} />;
-          case "phantom":
           case "oneway":
           case "lockup":
           case "west":

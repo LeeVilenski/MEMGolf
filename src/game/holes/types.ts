@@ -232,6 +232,8 @@ export interface DustDevilPiece {
   radius: number;
   /** Swirl speed at the edge. */
   strength: number;
+  /** The slopes of the floor it wanders over (put there by contours.ts). */
+  land?: LieOfLand;
 }
 
 /** Hinged door (saloon batwings, bank vault): swings open and shut on a timer. */
@@ -391,8 +393,8 @@ export interface TunnelPiece {
   twoWay?: boolean;
   /** How close to the middle of the entrance a ball has to pass to go in (default 0.32). */
   mouth?: number;
-  /** The way in wanders from side to side (across `entranceDir`), this far each way, once every `period` seconds. */
-  drift?: { by: number; period: number };
+  /** A faint glint on the wall in front of a shaft, for the sharp-eyed: where a ball on its way down it goes through. */
+  glint?: Vec3;
   /** The entrance is a shaft sunk straight down into the ground (flush with the ground, hidden behind whatever is in front of it), not a portal in a rock face. */
   shaft?: boolean;
 }
@@ -457,9 +459,6 @@ export interface CannonPiece {
   inDir: Vec2;
   /** End of the barrel. */
   muzzle: Vec3;
-  /** Going slower than this into the breech, or shot at on the way, it's fired wide: to `wide`, instead of the cup. */
-  clean?: number;
-  wide?: Vec3;
   /** Its fuse: it goes off once every so many seconds, whenever the ball got there. */
   fuse?: number;
 }
@@ -524,9 +523,10 @@ export interface KickHorsePiece {
   facing: Vec2;
   /** Size (1 = a full-size prop horse). */
   scale?: number;
-  /** Speeds at its hooves: below the first it can't be bothered; above the second it kicks the ball clean over the cup, to `over`. */
-  temper?: [number, number];
-  over?: Vec3;
+  /** Slower than this at its hooves and it can't be bothered. */
+  temper?: number;
+  /** How near the spot behind its hooves the ball has to come (0.26). */
+  reach?: number;
 }
 
 /** Purely decorative (no collision). */

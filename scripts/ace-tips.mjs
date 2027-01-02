@@ -3,6 +3,7 @@
 // degrees (180 is north, 90 east), power, a moment (0 to 12 s if left out), how many goes, and what's switched on:
 // `jumpZ`: a Spring, used as the ball goes north past there; `jumpX`: the same, going west.
 export const TIPS = {
+  "wild-west:5": [{ deg: [157, 164], power: [0.42, 0.66], n: 300 }],
   "hotel:1": [{ deg: [11, 16], power: [0.58, 0.72], t: [5.8, 6.6], every: 7, n: 500 }],
   "hotel:2": [{ deg: [50.5, 54.5], power: [0.6, 0.8], t: [5.9, 7], every: 8, n: 700 }],
   "hotel:3": [{ deg: [2, 9], power: [0.3, 0.5], n: 700 }],

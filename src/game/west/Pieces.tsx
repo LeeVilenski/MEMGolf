@@ -1,53 +1,14 @@
 "use client";
 
-// The Wild West's own solid and moving bits: a wall that comes and goes, a
-// one-way flap, a wandering shaft, and what its newer posts look like.
-import { useMemo, useRef } from "react";
+// The Wild West's own moving bits: a one-way flap, and what its newer posts look like.
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody, useBeforePhysicsStep, type RapierRigidBody } from "@react-three/rapier";
-import type { PostPiece, TunnelPiece, WestPiece } from "../holes/types";
-import type { OneWayPiece, PhantomPiece } from "../holes/westTypes";
+import type { PostPiece, WestPiece } from "../holes/types";
+import type { OneWayPiece } from "../holes/westTypes";
 import { PALETTE, toon } from "../materials";
-import { OBSTACLE_GROUPS } from "../groups";
-import { useKinematicTrack } from "../kinematics";
 import { gameRefs } from "../refs";
-import { phantomAt, shaftAt } from "./rules";
 import { WestDecor } from "./Decor";
-
-/** A stretch of wall that sinks away and fades, then comes back. */
-function Phantom({ piece }: { piece: PhantomPiece }) {
-  const body = useRef<RapierRigidBody>(null);
-  const time = useRef(0);
-  const h = piece.height ?? 0.45;
-  const y = piece.y ?? 0;
-  const [x1, z1] = piece.from;
-  const [x2, z2] = piece.to;
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const at = (t: number) => ({ x: (x1 + x2) / 2, y: y + h / 2 - (1 - phantomAt(piece, t)) * (h + 0.1), z: (z1 + z2) / 2 });
-  useBeforePhysicsStep(() => {
-    time.current = gameRefs.physTime;
-    body.current?.setNextKinematicTranslation(at(time.current));
-  });
-  useKinematicTrack(body, time, (t) => ({ p: at(t) }));
-  const m = useMemo(() => new THREE.MeshToonMaterial({ color: "#9fd6d8", transparent: true, emissive: "#3a7f88", emissiveIntensity: 0.6 }), []);
-  useFrame(({ clock }) => {
-    // It thins out for a second before it goes.
-    const now = phantomAt(piece, gameRefs.physTime);
-    const soon = phantomAt(piece, gameRefs.physTime + 1);
-    m.opacity = 0.08 + now * (soon < 1 && now === 1 ? 0.45 + 0.2 * Math.sin(clock.elapsedTime * 14) : 0.75);
-  });
-  return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[(x1 + x2) / 2, y + h / 2, (z1 + z2) / 2]} rotation={[0, Math.atan2(x2 - x1, z2 - z1), 0]} friction={0.1} restitution={0.85}>
-      <CuboidCollider args={[0.17, h / 2, len / 2]} collisionGroups={OBSTACLE_GROUPS} />
-      {Array.from({ length: 5 }, (_, i) => (
-        <mesh key={i} position={[0, 0, ((i + 0.5) / 5 - 0.5) * len]} material={m}>
-          <boxGeometry args={[0.3, h - 0.02, len / 5 - 0.03]} />
-        </mesh>
-      ))}
-    </RigidBody>
-  );
-}
 
 /** A leather flap across a trail: a ball pushes through it one way, and is held by it the other. */
 function Flap({ piece }: { piece: OneWayPiece }) {
@@ -80,8 +41,6 @@ function Flap({ piece }: { piece: OneWayPiece }) {
 
 export function WestPieceView({ piece }: { piece: WestPiece }) {
   switch (piece.kind) {
-    case "phantom":
-      return <Phantom piece={piece} />;
     case "oneway":
       return <Flap piece={piece} />;
     case "west":
@@ -89,16 +48,6 @@ export function WestPieceView({ piece }: { piece: WestPiece }) {
     default:
       return null; // (A lock-up is only a rule: the walls and doors round it are pieces of their own.)
   }
-}
-
-/** Keeps whatever's in it over a shaft that wanders. */
-export function Wandering({ piece, by = 1, children }: { piece: TunnelPiece; by?: number; children: React.ReactNode }) {
-  const g = useRef<THREE.Group>(null);
-  useFrame(() => {
-    const [x, , z] = shaftAt(piece, gameRefs.physTime);
-    g.current?.position.set((x - piece.entrance[0]) * by, 0, (z - piece.entrance[2]) * by);
-  });
-  return <group ref={g}>{children}</group>;
 }
 
 /** The look of the West's newer posts, standing on the origin. */

@@ -2,7 +2,7 @@
 // keep the one that leaves the ball closest to the cup (by the walkable route).
 import { chaserAt, noseBall, stepChaser, type ChaserState } from "../pub/chaser";
 import { hauntScript, isCarried } from "../haunted/rules";
-import { letOut } from "../west/rules";
+import { lockedIn } from "../west/rules";
 import { isTheatreCarried, theatreScript } from "../theatre/rules";
 import { islandScript, isIslandCarried } from "../island/rules";
 import { hotelScript, isHotelCarried } from "../hotel/rules";
@@ -400,17 +400,6 @@ function play(
           rest = 0;
         }
       }
-      // Fired wide, or kicked too far: it comes down over there instead.
-      const thrown = ev === "cannonWide" ? hole.pieces.find((p) => p.kind === "cannon") : ev === "kickOver" ? hole.pieces.find((p) => p.kind === "kickhorse") : undefined;
-      const down = thrown?.kind === "cannon" ? thrown.wide : thrown?.kind === "kickhorse" ? thrown.over : undefined;
-      if (down) {
-        b.setTranslation({ x: down[0], y: down[1] + extras.radius + 0.02, z: down[2] }, true);
-        b.setLinvel({ x: 0, y: -1, z: -0.8 }, true);
-        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        clearImpact(st);
-        rollTime = 0.1;
-        rest = 0;
-      }
       if (ev === "cannon" || ev === "keg" || ev === "kick" || ev === "jackpot") return { outcome: "holed", end: [hole.cup[0], hole.cup[1], hole.cup[2]], crate };
       // Carried off by something in the mansion, on the island, in the theatre, up at the station or at the hotel.
       if (isCarried(ev) || isIslandCarried(ev) || isTheatreCarried(ev) || isSpaceCarried(ev) || isHotelCarried(ev)) {
@@ -481,7 +470,7 @@ function play(
       const speed = Math.hypot(v.x, v.y, v.z);
       if (restingSpeed(st, speed, REST_SPEED) && rollTime > 0.2) {
         rest += PHYSICS_STEP;
-        const out = rest > REST_TIME ? letOut(hole, pos.x, pos.y, pos.z) : null;
+        const out = rest > REST_TIME ? lockedIn(hole, pos.x, pos.y, pos.z)?.out : null;
         if (out) return { outcome: "rest", end: [out[0], out[1] + extras.radius, out[2]], crate };
         if (rest > REST_TIME) return { outcome: onCourseSurface(hole, pos, extras.radius) || onFlap(hole, pos, extras.radius, extras.time0 + lead + simT) ? "rest" : "oob", end: [pos.x, pos.y, pos.z], crate };
       } else rest = 0;

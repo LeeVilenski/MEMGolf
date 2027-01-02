@@ -38,7 +38,7 @@ import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
 import { hauntFx, sinceHaunt } from "./haunted/fx";
-import { SPIKED_CAP, fuseLeft, letOut } from "./west/rules";
+import { SPIKED_CAP, fuseLeft, lockedIn } from "./west/rules";
 import { theatreFx } from "./theatre/fx";
 import { theatreCarry, theatreKnock } from "./theatre/mess";
 import { isTheatreCarried, isTheatreKnock, theatreScript } from "./theatre/rules";
@@ -104,7 +104,7 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   b.setTranslation(p, true);
   b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
   if (u >= 1 && c.land) {
-    // Wide: down with a bump, and it rolls on a little.
+    // Seen off: down with a bump, and it rolls on a little.
     rt.cannon = undefined;
     b.setTranslation({ x: c.land.x, y: c.land.y + radius + 0.02, z: c.land.z }, true);
     b.setLinvel({ x: 0, y: -1, z: -0.8 }, true);
@@ -911,14 +911,13 @@ export default function Ball({ player }: { player: number }) {
       g.showToast("Not bothered. Hit it harder!", "event");
       play("soft", 0.5);
     }
-    if (event === "cannon" || event === "cannonWide") {
+    if (event === "cannon") {
       const gun = hole.pieces.find((p) => p.kind === "cannon");
       if (gun && gun.kind === "cannon") {
         const t = b.translation();
         const wait = fuseLeft(gun, gameRefs.physTime, CANNON_LOAD);
         gameRefs.gunLoaded = gameRefs.physTime + wait;
-        const land = event === "cannonWide" && gun.wide ? { x: gun.wide[0], y: gun.wide[1], z: gun.wide[2] } : undefined;
-        rt.cannon = { t: -wait, land, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
+        rt.cannon = { t: -wait, from: { x: gun.muzzle[0], y: gun.muzzle[1], z: gun.muzzle[2] }, breech: { x: t.x, y: t.y, z: t.z } };
         g.showToast("Loaded...", "event");
         return;
       }
@@ -936,14 +935,12 @@ export default function Ball({ player }: { player: number }) {
       rt.cannon = { t: -0.06, from: { x: t.x, y: t.y + 0.1, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.5, arc: 3.4, keg: true };
       return;
     }
-    if (event === "kick" || event === "kickOver") {
-      const horse = hole.pieces.find((p) => p.kind === "kickhorse");
-      const over = event === "kickOver" && horse?.kind === "kickhorse" ? horse.over : undefined;
+    if (event === "kick") {
       // The horse bucks: a beat to wind up, then the ball is booted in a high arc into the cup.
       const t = b.translation();
       gameRefs.horseKicked = gameRefs.physTime;
       g.showToast("Whoa there...", "event");
-      rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: over ? 4 : 3.2, kick: true, land: over && { x: over[0], y: over[1], z: over[2] } };
+      rt.cannon = { t: -0.3, from: { x: t.x, y: t.y + 0.15, z: t.z }, breech: { x: t.x, y: t.y, z: t.z }, flight: 1.7, arc: 3.2, kick: true };
       return;
     }
     if (event === "rattle") play("rattle", 0.7);
@@ -1006,8 +1003,17 @@ export default function Ball({ player }: { player: number }) {
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         rt.moving = false;
         // Locked up: let out of the cell's back way.
-        const out = letOut(hole, pos.x, pos.y, pos.z);
-        if (out) {
+        const cell = lockedIn(hole, pos.x, pos.y, pos.z);
+        if (cell?.by === "horse") {
+          // His corral, not yours: booted back out onto the shoe. (It isn't at rest until it's down.)
+          gameRefs.horseKicked = gameRefs.physTime;
+          rt.moving = true;
+          rt.restTimer = 0;
+          rt.cannon = { t: -0.3, from: { x: pos.x, y: pos.y + 0.15, z: pos.z }, breech: { x: pos.x, y: pos.y, z: pos.z }, flight: 1.5, arc: 3, toast: "Out of my corral!", sound: "whinny", land: { x: cell.out[0], y: cell.out[1], z: cell.out[2] } };
+          return;
+        }
+        if (cell) {
+          const { out } = cell;
           b.setTranslation({ x: out[0], y: out[1] + radius, z: out[2] }, true);
           play("creak", 0.8);
           g.showToast("Locked in! The clerk lets you out of the back of the vault", "event");

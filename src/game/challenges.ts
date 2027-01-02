@@ -14,7 +14,7 @@ export interface Challenge {
 }
 
 /** Holes that can't be finished without a bounce (or only by a crawl of tiny putts): one is allowed. */
-const ONE_WALL = new Set(["ww-03", "ww-05", "pub-17"]);
+const ONE_WALL = new Set(["ww-03", "pub-17"]);
 export const wallsAllowed = (hole: HoleDef) => (ONE_WALL.has(hole.id) ? 1 : 0);
 
 /**

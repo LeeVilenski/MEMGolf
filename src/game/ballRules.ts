@@ -15,7 +15,7 @@ import { hoofSpot } from "./holes/build";
 import { landRise } from "./holes/contours";
 import { lipHeight } from "./holes/pubCornerTypes";
 import { slickPatchAt, stepPubRules, type PubRuleEvent } from "./pub/rules";
-import { SPIKE_SPEED, cannonSays, flapStops, horseSays, shaftAt, shuttle, spinesAt } from "./west/rules";
+import { SPIKE_SPEED, flapStops, horseSays, shuttle, spinesAt } from "./west/rules";
 import {
   ACE_SUCK,
   BALL_LINEAR_DAMPING,
@@ -93,8 +93,6 @@ export interface RuleState {
   latch?: number;
   /** Just run onto a cactus's spines (this step). */
   spiked?: boolean;
-  /** Took a bullet this shot (cleared when it's fired out of the giant gun, or stops). */
-  nicked?: boolean;
   /** The island: how many times it's skipped off the water. */
   skips?: number;
   /** ...and the last wave to catch it. */
@@ -669,11 +667,9 @@ function onKicker(hole: HoleDef, x: number, z: number) {
 export function devilAt(p: Extract<Piece, { kind: "dustdevil" }>, t: number) {
   const u = ((t / p.period + (p.phase ?? 0)) % 1 + 1) % 1;
   const k = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
-  return {
-    x: p.from[0] + (p.to[0] - p.from[0]) * k,
-    y: p.from[1] + (p.to[1] - p.from[1]) * k,
-    z: p.from[2] + (p.to[2] - p.from[2]) * k,
-  };
+  const x = p.from[0] + (p.to[0] - p.from[0]) * k;
+  const z = p.from[2] + (p.to[2] - p.from[2]) * k;
+  return { x, y: p.from[1] + (p.to[1] - p.from[1]) * k + landRise(p.land, x, z), z };
 }
 
 function scaleSpin(b: RuleBody, k: number) {
@@ -721,7 +717,7 @@ export interface RuleCtx {
   gravesShut?: boolean;
   /** A computer player's practice putt, which mustn't find out what a player couldn't know (which shell it is). */
   blind?: boolean;
-  /** A Ghost ball: slips through the cat flap as it does through walls. */
+  /** A Ghost ball: slips through the cat flap (and the dust devils) as it does through walls. */
   ghost?: boolean;
   /** Cobwebs burnt away this turn, and barrels bowled over this hole (indices into hole.pieces). */
   burnt?: ReadonlySet<number>;
@@ -729,7 +725,7 @@ export interface RuleCtx {
   burn?: (index: number) => void;
 }
 
-export type RuleEvent = "spiked" | "caught" | "swish" | "kickOver" | "cannonWide" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | SpaceEvent | SpaceKnock | HotelEvent | HotelKnock | null;
+export type RuleEvent = "spiked" | "caught" | "swish" | "tunnel" | "tunnelBack" | "washed" | "pad" | "desert" | "shot" | "grazed" | "stung" | "cannon" | "keg" | "kick" | PubRuleEvent | HauntEvent | HauntKnock | IslandEvent | IslandKnock | TheatreEvent | TheatreKnock | SpaceEvent | SpaceKnock | HotelEvent | HotelKnock | null;
 
 /** A scorpion's size (length along its lane, height, width) unless the hole gives one. */
 export const SCORPION_SIZE: [number, number, number] = [0.6, 0.2, 0.42];
@@ -1215,7 +1211,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // Mine shafts: roll into the entrance, pop out of the exit.
     if (p.kind === "tunnel") {
-      const [ex, ey, ez] = shaftAt(p, ctx.time);
+      const [ex, ey, ez] = p.entrance;
       if (Math.hypot(pos.x - ex, pos.z - ez) < (p.mouth ?? 0.32) && Math.abs(pos.y - (ey + r)) < 0.3) {
         const vv = b.linvel();
         const sp = Math.max(1.2, Math.hypot(vv.x, vv.z) * (p.speedFactor ?? 0.8));
@@ -1261,7 +1257,6 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
       // out in the gully); a slow one is knocked clean out of it.
       const [soft, hard] = p.tough ?? [4, 9];
       const tough = Math.max(0, Math.min(1, (Math.hypot(vv.x, vv.z) - soft) / (hard - soft)));
-      st.nicked = true;
       const kick = 5 * (1 - 0.8 * tough);
       const keep = 0.35 + 0.6 * tough;
       const nx = vv.x * keep + p.dir[0] * kick;
@@ -1307,12 +1302,7 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // The giant gun: roll into its breech and it'll do the rest.
     if (p.kind === "cannon") {
-      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.26 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) {
-        const vv = b.linvel();
-        const says = cannonSays(p, Math.hypot(vv.x, vv.z), !!st.nicked);
-        st.nicked = false;
-        return says;
-      }
+      if (Math.hypot(pos.x - p.at[0], pos.z - p.at[2]) < 0.26 && Math.abs(pos.y - (p.at[1] + r)) < 0.3) return "cannon";
       continue;
     }
     // A powder keg: touch it and up it goes (and so do you).
@@ -1433,6 +1423,8 @@ export function stepBallRules(b: RuleBody, st: RuleState, ctx: RuleCtx, dt: numb
     }
     // Dust devils swirl the ball round and spit it out.
     if (p.kind === "dustdevil") {
+      // (A Ghost goes straight through: there's nothing of it to blow about.)
+      if (ctx.ghost) continue;
       const c = devilAt(p, ctx.time);
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;

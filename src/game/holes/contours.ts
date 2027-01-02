@@ -116,6 +116,8 @@ function fitted(hole: HoleDef, { y, shapes, tilted }: Contours): HoleDef {
       case "spill":
       case "suds":
         return Math.abs(y) < 0.01 ? { ...p, land } : p;
+      case "dustdevil":
+        return Math.abs(p.from[1] - y) < 0.01 && Math.abs(p.to[1] - y) < 0.01 ? { ...p, land } : p;
       case "chaser":
         return Math.abs(p.home[1] - y) < 0.01 ? { ...p, land } : p;
       case "wave":

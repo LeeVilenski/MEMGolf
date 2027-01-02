@@ -499,7 +499,7 @@ export function hoofSpot(p: KickHorsePiece): { x: number; z: number; r: number }
   const s = p.scale ?? 0.55;
   const l = Math.hypot(p.facing[0], p.facing[1]) || 1;
   const back = 0.55 * s + 0.2;
-  return { x: p.at[0] - (p.facing[0] / l) * back, z: p.at[2] - (p.facing[1] / l) * back, r: 0.26 };
+  return { x: p.at[0] - (p.facing[0] / l) * back, z: p.at[2] - (p.facing[1] / l) * back, r: p.reach ?? 0.26 };
 }
 
 /**

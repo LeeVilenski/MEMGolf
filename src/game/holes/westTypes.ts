@@ -1,13 +1,16 @@
 // Pieces only the Wild West uses. Their rules are in west/rules.ts, their looks in west/.
 import type { Vec2, Vec3 } from "./types";
 
-/** A cell: a ball that comes to rest in here is let out at `out` (no stroke to pay, but it's a long way back). */
+/** A cell: a ball that comes to rest in here is let out at `out` (no stroke to pay, but it's a long way back). `horse`: he sees it off himself. */
 export interface LockupPiece {
   kind: "lockup";
   from: Vec2;
   to: Vec2;
   y: number;
   out: Vec3;
+  /** A round one: only this near the middle of it counts. */
+  round?: number;
+  by?: "horse";
 }
 
 /** A flap over a trail that only swings one way: a ball rolling back against `dir` is stopped on it. */
@@ -18,24 +21,12 @@ export interface OneWayPiece {
   width: number;
 }
 
-/** A stretch of wall that isn't always there: gone for `gone` seconds of every `period`. */
-export interface PhantomPiece {
-  kind: "phantom";
-  from: Vec2;
-  to: Vec2;
-  y?: number;
-  height?: number;
-  period: number;
-  gone: number;
-  phase?: number;
-}
-
 /** Dressing with a little life in it (no collision). What each needs is in west/Decor.tsx. */
 export interface WestDecorPiece {
   kind: "west";
   item:
     | "rope" | "snapped" | "lamppost" | "dock" | "straw" | "pebbles" | "stakes" | "scrub" | "nuggets" | "coins" | "scorch" | "vaultclock" | "strata" | "creek"
-    | "hangsign" | "shutters" | "gunslinger" | "townclock" | "marker" | "shaftlamp" | "flowers" | "sandpath" | "mist" | "crow" | "roots" | "coffinlid" | "foam"
+    | "hangsign" | "shutters" | "gunslinger" | "townclock" | "shaftlamp" | "flowers" | "sandpath" | "mist" | "crow" | "roots" | "coffinlid" | "foam"
     | "spray" | "drift" | "windowlight" | "ghostpiano" | "balcony" | "lowsun" | "duellist" | "warning" | "bales";
   at: Vec3;
   rotation?: number;
@@ -51,4 +42,4 @@ export interface WestDecorPiece {
   n?: number;
 }
 
-export type WestPiece = LockupPiece | OneWayPiece | PhantomPiece | WestDecorPiece;
+export type WestPiece = LockupPiece | OneWayPiece | WestDecorPiece;

@@ -221,20 +221,6 @@ function StillItem({ piece }: P) {
           <Box key={i} at={[0, 0.12 + i * 0.27, i * -0.06]} size={[w, 0.2, 0.12]} c={["#6d3a20", "#8c4c2a", SANDSTONE[3]][i]} />
         )),
       );
-    case "marker":
-      // A prospector's faded arrow, painted on the boards, and his claim post.
-      return place(
-        <>
-          <mesh position={[0, 0.24, 0]} rotation={[0, 0, 0]} material={decal("#f3e2b8", 0.75)}>
-            <planeGeometry args={[0.5, 0.06]} />
-          </mesh>
-          {[-1, 1].map((k) => (
-            <mesh key={k} position={[-0.2, 0.24 + k * 0.05, 0]} rotation={[0, 0, k * 0.7]} material={decal("#f3e2b8", 0.75)}>
-              <planeGeometry args={[0.2, 0.05]} />
-            </mesh>
-          ))}
-        </>,
-      );
     case "flowers":
       return place(
         bits.map(([a, b, c], i) => (

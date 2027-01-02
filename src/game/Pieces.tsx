@@ -1085,23 +1085,30 @@ export function DustDevil({ piece }: { piece: DustDevilPiece }) {
     ctx.fillRect(0, 0, 64, 64);
     return new THREE.MeshBasicMaterial({ color: "#b98b4e", alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false });
   }, []);
+  const r = piece.radius;
+  // (On hills it's fine enough to lie over them, and goes up and down with the ground as it crosses.)
+  const land = piece.land;
+  const dust = useMemo(() => new THREE.PlaneGeometry(r * 2.2, r * 2.2, land ? 18 : 1, land ? 18 : 1).rotateX(-Math.PI / 2), [r, land]);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;
     const c = devilAt(piece, gameRefs.physTime);
     g.position.set(c.x, c.y, c.z);
+    if (land) {
+      const at = dust.attributes.position as THREE.BufferAttribute;
+      const here = landRise(land, c.x, c.z);
+      for (let i = 0; i < at.count; i++) at.setY(i, landRise(land, c.x + at.getX(i), c.z + at.getZ(i)) - here);
+      at.needsUpdate = true;
+    }
     rings.current.forEach((m, i) => {
       if (!m) return;
       m.rotation.y = clock.elapsedTime * (4.4 + i * 0.9) + i * 2.1;
       m.position.x = Math.sin(clock.elapsedTime * 2 + i) * 0.03;
     });
   });
-  const r = piece.radius;
   return (
     <group ref={group}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} material={floorMat}>
-        <planeGeometry args={[r * 2.2, r * 2.2]} />
-      </mesh>
+      <mesh geometry={dust} position={[0, land ? 0.025 : 0.01, 0]} material={floorMat} frustumCulled={!land} />
       {/* Three funnels, one inside another, each streaked with dust and turning at its own rate. */}
       {[0.72, 0.88, 1.04].map((k, i) => (
         <mesh key={i} ref={(m) => void (rings.current[i] = m)} geometry={funnelShape()} scale={[r * k, 2.3 - i * 0.18, r * k]} material={mat} />

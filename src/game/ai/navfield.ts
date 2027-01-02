@@ -227,6 +227,14 @@ export function buildNavField(hole: HoleDef, opts: NavOptions = {}): NavField {
   }
   const near = nearestWalk(hole.cup[0], hole.cup[2], (n) => !!onFoot[n]);
   const start = near >= 0 ? near : nearestWalk(hole.cup[0], hole.cup[2]);
+  // No way round on foot at all: then the edge nearest a waiting cart is the way to it.
+  if (near < 0 && !opts.noLinks)
+    for (const p of hole.pieces) {
+      if (p.kind !== "ridecart") continue;
+      const pick = cellOf(p.from[0], p.from[2]);
+      const edge = nearestWalk(p.from[0], p.from[2], (n) => !!onFoot[n]);
+      if (pick >= 0 && edge >= 0) links.push({ from: edge, to: pick, cost: 0.6 });
+    }
   // On a pool table, forget the strip behind the cushions altogether: a ball resting on one is on the cloth's side.
   if (near >= 0 && hole.pieces.some((p) => p.kind === "realtable")) for (let n = 0; n < walk.length; n++) if (!onFoot[n]) walk[n] = 0;
   if (start >= 0) {
