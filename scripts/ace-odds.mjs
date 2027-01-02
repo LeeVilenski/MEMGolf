@@ -1,9 +1,13 @@
 // What the ace audit does on each hole (it runs in the page).
 
-/** Aim (degrees), power (the meter takes 1.3 s to fill: this is 40 ms), and the moment it's struck (seconds). */
-export const MISS = [1, 0.03, 0.12];
-/** And where a jump's pressed (feet along the way: about a twentieth of a second at a firm roll). */
-export const JUMP_MISS = 0.4;
+/**
+ * How far out somebody is on their first go at a hole, who's seen what to do but has only their eye to go by:
+ * aim (degrees), power (mostly misjudging how far it is, rather than letting go late), and the moment it's
+ * struck (seconds). A good player is half as far out. (Guesses, until there are real first putts to go by.)
+ */
+export const MISS = [2, 0.1, 0.2];
+/** And where a jump's pressed (feet along the way: about a tenth of a second at a firm roll). */
+export const JUMP_MISS = 0.8;
 
 export function survey({ MISS, JUMP_MISS = 0.4, tips, coarse }) {
   const { store, sim, refs, dist } = window.__memgolf;
@@ -68,7 +72,8 @@ export function survey({ MISS, JUMP_MISS = 0.4, tips, coarse }) {
     for (const k of [2, 1.5, 1, 1]) {
       const got = [];
       for (let i = 0; i < 24; i++) {
-        const q = near(c, k);
+        // (Looked for closer in than it'll be played.)
+        const q = near(c, k / 2);
         if (putt(q).outcome === "holed") got.push(q);
       }
       if (got.length >= best.p * 24 && k === 1) best = { p: got.length / 24, c };
@@ -94,12 +99,26 @@ export function survey({ MISS, JUMP_MISS = 0.4, tips, coarse }) {
       } else if (r.outcome === "oob") oob++;
       else left.push(Math.min(2, dist(r.end[0], r.end[2]) / whole) || 0);
     }
-    // And for somebody who's had plenty of practice: half as far out, every time.
+    // How much room there is either side with all else right, in steps of 1% and a quarter of a degree (a miss or two in the middle doesn't end it).
+    const room = (d, step) => {
+      const go = (s) => {
+        let last = 0;
+        for (let i = 1; i <= 60 && i - last < 3; i++) {
+          const q = { ...c, [d]: c[d] + i * step * s };
+          if (d === "power" && (q.power > 1 || q.power < 0.05)) break;
+          if (putt(q).outcome === "holed") last = i;
+        }
+        return c[d] + last * step * s;
+      };
+      return [go(-1), go(1)].map((v) => +v.toFixed(2));
+    };
+    // And for a good player: half as far out, every time.
     let sharp = 0;
     for (let i = 0; i < n; i++) if (putt(near(c, 0.5)).outcome === "holed") sharp++;
     left.sort((a, b) => a - b);
     ways.push({
       deg: +c.deg.toFixed(1), power: +c.power.toFixed(2), t: +c.t.toFixed(2), opts: c.opts, p: holed / n, sharp: sharp / n,
+      powers: room("power", 0.01), line: +(([a, b]) => b - a)(room("deg", 0.25)).toFixed(2),
       // Of the misses: how many were lost, and how much of the way was left for the rest (the middle one).
       lost: holed < n ? +(oob / (n - holed)).toFixed(2) : 0,
       left: left.length ? +left[left.length >> 1].toFixed(2) : null,

@@ -1,7 +1,8 @@
 // How hard each ace is, and whether the usual way can be played by anybody:
 //   node docs/grand-bogey/odds.mjs        (add -- 7 for one hole)
 //
-// Four questions, all asked with the misses that `npm run audit:aces` uses (MISS in scripts/ace-odds.mjs:
+// Four questions, all asked with the misses that `npm run audit:aces` used when this course was planned (it's since been
+// set to somebody's first go, twice as far out:
 // aim, power and timing; "practised" is half as far out):
 //   1. How often does the ace putt get everything right on its first leg (`tests` in holes.mjs)?
 //   2. How many strokes does the usual way take, for a careful player and for a wild one (twice as far out)?
@@ -14,7 +15,8 @@ import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { HOLES } from "./holes.mjs";
 import { check, corners, inFloor, length, way } from "../royal-albatross/check.mjs";
-import { MISS } from "../../scripts/ace-odds.mjs";
+/** Degrees, power, seconds. */
+const MISS = [1, 0.03, 0.12];
 
 const RATE = { drag: 0.4, stop: 0.8, max: 26, curve: 1.5, bounce: 0.95, wall: 0.7 };
 /** The cup helps a first putt, so it holds one a good deal quicker than usual, and from further off. */

@@ -1,5 +1,10 @@
-// Ace audit: how hard is a hole-in-one, on every hole, for somebody who knows
-// exactly what they're trying to do?
+// Ace audit: how often would somebody get a hole-in-one on their first go at
+// each hole, if they'd seen what to do but had only their eye to go by?
+//
+// What to aim for: about 1 in 8 to 1 in 4 (and twice that for a good player),
+// with 15 to 20 points of power to play with, or 10 if that's too easy. Line and
+// timing can both be tested, as long as it can be seen coming: things that move
+// together keep to one beat.
 //
 //   npm run build && npx next start -p 3100 &
 //   npm run audit:aces                       (every hole)
@@ -8,7 +13,7 @@
 //
 // Looks all the way round the tee, at every power and moment, for putts that go
 // in; homes in on the best place to aim for each way of doing it; then plays that
-// putt over and over with a careful person's mis-hits (MISS in ace-odds.mjs). For each: how
+// putt over and over with a first-timer's mis-hits (MISS in ace-odds.mjs). For each: how
 // often it drops, and what the misses cost (out of bounds, or how much of the
 // way to the cup is still left).
 //
@@ -52,7 +57,7 @@ async function audit(id) {
     const r = await page.evaluate(survey, { MISS, JUMP_MISS, tips: tips[id] ?? [], coarse: !process.env.TIPS_ONLY });
     if (process.env.OUT) appendFileSync(process.env.OUT, JSON.stringify({ hole: id, ...r }) + "\n");
     console.log(`${id} ${r.name} (par ${r.par})${r.ways.length ? "" : ": none found by luck"}`);
-    for (const w of r.ways) console.log(`    ${String(Math.round(w.p * 100)).padStart(3)}% (practised ${Math.round(w.sharp * 100)}%)  aim ${w.deg}, ${Math.round(w.power * 100)}%, at ${w.t} s  ${w.how || "(rolled in)"}  misses: ${Math.round(w.lost * 100)}% lost${w.left === null ? "" : `, the rest with ${Math.round(w.left * 100)}% of the way to go`}`);
+    for (const w of r.ways) console.log(`    ${String(Math.round(w.p * 100)).padStart(3)}% (good player ${Math.round(w.sharp * 100)}%)  aim ${w.deg} (${w.line} deg of room), ${Math.round(w.power * 100)}% (${w.powers.map((p) => Math.round(p * 100)).join("-")}), at ${w.t} s  ${w.how || "(rolled in)"}  misses: ${Math.round(w.lost * 100)}% lost${w.left === null ? "" : `, the rest with ${Math.round(w.left * 100)}% of the way to go`}`);
   } catch (e) {
     console.log(`${id} could not be tested: ${String(e.message).split("\n")[0]}`);
     process.exitCode = 1;
