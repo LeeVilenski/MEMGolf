@@ -36,7 +36,7 @@ const BUMP = 0.6;
 /** Hit the airlock's far door faster than this and it thinks you're stuck in it: out you go, this fast. */
 const SENSOR = { from: 1.3, out: 5 };
 /** A ball slower than this in the airlock has as good as stopped. */
-const SETTLED = 1.5;
+const SETTLED = 2.2;
 
 /** How near the middle of the empty case a ball has to be to go in it, and not off the end of it (of its length). */
 const SQUARE = 0.07;
@@ -234,12 +234,12 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
 export const BAG_FLIGHT = 0.5;
 
 /** How close to the airlock's mark a ball has to stop. */
-export const ON_MARK = 0.45;
+export const ON_MARK = 0.6;
 /**
  * The air going out of the far door: how fast it sends a ball that's on the mark, how much less for every foot
  * further back, and how much of the way a ball's off to one side it still is by the time it's level with the cup.
  */
-const GUST = { speed: 4.4, back: 1.6, wide: 2.2, most: 7, least: 1.6 };
+const GUST = { speed: 4.4, back: 0.9, wide: 1.4, most: 7, least: 1.6 };
 
 /** The bubble's ride. */
 export const BUBBLE = { sink: 0.5, ride: 2.8, drop: 0.4 };

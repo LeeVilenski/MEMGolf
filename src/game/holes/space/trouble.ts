@@ -16,7 +16,7 @@ const crackShot: HoleDef = {
   course: "space",
   number: 16,
   name: "Crack Shot",
-  catches: 1.5,
+  catches: 1.2,
   // It's a lumpy one: a long haul up and over, a ridge between the rolling rocks, and up and over again.
   contours: { y: 0, shapes: [terrace(flat(16, -1, 15.5), flat(16, 7, 18), 1, [0, 6, 0, 6]), terrace(flat(16, 15.6, -1), flat(16, 17, 7), 0.6, [2.4, 0, 2.4, 0]), terrace(flat(16, 27.5, 11), flat(16, 35, 13), 0.9, [0, 5, 0, 5])] },
   par: 5,

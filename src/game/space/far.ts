@@ -243,7 +243,7 @@ export const EXHAUST = 0.8;
 /** How near the middle of the pad a ball wants to be (it's marked). */
 export const BULLSEYE = 0.35;
 /** Out of the exhaust: how far a ball flies and how high, how fast it rolls on (and how much more for every foot nearer the pipe), and how far round it's sent (radians) for every foot from the middle. */
-const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.02 };
+const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.034 };
 export const POD = { in: 0.45, lap: 5.2, land: 0.9 };
 export const SPLIT = 0.9;
 /** Out of the crack: how fast a ball's rolling when it comes down, how far on to the course that is, and how much of the way it was off the middle counts. */

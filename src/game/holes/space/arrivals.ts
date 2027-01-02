@@ -13,6 +13,7 @@ const mindTheDoors: HoleDef = {
   course: "space",
   number: 1,
   name: "Mind the Doors",
+  catches: 1.6,
   // Up on to the end of the hall, round the bend there, and down again to the cup.
   contours: { y: 0, shapes: [terrace(flat(1, 9.7, -1), flat(1, 15, 15), 0.5, [2.3, 0, 0, 0])] },
   par: 3,

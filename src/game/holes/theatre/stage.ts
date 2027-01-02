@@ -66,7 +66,7 @@ const storm: HoleDef = {
   course: "theatre",
   number: 8,
   name: "Storm at Sea",
-  catches: 1.4,
+  catches: 1.2,
   par: 5,
   tee: at3(8, 3, 22, Y),
   cup: at3(8, 7, 3.4, Y),

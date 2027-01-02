@@ -28,7 +28,7 @@ export const isHotelCarried = (e: string | null): e is HotelEvent => CARRIED.inc
 export const isHotelKnock = (e: string | null): e is HotelKnock => KNOCKS.includes(e as HotelKnock);
 
 /** The dryer: faster than this and a ball comes straight back off the drum. How much of its pace one keeps, coming out, and how much further off line it comes out than it went in. */
-export const DRYER = { most: 10.5, keep: 0.62, least: 3, wide: 0.32 };
+export const DRYER = { most: 10.5, keep: 0.62, least: 3, wide: 0.22 };
 /** The dumb waiter: as good as stopped. How fast it's tipped out, and how far off line (radians) for each foot off the middle of the plate. */
 export const LIFT = { still: 0.13, wait: 0.55, up: 1.3, tipping: 0.5, tip: 3.4, wide: 0.16, rim: 2.4 };
 

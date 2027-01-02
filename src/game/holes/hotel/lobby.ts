@@ -159,7 +159,7 @@ const allYouCanEat: HoleDef = {
       kind: "toaster", body: oblong(6, [SLOT.x, 20, MACHINE.x2, MACHINE.z2]), slot: { x: SLOT.x + AT[6][0], z1: SLOT.z1 + AT[6][1], z2: SLOT.z2 + AT[6][1] },
       loop: [spot(6, SLOT.x, 22.5, 0.25), spot(6, 17.9, 22.5, 0.45), spot(6, 17.9, 22.5, 2.5), spot(6, 13, 22.5, 2.5), spot(6, 13, 22.5, 0.25), spot(6, SLOT.x, 22.5, 0.25)],
       rack: [spot(6, 17.6, 22.4, 0.6), spot(6, 17.6, 19.2, 1.3), spot(6, 13.5, 19.2, 0.8), spot(6, 13.5, 17.6, 0.25)],
-      every: 3.8, gap: [0.6, 2.4], side: spot(6, 12.2, 24.7, 0.16),
+      every: 3.8, gap: [0.5, 2.7], side: spot(6, 12.2, 24.7, 0.16),
       timer: spot(6, 0.1, 9.6), go: [1.8, 3.4],
     },
     { kind: "butter", from: flat(6, CHUTE.x1, 14.75), to: flat(6, CHUTE.x2, 14.75) },

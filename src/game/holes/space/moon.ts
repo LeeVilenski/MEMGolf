@@ -58,7 +58,7 @@ const ignition: HoleDef = {
   course: "space",
   number: 11,
   name: "Ignition",
-  catches: 2,
+  catches: 0.5,
   // Up and down over the spoil heaps, all the way round to the trench.
   contours: { y: 0, shapes: [terrace(flat(11, 13, 17), flat(11, 14, 24), 0.5, [2.3, 0, 2.3, 0]), hill(flat(11, 26.2, 16.2), [3.4, 2.2], 0.4), hill(flat(11, 17.5, 9.2), [4.6, 4.6], 0.7), hill(flat(11, 10.5, 7.75), [6, 2], 0.4)] },
   par: 4,

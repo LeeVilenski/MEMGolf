@@ -23,7 +23,7 @@ const tradesmansEntrance: HoleDef = {
   number: 1,
   stars: 10,
   name: "Tradesman's Entrance",
-  catches: 2,
+  catches: 1.7,
   // The cobbles go up and over, three times: off the tee, past the porter, and round the crates.
   contours: { y: 0, shapes: [terrace(flat(1, 12, 13), flat(1, 13.5, 21), 0.6, [3.7, 0, 3.7, 0]), terrace(flat(1, 16.5, 9.6), flat(1, 24, 11), 0.6, [0, 3.5, 0, 3.5]), terrace(flat(1, 14.6, 0), flat(1, 15.4, 7), 0.4, [2.2, 0, 2.2, 0])] },
   par: 3,

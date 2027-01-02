@@ -34,7 +34,9 @@ export const pointsFor = (n: number, time: number) => turning(n + theatreFx.flip
 /** The chariots: half as wide as this, and as long as this with their horses. */
 export const CHARIOT = { wide: 1.05, long: 4.6 };
 /** How long a ball can be out of the limelight altogether, and still be a star. */
-const DARK = 1;
+const DARK = 1.8;
+/** How much further off line a ball's shown out, for each foot it was off the middle of the doorway: towards the next door, and towards the cup. */
+const FARCE = { door: 0.32, cup: 0.15 };
 /** The footlights' x. */
 export const lampAt = (p: Extract<BackstagePiece, { kind: "finale" }>["lights"], i: number) => p.x1 + ((p.x2 - p.x1) * i) / (p.count - 1);
 /** How far out into the light the nest reaches. */
@@ -240,7 +242,10 @@ export function lateScript(hole: HoleDef, e: LateEvent, here: Vec3, r: number, h
       const [south, north] = upper ? p.upper : p.lower;
       const out: Vec3 = [upper ? w.c : w.b, y0, north - 0.25 - r];
       const aim: Vec3 = upper ? hole.cup : [w.c, 0, p.upper[0]];
-      const [dx, dz] = [aim[0] - out[0], aim[2] - out[2]];
+      // (The further off the middle of the doorway it went in, the further off line he shows it out.)
+      const wide = (x - w[row]) * (upper ? FARCE.cup : FARCE.door);
+      const dz = aim[2] - out[2];
+      const dx = aim[0] - out[0] + wide * Math.abs(dz);
       const l = Math.hypot(dx, dz);
       // (Shown out of the top one, it's always got enough on it to reach the cup.)
       const v = Math.max(upper ? Math.sqrt(1.6 * (l + 0.8)) + 0.3 * (l + 0.8) : 1.5, how.v * (upper ? 0.8 : 0.95));

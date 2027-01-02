@@ -53,7 +53,7 @@ const cropCircle: HoleDef = {
   course: "space",
   number: 5,
   name: "Crop Circle",
-  catches: 1.8,
+  catches: 2.2,
   // Up over the soil heap, then along the side of another that wants to roll you into the corn.
   contours: { y: 0, shapes: [hill(flat(5, 1.6, 8), [3.4, 2.6], 0.5), hill(flat(5, 11, 1), [4.5, 3.9], 0.7)] },
   par: 3,

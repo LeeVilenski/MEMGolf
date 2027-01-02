@@ -200,7 +200,7 @@ const doubleBooked: HoleDef = {
     ...walls(place(12, round(outE, inE))),
     { kind: "wall", from: flat(12, FLOOR.x - FLOOR.r, FLOOR.z), to: flat(12, FLOOR.x + FLOOR.r, FLOOR.z), y: 0, height: 0.9, thickness: 0.24, hidden: true },
     {
-      kind: "dancefloor", at: flat(12, FLOOR.x, FLOOR.z), radius: FLOOR.r, star: flat(12, ...STAR), catch: 0.8,
+      kind: "dancefloor", at: flat(12, FLOOR.x, FLOOR.z), radius: FLOOR.r, star: flat(12, ...STAR), catch: 0.95,
       way: { z: 20.8 + AT[12][1], x1: inAt(20.8, -1)[0] + AT[12][0], x2: inAt(20.8, 1)[0] + AT[12][0] },
       out: { z: 9.2 + AT[12][1], x1: outAt(9.2, -1)[0] + AT[12][0], x2: outAt(9.2, 1)[0] + AT[12][0] },
       door: spot(12, 5, 24.8), bulbs: spot(12, 16, -2.6), pace: 8.85,
