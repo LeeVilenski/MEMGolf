@@ -716,7 +716,7 @@ function tumbleweedAlley(): HoleDef {
     course,
     number: 8,
     name: "Tumbleweed Alley",
-    catches: 2.2,
+    catches: 1.8,
     wallStyle: "planks",
     par: 3,
     tee: [-1.8, 0, 11.4],
@@ -854,7 +854,7 @@ function highNoon(): HoleDef {
     ],
     0.7,
     // A narrow mouth: line it up, or it rattles off the lips back onto the street.
-    { lip: 0.16, slick: true, widths: [0.27, 0.27, 0.45, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] },
+    { lip: 0.16, slick: true, widths: [0.22, 0.25, 0.43, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] },
   );
   const breech: Vec3 = [3.0, -1.1, 16.6];
   // The barrel points at the cup, tilted up.
@@ -898,6 +898,8 @@ function highNoon(): HoleDef {
     pieces: [
       floor(-5.5, 6, -1.5, 13),
       gully,
+      // (In the way of a bank off the left-hand wall into the gully, which was easier than going straight at it.)
+      barrel(-5.05, 7.9),
       // (They fire one after another, like a drill: a firm ball that gets by the first gets by them all.
       // Anything under about 60% gets shot clean off.)
       ...[
@@ -1333,7 +1335,8 @@ function theRapids(): HoleDef {
       // A second trap just past the cup: a firm putt at the flag finishes in sand, not the river.
       sand(-1.5, -2.42, 0.85, 0.36),
       cactus(-3.7, 1.1),
-      cactus(-4.4, 11, 0, 0.3, 1.1),
+      // (In the way of a full-blooded bank off the left-hand wall.)
+      cactus(-4.55, 8.0, 0, 0.3, 1.1),
       barrel(4.2, 14.6),
       // Both streams pour over the edge into the gorge.
       // They fill the gorge from wall to wall, and plunge into deep pools below.
