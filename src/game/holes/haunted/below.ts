@@ -66,7 +66,7 @@ const staircase: HoleDef = {
         [24.3, Y + 0.85, 9.75],
       ],
       0.7,
-      { style: "banister", grip: true, lip: 0.07, widths: [0.36, 0.5, 0.4, 0.36, 0.36, 0.36, 0.36] },
+      { style: "banister", grip: true, lip: 0.07, widths: [0.22, 0.32, 0.27, 0.27, 0.27, 0.27, 0.27] },
     ),
     { kind: "newel", at: [25.1, Y, 9.75], mouth: 0.9 },
     { kind: "post", at: [25.1, Y, 9.75], radius: 0.36, height: 1.7, style: "pump", hidden: true },
