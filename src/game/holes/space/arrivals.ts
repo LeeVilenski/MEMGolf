@@ -108,7 +108,7 @@ const artificialGravity: HoleDef = {
   course: "space",
   number: 3,
   name: "Artificial Gravity",
-  catches: 0,
+  catches: 1.5,
   // A ridge across the lane either side of the bend. (Clear of the way the ball floats.)
   contours: { y: 0, shapes: [hill(flat(3, 17.5, 7.7), [5, 2.2], 0.5), hill(flat(3, 11.2, 2.5), [2.6, 6], 0.5)] },
   par: 3,

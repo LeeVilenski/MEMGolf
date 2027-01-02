@@ -15,6 +15,7 @@ const holyCow: HoleDef = {
   course: "space",
   number: 13,
   name: "Holy Cow",
+  catches: 1.5,
   // (They never did land it level.)
   contours: { y: 0, shapes: [hill(flat(13, 28, 12), [3.4, 4.2], 0.8), terrace(flat(13, 20.4, 19.6), flat(13, 21.4, 26), 0.6, [3, 0, 3, 0]), hill(flat(13, 13, 17.5), [3.5, 2.6], 0.4), terrace(flat(13, 8.5, 9), flat(13, 9.5, 16), 0.6, [3, 0, 3, 0]), hill([0.5, -579], [5, 5.5], 0.18)], tilted: 1 },
   par: 5,
@@ -39,7 +40,7 @@ const holyCow: HoleDef = {
     ...bank(flat(13, 0.5, 10), 1, 1, LANE, "aliens"),
     ...planter(13, [1.6, 17.6], [4.4, 17.6], "probe"),
     { kind: "deflector", line: place(13, [[27, 3], [20.42, 6.74], BEAM]), half: 0.9, look: "trough" },
-    { kind: "abductor", oil: [flat(13, 16, 0)[0], flat(13, 0, 5.3)[1], 1.6, 0.75], at: flat(13, ...BEAM), r: 0.2, period: 9, on: 0.3, over: [flat(13, 5, 0)[0], flat(13, 0, 0.5)[1], flat(13, 24.5, 0)[0], flat(13, 0, 7.6)[1]] },
+    { kind: "abductor", oil: [flat(13, 16, 0)[0], flat(13, 0, 5.3)[1], 1.6, 0.75], at: flat(13, ...BEAM), r: 0.45, period: 9, on: 0.8, over: [flat(13, 5, 0)[0], flat(13, 0, 0.5)[1], flat(13, 24.5, 0)[0], flat(13, 0, 7.6)[1]] },
     ...([[7, 6.3], [13.6, 1.9], [21.6, 1.9]] as Vec2[]).map(([x, z], i) => ({ kind: "roamer" as const, item: "cow" as const, from: flat(13, x, z), to: flat(13, x + 0.25, z), period: 11 + i * 2, r: 0.85 })),
     { kind: "gate", from: flat(13, 24.1, 17), to: flat(13, 24.1, 19.1), period: 9, open: 3, phase: 4, look: "cattle" },
     { kind: "spill", over: [flat(13, 12.7, 0)[0], flat(13, 0, 12.4)[1], flat(13, 17.3, 0)[0], flat(13, 0, 19)[1]], what: "oil" },
@@ -58,7 +59,7 @@ const closeEncounter: HoleDef = {
   course: "space",
   number: 14,
   name: "Close Encounter",
-  catches: 0.1,
+  catches: 1.5,
   // A bulge half way along each side of the ring.
   contours: { y: 0, shapes: [hill(flat(14, 6.1, 20.7), [2.3, 2.3], 0.5), hill(flat(14, 6.2, 9.3), [2.3, 2.3], 0.5), hill(flat(14, 16, 3.7), [2.3, 2.3], 0.5), hill(flat(14, 25.8, 9.4), [2.3, 2.3], 0.5)] },
   par: 5,

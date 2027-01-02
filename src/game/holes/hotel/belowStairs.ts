@@ -23,6 +23,7 @@ const tradesmansEntrance: HoleDef = {
   number: 1,
   stars: 10,
   name: "Tradesman's Entrance",
+  catches: 2,
   // The cobbles go up and over, three times: off the tee, past the porter, and round the crates.
   contours: { y: 0, shapes: [terrace(flat(1, 12, 13), flat(1, 13.5, 21), 0.6, [3.7, 0, 3.7, 0]), terrace(flat(1, 16.5, 9.6), flat(1, 24, 11), 0.6, [0, 3.5, 0, 3.5]), terrace(flat(1, 14.6, 0), flat(1, 15.4, 7), 0.4, [2.2, 0, 2.2, 0])] },
   par: 3,
@@ -36,7 +37,6 @@ const tradesmansEntrance: HoleDef = {
   parSign: { at: spot(1, -0.6, 13.2, -0.07), rotation: 0.5 },
   powerups: [spot(1, 21.4, 9), spot(1, 15.4, 18.6)],
   pits: [],
-  catches: 0.15,
   shortcutHint: "Off the padded kerb and up the loading bay, under the shutter. It's only up for a moment, a second after the van's third beep. Firm enough to get there, and no firmer: a hard one runs over the cup.",
   pieces: [
     lay(1, [[1, 20], [23, 20], [23, 1], [1, 1], [1, 6], [17.5, 6], [17.5, 14.5], [1, 14.5]], "setts"),
@@ -73,6 +73,7 @@ const hotWash: HoleDef = {
   number: 2,
   stars: 20,
   name: "Hot Wash",
+  catches: 2,
   // The floor's come up with the damp. Whichever way round, there are two of them.
   contours: { y: 0, shapes: [hill(flat(2, 4.6, 14.2), [5, 2.4], 0.5), hill(flat(2, 7.6, 3.4), [3, 3.6], 0.55), hill(flat(2, 20.8, 14.8), [3.6, 2.6], 0.5), hill(flat(2, 20.4, 8.6), [2.9, 2.4], 0.4)] },
   par: 3,
@@ -86,7 +87,6 @@ const hotWash: HoleDef = {
   parSign: { at: spot(2, -0.4, 16.2, -0.07), rotation: 0.5 },
   powerups: [spot(2, 22.6, 14), spot(2, 7.4, 2.2)],
   pits: [],
-  catches: 0.4,
   shortcutHint: "Off the padded skirting and in at the tumble dryer's door for its last second. It ticks three times, then pings: putt on the second tick. On the ping it's thrown out of the back at the cup, about as fast as it went in. Go early and it comes out dizzy, by the front.",
   pieces: [
     lay(2, [[13, 1], [1, 1], [1, 22], [13, 22], [13, 17], [ISLAND.x1, 17], [ISLAND.x1, ISLAND.z1], [13, ISLAND.z1]], "washroom"),
@@ -125,6 +125,7 @@ const dumbWaiter: HoleDef = {
   number: 3,
   stars: 30,
   name: "The Dumb Waiter",
+  catches: 1.8,
   contours: { y: 0, shapes: [hill(flat(3, 2.9, 11), [3, 4.5], 0.6), terrace(flat(3, 10.6, 16.6), flat(3, 12.6, 24), 0.6, [3.6, 0, 3.6, 0])] },
   par: 4,
   tee: spot(3, ...TEE3),

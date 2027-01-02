@@ -13,7 +13,7 @@ export const HOPS = { square: 0.94, first: 0.75, second: 0.75, belly: 1.45, last
 /** The guest: seconds before he stirs, and to get up; how long he takes over a step, and how far one gets him. How fast the ball's tipped out, and how much further off line for each foot it was off the middle of the slipper. */
 export const WALK = { stir: 0.7, rise: 0.8, step: 0.51, stride: 0.75, tip: 2.9, wide: 0.35 };
 /** The miniatures: how big round one is, how hard and how nearly square the first has to be hit, how long each takes to knock the next, and how long the champagne thinks about it. How fast the ball lands, and how much further off line. */
-export const TOPPLE = { round: 0.24, least: 8.5, square: 0.115, each: 0.085, fizz: 0.75, fly: 0.55, out: 4.3, wide: 1.5 };
+export const TOPPLE = { round: 0.24, least: 8.5, square: 0.17, each: 0.085, fizz: 0.75, fly: 0.55, out: 4.3, wide: 1.5 };
 
 /** Where something is in number 7: how far along the line from the tee, and how far off it (to the left). */
 export const inRoom = ({ line: { at, way } }: GuestRoomPiece, x: number, z: number): Vec2 => [(x - at[0]) * way[0] + (z - at[1]) * way[1], (x - at[0]) * way[1] - (z - at[1]) * way[0]];

@@ -42,6 +42,7 @@ const presidential: HoleDef = {
   number: 16,
   stars: 210,
   name: "The Presidential Suite",
+  catches: 1.6,
   // The deepest carpet in the hotel: up past the metal detector and down, then a long climb over by the piano.
   contours: { y: 0, shapes: [terrace(flat(16, 18, 24), flat(16, 20.5, 32), 0.6, [4, 0, 4, 0]), terrace(flat(16, 24.6, 13), flat(16, 32, 17), 0.9, [0, 6, 0, 6]), hill(flat(16, 22, 1.6), [2.9, 4.7], 0.5)] },
   par: 4,
@@ -55,7 +56,6 @@ const presidential: HoleDef = {
   parSign: { at: spot(16, 1.8, 24, -0.07), rotation: 0.2 },
   powerups: [spot(16, 27, 20), spot(16, 24, 2.4)],
   pits: [],
-  catches: 0.4,
   shortcutHint: "Straight at the President. There are three rings of bodyguards with one gap in each, and they march off as soon as you putt. Nothing to wait for: there's just the one pace that meets the first gap, and the second, and the third, and it's the one that stops at his feet.",
   pieces: [
     lay(16, [[1, 25], [25.5, 25], [25.5, 6.5], [18.8, 6.5], [18.8, carpetIn], [13.2, carpetIn], [13.2, 1], [31, 1], [31, 31], [1, 31]], "redcarpet"),
@@ -72,7 +72,7 @@ const presidential: HoleDef = {
     ...bank(16, [31, 31], -1, -1, 3, 2.75, "gifts"),
     ...bank(16, [31, 1], -1, 1, 2.75, 2.75, "luggage"),
     ...bank(16, [13.2, 1], 1, 1, 2.75, 2.8, "gifts"),
-    { kind: "security", at: flat(16, ...CUP16), rings: [7.4, 5.2, INNER], half: RED, towards: Math.atan2(OFF16[1] - CUP16[1], OFF16[0] - CUP16[0]), way: gateAt(16, OFF16, CUP16, 24.4, HALL16), back: spot(16, 6.6, 26.4), meets: [1, 1.3, 1.7], slack: 0.18, narrow: 0.22 },
+    { kind: "security", at: flat(16, ...CUP16), rings: [7.4, 5.2, INNER], half: RED, towards: Math.atan2(OFF16[1] - CUP16[1], OFF16[0] - CUP16[0]), way: gateAt(16, OFF16, CUP16, 24.4, HALL16), back: spot(16, 6.6, 26.4), meets: [1, 1.3, 1.7], slack: 0.3, narrow: 0.34 },
     ...thing(16, "detector", 18, 26.3, 0.7, 2.2),
     ...thing(16, "piano", 28.1, 15, 0.9, 1.5),
     ...thing(16, "fruitbasket", 22, 4.4, 0.7, 1.3),
@@ -105,6 +105,7 @@ const helipad: HoleDef = {
   number: 17,
   stars: 225,
   name: "Helipad",
+  catches: 1.5,
   // Up over the ducts before the drop, and one more on the way home.
   contours: { y: ROOF, shapes: [terrace(flat(17, 18, 26), flat(17, 19.5, 34), 0.6, [3, 0, 2.5, 0]), hill(flat(17, 25.5, 3.7), [3, 6], 0.5)] },
   par: 5,
@@ -119,7 +120,6 @@ const helipad: HoleDef = {
   parSign: { at: spot(17, 3, 26.2, ROOF - 0.07), rotation: 0.2 },
   powerups: [spot(17, 23.6, 14.2, LOW.y2), spot(17, 25, 2.2, ROOF)],
   pits: [],
-  catches: 0.4,
   shortcutHint: "Straight at the middle of the H, under the helicopter. The wind blows outwards, so it's only still right in the eye of it, and that's where the hook is. Dead centre, and slow enough to be picked up, and the ball gets a lift to the other side. A few inches out and it's in the net.",
   pieces: [
     lay(17, box(1, LOW.edge, LOW.x2, 33), "roofing", ROOF),
@@ -141,7 +141,7 @@ const helipad: HoleDef = {
     ...walls(place(17, [[south(-1)(27), 27], sw]), { y: ROOF }),
     ...walls(place(17, [[south(1)(27), 27], se]), { y: ROOF }),
     ...bank(17, [LOW.x2, 1], -1, 1, 2.75, 2.75, "pigeons", ROOF),
-    { kind: "helipad", eye: spot(17, ...EYE, ROOF), radius: PAD17[2], calm: 0.075, pace: [3.4, 6], way: gateAt(17, OFF17, EYE, 26.4, 0.95), out: spot(17, atZ(EYE, CUP17, 5.9), 5.9, ROOF), back: spot(17, 13, 29, ROOF) },
+    { kind: "helipad", eye: spot(17, ...EYE, ROOF), radius: PAD17[2], calm: 0.17, pace: [3, 7.2], way: gateAt(17, OFF17, EYE, 26.4, 0.95), out: spot(17, atZ(EYE, CUP17, 5.9), 5.9, ROOF), back: spot(17, 13, 29, ROOF) },
     // What the helicopter's blades send across the low roofs, by turns. (It's calm behind a chimney.)
     ...[{ z: 23.5, y: LOW.y1, phase: 0 }, { z: 16.25, y: LOW.y2, phase: 0.5 }].map(({ z, y, phase }, i): Piece => ({
       kind: "wind", look: "rotor", from: spot(17, LOW.x1, z, y), to: spot(17, LOW.x2, z, y), width: i ? 7.4 : 6.9, overhang: 0.2, period: 5, phase, pulse: 0.6, strength: 13, fans: [spot(17, ...EYE, ROOF)],
@@ -176,6 +176,7 @@ const checkingOut: HoleDef = {
   number: 18,
   stars: 240,
   name: "Checking Out",
+  catches: 1.5,
   // The landings have risen in the middle, or the ends have sunk.
   contours: [
     { y: Y2, shapes: [terrace(flat(18, 21, 10.5), flat(18, 25, 18), 0.6, [5, 0, 5, 0])] },
@@ -192,7 +193,6 @@ const checkingOut: HoleDef = {
   parSign: { at: spot(18, 24.2, 0.3, Y1 - 0.1), rotation: 0.1 },
   powerups: [spot(18, 20, 12.7, Y2), spot(18, 24, 26.8, Y3), spot(18, 31, 34.6)],
   pits: [],
-  catches: 0.75,
   shortcutHint: "Wait for the lift. When its doors open there's a straight putt through them, slantwise, into the laundry chute, and then it's a race: the lift sets off the moment you're in, and shuts the flap at every floor it gets to first. Go in quick enough to beat it, and not so quick that you burst out through the side, and it's one long slide to the end of the front desk.",
   pieces: [
     lay(18, box(1, 1, 37, 6.5), "topfloor", Y1),
@@ -216,10 +216,10 @@ const checkingOut: HoleDef = {
     ...bank(18, [9.5, 28], 1, -1, 2.75, 2.75, "toys", Y3),
     ...bank(18, [37, 22.5], -1, 1, 2.75, 2.75, "presents", Y3),
     ...bank(18, [37, 39], -1, -1, 2.75, 2.75, "luggage"),
-    { kind: "liftdoors", gate: { x: LIFT18 + AT[18][0], z1: 1 + AT[18][1], z2: 6.5 + AT[18][1] }, y: Y1, period: 5, open: 1.1 },
+    { kind: "liftdoors", gate: { x: LIFT18 + AT[18][0], z1: 1 + AT[18][1], z2: 6.5 + AT[18][1] }, y: Y1, period: 5, open: 1.7 },
     {
       kind: "laundry", mouth: { z: LIP18[1] + AT[18][1], x1: LIP18[0] - 1.1 + AT[18][0], x2: LIP18[0] + 1.3 + AT[18][0] }, lip: spot(18, ...LIP18, Y1), line: [LIP18[0] - TEE18[0], LIP18[1] - TEE18[1]],
-      chute: laundry, out: spot(18, 10.4, 36.25), back: spot(18, 17, 4.6, Y1), pace: [5, 7.4], desk: { x: 17 + AT[18][0], z1: 34.8 + AT[18][1], z2: 37.7 + AT[18][1] }, lift: { x: 1.9 + AT[18][0], z1: 9 + AT[18][1], z2: 33 + AT[18][1], y: Y1 },
+      chute: laundry, out: spot(18, 10.4, 36.25), back: spot(18, 17, 4.6, Y1), pace: [4.6, 8.4], desk: { x: 17 + AT[18][0], z1: 34.8 + AT[18][1], z2: 37.7 + AT[18][1] }, lift: { x: 1.9 + AT[18][0], z1: 9 + AT[18][1], z2: 33 + AT[18][1], y: Y1 },
     },
     ...thing(18, "sandwiches", 26.6, 2.7, 0.7, 1.7, 0, Y1),
     ...thing(18, "bootboy", 23.4, 15.4, 0.7, 1.9, Math.PI, Y2),

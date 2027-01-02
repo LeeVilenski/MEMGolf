@@ -17,7 +17,7 @@ export const POST = { least: 11, rush: 17, out: 4.7, wide: 0.74 };
  * of the way; faster than `to`, all the way round. How fast it's let go (for each ft/s it went in at), and how much further off line.
  * Greased, it goes round as if the ball were that much faster.
  */
-export const SWEEP = { from: 6.9, to: 7.45, keep: 1.45, wide: 0.09, greased: 1.35 };
+export const SWEEP = { from: 6.4, to: 7.9, keep: 1.45, wide: 0.09, greased: 1.35 };
 /** How far round a ball going this fast pushes it (radians), and how long that takes. */
 export function push(speed: number) {
   const v = speed * (hotelLive.jinxed ? SWEEP.greased : 1);

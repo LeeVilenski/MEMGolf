@@ -35,6 +35,7 @@ const towelsDown: HoleDef = {
   number: 10,
   stars: 120,
   name: "Towels Down",
+  catches: 1.4,
   // Round the pool: a long way up and over, past the sunbather.
   contours: { y: 0, shapes: [terrace(flat(10, 14, 23), flat(10, 17, 31), 0.6, [5, 0, 5, 0])] },
   par: 5,
@@ -67,7 +68,7 @@ const towelsDown: HoleDef = {
       kind: "flume", mouth: { z: LIP[1] + AT[10][1], x1: LIP[0] - 1.1 + AT[10][0], x2: LIP[0] + 1.3 + AT[10][0] },
       lip: spot(10, ...LIP, DECK), line: [LIP[0] - END10[0], LIP[1] - END10[1]], chute: chute(), tower: spot(10, TOWER.x, TOWER.z),
       swimmers: [spot(10, 11.2, 18.1), spot(10, 9.9, 18.6), spot(10, 8.6, 18.1)], out: spot(10, 6.1, 17.9), back: spot(10, 17, 2.6, DECK),
-      pace: [6.3, 8.7],
+      pace: [5.8, 9.8],
     },
     // (So that nobody goes in off the end rail alone.)
     ...thing(10, "cocktails", 8.6, 4.35, 0.55, 1.2, 0, DECK),
@@ -99,6 +100,7 @@ const deepTissue: HoleDef = {
   number: 11,
   stars: 135,
   name: "Deep Tissue",
+  catches: 1.5,
   par: 4,
   tee: spot(11, ...TEE11),
   cup: spot(11, ...CUP11),
@@ -110,7 +112,6 @@ const deepTissue: HoleDef = {
   parSign: { at: spot(11, 9, 7.4, -0.07), rotation: -0.4 },
   powerups: [spot(11, 26.4, 8.6), spot(11, 25, 22.6)],
   pits: [],
-  catches: 0.4,
   // Smooth warm stone, up and down like somebody's back, and the cup in a hollow of it.
   contours: {
     y: 0,
@@ -129,7 +130,7 @@ const deepTissue: HoleDef = {
     { kind: "post", at: spot(11, 14.6, 12.6), radius: 4.45, height: 0.9, style: "pump", hidden: true },
     // (What a ball bounces off is behind the gong.)
     buffer(11, [SKIRT11, OFF11[1] - 1.1], [SKIRT11, OFF11[1] + 1.1])[0],
-    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: [14.8, 16.8], off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 21.4, 23.4) },
+    { kind: "massage", hands: [hand(LEFT), hand(RIGHT)], gong: flat(11, SKIRT11 + 0.1, OFF11[1]), half: 0.95, ring: [14, 17.8], off: spot(11, ...table(18.7, 0)), corner: spot(11, 2.5, 2.5), tense: 5, rolled: spot(11, 21.4, 23.4) },
     ...thing(11, "hotstones", 16.4, 2.4, 0.8, 0.9),
     ...thing(11, "boulder", 26.2, 3.4, 0.8, 1.6),
     ...thing(11, "boulder", 24.8, 20.6, 0.8, 1.6, 1.4),
@@ -170,6 +171,7 @@ const doubleBooked: HoleDef = {
   number: 12,
   stars: 150,
   name: "Double Booked",
+  catches: 1.4,
   // A bump in each gap between the tables. (Off the conga's way, and the dance floor's dead level.)
   contours: { y: 0, shapes: [hill(flat(12, 2.9, 12), [1.7, 2.9], 0.45), hill(flat(12, 5, 3.4), [2.6, 2.1], 0.45), hill(flat(12, 20.4, 27.6), [2.6, 1.7], 0.4), hill(flat(12, 28.4, 26.4), [2.8, 2.5], 0.5), hill(flat(12, 30, 17.9), [1.9, 2.8], 0.45)] },
   par: 4,
@@ -198,7 +200,7 @@ const doubleBooked: HoleDef = {
     ...walls(place(12, round(outE, inE))),
     { kind: "wall", from: flat(12, FLOOR.x - FLOOR.r, FLOOR.z), to: flat(12, FLOOR.x + FLOOR.r, FLOOR.z), y: 0, height: 0.9, thickness: 0.24, hidden: true },
     {
-      kind: "dancefloor", at: flat(12, FLOOR.x, FLOOR.z), radius: FLOOR.r, star: flat(12, ...STAR), catch: 0.45,
+      kind: "dancefloor", at: flat(12, FLOOR.x, FLOOR.z), radius: FLOOR.r, star: flat(12, ...STAR), catch: 0.8,
       way: { z: 20.8 + AT[12][1], x1: inAt(20.8, -1)[0] + AT[12][0], x2: inAt(20.8, 1)[0] + AT[12][0] },
       out: { z: 9.2 + AT[12][1], x1: outAt(9.2, -1)[0] + AT[12][0], x2: outAt(9.2, 1)[0] + AT[12][0] },
       door: spot(12, 5, 24.8), bulbs: spot(12, 16, -2.6), pace: 8.85,

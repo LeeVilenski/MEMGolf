@@ -39,7 +39,7 @@ export const FUSE = 1.5;
 /** An alien, half as wide and half as deep as this. */
 export const ALIEN = { x: 0.6, z: 0.4 };
 /** How near the red saucer has to be to a ball in the air. */
-const SCOOP = 0.2;
+const SCOOP = 0.36;
 /** A ball faster than this isn't standing still enough to be beamed up. */
 const GRAZING = 3;
 
@@ -243,13 +243,13 @@ export const EXHAUST = 0.8;
 /** How near the middle of the pad a ball wants to be (it's marked). */
 export const BULLSEYE = 0.35;
 /** Out of the exhaust: how far a ball flies and how high, how fast it rolls on (and how much more for every foot nearer the pipe), and how far round it's sent (radians) for every foot from the middle. */
-const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.046 };
+const BLAST = { fly: 8.5, arc: 1.5, speed: 5, nearer: 0.7, askew: 0.02 };
 export const POD = { in: 0.45, lap: 5.2, land: 0.9 };
 export const SPLIT = 0.9;
 /** Out of the crack: how fast a ball's rolling when it comes down, how far on to the course that is, and how much of the way it was off the middle counts. */
 const SHARD = { speed: 3.2, on: 0.9, askew: 0.5 };
 /** The crack's as good as pointing at the cup if it's this near (radians). */
-export const LINED_UP = 0.022;
+export const LINED_UP = 0.04;
 
 /** How far along this way, from `from` on, a ball blown out of the middle comes down on the course: just inside the first lane that's there. Null if there isn't one. */
 function landing(hole: HoleDef, along: (d: number) => Vec2, from: number): number | null {

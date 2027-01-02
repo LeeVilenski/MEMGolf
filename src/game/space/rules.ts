@@ -36,17 +36,17 @@ const BUMP = 0.6;
 /** Hit the airlock's far door faster than this and it thinks you're stuck in it: out you go, this fast. */
 const SENSOR = { from: 1.3, out: 5 };
 /** A ball slower than this in the airlock has as good as stopped. */
-const SETTLED = 0.7;
+const SETTLED = 1.5;
 
 /** How near the middle of the empty case a ball has to be to go in it, and not off the end of it (of its length). */
 const SQUARE = 0.07;
 /** A bubble only holds on to a ball slower than this. */
-const SINKS = 0.85;
+const SINKS = 2;
 /** A ball of ice thaws if it's this slow, or after this long. */
 const RUNNERS = 0.7;
 const THAW = { speed: 0.3, secs: 16, sneezed: 6 };
 /** How close to the end of the jetty the astronaut can reach a ball: this far off it, and with this far to go round. */
-const REACH = { off: 0.25, round: 0.17 };
+const REACH = { off: 0.4, round: 0.28 };
 
 /** What slows a ball down here, if it isn't just the floor: a steady drag, and a share of its pace (above 0, that gives back what the air takes). */
 export function spaceDrag(st: RuleState, hole: HoleDef, pos: { x: number; y: number; z: number }): { resist: number; back: number } | null {
@@ -234,7 +234,7 @@ export function stepSpaceRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGroun
 export const BAG_FLIGHT = 0.5;
 
 /** How close to the airlock's mark a ball has to stop. */
-export const ON_MARK = 0.28;
+export const ON_MARK = 0.45;
 /**
  * The air going out of the far door: how fast it sends a ball that's on the mark, how much less for every foot
  * further back, and how much of the way a ball's off to one side it still is by the time it's level with the cup.

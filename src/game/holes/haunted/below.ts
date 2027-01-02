@@ -95,7 +95,7 @@ const crypt: HoleDef = {
   course: "haunted",
   number: 11,
   name: "The Crypt",
-  catches: 0.3,
+  catches: 1.8,
   // The floor has heaved up in places, and sunk in between.
   contours: {
     y: Y,
@@ -181,7 +181,7 @@ const ferry: HoleDef = {
       phase: 0.1,
       maxSpeed: 9,
       middle: 0.07,
-      steady: 0.22,
+      steady: 0.36,
       water: [R.x1, BANK.n, R.x2, BANK.s],
       ashore: [9.4, Y, 56.6],
     },

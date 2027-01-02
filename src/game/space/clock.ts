@@ -112,7 +112,7 @@ export interface Face {
 }
 /** What a face like that gives back of a ball's pace: straight on, and along it. (As the banks do.) */
 /** Half how wide each sort of bumper is: only as wide as it's drawn, so a ball that's off the line goes by the end of it. */
-export const BOARD = { crops: 0.2, mirror: 0.6, tune: 0.65, alarm: 0.35 };
+export const BOARD = { crops: 0.35, mirror: 0.6, tune: 0.65, alarm: 0.35 };
 export const FACE = { off: 0.92, along: 0.98 };
 const aim = (a: Vec2, b: Vec2): Vec2 => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;

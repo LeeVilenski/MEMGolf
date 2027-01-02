@@ -42,7 +42,7 @@ const oneSmallPutt: HoleDef = {
     ...bank(flat(10, 29.5, 23.7), -1, -1, LANE, "rocks"),
     ...bank(flat(10, 29.5, 0.3), -1, 1, LANE, "rocks"),
     ...planter(10, [19, 1.2], [19, 4.1], "boulders"),
-    { kind: "leap", at: flat(10, 5.75, 16.6), dir: JUMP, half: 0.75, run: 2.3, flag: { at: flat(10, 14.2, 2.46), half: 0.8, low: 0.3, high: 1.35 } },
+    { kind: "leap", at: flat(10, 5.75, 16.6), dir: JUMP, half: 0.75, run: 2.3, flag: { at: flat(10, 14.2, 2.46), half: 0.8, low: 0.15, high: 1.6 } },
     // A little one, to cut the corner.
     { kind: "leap", at: flat(10, 21.4, 20), dir: [0.6, -0.8], half: 0.8, run: 1.6 },
     { kind: "lander", at: flat(10, 20.6, 8.6), period: 6 },
@@ -58,7 +58,7 @@ const ignition: HoleDef = {
   course: "space",
   number: 11,
   name: "Ignition",
-  catches: 0,
+  catches: 2,
   // Up and down over the spoil heaps, all the way round to the trench.
   contours: { y: 0, shapes: [terrace(flat(11, 13, 17), flat(11, 14, 24), 0.5, [2.3, 0, 2.3, 0]), hill(flat(11, 26.2, 16.2), [3.4, 2.2], 0.4), hill(flat(11, 17.5, 9.2), [4.6, 4.6], 0.7), hill(flat(11, 10.5, 7.75), [6, 2], 0.4)] },
   par: 4,
@@ -101,7 +101,7 @@ const nothingToSee: HoleDef = {
   course: "space",
   number: 12,
   name: "Nothing to See Here",
-  catches: 0,
+  catches: 1.8,
   contours: { y: 0, shapes: [hill(flat(12, 8.5, 22), [3, 6], 0.5), hill(flat(12, 1, 12), [4, 4.5], 0.8), terrace(flat(12, 8, -1), flat(12, 9.5, 6), 0.6, [3, 0, 3, 0])] },
   par: 4,
   tee: spot(12, ...TEE),

@@ -73,6 +73,7 @@ function downTheHatch(): HoleDef {
     course,
     number: 13,
     name: "Down the Hatch",
+    catches: 1.3,
     par: 3,
     tee,
     cup,
@@ -234,7 +235,7 @@ function cobwebs(): HoleDef {
     course,
     number: 14,
     name: "Cobwebs",
-    catches: 0,
+    catches: 2,
     // The flagstones have heaved up in two humps, before the cup and beside it.
     contours: {
       y: 0,
@@ -324,7 +325,7 @@ function sundayRoast(): HoleDef {
     course,
     number: 15,
     name: "Sunday Roast",
-    catches: 0.6,
+    catches: 1.5,
     par: 4,
     tee,
     cup,

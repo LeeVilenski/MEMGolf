@@ -13,7 +13,7 @@ const catchTheSun: HoleDef = {
   course: "space",
   number: 7,
   name: "Catch the Sun",
-  catches: 0,
+  catches: 2,
   // The curve of the hull. (Clear of the beam.)
   contours: { y: 0, shapes: [hill(flat(7, 13.5, 23), [3.6, 4.2], 0.5), hill(flat(7, 22.6, 11.5), [3.5, 4], 0.75)] },
   par: 4,
@@ -50,7 +50,7 @@ const endOfMyTether: HoleDef = {
   course: "space",
   number: 8,
   name: "End of My Tether",
-  catches: 0.3,
+  catches: 1.2,
   // Over the top of the hull, twice, and the last stretch leans.
   contours: { y: 0, shapes: [terrace(flat(8, -1, 8.5), flat(8, 6, 10.5), 0.8, [0, 3.4, 0, 4]), terrace(flat(8, 9.5, -1), flat(8, 12.5, 6), 0.6, [4, 0, 4, 0]), hill(flat(8, 22.2, 8), [3.2, 3], 0.4)] },
   par: 4,
@@ -90,7 +90,7 @@ const isThereAnybodyThere: HoleDef = {
   course: "space",
   number: 9,
   name: "Is There Anybody There?",
-  catches: 0.35,
+  catches: 1.5,
   // Two long humps in the hull, one each side of the bend.
   contours: { y: 0, shapes: [terrace(flat(9, 8.5, 24), flat(9, 11.5, 31), 0.7, [3.5, 0, 3.5, 0]), terrace(flat(9, -1, 18), flat(9, 6, 20), 0.8, [0, 4, 0, 4.5])] },
   par: 4,

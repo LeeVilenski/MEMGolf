@@ -19,7 +19,7 @@ export interface How {
 
 /** Half the depth of a row of seats. */
 const SEAT = 0.25;
-export const GLASSES = { reach: 1.15, mouth: 0.12, quick: 11 };
+export const GLASSES = { reach: 1.15, mouth: 0.2, quick: 11 };
 /** The boat as it's drawn, from its middle: to the stern, to the bow, and to each side. `lie`: where along it a ball can sit (clear of the rower, and of the point of the bow). */
 export const BOAT = { stern: 1.25, bow: 1.6, wide: 0.68, lie: [-0.6, 1.1] };
 export const FEET = 0.95;

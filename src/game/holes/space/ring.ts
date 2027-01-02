@@ -53,7 +53,7 @@ const cropCircle: HoleDef = {
   course: "space",
   number: 5,
   name: "Crop Circle",
-  catches: 0.5,
+  catches: 1.8,
   // Up over the soil heap, then along the side of another that wants to roll you into the corn.
   contours: { y: 0, shapes: [hill(flat(5, 1.6, 8), [3.4, 2.6], 0.5), hill(flat(5, 11, 1), [4.5, 3.9], 0.7)] },
   par: 3,
@@ -95,7 +95,7 @@ const deepFreeze: HoleDef = {
   course: "space",
   number: 6,
   name: "Deep Freeze",
-  catches: 0,
+  catches: 0.8,
   // Drifts against the walls. (Down the middle, where the ice goes, it's as flat as ever.)
   contours: { y: 0, shapes: [hill(flat(6, 0, 10.6), [2, 2.2], 0.4), hill(flat(6, 10, 13), [2.6, 2], 0.35), hill(flat(6, 9.4, 18), [2.6, 2], 0.35), hill(flat(6, 19, 11.3), [2, 2.4], 0.45)] },
   par: 4,

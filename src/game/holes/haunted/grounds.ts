@@ -63,7 +63,7 @@ const gates: HoleDef = {
     ...bank([22.9, 14.5], -1, -1, 3, "bed", 0),
     { kind: "post", at: [12, 0, 15.6], radius: 1.1, height: 0.7, style: "tombstone", hidden: true },
     { kind: "hauntprop", item: "angel", at: [12, 0, 15.6] },
-    { kind: "slab", at: [12, 0, 11], size: [0.46, 0.58], maxSpeed: 0.4 },
+    { kind: "slab", at: [12, 0, 11], size: [0.6, 0.9], maxSpeed: 1.5 },
     ...gatePair([16.6, 14.3], [16.6, 9.7], 5.2, 0),
     ...gatePair([18.1, 7.8], [22.7, 7.8], 6.4, 0.45),
   ],
@@ -130,7 +130,7 @@ const graveMistake: HoleDef = {
     ...headstone(THROWER[0], THROWER[1], "Old Mr Crisp"),
     // One in the west corner, across the way round off the back wall.
     ...headstone(17.88, -8.56, "Sir Loin Shanks"),
-    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 1.2, named: true, out: [THROWER[0], 0, THROWER[1]] },
+    { kind: "grave", at: [NAMED[0], 0, NAMED[1]], size: [1.3, 3], rotation: LIE, maxSpeed: 2.6, named: true, out: [THROWER[0], 0, THROWER[1]] },
     ...headstone(NAMED[0], NAMED[1], "@"),
     // A low iron rail round it, open at the foot.
     ...[-0.86, 0.86].map((s) => {
@@ -184,7 +184,7 @@ const knocker: HoleDef = {
     ...wall(at(13, 12.4), at(26.5, 12.4), { ...up, style: "ebony", thickness: 0.3 }),
     // (The house goes on up: a ball that takes off up the steps hits the front of it.)
     hiddenWall(at(13, 12.4), at(26.5, 12.4), 4.5, 0.26, Y),
-    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.13, minRing: 4 },
+    { kind: "knocker", at: at3(18, Y, 12.4), width: 3.2, bell: at3(26.5, Y, 14.75), bellHalf: 0.26, minRing: 3.2 },
     { ...hiddenWall(at(15.7, 13.775), at(16.52, 13.045), 0.62, 0.12, Y), style: "iron" },
     { kind: "hauntprop", item: "scraper", at: at3(16.11, Y, 13.41), rotation: 0.7245 },
     // In at the coal hatch, along the passage and round into the hall.

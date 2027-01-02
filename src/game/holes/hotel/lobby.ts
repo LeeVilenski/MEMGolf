@@ -19,6 +19,7 @@ const pleaseRing: HoleDef = {
   number: 4,
   stars: 42,
   name: "Please Ring for Service",
+  catches: 1.6,
   // Rucks in the carpet: along the desk, round the bend, and one in each length of the queue.
   contours: { y: 0, shapes: [hill(flat(4, 13, 28), [5, 3.3], 0.5), hill(flat(4, 25.2, 19), [3.1, 3], 0.6), hill(flat(4, 17, 11.85), [2.4, 1.5], 0.3), hill(flat(4, 10, 8.75), [2.4, 1.5], 0.3), hill(flat(4, 5, 4), [2.6, 2.8], 0.4)] },
   par: 5,
@@ -127,6 +128,7 @@ const allYouCanEat: HoleDef = {
   number: 6,
   stars: 66,
   name: "All You Can Eat",
+  catches: 1.6,
   // (Off the line from the first bend to the toaster.)
   contours: { y: 0, shapes: [hill(flat(6, 6, 12.5), [1.7, 3], 0.4), hill(flat(6, 0.9, 8.5), [1.6, 2.5], 0.35), hill(flat(6, 10, 26.6), [2.6, 2.6], 0.4), hill(flat(6, 26, 17.4), [2.6, 2.5], 0.5), terrace(flat(6, 17.8, 8), flat(6, 19.4, 15.5), 0.5, [2.6, 0, 2.6, 0])] },
   par: 4,

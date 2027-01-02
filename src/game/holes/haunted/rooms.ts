@@ -48,7 +48,7 @@ const armour: HoleDef = {
   course: "haunted",
   number: 4,
   name: "Suits of Armour",
-  catches: 0.3,
+  catches: 1.7,
   par: 3,
   tee: [X, Y, hz(1.9)],
   cup: [X, Y, hz(27.5)],
@@ -184,7 +184,7 @@ const dinner: HoleDef = {
     { ...hiddenWall([X - 4.6, dz(SCREEN)], [X + 4.6, dz(SCREEN)], GUARD_H, 0.16), style: "brass" },
     { kind: "hauntprop", item: "fireguard", at: [X, Y, dz(SCREEN)] },
     ...wall([X + 4.6, dz(SCREEN)], [D.x2, dz(SCREEN)], { ...up, height: 0.6 }),
-    { kind: "dish", at: dinnerCup, radius: 0.28 },
+    { kind: "dish", at: dinnerCup, radius: 0.46 },
   ],
 };
 
@@ -239,7 +239,7 @@ const waltz: HoleDef = {
         { r: 7, n: 5, period: 10, dir: 1, phase: 0.72 },
       ],
       bride: 1,
-      maxSpeed: 3,
+      maxSpeed: 4,
       door: 5,
       strike: { period: 15, on: 5, phase: 0.2 },
     },

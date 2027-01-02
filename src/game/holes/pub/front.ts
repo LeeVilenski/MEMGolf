@@ -63,7 +63,7 @@ function wipeYourFeet(): HoleDef {
     course,
     number: 1,
     name: "Wipe Your Feet",
-    catches: 0,
+    catches: 2,
     par: 2,
     tee,
     cup,
@@ -198,7 +198,7 @@ function theInglenook(): HoleDef {
     course,
     number: 2,
     name: "The Inglenook",
-    catches: 0.6,
+    catches: 2.2,
     par: 3,
     tee,
     cup,
@@ -250,6 +250,7 @@ function theSettle(): HoleDef {
     course,
     number: 3,
     name: "The Settle",
+    catches: 1.6,
     // A dip in the cushions wherever somebody usually sits, and a ridge where the two meet.
     contours: {
       y: SEAT,

@@ -66,7 +66,7 @@ const TOUCH = 1.4;
 /** A couple catches a ball this close to them. */
 const DANCE_REACH = 0.75;
 /** The bride has to be met square on: only a ball this close to her is an invitation. */
-const BRIDE_REACH = 0.32;
+const BRIDE_REACH = 0.5;
 
 /** Is (x, z) on a piece's oblong? */
 function within(p: { at: Vec3; size: [number, number]; rotation?: number }, x: number, z: number, margin = 0) {
@@ -243,7 +243,7 @@ export function stepHauntedRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onGro
       }
       if (struck(b, r, p.at, 0, p.facing, p.width / 2, dt) > TOUCH) {
         const since = ctx.time - (st.latch ?? -9);
-        return p.path && since >= 0 && since < LATCH && Math.abs(pos.x - p.at[0]) < p.width * 0.11 ? "unmasked" : "snatched";
+        return p.path && since >= 0 && since < LATCH && Math.abs(pos.x - p.at[0]) < p.width * 0.2 ? "unmasked" : "snatched";
       }
     } else if (p.kind === "jack") {
       if (ctx.gravesShut || pos.y - r > p.at[1] + 1.2) continue;

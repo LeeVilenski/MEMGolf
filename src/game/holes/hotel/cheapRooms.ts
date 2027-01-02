@@ -19,7 +19,7 @@ const WAY7: Vec2 = [(CUP7[0] - TEE7[0]) / LONG7, (CUP7[1] - TEE7[1]) / LONG7];
 const room = (s: number, o: number): Vec2 => [TEE7[0] + WAY7[0] * s + WAY7[1] * o, TEE7[1] + WAY7[1] * s - WAY7[0] * o];
 /** The trouser press, and the slippers at the top of it (a pair, `off` either side of `mid`: they're over to the right, where the skirting sends a ball). */
 const PRESS = { foot: 9.9, lip: 11, rise: 0.46 };
-const SLIPPERS = { mid: -0.2, off: 0.28, half: 0.1, high: 0.2, heel: 11.4, toe: 11.95 };
+const SLIPPERS = { mid: -0.2, off: 0.3, half: 0.15, high: 0.25, heel: 11.4, toe: 12.2 };
 /** Towel rails either side, so that nothing in the air there goes over the skirting. */
 const RAILS = { s1: 9.6, s2: 16, o: 0.95, high: 1.4 };
 /** The padded skirting that gets a ball round the first loose board. */
@@ -45,6 +45,7 @@ const doNotDisturb: HoleDef = {
   number: 7,
   stars: 78,
   name: "Do Not Disturb",
+  catches: 1.2,
   // Where the boards have warped, between everybody's doors.
   contours: { y: 0, shapes: [terrace(flat(7, 10.4, 0), flat(7, 12.2, 7), 0.6, [4, 0, 2.4, 0]), hill(flat(7, 3.75, 14.25), [6, 1.5], 0.35), hill(flat(7, 10, 25.6), [3.2, 3.2], 0.45)] },
   par: 4,
@@ -58,7 +59,6 @@ const doNotDisturb: HoleDef = {
   parSign: { at: spot(7, 28.9, 4.4, -0.07), rotation: -1.3 },
   powerups: [spot(7, 2.2, 9.6), spot(7, 8.4, 21.4)],
   pits: [],
-  catches: 0.19,
   shortcutHint: "In at number 7, off the padded skirting on your left, and up the trouser press he's left open. Land in his right slipper and he gets up, still asleep, and shuffles all the way to the cup with your ball in it. The left one's always wandering off. Come up short, go over the top or touch a creaky board, and he wakes up.",
   pieces: [
     lay(7, [[1, 1], [28, 1], [28, 6.5], [6.5, 6.5], [6.5, 20], [28, 20], [28, 25.5], [1, 25.5]], "runner"),
@@ -120,6 +120,7 @@ const twinBeds: HoleDef = {
   number: 8,
   stars: 90,
   name: "Twin Beds",
+  catches: 1.4,
   // What's been swept under the carpet: a heap each way round the beds, and one in the middle of the train set.
   contours: { y: 0, shapes: [hill(flat(8, 23, 20), [2.3, 3.2], 0.5), hill(flat(8, 13.4, 22), [3.6, 2.4], 0.4), hill(flat(8, 10.4, 4.6), [3, 3.2], 0.5), hill(flat(8, 17, 3.6), [3, 3], 0.5)] },
   par: 3,
@@ -146,7 +147,7 @@ const twinBeds: HoleDef = {
       kind: "beds", ramp: { x: RAMP.x + AT[8][0], z1: RAMP.z - RAMP.half + AT[8][1], z2: RAMP.z + RAMP.half + AT[8][1] },
       line: [RAMP.x - OFF8[0], RAMP.z - OFF8[1]],
       first: spot(8, 10.2, 11.6, 1.25), belly: spot(8, 15.8, 11.3, 2.35), rug: spot(8, 20, 9.6, 0.16), head: 8 + AT[8][1], gap: spot(8, 12.9, 11, 0.5), foot: spot(8, 5.6, 17.6, 0.16),
-      pace: [8.4, 10.4], judges: spot(8, 26.4, 9.4),
+      pace: [7.8, 11.4], judges: spot(8, 26.4, 9.4),
     },
     ...thing(8, "teddy", 4.6, 11.4, 0.66, 1.5, 0.3),
     ...thing(8, "openCase", 20.6, 5, 0.7, 1),
@@ -182,6 +183,7 @@ const minibar: HoleDef = {
   number: 9,
   stars: 105,
   name: "The Minibar",
+  catches: 1.4,
   contours: { y: 0, shapes: [terrace(flat(9, 11, 19), flat(9, 14.5, 27), 0.6, [4, 0, 4, 0]), hill(flat(9, 3.75, 18.6), [6, 1.8], 0.35), hill(flat(9, 10.25, 8.9), [2.8, 2.4], 0.45)] },
   par: 4,
   tee: spot(9, ...TEE9),
@@ -194,7 +196,6 @@ const minibar: HoleDef = {
   parSign: { at: spot(9, 26.9, 23.6, -0.07), rotation: -1.3 },
   powerups: [spot(9, 8.4, 21.6), spot(9, 11.6, 8.6)],
   pits: [],
-  catches: 0.15,
   shortcutHint: "Straight in at the fridge, firmly, and hit the first miniature dead in the middle. It knocks over the next, and that the next, all the way round the shelf to the champagne. That goes off, and so does your ball. Too soft and it only wobbles. Not square and it's a breakage, and it goes on your bill.",
   pieces: [
     lay(9, [[1, 26], [1, 11.5], [7.5, 11.5], [7.5, 1], [26, 1], [26, 6.5], [13, 6.5], [13, 16.5], [6.5, 16.5], [6.5, 20], [26, 20], [26, 26]], "shagpile"),

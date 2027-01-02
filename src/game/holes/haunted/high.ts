@@ -44,6 +44,7 @@ const belfry: HoleDef = {
   id: "haunted-16",
   number: 16,
   name: "The Belfry",
+  catches: 1.6,
   par: 5,
   tee: at3(8, 29.4, B),
   cup: at3(8, 6.8, B),

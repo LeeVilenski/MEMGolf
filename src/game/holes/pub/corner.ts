@@ -79,7 +79,7 @@ function doubleTop(): HoleDef {
   ];
   // The shortcut: a dart stuck in at a shallow angle near the front makes a
   // ramp. Firm and dead straight flies you over the treble wire into the bull.
-  const dart: StripPiece = { ...kicker([0, B, 2.9], [0, B + 0.55, 0.6], 0.44), hidden: true };
+  const dart: StripPiece = { ...kicker([0, B, 2.9], [0, B + 0.55, 0.6], 0.6), hidden: true };
   const pitch = Math.atan2(0.55, 2.3);
   const board = polyFloor(arcPoints(cx, cz, R, 0, Math.PI * 2, 72), B);
   board.color = "#1c1a17";
@@ -91,6 +91,7 @@ function doubleTop(): HoleDef {
     course,
     number: 10,
     name: "Double Top",
+    catches: 2.2,
     par: 3,
     tee: [0, B, 11.4],
     cup: [cx, B, cz],
@@ -193,7 +194,7 @@ function oneArmedBandit(): HoleDef {
         facing: [0, 1],
         size: [4.8, 12, 3.6],
         slot: [-6, 1.0, -6.5],
-        step: 0.24,
+        step: 0.3,
         lemons: { at: [-3.1, 0, -7.4], dir: [0.6, 0.8], speed: 2.4 },
         tray: [7.7, 0, -9.3],
         bin: [-10.6, 0, -4.6],
@@ -235,7 +236,7 @@ function skittleAlley(): HoleDef {
     course,
     number: 12,
     name: "Skittle Alley",
-    catches: 0.4,
+    catches: 1.5,
     par: 3,
     tee: [0, 0, 10.6],
     cup,

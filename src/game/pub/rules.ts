@@ -130,12 +130,12 @@ export const POCKET_PULL = 6;
 /** How long a cue's jab lasts (seconds): a ball on the chalk mark in that time is struck. */
 export const CUE_STRIKE = 0.2;
 /** How far either side of the cue's line still counts as square on the tip. */
-export const CUE_SWEET = 0.05;
+export const CUE_SWEET = 0.1;
 /** The chalk mark: a circle this big, centred this far ahead of where the tip stops. */
-export const CUE_ZONE = 0.3;
+export const CUE_ZONE = 0.42;
 export const CUE_ZONE_AHEAD = 0.1;
 /** The cloth is worn into a dip round the mark (he always plays from there): a slow ball this near is drawn in and settles. */
-export const CUE_DIP = 0.5;
+export const CUE_DIP = 0.8;
 const CUE_DIP_PULL = 2.4;
 
 /**
