@@ -99,7 +99,8 @@ const shellGame: HoleDef = {
     ...castle(10.6, 10.3),
     // (So nobody rolls in off all the banks in one.)
     { kind: "post", at: pt(2, 20, 3.75), radius: 0.25, height: 0.6, style: "barrel" },
-    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.34, period: 8.8, show: 1.1, shuffle: 3.7, moves: 11, gentle: 2.4, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
+    // (14 seconds to putt in once they've stopped: a gentle roll from the tee takes a good few of them.)
+    { kind: "shells", at: pt(2, 5.8, 4.4), gap: 1.7, radius: 0.34, period: 18.8, show: 1.1, shuffle: 3.7, moves: 11, gentle: 2.4, back: place(2, [[5, 7.4], [3.4, 11], [2.7, 15]]) },
     { kind: "isleprop", item: "pipe", at: pt(2, 24.3, 1.7), rotation: -0.6 },
     { kind: "isleprop", item: "starfish", at: pt(2, 8.1, 6.2), rotation: 0.4 },
   ],
@@ -149,8 +150,9 @@ const skippingStones: HoleDef = {
     { kind: "lagoon", outline: LAGOON },
     { kind: "strip", from: pt(3, ...ROCK.from), to: pt(3, ...ROCK.to, 0.16), width: 1.5, launch: true, hidden: true },
     { kind: "isleprop", item: "flatrock", at: pt(3, ...ROCK.from), rotation: Math.atan2(SKIM[0], SKIM[1]) },
-    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 0.2, skips: 2, maxSpeed: 14, bay: pt(3, 30, 17.6, -0.1) },
-    hiddenWall(corner(3, BOARD[0] - SKIM[1] * 0.7, BOARD[1] + SKIM[0] * 0.7), corner(3, BOARD[0] + SKIM[1] * 0.7, BOARD[1] - SKIM[0] * 0.7), 1.3, 0.12),
+    // (The gamble is in how hard: it has to get there with hardly any skip left in it.)
+    { kind: "surfboard", at: pt(3, ...BOARD), facing: [-SKIM[0], -SKIM[1]], width: 0.7, skips: 2, maxSpeed: 9.5, bay: pt(3, 30, 17.6, -0.1) },
+    hiddenWall(corner(3, BOARD[0] - SKIM[1] * 0.45, BOARD[1] + SKIM[0] * 0.45), corner(3, BOARD[0] + SKIM[1] * 0.45, BOARD[1] - SKIM[0] * 0.45), 1.3, 0.12),
   ],
 };
 

@@ -114,7 +114,8 @@ export function stepIslandRules(b: RuleBody, st: RuleState, ctx: RuleCtx, onCour
       const dz = pos.z - p.at[2];
       const into = -(v.x * nx + v.z * nz);
       const gap = dx * nx + dz * nz - r - 0.06;
-      if (into <= 0 || gap > into * dt + 0.03 || gap < -0.4 || Math.abs(dx * nz - dz * nx) > p.width / 2 || pos.y - r > p.at[1] + 1.6) continue;
+      // (Square on, straight in off the water: one that clips it off the back wall just bounces.)
+      if (into <= Math.hypot(v.x, v.z) * 0.9 || gap > into * dt + 0.03 || gap < -0.4 || Math.abs(dx * nz - dz * nx) > p.width / 2 || pos.y - r > p.at[1] + 1.6) continue;
       // Hit too hard, it goes further between skips: it gets here in fewer, and faster.
       if (speed > p.maxSpeed) return "overboard";
       if (skips >= p.skips) return "boarded";
@@ -185,7 +186,7 @@ export function islandScript(hole: HoleDef, e: IslandEvent, pos: { x: number; y:
     };
     return {
       legs: [
-        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "No peeking! Wait till we've stopped" : e === "startled" ? "You made me jump! Gently, from the front" : "Not under that one!", sound: "wood" },
+        { dur: CLAW.grab, to: held(0), toast: e === "peeked" ? "Not while we're on the move! Putt as soon as we stop" : e === "startled" ? "You made me jump! Gently, from the front" : "Not under that one!", sound: "wood" },
         { dur: CLAW.run, to: held(1), path: held, sound: "soft" },
         { dur: CLAW.bow, to: tee, sound: "soft" },
       ],
