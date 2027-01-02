@@ -120,7 +120,7 @@ const helipad: HoleDef = {
   parSign: { at: spot(17, 3, 26.2, ROOF - 0.07), rotation: 0.2 },
   powerups: [spot(17, 23.6, 14.2, LOW.y2), spot(17, 25, 2.2, ROOF)],
   pits: [],
-  shortcutHint: "Straight at the middle of the H, under the helicopter. The wind blows outwards, so it's only still right in the eye of it, and that's where the hook is. Dead centre, and slow enough to be picked up, and the ball gets a lift to the other side. A few inches out and it's in the net.",
+  shortcutHint: "Straight at the middle of the H, under the helicopter. The wind blows outwards, so it's only still right in the eye of it, and that's where the hook is. Dead centre, and slow enough to be picked up, and the ball gets a lift to the other side. Much off the middle and it's in the net.",
   pieces: [
     lay(17, box(1, LOW.edge, LOW.x2, 33), "roofing", ROOF),
     lay(17, box(LOW.x1, LOW.step, LOW.x2, LOW.edge), "roofing", LOW.y1),

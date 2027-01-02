@@ -78,7 +78,7 @@ function doubleTop(): HoleDef {
     { radius: BOARD.outerBull * R, gaps: [[200 * deg, 0.6], [340 * deg, 0.6]], bare: [[90 * deg, 0.5]] },
   ];
   // The shortcut: a dart stuck in at a shallow angle near the front makes a
-  // ramp. Firm and dead straight flies you over the treble wire into the bull.
+  // ramp. Firm and straight flies you over the treble wire into the bull.
   const dart: StripPiece = { ...kicker([0, B, 2.9], [0, B + 0.55, 0.6], 0.6), hidden: true };
   const pitch = Math.atan2(0.55, 2.3);
   const board = polyFloor(arcPoints(cx, cz, R, 0, Math.PI * 2, 72), B);

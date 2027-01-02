@@ -164,7 +164,7 @@ const fireDrill: HoleDef = {
   parSign: { at: spot(15, 13.6, 7.6, -0.07), rotation: 0.1 },
   powerups: [spot(15, 22, 16.4), spot(15, 8, 25.6)],
   pits: [],
-  shortcutHint: "Away from the arrows, through the flambé trolley's flames and down the back stairs. A ball that's alight sets off the smoke detector as it goes under, and that unlocks the fire exit at the bottom: for just over a second, so don't dawdle.",
+  shortcutHint: "Away from the arrows, through the flambé trolley's flames and down the back stairs. A ball that's alight sets off the smoke detector as it goes under, and that unlocks the fire exit at the bottom: for a couple of seconds, so don't dawdle.",
   pieces: [
     lay(15, [[6, 1], [31, 1], [31, 18], [24, 18], [24, 29], [6, 29], [6, 11.5], [25.5, 11.5], [25.5, 6.5], [6, 6.5]], "evacuation"),
     { ...lay(15, [[1, 1], [6, 1], [6, 6.5], [5, 6.5], [5, 22.5], [6, 22.5], [6, 26.6], [1, 26.6]], "stairwell"), risky: true },

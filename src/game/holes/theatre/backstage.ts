@@ -33,7 +33,7 @@ const farce: HoleDef = {
   lostBelow: Y - 0.1,
   powerups: [at3(10, 27.2, 14, Y), at3(10, 14, 12.4, Y), at3(10, 4, 3.4, Y)],
   parSign: { at: at3(10, 1.7, 22.2, Y), rotation: 0.5 },
-  shortcutHint: "Off the skirting and in at whichever door the butler went in by, while they're all open: out where he comes out, and through the next one he uses, to the cup",
+  shortcutHint: "Off the skirting and in at the middle of whichever door the butler went in by, while they're all open: out where he comes out, and through the next one he uses, to the cup",
   pieces: [
     lay(10, 1, 17.5, 29, 23, Y, "corridor"),
     lay(10, 24, 15, 29, 17.5, Y, "corridor"),
