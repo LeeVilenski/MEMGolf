@@ -22,11 +22,13 @@ export function Choice<T extends string | number>({
   value,
   onPick,
   label,
+  disabled,
 }: {
   options: { v: T; label: string }[];
   value: T;
   onPick: (v: T) => void;
   label: (v: T) => string;
+  disabled?: boolean;
 }) {
   return (
     <div className="mchoice" role="radiogroup">
@@ -37,6 +39,7 @@ export function Choice<T extends string | number>({
           aria-checked={o.v === value}
           aria-label={label(o.v)}
           className={`mchoice-opt ${o.v === value ? "on" : ""}`}
+          disabled={disabled}
           onClick={() => onPick(o.v)}
         >
           {o.label}

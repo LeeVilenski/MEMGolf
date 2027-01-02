@@ -1188,6 +1188,10 @@ body {
   --c: #7b5bd6;
   --d: #5c40ab;
 }
+.mmenu .teal {
+  --c: #16858f;
+  --d: #0f626a;
+}
 .mmenu .navy {
   --c: #1d2a44;
   --d: #121b2e;
@@ -1278,13 +1282,6 @@ body {
   box-shadow: 0 2px 0 var(--navy-d);
 }
 
-.mnote {
-  font-size: 16px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.62);
-  margin-top: -2px;
-}
-
 /* Sub-screens */
 .msheet {
   border-radius: 18px;
@@ -1343,6 +1340,41 @@ body {
   font-size: calc(19px * var(--fs, 1));
   font-weight: 800;
   color: var(--ink);
+}
+
+/* A setting: what it is, and its options beside it (or under it, if they won't fit). */
+.mset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.mset .mchoice {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+}
+
+.mset .mchoice-opt {
+  flex: 1 0 auto;
+  min-width: 54px;
+  padding-inline: 10px;
+}
+
+.mchoice-opt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.msheet .mplayer {
+  background: #2c3b5c;
+  box-shadow: 0 5px 0 #1a2540;
+}
+
+.msheet .mfoot-btn {
+  background: #2c3b5c;
+  box-shadow: 0 5px 0 #1a2540;
 }
 
 .mvalue {
@@ -2389,9 +2421,6 @@ body {
   .mfoot-btn {
     font-size: calc(17px * var(--fs, 1));
     padding: 10px;
-  }
-  .mnote {
-    font-size: 13px;
   }
   .msheet-title {
     font-size: calc(22px * var(--fs, 1));

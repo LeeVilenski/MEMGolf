@@ -1,6 +1,6 @@
 "use client";
 
-// The menu's Challenges screen: stars, badges and things found, a tab each.
+// The menu's Achievements screen: stars, badges and things found, a tab each.
 // Every tab starts with how far along it all is, and keeps the details of any
 // one thing until it's tapped.
 import { Fragment, useState } from "react";
