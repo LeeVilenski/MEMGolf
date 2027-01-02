@@ -3,7 +3,7 @@
 // Hole 11's set pieces: the one-armed bandit (a towering fruit machine with a
 // coin ramp up to its slot) and the jukebox whose bass thumps shove balls
 // away. What they do to the ball lives in ./rules.ts.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
@@ -11,7 +11,7 @@ import { toon } from "../../materials";
 import { OBSTACLE_GROUPS } from "../../groups";
 import { gameRefs } from "../../refs";
 import { signTexture } from "../../textures";
-import { REEL, reelAt, thumpAt } from "./rules";
+import { chuteCurve, PAYOUT, paidOutAt, REEL, reelAt, thumpAt } from "./rules";
 import { cornerFx } from "./state";
 import type { FruitMachinePiece, JukeboxPiece, ReelSymbol } from "../../holes/pubCornerTypes";
 
@@ -179,7 +179,7 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
     const base = ((index - 1 + snap) / N) * Math.PI * 2;
     reelAngles[1].current = spinning ? base + (1 - since / 1.1) ** 2 * 18 : base;
     // The side reels drift on their own (they're only for show), and line up on a win.
-    const showWin = spinning || since < 3.5;
+    const showWin = spinning || since < 4.5;
     const sym = cornerFx.symbol;
     const win = showWin && (sym === "cherries" || sym === "bell") ? (REEL.indexOf(sym) / N) * Math.PI * 2 : null;
     reelAngles[0].current = win !== null ? win + (spinning ? (1 - since / 1.1) ** 2 * 12 : 0) : clock.elapsedTime * 0.35;
@@ -327,31 +327,119 @@ export function FruitMachine({ piece }: { piece: FruitMachinePiece }) {
       <RigidBody type="fixed" colliders={false} position={piece.bin}>
         <CylinderCollider args={[1.3, 1.0]} position={[0, 1.3, 0]} collisionGroups={OBSTACLE_GROUPS} />
       </RigidBody>
-      {/* the payout tray by the cup */}
-      <group position={piece.tray}>
-        <mesh position={[0, 0.06, 0]} material={toon("#b98a2a")} receiveShadow>
-          <boxGeometry args={[0.7, 0.04, 0.5]} />
-        </mesh>
-        {/* The plate behind it: purple, like the machine, in a gold frame, and what the coins come out of. */}
-        <mesh position={[0, 0.38, -0.25]} material={toon("#f2c14e")} castShadow>
-          <boxGeometry args={[0.76, 0.76, 0.05]} />
-        </mesh>
-        <mesh position={[0, 0.38, -0.25]} material={mats.body}>
-          <boxGeometry args={[0.66, 0.66, 0.07]} />
-        </mesh>
-        <mesh position={[0, 0.27, -0.21]} material={mats.slot}>
-          <boxGeometry args={[0.4, 0.16, 0.01]} />
-        </mesh>
-        <mesh position={[0, 0.54, -0.213]} material={mats.marquee}>
-          <planeGeometry args={[0.54, 0.16]} />
-        </mesh>
-        {([[-0.22, 0.12, 0], [-0.17, 0.05, 1], [0.24, 0.14, 0], [0.22, -0.12, 0], [-0.24, -0.1, 0]] as const).map(([x, z, k], i) => (
-          <mesh key={i} position={[x, 0.09 + k * 0.022, z]} material={toon("#f2c14e")} castShadow>
-            <cylinderGeometry args={[0.06, 0.06, 0.02, 16]} />
-          </mesh>
-        ))}
-      </group>
+      <PayoutChute piece={piece} />
     </>
+  );
+}
+
+/** What cherries are paid out down: a brass gutter on brackets along the back wall, with a light on each that comes on as the ball goes by. */
+function PayoutChute({ piece }: { piece: FruitMachinePiece }) {
+  const bulbs = useRef<(THREE.Mesh | null)[]>([]);
+  const { trough, rims, brackets, mats, mouth } = useMemo(() => {
+    const curve = chuteCurve(piece);
+    const n = 72;
+    // A gutter swept along it, level from side to side, and shallow enough that you can see what's rolling down it.
+    const R = 0.13;
+    const around = 8;
+    const v: number[] = [];
+    const idx: number[] = [];
+    const edges: [THREE.Vector3[], THREE.Vector3[]] = [[], []];
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPointAt(i / n);
+      const t = curve.getTangentAt(i / n);
+      const l = Math.hypot(t.x, t.z) || 1;
+      const [sx, sz] = [-t.z / l, t.x / l];
+      for (let j = 0; j <= around; j++) {
+        const a = Math.PI * (0.16 + 0.68 * (j / around));
+        const q = new THREE.Vector3(p.x + sx * Math.cos(a) * R, p.y + R - Math.sin(a) * R, p.z + sz * Math.cos(a) * R);
+        v.push(q.x, q.y, q.z);
+        if (j === 0) edges[0].push(q);
+        if (j === around) edges[1].push(q);
+      }
+      if (i < n)
+        for (let j = 0; j < around; j++) {
+          const a = i * (around + 1) + j;
+          const b = a + around + 1;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+    }
+    const trough = new THREE.BufferGeometry();
+    trough.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    trough.setIndex(idx);
+    trough.computeVertexNormals();
+    const rims = edges.map((e) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(e), n, 0.018, 6));
+    const brackets = [0.12, 0.26, 0.4, 0.54, 0.68].map((u) => ({ u, at: curve.getPointAt(u) }));
+    return {
+      trough,
+      rims,
+      brackets,
+      mouth: curve.getPointAt(0),
+      mats: {
+        brass: new THREE.MeshToonMaterial({ color: "#c9973a", side: THREE.DoubleSide, gradientMap: toon("#fff").gradientMap }),
+        rim: toon("#f2c14e"),
+        iron: toon("#2b2420"),
+        hole: toon("#101010"),
+        on: new THREE.MeshBasicMaterial({ color: "#fff1a8" }),
+        off: new THREE.MeshBasicMaterial({ color: "#8a6a2a" }),
+        sign: new THREE.MeshBasicMaterial({ map: signTexture("JACKPOT", "pub") }),
+      },
+    };
+  }, [piece]);
+  useEffect(
+    () => () => {
+      trough.dispose();
+      for (const g of rims) g.dispose();
+    },
+    [trough, rims],
+  );
+  useFrame(() => {
+    const since = gameRefs.physTime - cornerFx.slotAt - PAYOUT.hold;
+    const win = cornerFx.symbol === "cherries" && since >= 0 && since < 6;
+    const x = win ? paidOutAt(piece, since, { x: 1e3, y: 0, z: 0 }, 0).x : -1e3;
+    bulbs.current.forEach((b, i) => {
+      if (b) b.material = x >= brackets[i].at.x ? mats.on : mats.off;
+    });
+  });
+  // (The back wall's skirting, which the brackets stand on.)
+  const wallZ = piece.at[2] - piece.size[2] / 2;
+  const side = piece.at[0] + piece.size[0] / 2;
+  return (
+    <group>
+      <mesh geometry={trough} material={mats.brass} castShadow receiveShadow />
+      {rims.map((g, i) => (
+        <mesh key={i} geometry={g} material={mats.rim} />
+      ))}
+      {/* Where it comes out of the cabinet. (Flat, so they're not in the way when the camera's looking through it from behind.) */}
+      <mesh position={[side + 0.01, mouth.y + 0.17, mouth.z]} rotation={[0, Math.PI / 2, 0]} material={mats.rim}>
+        <planeGeometry args={[0.52, 0.52]} />
+      </mesh>
+      <mesh position={[side + 0.02, mouth.y + 0.17, mouth.z]} rotation={[0, Math.PI / 2, 0]} material={mats.hole}>
+        <planeGeometry args={[0.38, 0.38]} />
+      </mesh>
+      {brackets.map(({ at }, i) => (
+        <group key={i}>
+          <mesh position={[at.x, (at.y + 0.2) / 2 + 0.2, wallZ]} material={mats.iron} castShadow>
+            <boxGeometry args={[0.07, at.y + 0.2, 0.06]} />
+          </mesh>
+          <mesh position={[at.x, at.y - 0.03, (at.z + wallZ) / 2]} material={mats.iron}>
+            <boxGeometry args={[0.06, 0.04, Math.abs(at.z - wallZ) + 0.12]} />
+          </mesh>
+          <mesh
+            ref={(m) => {
+              bulbs.current[i] = m;
+            }}
+            position={[at.x, at.y + 0.46, wallZ]}
+            material={mats.off}
+          >
+            <sphereGeometry args={[0.07, 12, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {/* A sign hung off the front of it. */}
+      <mesh position={[(brackets[2].at.x + brackets[3].at.x) / 2, (brackets[2].at.y + brackets[3].at.y) / 2 - 0.08, brackets[2].at.z + 0.17]} material={mats.sign}>
+        <planeGeometry args={[1.1, 0.26]} />
+      </mesh>
+    </group>
   );
 }
 

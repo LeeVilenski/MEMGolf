@@ -1108,7 +1108,7 @@ function TimeGentlemen({ look }: { look: PubLook }) {
       <CrateStack x1={7.0} z1={8.0} x2={8.4} z2={9.2} top={0.55} />
       <FrontDoorOut />
       <LeavingRegulars />
-      <Chalkboard at={[-0.6, 0, 11.6]} rotation={0.2} text={"THANK\nYOU!\nNIGHT"} scale={1.1} />
+      <Chalkboard at={[-0.6, 0, 11.6]} rotation={0.2} text={"THANK YOU\nDRIVE\nSAFE"} scale={1.1} />
     </group>
   );
 }

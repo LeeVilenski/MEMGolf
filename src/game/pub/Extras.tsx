@@ -12,6 +12,7 @@ import type { HoleDef, Vec3 } from "../holes/types";
 import type { PubPiece } from "../holes/pubTypes";
 import { canvasTexture } from "../textures";
 import { toon } from "../materials";
+import { CUP_RADIUS } from "../constants";
 import { gameRefs } from "../refs";
 import { useGame } from "../store";
 import { play } from "../sfx";
@@ -19,7 +20,7 @@ import { currentFlowing, windAt } from "../ballRules";
 import { flapAngle } from "./rules";
 import { dimAt, shutterDown } from "./clock";
 import { cornerFx } from "./corner/state";
-import { reelAt, thumpAt } from "./corner/rules";
+import { PAYOUT, paidOutAt, reelAt, thumpAt } from "./corner/rules";
 import type { FruitMachinePiece, JukeboxPiece, ReelSymbol } from "../holes/pubCornerTypes";
 import { LampPool } from "./Shade";
 import { HideInOverview } from "./Props";
@@ -380,17 +381,24 @@ function Hole11({ hole }: { hole: HoleDef }) {
       });
     if (juke) rings.forEach((m, i) => (m.opacity = 0.12 + thumpAt(juke, t - i * 0.07) * 0.55));
     const since = t - cornerFx.slotAt;
-    const win = cornerFx.symbol === "cherries" && since >= 0 && since < 2.4;
-    if (win && t - paid.current > 0.16) {
+    const win = cornerFx.symbol === "cherries" && since >= 0 && since < 7;
+    // (Chinking all the way down the chute.)
+    if (win && since > PAYOUT.hold && since < PAYOUT.hold + PAYOUT.roll + 1 && t - paid.current > 0.16) {
       paid.current = t;
       play("chime", 0.35);
     }
     if (coins.current) {
       coins.current.visible = win;
       coins.current.children.forEach((c, i) => {
-        const u = Math.max(0, Math.min(1, (since - 0.2 - i * 0.12) / 0.5));
-        c.position.set(((i * 0.37) % 1) * 0.7 - 0.35, 1.2 * (1 - u * u) + 0.12, ((i * 0.61) % 1) * 0.6 - 0.2);
-        c.visible = u > 0;
+        // After the ball down the chute, and into a heap round the cup.
+        const s = since - PAYOUT.hold - 0.22 - i * 0.07;
+        const a = i * 2.4;
+        const r = CUP_RADIUS + 0.16 + ((i * 0.37) % 1) * 0.3;
+        const q = paidOutAt(fm!, s, { x: hole.cup[0] + Math.cos(a) * r, y: hole.cup[1] + 0.02 + (i % 3) * 0.012, z: hole.cup[2] + Math.sin(a) * r }, 0.05);
+        c.position.set(q.x, q.y, q.z);
+        const flat = s > PAYOUT.roll + PAYOUT.drop;
+        c.rotation.set(flat ? 0 : Math.PI / 2, 0, flat ? 0.06 * (i % 3) : -s * 14);
+        c.visible = s > 0;
       });
     }
   });
@@ -408,10 +416,10 @@ function Hole11({ hole }: { hole: HoleDef }) {
           <ringGeometry args={[juke.reach * (0.76 + i * 0.12) - 0.05, juke.reach * (0.76 + i * 0.12), 72]} />
         </mesh>
       ))}
-      <group ref={coins} position={[fm.tray[0], 0, fm.tray[2]]} visible={false}>
-        {Array.from({ length: 12 }, (_, i) => (
-          <mesh key={i} rotation={[0.3 * i, 0, 0.2 * i]} material={toon("#f2c14e")}>
-            <cylinderGeometry args={[0.12, 0.12, 0.03, 14]} />
+      <group ref={coins} visible={false}>
+        {Array.from({ length: 16 }, (_, i) => (
+          <mesh key={i} material={toon("#f2c14e")}>
+            <cylinderGeometry args={[0.065, 0.065, 0.018, 14]} />
           </mesh>
         ))}
       </group>
@@ -464,7 +472,8 @@ function LeakyKeg({ hole }: { hole: HoleDef }) {
   return (
     <group position={[x, 0, z]}>
       <group ref={keg} position={[0, 0.5, 0]}>
-        <group rotation={[0, 0, Math.PI / 2]}>
+        {/* (Its head is to the front, where the beer comes out: a barrel's other end is open.) */}
+        <group position={[-0.85, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
           <BarrelMesh radius={0.4} height={0.85} seed={3} />
         </group>
       </group>

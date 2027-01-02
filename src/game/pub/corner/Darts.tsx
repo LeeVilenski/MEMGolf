@@ -12,11 +12,10 @@ import { OBSTACLE_GROUPS, SURFACE_GROUPS } from "../../groups";
 import { gameRefs } from "../../refs";
 import { useGame } from "../../store";
 import { addShake, play } from "../../sfx";
-import { CUP_RADIUS } from "../../constants";
-import { BOARD, lipHeight, type DartboardPiece, type DartThrowPiece, type WireLipPiece } from "../../holes/pubCornerTypes";
+import { CUP_RADIUS, GRAVITY } from "../../constants";
+import { canvasTexture } from "../../textures";
+import { BOARD, dartScore, lipHeight, NUMBERS, type DartboardPiece, type DartThrowPiece, type WireLipPiece } from "../../holes/pubCornerTypes";
 import type { Vec3 } from "../../holes/types";
-
-const NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
 let boardTex: THREE.CanvasTexture | null = null;
 function dartboardTexture() {
@@ -296,6 +295,9 @@ export function DartMesh({ flight = "#c0392b", trim = "#f2d14a", length = 5 }: {
   );
 }
 
+/** Seconds a dart takes to come down. */
+const DART_FALL = 0.28;
+
 /** Lean of a dart stuck in the board (radians from upright, and which way), the same every time for a spot. */
 function lean(at: Vec3): [number, number] {
   const s = Math.sin(at[0] * 12.9898 + at[2] * 78.233) * 43758.5453;
@@ -319,7 +321,7 @@ function StuckDart({ at, radius, colour, drop }: { at: Vec3; radius: number; col
   useFrame(() => {
     if (!g.current || !drop) return;
     // Falls in from high above along its own line, and quivers once it lands.
-    const k = (gameRefs.physTime - drop.t0) / 0.28;
+    const k = (gameRefs.physTime - drop.t0) / DART_FALL;
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
     if (k < 1) {
       const d = (1 - k) * (1 - k) * 18;
@@ -339,11 +341,165 @@ function StuckDart({ at, radius, colour, drop }: { at: Vec3; radius: number; col
       <group ref={g} position={at} quaternion={q}>
         <DartMesh flight={colour[0]} trim={colour[1]} />
       </group>
-      {/* a little puff of sisal dust where it went in */}
+      {/* the hole it's made in the sisal */}
       <mesh position={[at[0], at[1] + 0.008, at[2]]} rotation={[-Math.PI / 2, 0, 0]} material={toon("#3b2a1c")}>
         <circleGeometry args={[radius * 1.3, 10]} />
       </mesh>
     </>
+  );
+}
+
+/** What the caller makes of each dart, in the order they're thrown. */
+const CALLS = ["He was going for the bull", "Red Lion say it slipped", "And the crowd goes mild", "He's blaming the lights", "Somebody mind that pint", "Right board, at least", "Hide the rest of his darts"];
+
+/** How far the thud of a dart is felt through the board, and how high it bounces a ball lying right by it (one that's lying still comes down where it was). */
+const JOLT = { reach: 3.6, height: 0.05 };
+
+/** A dart's thud: the bed it's in lights up, a shock runs out through the board, bits of sisal fly and the score comes up. */
+function Thud({ piece, at, t0, team }: { piece: DartThrowPiece; at: Vec3; t0: number; team: number }) {
+  const { board } = piece;
+  const s = useMemo(() => dartScore(at[0] - board.at[0], at[2] - board.at[2], board.radius), [at, board]);
+  const bed = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Mesh>(null);
+  const bits = useRef<THREE.Group>(null);
+  const card = useRef<THREE.Sprite>(null);
+  const mats = useMemo(() => {
+    const clear = { transparent: true, depthWrite: false, opacity: 0 };
+    return {
+      bed: new THREE.MeshBasicMaterial({ ...clear, color: "#ffe14a", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
+      ring: new THREE.MeshBasicMaterial({ ...clear, color: "#fff6da", polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }),
+      bit: toon("#c8a873"),
+      card: new THREE.SpriteMaterial({
+        ...clear,
+        depthTest: false,
+        fog: false,
+        map: canvasTexture(`pub:dart:${s.name}:${team}`, 512, 160, (c) => {
+          c.clearRect(0, 0, 512, 160);
+          c.font = `bold ${s.name.length > 6 ? 92 : 132}px Georgia, serif`;
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.lineJoin = "round";
+          c.lineWidth = 20;
+          c.strokeStyle = "#17120d";
+          c.strokeText(s.name, 256, 84);
+          c.fillStyle = team ? "#7fb6ff" : "#ff8a7a";
+          c.fillText(s.name, 256, 84);
+        }),
+      }),
+    };
+  }, [s, team]);
+  // (A ring's angles run from +x towards +y, which lies along -z once it's flat.)
+  const arc = useMemo<[number, number]>(() => {
+    const w = Math.PI / 10;
+    return s.seg < 0 ? [0, Math.PI * 2] : [Math.PI / 2 - s.seg * w - w / 2, w];
+  }, [s]);
+  useFrame(() => {
+    const t = gameRefs.physTime - t0 - DART_FALL;
+    const on = t >= 0;
+    for (const m of [bed.current, ring.current, bits.current, card.current]) if (m) m.visible = on && t < 2.6;
+    if (!on || t > 2.6) return;
+    mats.bed.opacity = 0.75 * Math.max(0, 1 - t / 2.2) * (t < 0.5 ? 0.6 + 0.4 * Math.cos(t * 50) : 1);
+    const k = Math.min(1, t / 0.45);
+    ring.current?.scale.setScalar(0.15 + k * JOLT.reach);
+    mats.ring.opacity = 0.55 * (1 - k);
+    bits.current?.children.forEach((c, i) => {
+      const a = i * 2.4;
+      const out = (0.5 + ((i * 0.37) % 1) * 0.9) * t;
+      const up = (1.6 + ((i * 0.61) % 1) * 1.4) * t - 4.5 * t * t;
+      c.position.set(Math.cos(a) * out, Math.max(0.015, up), Math.sin(a) * out);
+      c.rotation.set(up > 0.015 ? t * 9 + i : 0, i, 0);
+      c.visible = t < 1.4;
+    });
+    if (card.current) {
+      const pop = Math.min(1, t / 0.18);
+      const size = (1.15 - 0.15 * Math.cos(pop * Math.PI)) * pop;
+      card.current.scale.set(2.6 * size, 0.81 * size, 1);
+      card.current.position.y = 1.1 + 0.5 * Math.min(1, t);
+      mats.card.opacity = Math.min(1, (2.4 - t) * 2);
+    }
+  });
+  const R = board.radius;
+  return (
+    <>
+      <mesh ref={bed} position={[board.at[0], board.at[1] + 0.009, board.at[2]]} rotation={[-Math.PI / 2, 0, 0]} material={mats.bed} visible={false}>
+        <ringGeometry args={[Math.max(CUP_RADIUS, s.bed[0] * R), s.bed[1] * R, s.seg < 0 ? 48 : 8, 1, ...arc]} />
+      </mesh>
+      <group position={at}>
+        <mesh ref={ring} position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.ring} visible={false}>
+          <ringGeometry args={[0.9, 1, 48]} />
+        </mesh>
+        <group ref={bits} visible={false}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <mesh key={i} material={mats.bit}>
+              <boxGeometry args={[0.07, 0.012, 0.02]} />
+            </mesh>
+          ))}
+        </group>
+        <sprite ref={card} material={mats.card} visible={false} renderOrder={6} />
+      </group>
+    </>
+  );
+}
+
+/** The match, chalked up as it goes. A dart that would take them below nothing doesn't count. */
+function Scoreboard({ piece, landed }: { piece: DartThrowPiece; landed: { at: Vec3; team: number }[] }) {
+  const { at, rotation, scale, teams } = piece.chalk;
+  const left = teams.map(([, n]) => n);
+  for (const d of landed) {
+    const { score } = dartScore(d.at[0] - piece.board.at[0], d.at[2] - piece.board.at[2], piece.board.radius);
+    if (left[d.team] - score > 0) left[d.team] -= score;
+  }
+  const up = landed.length % 2;
+  const key = `${teams.map(([name], i) => `${name} ${left[i]}`).join("|")}|${up}`;
+  const face = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: canvasTexture(`pub:darts:${key}`, 320, 400, (c) => {
+          c.fillStyle = "#1f2b26";
+          c.fillRect(0, 0, 320, 400);
+          c.fillStyle = c.strokeStyle = "#f4f1e6";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          const [names, up] = [key.split("|").slice(0, -1), Number(key.slice(-1))];
+          names.forEach((line, i) => {
+            const cut = line.lastIndexOf(" ");
+            const y = 48 + i * 196;
+            c.fillStyle = i === up ? "#ffe08a" : "#f4f1e6";
+            c.font = 'bold 36px "Comic Sans MS", "Chalkboard SE", cursive';
+            c.fillText(line.slice(0, cut), 160, y);
+            c.font = 'bold 104px "Comic Sans MS", "Chalkboard SE", cursive';
+            c.fillText(line.slice(cut + 1), 160, y + 88);
+          });
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(30, 200);
+          c.lineTo(290, 196);
+          c.stroke();
+        }),
+      }),
+    [key],
+  );
+  const wood = toon("#5a3519");
+  return (
+    <group position={at} rotation={[0, rotation, 0]} scale={scale}>
+      {/* On an easel: two legs and a prop. */}
+      {[-0.6, 0.6].map((x) => (
+        <mesh key={x} position={[x, 0.95, -0.2]} rotation={[-0.14, 0, 0]} material={wood} castShadow>
+          <boxGeometry args={[0.09, 1.95, 0.07]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.85, -0.55]} rotation={[0.28, 0, 0]} material={wood} castShadow>
+        <boxGeometry args={[0.08, 1.8, 0.06]} />
+      </mesh>
+      <group position={[0, 1.2, -0.17]} rotation={[-0.14, 0, 0]}>
+        <mesh material={wood} castShadow>
+          <boxGeometry args={[1.36, 1.68, 0.06]} />
+        </mesh>
+        <mesh position={[0, 0, 0.035]} material={face}>
+          <planeGeometry args={[1.24, 1.55]} />
+        </mesh>
+      </group>
+    </group>
   );
 }
 
@@ -398,14 +554,18 @@ export function DartThrow({ piece }: { piece: DartThrowPiece }) {
         shadowMat.opacity = 0.15 + 0.35 * k;
       } else shadow.current.visible = false;
     }
-    if (p && gameRefs.physTime >= p.land - 0.28) {
+    if (p && gameRefs.physTime >= p.land - DART_FALL) {
       pending.current = null;
       const t0 = gameRefs.physTime;
+      const nth = landed.length;
       setLanded((l) => [...l, { at: p.at, t0, team: l.length % 2 }]);
-      // Thud. A ball sitting too close is shoved clear.
+      // Thud. A ball sitting too close is shoved clear, and any other near by gets bounced on the spot.
       setTimeout(() => {
         play("thud", 1);
-        addShake(0.1);
+        play("knock", 0.6);
+        addShake(0.16);
+        const s = dartScore(p.at[0] - piece.board.at[0], p.at[2] - piece.board.at[2], piece.board.radius);
+        useGame.getState().showToast(`${s.name}! ${CALLS[nth % CALLS.length]}`);
         for (const b of gameRefs.balls.values()) {
           const q = b.body?.translation();
           if (!b.body || !q) continue;
@@ -415,10 +575,11 @@ export function DartThrow({ piece }: { piece: DartThrowPiece }) {
           if (d < clear) {
             const k = (clear + 0.05) / (d || 1);
             b.body.setTranslation({ x: p.at[0] + (d ? dx * k : clear), y: q.y, z: p.at[2] + (d ? dz * k : 0) }, true);
+          } else if (d < JOLT.reach && !b.moving && Math.abs(q.y - b.radius - p.at[1]) < 0.02) {
+            b.body.setLinvel({ x: 0, y: Math.sqrt(-2 * GRAVITY * JOLT.height * (1 - d / JOLT.reach)), z: 0 }, true);
           }
         }
-      }, 280);
-      if (next.current === 1) useGame.getState().showToast("The darts team throws again...");
+      }, DART_FALL * 1000);
     }
   });
 
@@ -430,6 +591,10 @@ export function DartThrow({ piece }: { piece: DartThrowPiece }) {
       {landed.map((d, i) => (
         <StuckDart key={`l${i}`} at={d.at} radius={piece.radius} colour={TEAM[d.team]} drop={{ t0: d.t0 }} />
       ))}
+      {landed.map((d, i) => (
+        <Thud key={`t${i}`} piece={piece} at={d.at} t0={d.t0} team={d.team} />
+      ))}
+      <Scoreboard piece={piece} landed={landed} />
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} material={shadowMat} visible={false}>
         <circleGeometry args={[0.5, 24]} />
       </mesh>

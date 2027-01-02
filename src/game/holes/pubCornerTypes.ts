@@ -6,6 +6,23 @@ import type { Vec2, Vec3 } from "./types";
 /** The dartboard's rings, as fractions of its radius (out to the numbers ring). */
 export const BOARD = { double: [0.8, 0.86], treble: [0.47, 0.52], outerBull: 0.16, bull: 0.07 };
 
+/** The numbers round the board, clockwise from the top (which is the side away from the tee). */
+export const NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
+/** What a dart scores `dx`, `dz` from the middle of a board of radius `R`, and which bed it's in (segment, and how far out from and to). */
+export function dartScore(dx: number, dz: number, R: number): { score: number; name: string; seg: number; bed: Vec2 } {
+  const r = Math.hypot(dx, dz) / R;
+  const seg = ((Math.round((Math.atan2(dz, dx) + Math.PI / 2) / (Math.PI / 10)) % 20) + 20) % 20;
+  const n = NUMBERS[seg];
+  if (r < BOARD.bull) return { score: 50, name: "Bullseye", seg: -1, bed: [0, BOARD.bull] };
+  if (r < BOARD.outerBull) return { score: 25, name: "25", seg: -1, bed: [BOARD.bull, BOARD.outerBull] };
+  if (r < BOARD.treble[0]) return { score: n, name: `${n}`, seg, bed: [BOARD.outerBull, BOARD.treble[0]] };
+  if (r < BOARD.treble[1]) return { score: n * 3, name: `Treble ${n}`, seg, bed: [BOARD.treble[0], BOARD.treble[1]] };
+  if (r < BOARD.double[0]) return { score: n, name: `${n}`, seg, bed: [BOARD.treble[1], BOARD.double[0]] };
+  if (r < BOARD.double[1]) return { score: n * 2, name: `Double ${n}`, seg, bed: [BOARD.double[0], BOARD.double[1]] };
+  return { score: 0, name: "No score", seg, bed: [BOARD.double[1], 1] };
+}
+
 /** A wire ring on the dartboard: a low curved fence round `center`, broken by gaps. */
 export interface DartWire {
   radius: number;
@@ -80,6 +97,10 @@ export interface DartThrowPiece {
   spots: Vec3[];
   /** Radius of a dart's shaft (what the ball hits). */
   radius: number;
+  /** The board they're scored on: its middle and radius. */
+  board: { at: Vec3; radius: number };
+  /** The scoreboard: where it stands, and what each side has left to get. */
+  chalk: { at: Vec3; rotation: number; scale: number; teams: [string, number][] };
   /** Ball sitting this close to a dart when it lands gets nudged away. */
   clearance?: number;
 }
@@ -87,7 +108,7 @@ export interface DartThrowPiece {
 /**
  * A fruit machine. Roll the ball up its coin ramp into the slot and the reels
  * spin; the middle reel, read at the moment the ball drops in, decides what
- * comes out: cherries pay it into the tray by the cup, lemons spit it out onto
+ * comes out: cherries pay it out down a brass chute to the cup, lemons spit it out onto
  * the fairway, bars dump it in the bin (out of bounds). A bell pays out like
  * lemons, plus a power-up crate.
  */
@@ -104,8 +125,8 @@ export interface FruitMachinePiece {
   step: number;
   /** Where lemons come out, and which way. */
   lemons: { at: Vec3; dir: Vec2; speed: number };
-  /** The payout tray beside the cup (cherries drop from here into the cup). */
-  tray: Vec3;
+  /** The brass chute cherries are paid out down: along the bottom of it, from the side of the cabinet to its end over the cup. */
+  chute: Vec3[];
   /** The bin (bars): where it stands, for the look. */
   bin: Vec3;
 }

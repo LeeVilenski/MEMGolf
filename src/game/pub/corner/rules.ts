@@ -2,6 +2,7 @@
 // ball rules every physics step (so the CPU's practice putts feel them too).
 // Everything here keeps time off the physics clock (`ctx.time`), so a practice
 // putt sees exactly what the real one will.
+import { CatmullRomCurve3, Vector3 } from "three";
 import { GRAVITY_SCALE } from "../../constants";
 import type { FruitMachinePiece, JukeboxPiece, ReelSymbol, SkittleBowlPiece } from "../../holes/pubCornerTypes";
 
@@ -32,6 +33,34 @@ export function reelAt(p: FruitMachinePiece, t: number): { symbol: ReelSymbol; i
 /** Is the ball in the coin slot? */
 export function inSlot(p: FruitMachinePiece, pos: V, r: number) {
   return Math.hypot(pos.x - p.slot[0], pos.z - p.slot[2]) < 0.24 && Math.abs(pos.y - r - p.slot[1]) < 0.22;
+}
+
+/** Seconds a jackpot is held in the machine while the reels spin, then how long it takes down the chute and into the cup. */
+export const PAYOUT = { hold: 1.1, roll: 2.5, drop: 0.28 };
+
+const chutes = new WeakMap<FruitMachinePiece, CatmullRomCurve3>();
+/** The line along the bottom of the payout chute. */
+export function chuteCurve(p: FruitMachinePiece) {
+  let c = chutes.get(p);
+  if (!c) chutes.set(p, (c = new CatmullRomCurve3(p.chute.map((q) => new Vector3(...q)))));
+  return c;
+}
+
+/**
+ * Where something paid out is, `t` seconds after it leaves the machine: it
+ * picks up pace down the chute, slows as that levels off, and drops off the end
+ * to `to`. `lift` is how far its middle is above what it's rolling on.
+ */
+export function paidOutAt(p: FruitMachinePiece, t: number, to: V, lift: number): V {
+  const c = chuteCurve(p);
+  if (t < PAYOUT.roll) {
+    const u = Math.max(0, t / PAYOUT.roll);
+    const q = c.getPointAt(0.3 * u + 0.7 * u * u * (3 - 2 * u));
+    return { x: q.x, y: q.y + lift, z: q.z };
+  }
+  const k = Math.min(1, (t - PAYOUT.roll) / PAYOUT.drop);
+  const q = c.getPointAt(1);
+  return { x: q.x + (to.x - q.x) * k, y: q.y + lift + (to.y - q.y - lift) * k * k, z: q.z + (to.z - q.z) * k };
 }
 
 /** How hard the jukebox is thumping at time t (0..1). */

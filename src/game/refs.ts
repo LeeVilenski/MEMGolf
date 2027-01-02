@@ -32,6 +32,8 @@ export interface BallRuntime extends RuleState {
     kick?: boolean;
     /** Comes down here instead of in the cup, and carries on from there. */
     land?: { x: number; y: number; z: number };
+    /** Rolls down something instead of flying: where it is, `t` seconds after it sets off. */
+    path?: (t: number) => { x: number; y: number; z: number };
     /** Something else doing the lobbing (a fruit machine paying out): its toast and sound. */
     toast?: string;
     sound?: import("./sfx").Sfx;

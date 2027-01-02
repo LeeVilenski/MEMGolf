@@ -35,14 +35,17 @@ const steel = <T extends Piece>(p: T): T => ({ ...p, surface: "steel" }) as T;
 /** Where the keg that leaks is, and how its beer comes: a flood every time the trapdoor goes up. */
 const LEAK_Z = -1.55;
 const BEER = { period: 7, on: 2.6, drag: 1.1, look: "beer" as const };
-/** The empties, racked like skittles with the head one straight below the slide. */
+/**
+ * The empties, racked like skittles with the head one just left of the slide's
+ * line: a ball too quick for the beer to carry clips it, and one that's carried goes by.
+ */
 const EMPTIES: Vec2[] = [
-  [2.46, -4.2],
-  [1.95, -4.75],
-  [1.85, -3.95],
-  [1.35, -5.3],
-  [1.2, -4.45],
-  [1.15, -3.65],
+  [2.13, -4.2],
+  [1.62, -4.75],
+  [1.52, -3.95],
+  [1.02, -5.3],
+  [0.87, -4.45],
+  [0.82, -3.65],
 ];
 function downTheHatch(): HoleDef {
   const bar = 1.4; // the floor behind the bar
@@ -84,7 +87,7 @@ function downTheHatch(): HoleDef {
     parSign: { at: [-5.2, bar, 12.5], rotation: 0.4 },
     // At the foot of the steps: the long way round has something to be said for it.
     powerups: [[-0.9, 0, -0.35]],
-    shortcutHint: "Down the steel barrel slide while the hatch is open, just as the keg bursts: the beer carries a well-judged ball round the end of the empties to the cup, and a fast one into the drain. Or stop on the trapdoor and let it throw you",
+    shortcutHint: "Down the steel barrel slide while the hatch is open, just as the keg bursts: the beer carries a well-judged ball past the empties to the cup, and a fast one into the drain. Or stop on the trapdoor and let it throw you",
     pieces: split(13, [
       // Behind the bar (floorboards), with a ledge either side of the hatch.
       { ...floor(-6, hatchS, 6, 15, bar), surface: "boards" },

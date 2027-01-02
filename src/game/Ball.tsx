@@ -34,6 +34,7 @@ import { SLICK, TWIST_FROM, ballOf, breezeOf } from "./twists";
 import { KICKED_UP, burst, splash, stuffOf } from "./bursts";
 import { landedOn, whatHit } from "./impact";
 import { strike } from "./strikes";
+import { PAYOUT, paidOutAt } from "./pub/corner/rules";
 import { cornerFx, dropBellCrate } from "./pub/corner/state";
 import { enterTube, rideTube } from "./pub/rideTube";
 import { hauntScript, inJaws, isCarried } from "./haunted/rules";
@@ -93,16 +94,18 @@ function flyCannon(b: RapierRigidBody, rt: ReturnType<typeof runtime>, hole: Hol
   }
   const end = c.land ?? { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
   const u = Math.min(1, c.t / flight);
-  const at = (k: number) => ({
-    x: c.from.x + (end.x - c.from.x) * k,
-    y: c.from.y + (end.y - c.from.y) * k + arc * 4 * k * (1 - k),
-    z: c.from.z + (end.z - c.from.z) * k,
-  });
+  const at = (k: number) =>
+    c.path?.(k * flight) ?? {
+      x: c.from.x + (end.x - c.from.x) * k,
+      y: c.from.y + (end.y - c.from.y) * k + arc * 4 * k * (1 - k),
+      z: c.from.z + (end.z - c.from.z) * k,
+    };
   const p = at(u);
   const q = at(Math.min(1, u + 0.01));
   const k = 1 / (0.01 * flight);
   b.setTranslation(p, true);
   b.setLinvel({ x: (q.x - p.x) * k, y: (q.y - p.y) * k, z: (q.z - p.z) * k }, true);
+  if (c.path) b.setAngvel({ x: ((q.z - p.z) * k) / radius, y: 0, z: (-(q.x - p.x) * k) / radius }, true);
   if (u >= 1 && c.land) {
     // Seen off: down with a bump, and it rolls on a little.
     rt.cannon = undefined;
@@ -845,11 +848,13 @@ export default function Ball({ player }: { player: number }) {
       return;
     }
     if (event === "jackpot") {
-      // Held in the machine while the reels spin, then paid out of the tray into the cup.
+      // Held in the machine while the reels spin, then paid out down the chute to the cup.
       const fm = hole.pieces.find((p) => p.kind === "fruitmachine");
       if (fm && fm.kind === "fruitmachine") {
         const t = b.translation();
-        rt.cannon = { t: -1.1, from: { x: fm.tray[0], y: fm.tray[1] + 0.25, z: fm.tray[2] }, breech: { x: t.x, y: t.y - 2, z: t.z }, flight: 0.55, arc: 0.35, toast: "JACKPOT!", sound: "coins" };
+        const [x, y, z] = fm.chute[0];
+        const cup = { x: hole.cup[0], y: hole.cup[1] + radius * 0.2, z: hole.cup[2] };
+        rt.cannon = { t: -PAYOUT.hold, from: { x, y, z }, breech: { x: t.x, y: t.y, z: t.z - 0.6 }, flight: PAYOUT.roll + PAYOUT.drop, path: (s) => paidOutAt(fm, s, cup, radius), toast: "JACKPOT!", sound: "coins" };
         g.showToast("Spinning...", "event");
         return;
       }

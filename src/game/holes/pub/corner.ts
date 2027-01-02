@@ -116,6 +116,9 @@ function doubleTop(): HoleDef {
       {
         kind: "dartthrow",
         radius: 0.09,
+        board: { at: [cx, B, cz], radius: R },
+        // The end of a leg that neither of them looks like finishing.
+        chalk: { at: [-9.6, 0, -2.2], rotation: 0.45, scale: 2.1, teams: [["DOG & DUCK", 40], ["RED LION", 36]] },
         stuck: [polar(cx, cz, B, 2.6, 240), polar(cx, cz, B, 4.6, 30), polar(cx, cz, B, 4.8, 150)],
         spots: [
           polar(cx, cz, B, 4.4, 135),
@@ -177,7 +180,7 @@ function oneArmedBandit(): HoleDef {
     teeAim: [4.8, 0, 7.6],
     wallStyle: "oak",
     inSight: [[6.8, 0, -8.2], [-6, 1, -6.5]],
-    shortcutHint: "Up the coin ramp into the fruit machine's slot when cherries are coming up: paid out into the tray by the cup",
+    shortcutHint: "Up the coin ramp into the fruit machine's slot when cherries are coming up: paid out down the brass chute to the cup",
     powerups: [[7, 0, 3.5]],
     pieces: [
       { ...floor(x1, z1, x2, z2), surface: "carpet" },
@@ -196,7 +199,16 @@ function oneArmedBandit(): HoleDef {
         slot: [-6, 1.0, -6.5],
         step: 0.3,
         lemons: { at: [-3.1, 0, -7.4], dir: [0.6, 0.8], speed: 2.4 },
-        tray: [7.7, 0, -9.3],
+        // Along the back wall on brackets, levelling off as it comes round to the cup (over the heads of anything on the floor).
+        chute: [
+          [-3.75, 1.95, -9.2],
+          [-2.6, 1.72, -9.5],
+          [1.5, 1.05, -9.68],
+          [4.8, 0.58, -9.68],
+          [6.2, 0.44, -9.5],
+          [6.72, 0.38, -9.1],
+          [6.8, 0.35, -8.62],
+        ],
         bin: [-10.6, 0, -4.6],
       },
       { kind: "jukebox", at: juke, size: [5.6, 4, 9], reach: 4.4, beat: 1.7, strength: 3.2 },
