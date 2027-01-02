@@ -252,7 +252,7 @@ function Slide({ piece: p }: { piece: SlidePiece }) {
       <group position={p.from} rotation={[0, yaw, 0]}>
         <Static>
           {[-half, half].map((z) => <Bit key={z} at={[(MARK.from + MARK.to) / 2, 0.012, z]} size={[MARK.to - MARK.from, 0.02, 0.06]} c="#ffd257" />)}
-          {[0.25, 0.95, 1.65].map((x) => [-1, 1].map((z) => <Bit key={`${x}${z}`} at={[x, 0.012, z * 0.13]} size={[0.4, 0.02, 0.09]} rot={[0, z * 0.75, 0]} c="#ffd257" />))}
+          {[0.2, 0.75].map((x) => [-1, 1].map((z) => <Bit key={`${x}${z}`} at={[x, 0.012, z * 0.13]} size={[0.4, 0.02, 0.09]} rot={[0, z * 0.75, 0]} c="#ffd257" />))}
         </Static>
       </group>
       {p.flaps.map(([x, z], i) => (

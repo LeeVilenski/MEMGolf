@@ -36,7 +36,7 @@ export const CHARIOT = { wide: 1.05, long: 4.6 };
 /** How long a ball can be out of the limelight altogether, and still be a star. */
 const DARK = 1.8;
 /** How much further off line a ball's shown out, for each foot it was off the middle of the doorway: towards the next door, and towards the cup. */
-const FARCE = { door: 0.32, cup: 0.15 };
+const FARCE = { door: 0.6, cup: 0.25 };
 /** The footlights' x. */
 export const lampAt = (p: Extract<BackstagePiece, { kind: "finale" }>["lights"], i: number) => p.x1 + ((p.x2 - p.x1) * i) / (p.count - 1);
 /** How far out into the light the nest reaches. */
