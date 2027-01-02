@@ -6,7 +6,7 @@ import type { HoleDef } from "./holes/types";
 import { TWIST_ORDER, gravityOf, type Twist } from "./twists";
 
 /** What it's called, everywhere it's mentioned. */
-export const DAILY_NAME = "Putt du Jour";
+export const DAILY_NAME = "Today's Special";
 export const DAILY_HOLES = 5;
 
 export interface Daily {
